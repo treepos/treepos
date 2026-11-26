@@ -23,8 +23,8 @@ apply      the plan -> each operation re-checked, then written
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.
-- **Only observe and apply reach outside**, through the ports. Everything else is pure, and a
-  test runs it on plain values. Every adapter of a port, an in-memory one for tests included,
+- **Only reading files, observing GitHub and applying reach outside**, through the ports.
+  Everything else is pure, and a test runs it on plain values. Every adapter of a port, an in-memory one for tests included,
   runs the port's contract tests ([testing](contributing/testing.md#ports-fakes-and-contract-tests)).
 
 ## How a kind is written
@@ -72,6 +72,30 @@ WIDGET = Kind(
   kind declared wrongly when it's built, before anything runs. A test builds its own catalogue from
   just the kinds it needs.
 
+## How a GitHub object is written
+
+**A GitHub object type models GitHub, not config.** Each object treepos writes, such as a team or
+a team's member, has a package in `github/` holding three pure parts, each in a file of its own:
+
+- **Its model**: plain frozen data in GitHub's shape, with GitHub's field names and IDs. A kind's
+  `desired` part turns config into these models, so a kind never knows GitHub's API.
+- **Its diff**: from a desired model and the live one, or its absence, the operations that make
+  GitHub match, each carrying the live values it read, so apply can check nothing changed since.
+- **Its operations**: what a plan holds, such as `CreateTeam` or `UpdateTeam`, as data.
+
+**Every read and write goes through a reader and a writer for the object type**, two generic
+protocols in `ports/github.py` that each type fills in with its own models and operations:
+`Reader[Team]` reads an org's teams, and `Writer[TeamOperation]` runs one team operation. So a
+phase names only the generic protocols, never a team, as the layers require.
+
+- **The pipeline builds them and hands each phase only what it may use**: observe and apply's
+  re-reads get readers, and only apply gets writers. Planning holds no writer, so it can't write,
+  and a plan is data before anything runs it.
+- **Each type's reader and writer have two implementations**, in `adapters/`: the real one, over
+  GitHub's API, and an in-memory GitHub that keeps GitHub's rules (a deleted team's children lose
+  their parent, say), which tests use and the dry run rehearses a plan on. Both run the type's
+  contract suite, so the in-memory GitHub can't drift from the real one.
+
 ## What belongs to the phases
 
 What's the same for every object is a phase's, never repeated in a kind or an object type: holding
@@ -92,9 +116,9 @@ authority; this table says what each layer holds.
 | `catalogue` | The list of every kind and object type the engine ships |
 | `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
 | `kinds` | One package per kind: its versions' specs, its model, its logic. It may import the object types it produces |
-| `github` | One package per GitHub object treepos writes: how it's read, compared and changed. It never imports a kind |
+| `github` | One package per GitHub object treepos writes: its model in GitHub's shape, its diff and its operations, all pure. It never imports a kind |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type |
-| `ports` | The interfaces to the outside world |
+| `ports` | The interfaces to the outside world: reading files, rendering them, and a reader and a writer for each GitHub object type |
 | `core` | Values every layer shares: paths, versions, findings, JSON values |
 
 A layer is a package even before it holds code, so where new code goes is never a question.

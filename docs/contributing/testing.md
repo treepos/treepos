@@ -38,7 +38,8 @@ relies on.
 ## Ports, fakes and contract tests
 
 **Code that reaches outside does it through a port**, a `Protocol` in `src/treepos/ports/`: so far,
-reading a file and rendering it. The rest is pure ([architecture](../architecture.md#the-phases)),
+reading a file and rendering it, and next a reader and a writer for each GitHub object type
+([architecture](../architecture.md#how-a-github-object-is-written)). The rest is pure ([architecture](../architecture.md#the-phases)),
 so a test passes it plain values and checks what comes back.
 
 **A test replaces a port with a fake: a real, simple implementation**, such as the in-memory source
