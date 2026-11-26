@@ -12,6 +12,7 @@ from typing import Any
 
 from treepos.core.versions import Line
 from treepos.framework.envelope import Envelope
+from treepos.framework.parts import Parts
 from treepos.framework.spec import Spec
 
 
@@ -46,8 +47,8 @@ class Version[S: Spec, M: Spec]:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Kind[M: Spec]:
-    """A kind: its name, its role, the model its logic is written against, and its versions."""
+class Kind[M: Spec](Parts):
+    """A kind: its name, its role, its model, its versions, and its parts for each phase."""
 
     name: str
     role: Role

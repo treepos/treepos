@@ -171,3 +171,36 @@ def test_a_contracts_lines_need_no_converter_as_a_contract_is_never_written() ->
         versions=(Version[GadgetSpec0_1, Value](line="0.1", spec=GadgetSpec0_1),),
     )
     assert compile_kind(kind, kind.versions[0]).line == Line(0, 1)
+
+
+def _nowhere(ref: Any, within: Any) -> Any:
+    return within
+
+
+@pytest.mark.parametrize(
+    ("kind", "problem"),
+    [
+        (
+            Kind(
+                name="ref/thing",
+                role=Role.REF,
+                model=Value,
+                versions=(Version[Value, Value](line="0.1", spec=Value, contract="0.1"),),
+            ),
+            "a ref says where it points, with a locate part",
+        ),
+        (
+            Kind(
+                name="value",
+                role=Role.VALUE,
+                model=Value,
+                versions=(Version[Value, Value](line="0.1", spec=Value),),
+                locate=_nowhere,
+            ),
+            "only a ref locates",
+        ),
+    ],
+)
+def test_only_a_refs_implementation_has_a_locate_part(kind: Kind[Any], problem: str) -> None:
+    with pytest.raises(DefinitionError, match=problem):
+        compile_kind(kind, kind.versions[0])

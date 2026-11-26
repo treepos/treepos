@@ -19,6 +19,10 @@ def compile_kind[M: Spec](kind: Kind[M], version: Version[Any, M]) -> KindDef[M]
     to_model = _to_model(where, kind, version)
     if kind.node and not kind.role.needs_handle:
         raise DefinitionError(f"{kind.name}: a node is named by its handle, which its role lacks")
+    if kind.role is Role.REF and kind.locate is None:
+        raise DefinitionError(f"{kind.name}: a ref says where it points, with a locate part")
+    if kind.role is not Role.REF and kind.locate is not None:
+        raise DefinitionError(f"{kind.name}: only a ref locates, and its role isn't REF")
     accepts = _accepts(where, kind, version)
     contract = _contract(where, kind, version)
     envelope = envelope_for(

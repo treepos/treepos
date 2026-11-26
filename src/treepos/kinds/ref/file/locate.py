@@ -1,0 +1,14 @@
+"""Where a `ref/file` points: its file, beside the one the ref is written in."""
+
+from treepos.core.files import FileAt, PathError
+from treepos.framework.built import Built
+from treepos.framework.parts import LocateError
+from treepos.kinds.ref.file.spec import RefFileSpec
+
+
+def locate(ref: Built, within: FileAt) -> FileAt:
+    spec: RefFileSpec = ref.placed.spec
+    try:
+        return within.beside(spec.file)
+    except PathError as error:  # `..` out of the repo, from where this file is
+        raise LocateError(str(error)) from error

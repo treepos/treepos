@@ -7,12 +7,12 @@ import pytest
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
+from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role, Version
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
-from treepos.phases.compile.built import Built
 from treepos.phases.compile.walk import build
 
 FILE = NodePath(("acme",))

@@ -9,8 +9,8 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.errors import DefinitionError
 from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.placed import Placed
 from treepos.framework.spec import Spec
-from treepos.phases.compile.placed import Placed
 from treepos.phases.compile.validate import validate
 
 NODE = NodePath(("acme",))

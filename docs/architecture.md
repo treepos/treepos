@@ -22,7 +22,7 @@ apply      the plan -> each operation re-checked, then written
   read next, as if it had been written where the ref stands.
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
-  the renderer port.
+  the renderer port; the `renderer/none` kind is how a ref names it.
 - **Only observe and apply reach outside**, through the ports. Everything else is pure, and a
   test runs it on plain values.
 
@@ -54,6 +54,9 @@ WIDGET = Kind(
   kinds it holds, `Annotated[Many[Held], Holds("repository")]`, and each version says which lines
   of each held kind it accepts. The holder checks only that a held object is a mapping; the walk
   then checks it against its own kind and version, and against what the holder accepts.
+- **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
+  extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
+  `locate`, the file it points at.
 - **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
   holds the fields every implementation shares, and is never written itself. An implementation
   is named `<contract>/<name>`, extends the contract's spec and model, and says per line which

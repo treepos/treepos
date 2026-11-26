@@ -14,11 +14,11 @@ from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import FieldPath, NodePath
 from treepos.core.versions import SemVer, VersionError, accepted
+from treepos.framework.built import Built, Child
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds, held_in
 from treepos.framework.kind import KindDef, Role
-from treepos.phases.compile.built import Built, Child
-from treepos.phases.compile.placed import Placed
+from treepos.framework.placed import Placed
 from treepos.phases.compile.validate import validate
 
 

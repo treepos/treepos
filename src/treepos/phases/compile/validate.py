@@ -17,7 +17,7 @@ from treepos.core.versions import SemVer, VersionError
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.errors import DefinitionError
 from treepos.framework.kind import KindDef, Role
-from treepos.phases.compile.placed import Placed
+from treepos.framework.placed import Placed
 
 
 def validate(
