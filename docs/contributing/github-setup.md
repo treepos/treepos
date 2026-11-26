@@ -1,0 +1,70 @@
+# Setting up the repo on GitHub
+
+What to configure on GitHub so that `main` changes only through a pull request whose checks
+pass, as [git.md](git.md) says. A repo admin does it once. Setting up a clone is in
+[CONTRIBUTING.md](../../CONTRIBUTING.md#set-up).
+
+The ruleset is a file, [`.github/rulesets/main.json`](../../.github/rulesets/main.json), so a
+change to it is reviewed like code. GitHub doesn't read that file itself: after a change lands,
+apply it with the command in [step 2](#2-protect-main).
+
+## Before you start
+
+- **Rulesets on a private repo need a paid plan** (Pro, Team or Enterprise). On GitHub Free
+  they apply to public repos only, so a private repo on Free has the hooks and CI, and nothing
+  on GitHub enforces them.
+- **`gh`, signed in as an admin of the repo** (`gh auth login`). Run the commands from a clone:
+  `gh` fills `{owner}/{repo}` in from its remote.
+
+## 1. Allow only squash merging
+
+A pull request lands as one commit, titled with the pull request's title and with the branch's
+commit messages as its body, so rebase and merge commits are off. Updating a branch and
+deleting it after the merge are on.
+
+```sh
+gh api -X PATCH 'repos/{owner}/{repo}' \
+  -F allow_squash_merge=true -F allow_rebase_merge=false -F allow_merge_commit=false \
+  -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES \
+  -F allow_update_branch=true -F delete_branch_on_merge=true
+```
+
+In the browser it's **Settings → General → Pull Requests**.
+
+## 2. Protect main
+
+Create the ruleset from the file:
+
+```sh
+gh api -X POST 'repos/{owner}/{repo}/rulesets' --input .github/rulesets/main.json
+```
+
+To apply a change to the file later, replace the ruleset with it:
+
+```sh
+id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "main") | .id')
+gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/main.json
+```
+
+In the browser it's **Settings → Rules → Rulesets → New ruleset → Import a ruleset**.
+
+| Rule | Why |
+|---|---|
+| Restrict deletions, block force pushes | `main`'s history never changes |
+| Require linear history | No merge commits on `main` |
+| Require a pull request, with no approvals and squash as the only merge method | Every change goes through CI. Approvals aren't required, and a pull request lands as one commit |
+| Require the `ci` check, on a branch that's up to date | `ci` is the last job in [ci.yml](../../.github/workflows/ci.yml), and passes only when every other job did, so the ruleset never lists the matrix. Up to date means it holds the latest `main`, so what CI tested is what lands |
+
+Nobody can bypass the ruleset. An admin who needs to change `main` another way changes the
+ruleset, which is on the record.
+
+## 3. Keep Actions read-only
+
+In **Settings → Actions → General → Workflow permissions**, choose *Read repository contents
+and packages permissions*. The workflow asks for `contents: read` itself, and this makes it the
+default for any workflow that forgets to.
+
+## Merging a pull request
+
+Once `ci` passes, choose **Squash and merge**, and keep the title GitHub offers: it's the pull
+request's title, which CI has checked.
