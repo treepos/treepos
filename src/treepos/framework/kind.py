@@ -21,7 +21,8 @@ class Role(Enum):
     OBJECT = "object"  # a repository, a team: has an identity in the tree
     REF = "ref"  # brings in what's written elsewhere
     ENTRY = "entry"  # a named thing in a list, identified by its key
-    VALUE = "value"  # an interface's implementation, such as a member source
+    VALUE = "value"  # a value with no identity, such as an implementation of a member source
+    CONTRACT = "contract"  # an interface: what its implementations share, never written itself
 
     @property
     def needs_handle(self) -> bool:
@@ -40,6 +41,8 @@ class Version[S: Spec, M: Spec]:
     to_model: Callable[[S], M] | None = None
     accepts: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     """For each kind the model holds, the lines of it this version accepts."""
+    contract: str | None = None
+    """For an implementation (`<contract>/<name>`), the contract line this version implements."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -52,6 +55,19 @@ class Kind[M: Spec]:
     versions: tuple[Version[Any, M], ...]
     node: bool = False  # whether it's a node of the tree, holding children, as a repository is
 
+    @property
+    def implements(self) -> str | None:
+        """The contract an implementation fills, named before its `/`: `revision/branch`."""
+        return self.name.split("/")[0] if "/" in self.name else None
+
+
+@dataclass(frozen=True)
+class Implements:
+    """The contract line one line of an implementation implements."""
+
+    kind: str
+    line: Line
+
 
 @dataclass(frozen=True, kw_only=True)
 class KindDef[M: Spec]:
@@ -59,9 +75,11 @@ class KindDef[M: Spec]:
 
     kind: Kind[M]
     line: Line
+    spec: type[Spec]
     envelope: type[Envelope]
     to_model: Callable[[Any], M]
     accepts: Mapping[str, frozenset[Line]]
+    contract: Implements | None = None
 
     @property
     def name(self) -> str:

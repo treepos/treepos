@@ -54,6 +54,11 @@ WIDGET = Kind(
   kinds it holds, `Annotated[Many[Held], Holds("repository")]`, and each version says which lines
   of each held kind it accepts. The holder checks only that a held object is a mapping; the walk
   then checks it against its own kind and version, and against what the holder accepts.
+- **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
+  holds the fields every implementation shares, and is never written itself. An implementation
+  is named `<contract>/<name>`, extends the contract's spec and model, and says per line which
+  contract line it implements. A holder accepts contract lines, so it takes every implementation
+  of them, at any version of the implementation; it never names an implementation itself.
 - **Lists are tuples**, written `Many[T]`, so a model's own fields are immutable. A held object
   stays a mapping in its holder's model until the walk reads it into a model of its own.
 - **A node kind** (`node=True`) makes a node of the tree, named by its handle under its holder's

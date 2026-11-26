@@ -16,7 +16,7 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.core.versions import SemVer, VersionError, accepted
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds, held_in
-from treepos.framework.kind import KindDef
+from treepos.framework.kind import KindDef, Role
 from treepos.phases.compile.built import Built, Child
 from treepos.phases.compile.placed import Placed
 from treepos.phases.compile.validate import validate
@@ -80,20 +80,27 @@ class _Walk:
     def _takes(
         self, holder: Placed[Any], holds: Holds, definition: KindDef[Any], at: FieldPath
     ) -> bool:
-        if definition.name not in holds.kinds:
+        if definition.kind.role is Role.CONTRACT:
+            return True  # never written as an object, which validating it reports
+        held_as, line, written = definition.name, definition.line, str(definition.line)
+        contract = definition.contract
+        if contract is not None and contract.kind in holds.kinds:
+            held_as, line = contract.kind, contract.line  # held by the contract it implements
+            written = f"{definition.name} {definition.line}, which implements {line}"
+        if held_as not in holds.kinds:
             problem = f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
             self.findings.append(
                 Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
             )
             return False
-        lines = holder.definition.accepts[definition.name]
-        if not accepted(definition.line, lines):
+        lines = holder.definition.accepts[held_as]
+        if not accepted(line, lines):
             params = {
                 "holder": holder.definition.name,
                 "holder_line": str(holder.definition.line),
-                "kind": definition.name,
+                "kind": held_as,
                 "accepted": ", ".join(map(str, sorted(lines))),
-                "line": str(definition.line),
+                "written": written,
             }
             self.findings.append(Finding(Code.VERSION_NOT_ACCEPTED, self.file_node, params, at))
             return False

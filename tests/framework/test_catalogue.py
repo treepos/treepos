@@ -31,6 +31,16 @@ def shelf(*lines: str) -> Kind[Shelf]:
     return Kind(name="shelf", role=Role.OBJECT, model=Shelf, versions=(version,))
 
 
+class NamedShelf(Spec):
+    gadgets: Annotated[Many[Held], Holds("gadget/blue")] = ()
+
+
+def held_by_name() -> Kind[NamedShelf]:
+    accepts = {"gadget/blue": ("0.1",)}
+    version = Version[NamedShelf, NamedShelf](line="0.1", spec=NamedShelf, accepts=accepts)
+    return Kind(name="shelf", role=Role.OBJECT, model=NamedShelf, versions=(version,))
+
+
 def test_each_version_is_read_by_its_own_line() -> None:
     catalogue = Catalogue.build([gadget("0.2", "0.1")])
     assert catalogue.kinds == ("gadget",)
@@ -60,3 +70,12 @@ def test_a_holder_line_says_which_lines_of_each_held_kind_it_accepts() -> None:
 def test_a_catalogue_declared_wrongly_is_refused(kinds: list[Kind[Any]], problem: str) -> None:
     with pytest.raises(DefinitionError, match=problem):
         Catalogue.build(kinds)
+
+
+def test_a_holder_never_accepts_an_implementation_by_name() -> None:
+    line = Version[Gadget, Gadget](line="0.1", spec=Gadget)
+    contract = Kind(name="gadget", role=Role.CONTRACT, model=Gadget, versions=(line,))
+    implements = Version[Gadget, Gadget](line="0.1", spec=Gadget, contract="0.1")
+    blue = Kind(name="gadget/blue", role=Role.VALUE, model=Gadget, versions=(implements,))
+    with pytest.raises(DefinitionError, match="accepts gadget/blue: accept its contract, gadget"):
+        Catalogue.build([held_by_name(), contract, blue])

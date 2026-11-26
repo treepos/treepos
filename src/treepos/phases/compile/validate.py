@@ -16,7 +16,7 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.core.versions import SemVer, VersionError
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.errors import DefinitionError
-from treepos.framework.kind import KindDef
+from treepos.framework.kind import KindDef, Role
 from treepos.phases.compile.placed import Placed
 
 
@@ -38,6 +38,9 @@ def validate(
     if kind not in catalogue:
         known = ", ".join(catalogue.kinds) or "none yet"
         return invalid(f"{kind!r} isn't a kind this engine knows; it knows {known}", "kind")
+    if catalogue.role(kind) is Role.CONTRACT:
+        options = ", ".join(catalogue.implementations(kind))
+        return invalid(f"{kind} is an interface: write one of {options}", "kind")
     try:
         version = SemVer.parse(fields.get("version"))
         definition = catalogue.definition(kind, version)

@@ -46,7 +46,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.SCHEMA_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.UNKNOWN_FIELD: CodeInfo("isn't a field of {kind} {line}", Severity.ERROR, Effect.NODE),
     Code.VERSION_NOT_ACCEPTED: CodeInfo(
-        "{holder} {holder_line} accepts {kind} {accepted} here, not {line}",
+        "{holder} {holder_line} accepts {kind} {accepted} here, not {written}",
         Severity.ERROR,
         Effect.NODE,
     ),

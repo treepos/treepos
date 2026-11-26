@@ -10,9 +10,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from treepos.core.versions import Line, SemVer, line_for
+from treepos.framework.accepted_lines import check_accepts
 from treepos.framework.compile import compile_kind
 from treepos.framework.errors import DefinitionError
-from treepos.framework.kind import Kind, KindDef
+from treepos.framework.interfaces import check_interfaces
+from treepos.framework.kind import Kind, KindDef, Role
 
 _KIND_NAME = re.compile(r"[a-z]+(_[a-z]+)*(/[a-z]+(_[a-z]+)*)?")
 
@@ -40,9 +42,8 @@ class Catalogue:
                 if definition.line in compiled:
                     raise DefinitionError(f"{kind.name} {definition.line} is declared twice")
                 compiled[definition.line] = definition
-        for compiled in lines.values():
-            for definition in compiled.values():
-                _check_accepts(definition, lines)
+        check_accepts(lines)
+        check_interfaces(lines)
         return cls(lines)
 
     @property
@@ -52,17 +53,18 @@ class Catalogue:
     def __contains__(self, kind: object) -> bool:
         return kind in self._lines
 
+    def role(self, kind: str) -> Role:
+        return next(iter(self._lines[kind].values())).kind.role
+
+    def implementations(self, contract: str) -> tuple[str, ...]:
+        """The kinds that implement `contract`."""
+        return tuple(
+            name
+            for name, compiled in sorted(self._lines.items())
+            if next(iter(compiled.values())).kind.implements == contract
+        )
+
     def definition(self, kind: str, version: SemVer) -> KindDef[Any]:
         """The line of `kind` that reads `version`; a `VersionError` says why none does."""
         lines = self._lines[kind]
         return lines[line_for(version, lines)]
-
-
-def _check_accepts(definition: KindDef[Any], lines: Mapping[str, Mapping[Line, Any]]) -> None:
-    holder = f"{definition.name} {definition.line}"
-    for held, accepted in definition.accepts.items():
-        if held not in lines:
-            raise DefinitionError(f"{holder} accepts {held}, which is no kind")
-        if missing := sorted(accepted - set(lines[held])):
-            listed = ", ".join(map(str, missing))
-            raise DefinitionError(f"{holder} accepts {held} {listed}, which {held} doesn't declare")

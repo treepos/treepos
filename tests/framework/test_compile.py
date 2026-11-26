@@ -9,7 +9,7 @@ from treepos.core.versions import Line
 from treepos.framework.compile import compile_kind
 from treepos.framework.errors import DefinitionError
 from treepos.framework.holds import Held, Holds
-from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.kind import Implements, Kind, Role, Version
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
 
@@ -131,3 +131,43 @@ def test_a_node_needs_a_role_with_a_handle() -> None:
     version = Version[Gadget, Gadget](line="0.1", spec=Gadget)
     with pytest.raises(DefinitionError, match="a node is named by its handle"):
         compiled(Gadget, version, node=True, role=Role.ENTRY)
+
+
+class Value(Spec):
+    name: str = ""
+
+
+def value_kind(name: str, role: Role = Role.VALUE, **version: Any) -> Kind[Value]:
+    line = Version[Value, Value](line="0.1", spec=Value, **version)
+    return Kind(name=name, role=role, model=Value, versions=(line,))
+
+
+def test_an_implementation_is_named_for_its_contract_and_says_which_line_it_implements() -> None:
+    kind = value_kind("source/list", contract="0.2")
+    assert kind.implements == "source"
+    assert compile_kind(kind, kind.versions[0]).contract == Implements("source", Line(0, 2))
+    assert value_kind("value").implements is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "problem"),
+    [
+        (value_kind("source/list"), "says which line of source it implements"),
+        (value_kind("source/list", contract="x"), r"MAJOR\.MINOR"),
+        (value_kind("value", contract="0.1"), "names a contract line, but implements no contract"),
+        (value_kind("source/sub", Role.CONTRACT, contract="0.1"), "a contract's name has no /"),
+    ],
+)
+def test_an_implementation_declared_wrongly_is_refused(kind: Kind[Any], problem: str) -> None:
+    with pytest.raises(DefinitionError, match=problem):
+        compile_kind(kind, kind.versions[0])
+
+
+def test_a_contracts_lines_need_no_converter_as_a_contract_is_never_written() -> None:
+    kind = Kind(
+        name="source",
+        role=Role.CONTRACT,
+        model=Value,
+        versions=(Version[GadgetSpec0_1, Value](line="0.1", spec=GadgetSpec0_1),),
+    )
+    assert compile_kind(kind, kind.versions[0]).line == Line(0, 1)

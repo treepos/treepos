@@ -25,7 +25,8 @@ checks it against its own kind and version."""
 class Holds:
     """Marks a model's field as holding objects of these kinds.
 
-    Written as `Annotated[Many[Held], Holds("repository")]`.
+    Written as `Annotated[Many[Held], Holds("repository")]`. Holding a contract, such as
+    `Holds("member_source")`, takes every implementation of it.
     """
 
     kinds: tuple[str, ...]

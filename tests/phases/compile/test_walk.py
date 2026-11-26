@@ -2,6 +2,8 @@
 
 from typing import Annotated, Any
 
+import pytest
+
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
@@ -143,3 +145,85 @@ def test_a_held_value_that_isnt_a_mapping_is_the_holders_error() -> None:
     top, findings = walked(realm("acme", widgets=["w"]))
     assert found(findings) == [(Code.SCHEMA_INVALID, "spec.widgets[0]")]
     assert top is None
+
+
+class Source(Spec):
+    pass
+
+
+class ListSource(Source):
+    members: Many[str] = ()
+
+
+class GroupSource(Source):
+    group: str
+
+
+class Club(Spec):
+    source: Annotated[Held, Holds("source")]
+
+
+def implementation(name: str, model: type[Source], *lines: tuple[str, str]) -> Kind[Any]:
+    versions = tuple(
+        Version[Any, Any](line=line, spec=model, contract=contract) for line, contract in lines
+    )
+    return Kind(name=name, role=Role.VALUE, model=model, versions=versions)
+
+
+INTERFACES = Catalogue.build(
+    [
+        Kind(
+            name="club",
+            role=Role.OBJECT,
+            model=Club,
+            versions=(Version(line="0.1", spec=Club, accepts={"source": ("0.1",)}),),
+        ),
+        Kind(
+            name="source",
+            role=Role.CONTRACT,
+            model=Source,
+            versions=(Version(line="0.1", spec=Source), Version(line="0.2", spec=Source)),
+        ),
+        implementation("source/list", ListSource, ("0.1", "0.1"), ("0.2", "0.1"), ("0.3", "0.2")),
+        implementation("source/group", GroupSource, ("0.1", "0.1")),
+    ]
+)
+
+
+def club(source: dict[str, Any]) -> dict[str, Any]:
+    return {"kind": "club", "version": "0.1.0", "handle": "chess", "spec": {"source": source}}
+
+
+def listed(version: str) -> dict[str, Any]:
+    return {"kind": "source/list", "version": version, "spec": {"members": ["alice"]}}
+
+
+def built_club(source: dict[str, Any]) -> tuple[Built | None, list[str]]:
+    outcome = build(club(source), catalogue=INTERFACES, within=NodePath(), file_node=FILE)
+    return outcome.value, [f.summary for f in outcome.findings]
+
+
+def test_a_holder_takes_every_implementation_of_a_contract_line_it_accepts() -> None:
+    group = {"kind": "source/group", "version": "0.1.0", "spec": {"group": "eng"}}
+    for source, model in (
+        (listed("0.1.0"), ListSource(members=("alice",))),
+        (listed("0.2.0"), ListSource(members=("alice",))),  # a newer line of contract 0.1
+        (group, GroupSource(group="eng")),  # another implementation, which no holder names
+    ):
+        top, findings = built_club(source)
+        assert findings == []
+        assert top is not None
+        assert top.children[0].built.placed.spec == model
+
+
+def test_an_implementation_of_a_contract_line_it_doesnt_accept_names_what_was_written() -> None:
+    _, findings = built_club(listed("0.3.0"))
+    assert findings == [
+        "club 0.1 accepts source 0.1 here, not source/list 0.3, which implements 0.2"
+    ]
+
+
+@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "oops"])
+def test_a_contract_is_never_written_as_an_object(version: str) -> None:
+    _, findings = built_club({"kind": "source", "version": version, "spec": {}})
+    assert findings == ["source is an interface: write one of source/group, source/list"]
