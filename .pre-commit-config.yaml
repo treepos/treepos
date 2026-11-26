@@ -48,6 +48,13 @@ repos:
         stages: [pre-push]
         pass_filenames: false
         always_run: true
+      - id: import-linter
+        name: import-linter (the layers)
+        entry: uv run --frozen lint-imports
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true
       - id: pytest
         name: pytest
         entry: uv run --frozen pytest -q

@@ -25,6 +25,12 @@ do what they would decide.
 - **Branches, commits and PRs follow one convention**, and the hooks check it:
   `feat/short-name` branches and `feat(scope): description` commits
   ([docs/contributing/git.md](docs/contributing/git.md)).
+- **Many small files over a few large ones.** A file holds only what changes together, and each
+  kind gets a package of its own. An addition that would change for another reason than what's
+  there goes in a new file
+  ([single responsibility](docs/contributing/principles.md#solid-and-dry)).
+- **The layers point down**: each imports only from those below it, and import-linter fails the
+  build on an import that points the wrong way ([docs/architecture.md](docs/architecture.md)).
 - **pyright runs in strict mode** and ruff lints and formats. Both run in the hooks and in CI.
 - **Docs change with the code.** If a change alters something `docs/` describes, the same PR
   updates it.
@@ -36,5 +42,5 @@ as git hooks, and [CI](.github/workflows/ci.yml) runs the same file. To run them
 
 ```sh
 uv run pre-commit run --all-files                         # ruff, the lockfile
-uv run pre-commit run --all-files --hook-stage pre-push   # pyright, pytest
+uv run pre-commit run --all-files --hook-stage pre-push   # pyright, import-linter, pytest
 ```

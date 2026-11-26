@@ -1,0 +1,106 @@
+"""Walk a file's object and every object written inside it, into the built tree.
+
+Each object is validated against its own kind and version, and each held object against what its
+holder's version accepts. Every finding is about the node whose file holds the object, since
+that node's writers are the ones who can fix it.
+"""
+
+from collections.abc import Iterator
+from dataclasses import replace
+from typing import Any, cast
+
+from treepos.core.codes import Code
+from treepos.core.findings import Finding
+from treepos.core.outcome import Outcome
+from treepos.core.paths import FieldPath, NodePath
+from treepos.core.versions import SemVer, VersionError, accepted
+from treepos.framework.catalogue import Catalogue
+from treepos.framework.holds import Held, Holds, held_in
+from treepos.framework.kind import KindDef
+from treepos.phases.compile.built import Built, Child
+from treepos.phases.compile.placed import Placed
+from treepos.phases.compile.validate import validate
+
+
+def build(
+    document: object, *, catalogue: Catalogue, within: NodePath, file_node: NodePath
+) -> Outcome[Built | None]:
+    """The object a file holds, built, with the findings of everything written in it.
+
+    `within` is the node the file's object sits in, and `file_node` the node the file is the input
+    of: for a node kind, `within` and the object's handle.
+    """
+    walk = _Walk(catalogue, file_node)
+    built = walk.object(document, within=within, at=FieldPath())
+    return Outcome(built, tuple(walk.findings))
+
+
+class _Walk:
+    def __init__(self, catalogue: Catalogue, file_node: NodePath) -> None:
+        self.catalogue = catalogue
+        self.file_node = file_node
+        self.findings: list[Finding] = []
+
+    def object(self, document: object, *, within: NodePath, at: FieldPath) -> Built | None:
+        outcome = validate(document, catalogue=self.catalogue, node=self.file_node)
+        self.findings.extend(_under(at, outcome.findings))
+        placed = outcome.value
+        if placed is None:
+            return None
+        # A node kind needs a handle, which the catalogue checks, so a node always has one.
+        node = within.child(cast(str, placed.handle)) if placed.definition.kind.node else within
+        children: list[Child] = []
+        for inner, holds, held in held_in(placed.spec):
+            child = self.held(
+                placed, held, holds, within=node, at=at / FieldPath(("spec",)) / inner
+            )
+            if child is not None:
+                children.append(Child(inner, child))
+        return Built(placed, node, tuple(children))
+
+    def held(
+        self, holder: Placed[Any], document: Held, holds: Holds, *, within: NodePath, at: FieldPath
+    ) -> Built | None:
+        """A held object, once it's the kind and version its holder takes there."""
+        definition = self._declared(document)
+        if definition is not None and not self._takes(holder, holds, definition, at):
+            return None
+        return self.object(document, within=within, at=at)
+
+    def _declared(self, document: Held) -> KindDef[Any] | None:
+        """The definition `document` names, if it names one; validating it says why not."""
+        kind = document.get("kind")
+        if not isinstance(kind, str) or kind not in self.catalogue:
+            return None
+        try:
+            return self.catalogue.definition(kind, SemVer.parse(document.get("version")))
+        except VersionError:
+            return None
+
+    def _takes(
+        self, holder: Placed[Any], holds: Holds, definition: KindDef[Any], at: FieldPath
+    ) -> bool:
+        if definition.name not in holds.kinds:
+            problem = f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
+            self.findings.append(
+                Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
+            )
+            return False
+        lines = holder.definition.accepts[definition.name]
+        if not accepted(definition.line, lines):
+            params = {
+                "holder": holder.definition.name,
+                "holder_line": str(holder.definition.line),
+                "kind": definition.name,
+                "accepted": ", ".join(map(str, sorted(lines))),
+                "line": str(definition.line),
+            }
+            self.findings.append(Finding(Code.VERSION_NOT_ACCEPTED, self.file_node, params, at))
+            return False
+        return True
+
+
+def _under(at: FieldPath, findings: tuple[Finding, ...]) -> Iterator[Finding]:
+    for finding in findings:
+        inner = finding.at or FieldPath()
+        yield replace(finding, at=at / inner) if at.parts else finding

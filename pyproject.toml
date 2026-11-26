@@ -14,10 +14,13 @@ classifiers = [
     "Programming Language :: Python :: 3.15",
     "Typing :: Typed",
 ]
-dependencies = []
+dependencies = [
+    "pydantic>=2.12",
+]
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.1",
     "pre-commit>=4.0",
     "pyright[nodejs]>=1.1.390",  # bundles Node, so a stale system Node can't break it
     "pytest>=8.3",
@@ -66,3 +69,35 @@ testpaths = ["tests"]
 pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
+
+# --- import-linter: the layers in docs/architecture.md -------------------------
+[tool.importlinter]
+root_package = "treepos"
+
+[[tool.importlinter.contracts]]
+name = "Each layer imports only from the layers below it"
+type = "layers"
+layers = [
+    "treepos.cli",
+    "treepos.pipeline",
+    "treepos.catalogue",
+    "treepos.phases | treepos.adapters",
+    "treepos.kinds",
+    "treepos.github",
+    "treepos.framework",
+    "treepos.ports",
+    "treepos.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "A phase reads kinds and object types only through the framework"
+type = "forbidden"
+source_modules = ["treepos.phases"]
+forbidden_modules = ["treepos.kinds", "treepos.github"]
+
+[[tool.importlinter.contracts]]
+name = "The command line reaches the phases and adapters only through the pipeline"
+type = "forbidden"
+source_modules = ["treepos.cli"]
+forbidden_modules = ["treepos.phases", "treepos.adapters"]
+allow_indirect_imports = true

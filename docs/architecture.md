@@ -1,0 +1,88 @@
+# Architecture
+
+How the CLI's code is cut. **Phases own the flow, kinds and GitHub object types own what's
+particular to them, and the catalogue holds them.** A phase is a function from one value to the
+next, and reads a kind only through the framework, so a new kind never changes a phase and a new
+phase never edits every kind.
+
+## The phases
+
+```
+compile    files -> each object validated, policies checked, refs rendered -> the built tree
+desired    the built tree -> the GitHub objects it describes, each with its address and node
+observe    GitHub -> each of those objects as it is: present, absent, or unknown
+reconcile  desired + observed -> holds, linking, diff, order -> the plan
+apply      the plan -> each operation re-checked, then written
+```
+
+- **Every phase returns an `Outcome`**: its value and the findings it made on the way. A finding
+  never sets its own level; its code has a default severity and a fixed effect on the run, such
+  as holding its node.
+- **Compile is a walk.** Each object is validated, then checked, and a ref's rendered file is
+  read next, as if it had been written where the ref stands.
+- **Only observe and apply reach outside**, through the ports. Everything else is pure, and a
+  test runs it on plain values.
+
+## How a kind is written
+
+**A kind's versions are its form; its logic is written once.** Each version line has a spec: that
+line's fields and defaults, as a frozen pydantic model. The kind has one model, which its logic is
+written against, and each line converts its spec to it. A line whose spec is the model needs no
+converter.
+
+```python
+WIDGET = Kind(
+    name="widget",
+    role=Role.OBJECT,
+    model=Widget,  # what every check and conversion below reads
+    versions=(
+        Version(line="0.1", spec=WidgetSpec0_1, to_model=widget_from_0_1),
+        Version(line="0.2", spec=Widget),
+    ),
+)
+```
+
+- **A file is read by the line it names**, whatever its PATCH, with that line's defaults. A newer
+  line than any the engine has is an error naming the schema the file needs.
+- **The rules every kind shares are written once**, in the framework: the envelope, the handle a
+  role needs, strictness, and no field a line doesn't define. A spec can't opt out: the catalogue
+  refuses one that isn't strict, frozen and closed to unknown fields.
+- **An object written inside another is held, not typed.** The model marks the field with the
+  kinds it holds, `Annotated[Many[Held], Holds("repository")]`, and each version says which lines
+  of each held kind it accepts. The holder checks only that a held object is a mapping; the walk
+  then checks it against its own kind and version, and against what the holder accepts.
+- **Lists are tuples**, written `Many[T]`, so a model's own fields are immutable. A held object
+  stays a mapping in its holder's model until the walk reads it into a model of its own.
+- **A node kind** (`node=True`) makes a node of the tree, named by its handle under its holder's
+  node. Every other object is content of the node it sits in. A finding is about the node whose
+  file holds the object, since that node's writers can fix it.
+- **The catalogue is the one list of kinds.** `Catalogue.build` compiles every line and refuses a
+  kind declared wrongly when it's built, before anything runs. A test builds its own catalogue from
+  just the kinds it needs.
+
+## What belongs to the phases
+
+What's the same for every object is a phase's, never repeated in a kind or an object type: holding
+a broken subtree, matching renames by `previously`, fields left unmanaged, and what happens to a
+live object nobody declares. A phase also checks what a kind or object type gives it, so a bug in
+one is reported as that type's.
+
+## The layers
+
+Each layer imports only from the layers below it, and import-linter fails the build on an import
+that points the wrong way. Its contracts, in [pyproject.toml](../pyproject.toml), are the
+authority; this table says what each layer holds.
+
+| Layer | Holds |
+|---|---|
+| `cli` | The command line: arguments, running the pipeline, reporting. It reaches phases and adapters only through the pipeline |
+| `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order |
+| `catalogue` | The list of every kind and object type the engine ships |
+| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
+| `kinds` | One package per kind: its versions' specs, its model, its logic. It may import the object types it produces |
+| `github` | One package per GitHub object treepos writes: how it's read, compared and changed. It never imports a kind |
+| `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type |
+| `ports` | The interfaces to the outside world |
+| `core` | Values every layer shares: paths, versions, findings |
+
+A layer is a package even before it holds code, so where new code goes is never a question.
