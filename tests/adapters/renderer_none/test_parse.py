@@ -1,6 +1,10 @@
 """Parsing text as strict YAML 1.2 into one JSON value."""
 
+import json
+
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from treepos.adapters.renderer_none.parse import MAX_BYTES, MAX_DEPTH, parse
 from treepos.ports.renderer import Failure, RenderFailure
@@ -91,3 +95,27 @@ def test_text_that_isnt_yaml_is_a_syntax_failure() -> None:
     with pytest.raises(RenderFailure) as caught:
         parse("a: [1, 2\nb: 3\n", file=FILE)
     assert (caught.value.failure, caught.value.line) == (Failure.SYNTAX, 2)
+
+
+# Any JSON text is YAML 1.2, so whatever JSON can hold must parse back unchanged: a property over
+# every value Hypothesis can build, not a list of examples.
+_TEXT = st.text(st.characters(blacklist_categories=("Cs", "Cc")), max_size=20)
+_SCALARS = (
+    st.none()
+    | st.booleans()
+    | st.integers(min_value=-(10**30), max_value=10**30)
+    | st.floats(allow_nan=False, allow_infinity=False)
+    | _TEXT
+)
+_VALUES = st.recursive(
+    _SCALARS,
+    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(_TEXT, inner, max_size=4),
+    max_leaves=20,
+)
+
+
+@given(_VALUES)
+def test_any_json_value_written_as_json_parses_back_unchanged(value: object) -> None:
+    parsed = parse(json.dumps(value, ensure_ascii=False), file=FILE).value
+    # compared as JSON, since Python's `==` says `True == 1` and `1 == 1.0`
+    assert json.dumps(parsed, sort_keys=True) == json.dumps(value, sort_keys=True)

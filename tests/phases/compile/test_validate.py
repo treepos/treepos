@@ -92,25 +92,12 @@ class TestValid:
         label = {"kind": "label", "version": "0.1.0", "spec": {"text": "hi"}}
         assert placed(label).handle is None
 
-    def test_where_a_handle_is_optional_it_is_left_out_never_null(self) -> None:
-        label = {"kind": "label", "version": "0.1.0", "handle": None, "spec": {"text": "hi"}}
-        [(code, at, summary)] = problems(label)
-        assert (code, at, summary) == (
-            Code.SCHEMA_INVALID,
-            "handle",
-            "leave it out rather than writing null",
-        )
-
 
 class TestInvalid:
     def test_a_field_the_version_doesnt_have_is_unknown(self) -> None:
         [(code, at, summary)] = problems(document(spec={"name": "w", "width": 3}))
         assert (code, at) == (Code.UNKNOWN_FIELD, "spec.width")
         assert summary == "isn't a field of widget 0.1"
-
-    def test_so_is_one_beside_the_envelope(self) -> None:
-        [(code, at, _)] = problems(document(metadata={}))
-        assert (code, at) == (Code.UNKNOWN_FIELD, "metadata")
 
     @pytest.mark.parametrize(
         ("doc", "at", "problem"),
@@ -125,21 +112,17 @@ class TestInvalid:
             (document(kind=3), "kind", "kind is required, as a string"),
             (document(version=0.1), "version", "widget: version must be MAJOR.MINOR.PATCH"),
             (document(version="0.3.0"), "version", "widget: this file needs schema 0.3"),
-            (document(handle=None), "handle", "leave it out rather than writing null"),
-            (document(description=None), "description", "leave it out"),
             (
                 {k: v for k, v in document().items() if k != "handle"},
                 "handle",
                 "is required",
             ),
+            # a rule's own message is the summary: the handle's here
             (document(handle="Has-Caps"), "handle", "'Has-Caps' isn't a handle: lowercase letters"),
-            (document(handle="a--b"), "handle", "single hyphens"),
-            (document(handle="a" * 65), "handle", "at most 64"),
             (document(spec=None), "spec", "Input should be a valid dictionary"),
-            (document(spec={"name": "w", "size": "2"}), "spec.size", "valid integer"),
         ],
     )
-    def test_anything_else_wrong_is_schema_invalid(
+    def test_any_other_mistake_is_schema_invalid_at_its_field(
         self, doc: object, at: str, problem: str
     ) -> None:
         [(code, where, summary)] = problems(doc)

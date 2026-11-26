@@ -1,0 +1,31 @@
+"""Where a `ref/file` points."""
+
+import pytest
+from tests.support.walk import built, written
+
+from treepos.core.files import Branch, FileAt
+from treepos.framework.parts import LocateError
+from treepos.kinds.ref.file.locate import locate
+
+WITHIN = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
+
+
+def located(file: str) -> FileAt:
+    ref, findings = built(written("ref/file", "docs", file=file))
+    assert (ref is not None, findings) == (True, [])
+    assert ref is not None
+    return locate(ref, WITHIN)
+
+
+def test_it_points_beside_the_file_its_written_in_in_the_same_repo_and_revision() -> None:
+    at = located("./repos/docs.yaml")
+    assert at == FileAt("org-tree", Branch("main"), ".treepos/repos/docs.yaml")
+
+
+def test_it_may_climb_out_of_its_folder_within_the_repo() -> None:
+    assert located("../README.md").path == "README.md"
+
+
+def test_out_of_the_repo_it_points_nowhere() -> None:
+    with pytest.raises(LocateError, match="leaves the repo"):
+        located("../../x.yaml")

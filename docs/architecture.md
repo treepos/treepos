@@ -24,7 +24,8 @@ apply      the plan -> each operation re-checked, then written
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.
 - **Only observe and apply reach outside**, through the ports. Everything else is pure, and a
-  test runs it on plain values.
+  test runs it on plain values. Every adapter of a port, an in-memory one for tests included,
+  runs the port's contract tests ([testing](contributing/testing.md#ports-fakes-and-contract-tests)).
 
 ## How a kind is written
 

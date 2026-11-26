@@ -21,7 +21,8 @@ The principles behind them, for code and docs alike, are in
 do what they would decide.
 
 - **Tests come first.** Write the failing test, make it pass, then tidy up. Policy checks are the
-  only thing that enforces delegation, so their tests are the product.
+  only thing that enforces delegation, so their tests are the product. Where tests go, how ports
+  are faked and how a test reads: [docs/contributing/testing.md](docs/contributing/testing.md).
 - **Branches, commits and PRs follow one convention**, and the hooks check it:
   `feat/short-name` branches and `feat(scope): description` commits
   ([docs/contributing/git.md](docs/contributing/git.md)).

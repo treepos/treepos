@@ -21,6 +21,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.100",
     "import-linter>=2.1",
     "pre-commit>=4.0",
     "pyright[nodejs]>=1.1.390",  # bundles Node, so a stale system Node can't break it
@@ -55,7 +56,7 @@ ignore = ["RET505"]  # an `else` after `return` can read more clearly in a match
 [tool.pyright]
 include = ["src", "tests", "scripts"]
 pythonVersion = "3.14"
-extraPaths = ["scripts"]
+extraPaths = ["scripts", "."]
 typeCheckingMode = "strict"
 reportMissingTypeStubs = false
 reportPrivateUsage = false   # tests reach into modules they own
@@ -67,7 +68,7 @@ reportPrivateUsage = true
 # --- pytest -------------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts"]
+pythonpath = ["scripts", "."]  # so tests share tests.contracts and tests.support
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
 

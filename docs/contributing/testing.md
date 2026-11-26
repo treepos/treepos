@@ -1,0 +1,101 @@
+# Testing
+
+How treepos is tested, and how to write a test that fits. Tests come first, as
+[the principles](principles.md#beyond-solid) say: watch the test fail for the right reason before
+you make it pass.
+
+```sh
+uv run pytest                                   # everything
+uv run pytest tests/framework -q                # one part
+uv run pytest -k "branch_name" -q               # tests whose name matches
+HYPOTHESIS_PROFILE=explore uv run pytest -q     # property tests, searching harder
+```
+
+## Where a test goes
+
+**Tests mirror the code.** The tests for `src/treepos/framework/holds.py` are in
+`tests/framework/test_holds.py`, and a kind's in its own folder: `src/treepos/kinds/ref/file/locate.py`
+is tested by `tests/kinds/ref/file/test_locate.py`. A module with no behaviour of its own needs no
+test file: a type alias, a protocol, a bare exception, a plain dataclass, or a spec with only
+fields, which its kind's tests read.
+
+**A behaviour is tested where it's decided.** A handle's format is tested in `test_handle.py`, not
+again through every step that reads a handle. A test of a larger step, such as validating an
+object, keeps only the cases that show what that step does with what's below it, such as turning
+a validation error into a finding at its field.
+
+| Kind of test | Where | Tests |
+|---|---|---|
+| **Unit** | `tests/<path of the module>/test_<module>.py` | One module's behaviour, through its public functions and types |
+| **Contract** | `tests/contracts/<port>.py`, run from each adapter's test | What every implementation of a port keeps ([below](#ports-fakes-and-contract-tests)) |
+| **Walk** | `tests/phases/<phase>/` | A phase over several objects, with a small catalogue the test builds |
+| **Property** | Beside the unit tests of what they test | An invariant over every input Hypothesis builds ([below](#property-tests)) |
+
+**Functions more than one test file needs live in `tests/support/`**, imported as
+`tests.support`. Example kinds and data stay in the test file that uses them, so it shows what it
+relies on.
+
+## Ports, fakes and contract tests
+
+**Code that reaches outside does it through a port**, a `Protocol` in `src/treepos/ports/`: so far,
+reading a file and rendering it. The rest is pure ([architecture](../architecture.md#the-phases)),
+so a test passes it plain values and checks what comes back.
+
+**A test replaces a port with a fake: a real, simple implementation**, such as the in-memory source
+in `src/treepos/adapters/memory_source/`. Fakes live with the adapters, not in the tests, since
+previews use them too.
+
+**Every implementation of a port, fake or real, runs the port's contract suite.** The suite is a
+class of tests in `tests/contracts/`, never collected itself; an adapter's test file subclasses it
+and says how to make one:
+
+```python
+class TestMemorySource(SourceContract):
+    def make(self, files: Mapping[FileAt, str]) -> Source:
+        ...
+```
+
+So a fake can't drift from the real adapter: if one behaved differently, the same test would fail
+for it. An adapter's own test file adds only what's particular to it.
+
+**A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
+happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the
+port changes. Never patch treepos's own modules (`mock.patch`, `monkeypatch` on treepos code): a
+test that has to is a sign that code needs a port. The process boundary, the environment and the
+clock, may be patched.
+
+## Test kinds with a catalogue of their own
+
+**The framework and the phases are tested with small example kinds the test declares**, and a
+catalogue built from just those (`Catalogue.build([...])`), so a test shows every rule it relies on
+and a change to a shipped kind never breaks it. Only a shipped kind's own tests read the shipped
+`CATALOGUE`.
+
+## Property tests
+
+For a parser, a round trip or an invariant, write a property with
+[Hypothesis](https://hypothesis.readthedocs.io/): say what holds for every input, and let it search
+for one that breaks it. Check against an independent answer where there is one: the path test
+computes where a relative path should land and requires exactly that, or a refusal exactly when it
+leaves the repo or names a folder. Compare values as JSON where Python's `==` would blur types
+(`True == 1`).
+
+**The default profile, in `tests/conftest.py`, runs the same examples every time**, with no
+deadline, so a slow runner never fails a test that passes elsewhere. `HYPOTHESIS_PROFILE=explore`
+searches afresh with many more examples; run it after changing what a property tests. Keep inputs
+bounded, in size and depth, so a run stays quick.
+
+## How a test reads
+
+- **Its name says the behaviour**, as a sentence:
+  `test_a_held_object_must_be_at_a_version_its_holder_accepts`, never `test_validate_3`. A file's
+  docstring says what part it tests.
+- **One behaviour per test**: arrange, act, then assert. A table of cases is one
+  `pytest.mark.parametrize`, with `ids` where the values don't read on their own.
+- **Assert what a reader would check**: a finding's code, its field and its summary, the value
+  returned, the error raised, and its message where the message is the behaviour
+  (`pytest.raises(..., match=...)`). A contract doesn't pin an implementation's wording.
+- **Nothing shared changes.** A test never changes a module-level value; it builds anything it
+  changes. No test depends on another's order.
+- **No network, no clock, no real files.** A test that needs files uses a fake source, and one that
+  must touch the disk uses `tmp_path`.

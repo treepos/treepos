@@ -1,6 +1,8 @@
 """Declared versions, and which line of a kind reads one."""
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from treepos.core.versions import Line, SemVer, VersionError, accepted, line_for
 
@@ -59,3 +61,10 @@ class TestAccepted:
             True,
         ]
         assert not accepted(Line(2, 0), listed)
+
+
+@given(st.integers(0, 10**6), st.integers(0, 10**6), st.integers(0, 10**6))
+def test_a_version_reads_back_as_it_was_written(major: int, minor: int, patch: int) -> None:
+    text = f"{major}.{minor}.{patch}"
+    assert str(SemVer.parse(text)) == text
+    assert str(SemVer.parse(text).line) == f"{major}.{minor}"

@@ -17,7 +17,9 @@ class Scope:
     """What a render may read: its entry file, and the files beside it its renderer may load."""
 
     entry: str
-    read: Callable[[str], str]  # a path within the scope, to that file's text
+    read: Callable[[str], str]
+    """A path within the scope, to that file's text. Every read goes through it, and whatever it
+    raises, such as a `SourceError`, a renderer lets through unchanged."""
 
 
 @dataclass(frozen=True)

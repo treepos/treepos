@@ -1,26 +1,17 @@
-"""The source held in memory."""
+"""The source held in memory, against the source contract."""
 
-import pytest
+from collections.abc import Mapping
+
+from tests.contracts.source import SourceContract
 
 from treepos.adapters.memory_source import MemorySource
-from treepos.core.files import Branch, Commit, FileAt
-from treepos.ports.source import SourceError
-
-SOURCE = MemorySource({"org-tree": {Branch("main"): {"base.yaml": "a: 1\n"}}})
+from treepos.core.files import FileAt, Revision
+from treepos.ports.source import Source
 
 
-def test_a_file_is_read_by_repo_revision_and_path() -> None:
-    assert SOURCE.read(FileAt("org-tree", Branch("main"), "base.yaml")) == "a: 1\n"
-
-
-@pytest.mark.parametrize(
-    ("at", "problem"),
-    [
-        (FileAt("web", Branch("main"), "base.yaml"), "no repo web"),
-        (FileAt("org-tree", Commit("abc"), "base.yaml"), "has no"),
-        (FileAt("org-tree", Branch("main"), "other.yaml"), "doesn't exist"),
-    ],
-)
-def test_anything_missing_is_an_error_never_an_empty_file(at: FileAt, problem: str) -> None:
-    with pytest.raises(SourceError, match=problem):
-        SOURCE.read(at)
+class TestMemorySource(SourceContract):
+    def make(self, files: Mapping[FileAt, str]) -> Source:
+        repos: dict[str, dict[Revision, dict[str, str]]] = {}
+        for at, text in files.items():
+            repos.setdefault(at.repo, {}).setdefault(at.revision, {})[at.path] = text
+        return MemorySource(repos)

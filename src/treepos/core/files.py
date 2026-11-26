@@ -47,7 +47,8 @@ class FileAt:
     def beside(self, relative: str) -> FileAt:
         """A file named relative to this one's folder, in the same repo and revision."""
         folder = posixpath.dirname(self.path)
-        return FileAt(self.repo, self.revision, repo_path(posixpath.join(folder, relative)))
+        joined = posixpath.join(folder, relative_path(relative))
+        return FileAt(self.repo, self.revision, repo_path(joined))
 
     def __str__(self) -> str:
         at = self.revision.name if isinstance(self.revision, Branch) else self.revision.sha[:7]
