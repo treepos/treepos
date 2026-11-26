@@ -16,6 +16,7 @@ classifiers = [
 ]
 dependencies = [
     "pydantic>=2.12",
+    "ruamel-yaml>=0.18",
 ]
 
 [dependency-groups]

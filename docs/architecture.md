@@ -20,6 +20,9 @@ apply      the plan -> each operation re-checked, then written
   as holding its node.
 - **Compile is a walk.** Each object is validated, then checked, and a ref's rendered file is
   read next, as if it had been written where the ref stands.
+- **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
+  the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
+  the renderer port.
 - **Only observe and apply reach outside**, through the ports. Everything else is pure, and a
   test runs it on plain values.
 
@@ -78,11 +81,11 @@ authority; this table says what each layer holds.
 | `cli` | The command line: arguments, running the pipeline, reporting. It reaches phases and adapters only through the pipeline |
 | `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order |
 | `catalogue` | The list of every kind and object type the engine ships |
-| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
+| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
 | `kinds` | One package per kind: its versions' specs, its model, its logic. It may import the object types it produces |
 | `github` | One package per GitHub object treepos writes: how it's read, compared and changed. It never imports a kind |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type |
 | `ports` | The interfaces to the outside world |
-| `core` | Values every layer shares: paths, versions, findings |
+| `core` | Values every layer shares: paths, versions, findings, JSON values |
 
 A layer is a package even before it holds code, so where new code goes is never a question.
