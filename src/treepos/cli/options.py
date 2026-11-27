@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from treepos.pipeline.credential import FORMS
+from treepos.pipeline.credential import FORMS, RUNNER
 from treepos.pipeline.runner_repo import RUNNER_FILE
 
 
@@ -18,8 +18,9 @@ def live_state(parser: argparse.ArgumentParser) -> None:
 def credential(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--credential",
-        default="runner",
-        help=f"where the token GitHub is read with is: runner, or a raw token's {FORMS}",
+        default=RUNNER,
+        help=f"what GitHub is read with: {RUNNER}, the runner object's credential, or where a raw"
+        f" token is, {FORMS}",
     )
 
 

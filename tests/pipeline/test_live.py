@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
+from tests.support.walk import built, written
 
 from treepos.adapters.github_api.org_members import OrgMembersReader as GitHubOrgMembers
 from treepos.adapters.github_api.team_members import TeamMembersReader as GitHubTeamMembers
@@ -39,10 +40,31 @@ def test_live_github_is_read_through_the_api_with_a_raw_token_so_is_a_preview(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
-    respx.get("https://api.github.com/user").mock(return_value=httpx.Response(200, json={"id": 7}))
+    respx.get("https://api.github.com/user").mock(
+        return_value=httpx.Response(200, json={"id": 7, "login": "bot"})
+    )
     live = open_live(LiveGitHub("env:TREEPOS_TEST_TOKEN"), repo=REPO)
     assert set(live.readers) == set(OBJECT_TYPES)
     assert isinstance(live.readers["team"], GitHubTeams)
     assert isinstance(live.readers["org_member"], GitHubOrgMembers)
     assert isinstance(live.readers["team_member"], GitHubTeamMembers)
     assert (live.snapshot, live.preview, live.identity) == (None, ("raw_token",), 7)
+
+
+@respx.mock
+def test_live_github_read_with_the_runners_credential_is_no_preview(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TREEPOS_KEY", "k-secret")
+    respx.get("https://api.github.com/user").mock(
+        return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
+    )
+    key = {"from": written("runner_secret/environment_secret", secret="TREEPOS_KEY")}
+    pat = written("credential/fine_grained_pat", keys=[key], account="acme-treepos")
+    top = written(
+        "organization", "acme", github={"login": "acme", "owners": ["will"]}, break_glass=["will"]
+    )
+    runner, _ = built(written("runner", "acme-runner", top=top, credential=pat))
+    live = open_live(LiveGitHub("runner"), repo=REPO, runner=runner)
+    assert set(live.readers) == set(OBJECT_TYPES)
+    assert (live.snapshot, live.preview, live.identity) == (None, (), 42)

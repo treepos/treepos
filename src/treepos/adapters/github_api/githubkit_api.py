@@ -14,7 +14,13 @@ from githubkit import GitHub
 from githubkit.exception import GitHubException, RequestFailed
 from githubkit.utils import UNSET
 
-from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData, TeamMemberData
+from treepos.adapters.github_api.api import (
+    Account,
+    ApiError,
+    InvitationData,
+    TeamData,
+    TeamMemberData,
+)
 from treepos.github.team.model import PRIVACIES, Privacy
 
 PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
@@ -30,11 +36,12 @@ class GithubkitApi:
     def __init__(self, github: GitHub[Any]) -> None:
         self._github = github
 
-    def identity(self) -> int:
-        account = _id(self._call(lambda: self._github.rest.users.get_authenticated().json()))
-        if not isinstance(account, int):
-            raise ApiError("GitHub's answer for the signed-in account names no ID")
-        return account
+    def identity(self) -> Account:
+        answer = self._call(lambda: self._github.rest.users.get_authenticated().json())
+        account, login = _id(answer), _field(answer, "login")
+        if not isinstance(account, int) or not isinstance(login, str):
+            raise ApiError("GitHub's answer for the signed-in account names no ID and login")
+        return Account(account, login)
 
     def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
         rest = self._github.rest

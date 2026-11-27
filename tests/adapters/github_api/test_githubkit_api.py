@@ -13,7 +13,13 @@ import pytest
 import respx
 from tests.support.github_answers import invitation, user
 
-from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData, TeamMemberData
+from treepos.adapters.github_api.api import (
+    Account,
+    ApiError,
+    InvitationData,
+    TeamData,
+    TeamMemberData,
+)
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 
 API = "https://api.github.com"
@@ -135,15 +141,15 @@ def test_a_write_github_answered_with_a_server_error_is_never_sent_again(api: Gi
 
 
 @respx.mock
-def test_the_signed_in_account_is_read_by_its_id(api: GithubkitApi) -> None:
+def test_the_signed_in_account_is_read_by_its_id_and_login(api: GithubkitApi) -> None:
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 7, "login": "bot"}))
-    assert api.identity() == 7
+    assert api.identity() == Account(7, "bot")
 
 
 @respx.mock
 def test_an_answer_naming_no_account_id_is_an_api_error(api: GithubkitApi) -> None:
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"login": "bot"}))
-    with pytest.raises(ApiError, match="names no ID"):
+    with pytest.raises(ApiError, match="names no ID and login"):
         api.identity()
 
 

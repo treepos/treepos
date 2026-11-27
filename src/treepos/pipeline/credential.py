@@ -4,8 +4,8 @@ A value on the command line would end up in shell history, process listings and 
 form only says where the token is: `env:<VAR>`, `file:<path>`, `stdin` or `gh`. Each is a raw
 token, which can only read, and makes a result a preview. A file inside the repo's working copy
 is refused, and on POSIX so is one anyone but its owner may read or write; Windows files carry no
-such bits, so there it's the folder's permissions that keep it private. The runner object's own
-credential, `runner`, comes with the credential's kind.
+such bits, so there it's the folder's permissions that keep it private. `RUNNER` names the runner
+object's own credential, which signs in as its kind says.
 
 Nothing here ever repeats what `--credential` was given, or what a token holds: either could be a
 token pasted in the wrong place. A token must be one line of printable characters with no spaces,
@@ -23,6 +23,7 @@ from typing import Any, TextIO
 from treepos.pipeline.errors import BootstrapError
 
 FORMS = "env:<VAR>, file:<path>, stdin or gh"
+RUNNER = "runner"  # the form naming the runner object's own credential
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -36,24 +37,21 @@ def read_token(
     run: Run = subprocess.run,
 ) -> str:
     """The token `form` names; `repo` is the runner repo's folder, which a file may not be in."""
-    if form == "runner":
-        raise BootstrapError(
-            f"the runner object's credential isn't read yet: pass a raw token's form, {FORMS}"
-        )
     if form.startswith("env:") and form != "env:":
-        return _token(environ.get(form[4:], ""), "the environment variable --credential names")
+        return token(environ.get(form[4:], ""), "the environment variable --credential names")
     if form.startswith("file:") and form != "file:":
-        return _token(_file(Path(form[5:]), repo), "the file --credential names")
+        return token(_file(Path(form[5:]), repo), "the file --credential names")
     if form == "stdin":
-        return _token(stdin.read(), "standard input")
+        return token(stdin.read(), "standard input")
     if form == "gh":
-        return _token(_gh(run), "gh auth token")
+        return token(_gh(run), "gh auth token")
     raise BootstrapError(
         f"a credential is one of these forms, which say where its token is: {FORMS}"
     )
 
 
-def _token(text: str, where: str) -> str:
+def token(text: str, where: str) -> str:
+    """The token `text` holds, checked to be one, read from `where`, which never names it."""
     token = text.strip()
     if not token:
         raise BootstrapError(f"{where} holds no token")

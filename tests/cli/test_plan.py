@@ -125,7 +125,7 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
     bot = 99  # the token's own account, a member nobody declares
-    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": bot}))
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(bot, "treepos-bot")))
     listed = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
     members(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
     arguments = repo(tmp_path)
@@ -144,7 +144,7 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
-    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 1}))
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(1, "will")))
     respx.get(f"{API}/orgs/acme/teams").mock(
         return_value=httpx.Response(401, json={"message": "Bad credentials"})
     )

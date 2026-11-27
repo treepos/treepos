@@ -9,7 +9,7 @@ from treepos.core.codes import Code
 from treepos.core.paths import NodePath
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.live import LiveStateFile
+from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 
@@ -127,3 +127,21 @@ def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(
     (tmp_path / "github.yaml").write_text("orgs: [", encoding="utf-8")
     with pytest.raises(BootstrapError, match=r"github.yaml"):
         run_plan(runner, live=LiveStateFile(tmp_path / "github.yaml"))
+
+
+def test_a_runner_whose_credential_couldnt_be_built_has_its_findings_never_a_sign_in(
+    tmp_path: Path,
+) -> None:
+    pat = "{kind: credential/fine_grained_pat, version: 0.1.0, spec: {}}"
+    broken = f"{RUNNER}  credential: {pat}\n"
+    run = run_plan(repo(tmp_path, runner=broken), live=LiveGitHub("runner"))
+    assert run.plan is None
+    assert any(f.code is Code.SCHEMA_INVALID for f in run.findings)
+    assert run.preview == ("sources",)
+
+
+def test_a_runner_that_declares_no_credential_cant_sign_in_and_says_what_to_do(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(BootstrapError, match="declares no credential that could be read"):
+        run_plan(repo(tmp_path), live=LiveGitHub("runner"))

@@ -1,8 +1,9 @@
 """`treepos plan`: the tree from the runner file, planned against live state, written to `--out`.
 
-Live state is read from GitHub with the token `--credential` names, or from the in-memory GitHub a
-`--live-state` file holds. Findings are logged, then the result is written, even with error
-findings, so they can be read. A run that can't start writes nothing, and says why.
+Live state is read from GitHub, signed in with what `--credential` names, the runner object's
+credential unless it names a raw token, or from the in-memory GitHub a `--live-state` file holds.
+Findings are logged, then the result is written, even with error findings, so they can be read. A
+run that can't start writes nothing, and says why.
 """
 
 import argparse

@@ -19,6 +19,14 @@ class ApiError(Exception):
 
 
 @dataclass(frozen=True)
+class Account:
+    """An account as GitHub's REST API names it."""
+
+    id: int
+    login: str
+
+
+@dataclass(frozen=True)
 class TeamData:
     """A team as GitHub's REST API gives it."""
 
