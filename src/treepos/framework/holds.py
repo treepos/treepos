@@ -2,7 +2,8 @@
 
 A model holds objects in its fields: directly, in a tuple or an optional value, and in the models
 those fields hold. Never in a mapping, since no key in config is a name, nor in a set, which has
-no order. A field is named by its path through the models, `github.members`. `holding_fields`
+no order. A field is named by its path through the models, `github.members`, each part as config
+writes it: its alias, where a Python keyword such as `from` can't be its name. `holding_fields`
 reads a model's type, for `compile_kind` to check what a line accepts in each field; `held_in`
 reads a model's values, for the walk. A type `holding_fields` accepts holds nothing `held_in`
 can't reach.
@@ -62,7 +63,7 @@ def field_of(at: FieldPath) -> str:
 def _holds(model: type[BaseModel], prefix: str) -> Iterator[tuple[str, Holds]]:
     for name, info in model.model_fields.items():
         where = f"{model.__name__}.{name}"
-        path = f"{prefix}{name}"
+        path = f"{prefix}{info.alias or name}"
         markers = [m for m in info.metadata if isinstance(m, Holds)]
         if len(markers) > 1:
             raise DefinitionError(f"{where} says what it holds twice")
@@ -91,7 +92,7 @@ _UNREAD: dict[object, str] = {dict: "mapping", set: "set", frozenset: "set"}
 
 def _held_in(model: BaseModel, at: FieldPath) -> Iterator[tuple[FieldPath, Holds, Held]]:
     for name, info in type(model).model_fields.items():
-        here = at / FieldPath((name,))
+        here = at / FieldPath((info.alias or name,))
         holds = _marker(info.metadata)
         for index, value in _items(getattr(model, name)):
             where = here if index is None else here / FieldPath((index,))

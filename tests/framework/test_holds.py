@@ -3,6 +3,7 @@
 from typing import Annotated
 
 import pytest
+from pydantic import Field
 
 from treepos.core.paths import FieldPath
 from treepos.framework.errors import DefinitionError
@@ -73,3 +74,19 @@ def test_a_model_holding_objects_where_nothing_reads_them_is_refused(
 ) -> None:
     with pytest.raises(DefinitionError, match=problem):
         holding_fields(model)
+
+
+class Key(Spec):
+    from_: Annotated[Held, Holds("secret")] = Field(alias="from")
+
+
+class Ring(Spec):
+    keys: Many[Key] = ()
+
+
+def test_a_field_is_named_as_config_writes_it_by_its_alias_where_it_has_one() -> None:
+    ring = Ring.model_validate({"keys": [{"from": {"kind": "secret"}}]})
+    assert [(str(at), field) for at, field, _, _ in held_in(ring)] == [
+        ("keys[0].from", "keys.from")
+    ]
+    assert set(holding_fields(Ring)) == {"keys.from"}
