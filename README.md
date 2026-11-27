@@ -25,10 +25,10 @@ uv run treepos plan --live-state github.yaml --out -    # checks there's nothing
 leaves; any comments in it are lost. Results go to `--out`, and findings to stderr.
 
 To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
-object's `credential`, a `credential/fine_grained_pat` whose keys it reads from the environment
-variables their secrets name. Or name where a raw token that can read the org is, never the token
-itself: `--credential env:GITHUB_TOKEN`, `file:<path>`, `stdin` or `gh`, for `gh auth token`.
-A plan read with a raw token is a preview, so it's never applied.
+object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, whose
+keys it reads from the environment variables their secrets name. Or name where a raw token that
+can read the org is, never the token itself: `--credential env:GITHUB_TOKEN`, `file:<path>`,
+`stdin` or `gh`, for `gh auth token`. A plan read with a raw token is a preview, so it's never applied.
 
 ## Why
 

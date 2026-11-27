@@ -60,9 +60,10 @@ def run_plan(runner: Path, *, live: LiveSource) -> PlanRun:
 
 
 def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:
-    """Whether the runner's own credential is to sign in, but it, or the runner, couldn't be
-    built: its errors are the result, since there's nothing to sign in with."""
+    """Whether the runner's own credential is to sign in, but it, the runner or its top org
+    couldn't be built: their errors are the result, since there's nothing to sign in with."""
     if live != LiveGitHub(RUNNER):
         return False
     held = None if compiled.tree is None else compiled.tree.child(CREDENTIAL)
-    return held is None and any(finding.effect is not None for finding in compiled.findings)
+    unread = held is None or compiled.top is None
+    return unread and any(finding.effect is not None for finding in compiled.findings)

@@ -10,7 +10,10 @@ import json
 from collections.abc import Callable, Mapping
 from typing import Any, Literal, cast
 
-from githubkit import GitHub
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from githubkit import AppAuthStrategy, AppInstallationAuthStrategy, GitHub
 from githubkit.exception import GitHubException, RequestFailed
 from githubkit.utils import UNSET
 
@@ -32,6 +35,29 @@ def client(token: str, **settings: Any) -> GitHub[Any]:
     return GitHub(token, http_cache=False, auto_retry=False, **settings)
 
 
+def signs(private_key: str) -> bool:
+    """Whether `private_key` is an RSA private key, unencrypted, as an App's is, which signs its
+    JWTs with RS256. What's wrong with one is never said: it could quote the key."""
+    try:
+        key = serialization.load_pem_private_key(private_key.encode(), password=None)
+    except ValueError, TypeError, UnsupportedAlgorithm:
+        return False
+    return isinstance(key, rsa.RSAPrivateKey)
+
+
+def app_client(
+    app_id: int, private_key: str, installation_id: int | None = None, **settings: Any
+) -> GitHub[Any]:
+    """githubkit's client for a GitHub App, signing its JWTs with `private_key`: as the App, or as
+    its installation `installation_id`, each keeping no cache and retrying nothing."""
+    auth = (
+        AppAuthStrategy(app_id, private_key)
+        if installation_id is None
+        else AppInstallationAuthStrategy(app_id, private_key, installation_id)
+    )
+    return GitHub(auth, http_cache=False, auto_retry=False, **settings)
+
+
 class GithubkitApi:
     def __init__(self, github: GitHub[Any]) -> None:
         self._github = github
@@ -42,6 +68,20 @@ class GithubkitApi:
         if not isinstance(account, int) or not isinstance(login, str):
             raise ApiError("GitHub's answer for the signed-in account names no ID and login")
         return Account(account, login)
+
+    def org_installation(self, org: str) -> int:
+        """The ID of the signed-in App's installation on `org`."""
+        apps = self._github.rest.apps
+        installation = _id(self._call(lambda: apps.get_org_installation(org).json()))
+        if not isinstance(installation, int):
+            raise ApiError(f"GitHub's answer for the App's installation on {org} names no ID")
+        return installation
+
+    def installation_reads(self) -> None:
+        """Read as the signed-in installation, which takes its token: a call that fails if it
+        can't."""
+        apps = self._github.rest.apps
+        self._call(lambda: apps.list_repos_accessible_to_installation(per_page=1))
 
     def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
         rest = self._github.rest

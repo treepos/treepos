@@ -11,6 +11,8 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from tests.support.github_answers import invitation, user
 
 from treepos.adapters.github_api.api import (
@@ -20,7 +22,7 @@ from treepos.adapters.github_api.api import (
     TeamData,
     TeamMemberData,
 )
-from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.adapters.github_api.githubkit_api import GithubkitApi, client, signs
 
 API = "https://api.github.com"
 
@@ -275,3 +277,41 @@ def test_a_team_membership_state_is_read_and_none_where_github_has_none(api: Git
     )
     states = [api.team_membership_state("acme", "devs", who) for who in ("alice", "bob")]
     assert states == ["active", None]
+
+
+@respx.mock
+def test_the_apps_installation_on_an_org_is_read_by_id(api: GithubkitApi) -> None:
+    respx.get(f"{API}/orgs/acme/installation").mock(
+        return_value=httpx.Response(200, json={"id": 456})
+    )
+    assert api.org_installation("acme") == 456
+
+
+def test_only_an_unencrypted_pem_rsa_private_key_signs_as_an_apps_does() -> None:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption(),
+    ).decode()
+    locked = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(b"pass"),
+    ).decode()
+    curve = (
+        ec.generate_private_key(ec.SECP256R1())
+        .private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        .decode()
+    )
+    assert [signs(each) for each in (pem, locked, curve, "ghp_token", "")] == [
+        True,
+        False,
+        False,
+        False,
+        False,
+    ]
