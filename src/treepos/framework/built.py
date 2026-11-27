@@ -25,6 +25,9 @@ class Built:
     file_node: NodePath = field(default_factory=NodePath)  # the node its file is an input of
     file: FileAt | None = None
     lines: Mapping[str, int] = field(default_factory=dict[str, int])  # its file's, by pointer
+    # The pass-throughs standing in its place, such as policies, outermost first: each one's
+    # node is the node whose content holds it.
+    wrapped_by: tuple[Built, ...] = ()
 
     def child(self, at: FieldPath) -> Built | None:
         """The object held at `at` in this one's model, if it was built."""

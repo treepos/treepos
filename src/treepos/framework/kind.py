@@ -24,10 +24,11 @@ class Role(Enum):
     ENTRY = "entry"  # a named thing in a list, identified by its key
     VALUE = "value"  # a value with no identity, such as an implementation of a member source
     CONTRACT = "contract"  # an interface: what its implementations share, never written itself
+    PASS_THROUGH = "pass_through"  # stands in place of its child, such as a policy around it
 
     @property
     def needs_handle(self) -> bool:
-        return self in (Role.OBJECT, Role.REF)
+        return self in (Role.OBJECT, Role.REF, Role.PASS_THROUGH)
 
 
 @dataclass(frozen=True, kw_only=True)

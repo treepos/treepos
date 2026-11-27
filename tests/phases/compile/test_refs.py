@@ -17,6 +17,7 @@ from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role, Version
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
+from treepos.kinds.policy import POLICY
 from treepos.kinds.ref import REF
 from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.ref.repo import REF_REPO
@@ -50,6 +51,7 @@ class Widget(Spec):
 
 CATALOGUE = Catalogue.build(
     [
+        POLICY,
         REF,
         REF_FILE,
         REF_REPO,
@@ -364,3 +366,34 @@ def test_a_line_deeper_than_the_engines_cap_is_refused_at_the_ref_too_far() -> N
     assert (deep.file, deep.node) == (realm_file(chain[-1]), NodePath(("acme", *chain)))
     hops = f"hop {MAX_HOPS + 1} on its line, past the cap of {MAX_HOPS}"
     assert deep.summary == f"this ref would be {hops}"
+
+
+def test_a_policys_child_may_be_a_ref_whose_file_is_read_in_the_policys_place() -> None:
+    policy = written("policy", "docs-policy", child=file_ref("docs", "widgets/docs.yaml"))
+    top, findings = read({BASE: realm("acme", widgets=[policy]), DOCS: widget("docs", size=2)})
+    assert findings == []
+    assert top is not None
+    [held] = top.children
+    assert (held.at, held.built.placed.spec) == (FieldPath(("widgets", 0)), Widget(size=2))
+    assert [(w.placed.handle, w.file) for w in held.built.wrapped_by] == [("docs-policy", BASE)]
+    assert held.built.wrapped_by[0].lines  # so a finding about the policy names its line
+
+
+def test_a_file_a_ref_brings_in_may_hold_a_policy_whose_child_the_ref_takes() -> None:
+    policy = written("policy", "docs-policy", child=widget("docs", size=2))
+    top, findings = read(
+        {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: policy}
+    )
+    assert findings == []
+    assert top is not None
+    [held] = top.children
+    assert (held.built.placed.handle, held.built.file) == ("docs", DOCS)
+    assert [(w.placed.handle, w.file) for w in held.built.wrapped_by] == [("docs-policy", DOCS)]
+
+
+def test_a_policy_in_a_refs_file_around_what_the_field_doesnt_take_is_refused() -> None:
+    policy = written("policy", "docs-policy", child=realm("docs"))
+    _, findings = read(
+        {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: policy}
+    )
+    assert [f.summary for f in findings] == ["this field holds widget, not realm"]

@@ -3,7 +3,10 @@
 Each object is validated against its own kind and version, and each held object against what the
 field it's written in accepts, in its holder's version. Every finding is about the node whose file
 holds the object, since that node's writers are the ones who can fix it. A ref is resolved where
-it stands, and what its file holds is checked as if it had been written there.
+it stands, and what its file holds is checked as if it had been written there. A pass-through,
+such as a policy, is checked as itself, then its child as if written in its place, which keeps
+the position, wrapped; one standing as a file's object is unwrapped the same way, so whatever
+holds the file takes its child.
 """
 
 from collections.abc import Callable, Iterator
@@ -19,6 +22,7 @@ from treepos.framework.built import Built, Child
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds, held_in
 from treepos.framework.kind import KindDef, Role
+from treepos.framework.pass_through import CHILD, child_of
 from treepos.framework.placed import Placed
 from treepos.phases.compile.validate import validate
 
@@ -41,7 +45,7 @@ def build(
     of: for a node kind, `within` and the object's handle. A ref is resolved through `resolve`.
     """
     walk = _Walk(catalogue, file_node, resolve)
-    built = walk.object(document, within=within, at=FieldPath())
+    built = walk.unwrapped(document, within=within, at=FieldPath())
     return Outcome(built, tuple(walk.findings))
 
 
@@ -70,6 +74,32 @@ class _Walk:
                 children.append(Child(inner, child))
         return Built(placed, node, tuple(children), at=at, file_node=self.file_node)
 
+    def unwrapped(self, document: object, *, within: NodePath, at: FieldPath) -> Built | None:
+        """A file's object, built, or the child it passes through if it's a pass-through, wrapped:
+        whoever holds the file takes the child as its position takes it."""
+        declared = isinstance(document, dict)
+        definition = self._declared(cast(Held, document)) if declared else None
+        if definition is None or definition.kind.role is not Role.PASS_THROUGH:
+            return self.object(document, within=within, at=at)
+        wrapper = self.object(document, within=within, at=at)
+        child = None if wrapper is None else self._child(wrapper, at)
+        if wrapper is None or child is None:
+            return None
+        inner = self.unwrapped(child, within=within, at=at / FieldPath(("spec", CHILD)))
+        return None if inner is None else replace(inner, wrapped_by=(wrapper, *inner.wrapped_by))
+
+    def _child(self, wrapper: Built, at: FieldPath) -> Held | None:
+        """What a pass-through passes through, if it's an object written as a mapping."""
+        child = child_of(wrapper.placed)
+        if isinstance(child, dict):
+            return cast(Held, child)
+        problem = "a pass-through's child is an object, written as a mapping"
+        where = at / FieldPath(("spec", CHILD))
+        self.findings.append(
+            Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, where)
+        )
+        return None
+
     def held(
         self,
         holder: Placed[Any],
@@ -84,9 +114,30 @@ class _Walk:
         definition = self._declared(document)
         if definition is not None and definition.kind.role is Role.REF:
             return self.ref(holder, document, field, holds, within=within, at=at)
+        if definition is not None and definition.kind.role is Role.PASS_THROUGH:
+            return self.pass_through(holder, document, field, holds, within=within, at=at)
         if definition is not None and not self._takes(holder, field, holds, definition, at):
             return None
         return self.object(document, within=within, at=at)
+
+    def pass_through(
+        self,
+        holder: Placed[Any],
+        document: Held,
+        field: str,
+        holds: Holds,
+        *,
+        within: NodePath,
+        at: FieldPath,
+    ) -> Built | None:
+        """The child a pass-through stands in place of, held as `field` takes it, and wrapped."""
+        wrapper = self.object(document, within=within, at=at)
+        child = None if wrapper is None else self._child(wrapper, at)
+        if wrapper is None or child is None:
+            return None
+        inner_at = at / FieldPath(("spec", CHILD))
+        inner = self.held(holder, child, field, holds, within=within, at=inner_at)
+        return None if inner is None else replace(inner, wrapped_by=(wrapper, *inner.wrapped_by))
 
     def ref(
         self,

@@ -66,6 +66,13 @@ WIDGET = Kind(
   contract line it implements. In the fields the contract defines, it accepts what that contract
   line does, which only the contract states. A holder accepts contract lines, so it takes every
   implementation of them, at any version of the implementation; it never names one itself.
+- **A pass-through stands in place of its child** (`Role.PASS_THROUGH`), as a policy does: in a
+  field, and as the object of a file a ref brings in, though not yet as a list entry holding a
+  list, nor as the runner file's own object. It's checked as itself; its `child` is held as the
+  position takes it, as if written there, and keeps that position in the tree, with the
+  pass-throughs around it in `wrapped_by`, outermost first. The child's own `at` is where it's
+  written, under the pass-through's `spec.child`. No holder names a pass-through in what it
+  accepts.
 - **Lists are tuples**, written `Many[T]`, so a model's own fields are immutable. A held object
   stays a mapping in its holder's model until the walk reads it into a model of its own.
 - **A node kind** (`node=True`) makes a node of the tree, named by its handle under its holder's

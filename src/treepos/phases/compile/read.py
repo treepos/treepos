@@ -102,11 +102,15 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
 
 
 def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:
-    """`built`, and each object in it from this file, marked with the file and its lines."""
+    """`built`, and each object in it from this file, marked with the file and its lines: the
+    pass-throughs around it too, which may be in this file though it was brought in by a ref."""
+    wrapped = tuple(
+        w if w.file is not None else _written(w, at, rendered) for w in built.wrapped_by
+    )
     if built.file is not None:
-        return built  # brought in by a ref, and marked by its own file
+        return replace(built, wrapped_by=wrapped)  # brought in by a ref, and marked by its file
     children = tuple(replace(c, built=_written(c.built, at, rendered)) for c in built.children)
-    return replace(built, children=children, file=at, lines=rendered.lines)
+    return replace(built, children=children, file=at, lines=rendered.lines, wrapped_by=wrapped)
 
 
 def _renderer(ref: Built, default: str) -> str:

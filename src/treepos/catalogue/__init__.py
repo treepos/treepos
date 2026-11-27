@@ -16,6 +16,7 @@ from treepos.kinds.member_source import MEMBER_SOURCE
 from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
 from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.people import PEOPLE
+from treepos.kinds.policy import POLICY
 from treepos.kinds.ref import REF
 from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.ref.repo import REF_REPO
@@ -39,6 +40,7 @@ CATALOGUE = Catalogue.build(
         MEMBER_SOURCE_LIST,
         ORGANIZATION,
         PEOPLE,
+        POLICY,
         REF,
         REF_FILE,
         REF_REPO,

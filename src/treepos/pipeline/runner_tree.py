@@ -35,6 +35,12 @@ def compile_runner(repo: RunnerRepo) -> RunnerTree:
     reading = Reading(CATALOGUE, source, {"renderer/none": NoneRenderer()})
     compiled = compile_tree(repo.file, reading, file_node=NodePath())
     tree = compiled.value
+    if tree is not None and tree.wrapped_by:
+        problem = "the runner file holds the runner, never a policy around it: wrap its top instead"
+        wrong = Finding(
+            Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=repo.file
+        )
+        return RunnerTree(None, (*compiled.findings, wrong))
     if tree is None or tree.placed.definition.name == "runner":
         return RunnerTree(tree, compiled.findings)
     problem = f"the runner file holds {tree.placed.definition.name}, not runner"

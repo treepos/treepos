@@ -145,3 +145,11 @@ def test_a_runner_that_declares_no_credential_cant_sign_in_and_says_what_to_do(
 ) -> None:
     with pytest.raises(BootstrapError, match="declares no credential that could be read"):
         run_plan(repo(tmp_path), live=LiveGitHub("runner"))
+
+
+def test_a_runner_file_holding_a_policy_around_the_runner_is_refused(tmp_path: Path) -> None:
+    child = "".join(f"    {line}\n" for line in RUNNER.splitlines())
+    wrapped = f"kind: policy\nversion: 0.1.0\nhandle: around\nspec:\n  child:\n{child}"
+    run = run_plan(repo(tmp_path, runner=wrapped), live=LiveStateFile(tmp_path / "github.yaml"))
+    assert run.plan is None
+    assert [f.code for f in run.findings] == [Code.RUNNER_OBJECT_INVALID]
