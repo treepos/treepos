@@ -1,0 +1,126 @@
+"""Reading one file into the tree: fetched through the source, rendered, then walked.
+
+A file that can't be read or rendered is a finding about the node it's an input of, which holds
+that node; every finding in a file says the file and the line it was written on. A line is the
+files read from the top down, each with its renderer: a ref back to one already on its line is a
+cycle, and a line has at most `MAX_HOPS` files, the top one counting as the first.
+"""
+
+from dataclasses import replace
+
+from treepos.core.codes import Code
+from treepos.core.files import FileAt
+from treepos.core.findings import Finding
+from treepos.core.outcome import Outcome
+from treepos.core.paths import FieldPath, NodePath
+from treepos.framework.built import Built
+from treepos.framework.holds import Holds
+from treepos.framework.kind import Role
+from treepos.framework.parts import LocateError
+from treepos.phases.compile.lines import line_of
+from treepos.phases.compile.reading import Reading
+from treepos.phases.compile.walk import Resolve, build
+from treepos.ports.renderer import Failure, Rendered, RenderFailure, Scope
+from treepos.ports.source import SourceError
+
+MAX_HOPS = 16
+
+type Line = tuple[tuple[FileAt, str], ...]  # each file read on the way here, and its renderer
+
+
+def read_file(
+    at: FileAt,
+    reading: Reading,
+    *,
+    renderer: str,
+    within: NodePath,
+    file_node: NodePath,
+    line: Line = (),
+) -> Outcome[Built | None]:
+    """The object `at` holds, built, with every finding in it located."""
+    line = (*line, (at, renderer))
+    scope = Scope(entry=at.path, read=lambda path: reading.source.read(replace(at, path=path)))
+    if renderer not in reading.renderers:
+        params = {"renderer": renderer}
+        return Outcome(None, (Finding(Code.RENDERER_NOT_ALLOWED, file_node, params, file=at),))
+    try:
+        rendered = reading.renderers[renderer].render(scope)
+    except SourceError as error:
+        params = {"file": str(at), "problem": str(error)}
+        return Outcome(None, (Finding(Code.REF_UNREADABLE, file_node, params, file=at),))
+    except RenderFailure as failure:
+        return Outcome(None, (_render_finding(failure, at, file_node),))
+    walked = build(
+        rendered.value,
+        catalogue=reading.catalogue,
+        within=within,
+        file_node=file_node,
+        resolve=_resolver(at, reading, file_node, line),
+    )
+    findings = tuple(_located(f, at, rendered) for f in walked.findings)
+    top = walked.value
+    if top is not None and top.placed.definition.kind.role is Role.REF:
+        problem = {"problem": "a file holds an object, never a ref to one"}
+        stands = Finding(Code.SCHEMA_INVALID, file_node, problem, FieldPath(), at, 1)
+        return Outcome(None, (*findings, stands))
+    return Outcome(top, findings)
+
+
+def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -> Resolve:
+    """How a ref in `file` is resolved: located from where it's written, then read in turn."""
+
+    def resolve(ref: Built, holds: Holds, within: NodePath, at: FieldPath) -> Outcome[Built | None]:
+        locate = ref.placed.definition.kind.locate
+        assert locate is not None  # every ref's kind locates, which the catalogue checks
+        try:
+            target = locate(ref, file)
+        except LocateError as error:
+            params = {"problem": f"the ref points nowhere: {error}"}
+            where = at / FieldPath(("spec",))
+            return Outcome(None, (Finding(Code.SCHEMA_INVALID, file_node, params, where),))
+        renderer = _renderer(ref, reading.default_renderer)
+        if (target, renderer) in line:
+            steps = " → ".join(str(each) for each, _ in (*line, (target, renderer)))
+            params = {"file": str(file), "target": str(target), "steps": steps}
+            return Outcome(None, (Finding(Code.REF_CYCLE, file_node, params, at),))
+        if len(line) >= MAX_HOPS:
+            params = {"hop": str(len(line) + 1), "cap": str(MAX_HOPS)}
+            return Outcome(None, (Finding(Code.REF_DEPTH_EXCEEDED, file_node, params, at),))
+        # A child node's entry file is that node's input; any other file is its referrer's.
+        catalogue = reading.catalogue
+        child = all(k in catalogue and catalogue.is_node(k) for k in holds.kinds)
+        node = within.child(str(ref.placed.handle)) if child else file_node
+        if renderer not in reading.renderers:
+            params = {"renderer": renderer}
+            return Outcome(None, (Finding(Code.RENDERER_NOT_ALLOWED, file_node, params, at),))
+        read = read_file(
+            target, reading, renderer=renderer, within=within, file_node=node, line=line
+        )
+        return Outcome(read.value, tuple(_at_the_ref(f, target, at) for f in read.findings))
+
+    return resolve
+
+
+def _renderer(ref: Built, default: str) -> str:
+    """The renderer a ref names, or the default when it names none."""
+    named = ref.child(FieldPath(("renderer",)))
+    return default if named is None else named.placed.definition.name
+
+
+def _at_the_ref(finding: Finding, target: FileAt, at: FieldPath) -> Finding:
+    """A file that couldn't be read is reported at the ref, in the file holding it."""
+    if finding.code is Code.REF_UNREADABLE and finding.file == target and finding.at is None:
+        return replace(finding, file=None, line=None, at=at)
+    return finding
+
+
+def _render_finding(failure: RenderFailure, at: FileAt, node: NodePath) -> Finding:
+    code = Code.YAML_NOT_STRICT if failure.failure is Failure.NOT_STRICT else Code.RENDER_ERROR
+    return Finding(code, node, {"problem": failure.message}, file=at, line=failure.line)
+
+
+def _located(finding: Finding, at: FileAt, rendered: Rendered) -> Finding:
+    if finding.file is not None:
+        return finding  # found in a file a ref brought in, and located there
+    line = line_of(finding.at or FieldPath(), rendered.lines)
+    return replace(finding, file=at, line=line)

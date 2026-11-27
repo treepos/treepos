@@ -26,6 +26,7 @@ from ruamel.yaml.tokens import DirectiveToken
 
 from treepos.adapters.renderer_none.scalars import NotJSON, resolve_plain
 from treepos.core.json import JSON
+from treepos.core.paths import pointer_token
 from treepos.ports.renderer import Failure, Rendered, RenderFailure
 
 MAX_BYTES = 1024 * 1024
@@ -115,7 +116,7 @@ class _Parser:
             if key in fields:
                 raise self.refused(event, f"the key {key!r} appears twice")
             line = event.start_mark.line + 1
-            here = f"{pointer}/{_escape(key)}"
+            here = f"{pointer}/{pointer_token(key)}"
             fields[key] = self.value(next(events), events, here, depth=depth, line=line)
         return fields
 
@@ -137,8 +138,3 @@ class _Parser:
 def _is(event: Any, kind: type) -> bool:
     """`isinstance` that leaves `event` as Any, since ruamel's event classes are untyped."""
     return isinstance(event, kind)
-
-
-def _escape(key: str) -> str:
-    """A key as a JSON Pointer token."""
-    return key.replace("~", "~0").replace("/", "~1")

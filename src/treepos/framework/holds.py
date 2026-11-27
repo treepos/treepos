@@ -35,6 +35,11 @@ class Holds:
         object.__setattr__(self, "kinds", kinds)
 
 
+def holds_of(model: type[BaseModel]) -> Iterator[Holds]:
+    """Each field's marker in a model's type, and in the models its fields hold."""
+    return _holds(model)
+
+
 def held_kinds(model: type[BaseModel]) -> frozenset[str]:
     """Every kind a model's type holds; a model that holds objects in a mapping is refused."""
     return frozenset(kind for holds in _holds(model) for kind in holds.kinds)

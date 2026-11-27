@@ -2,10 +2,11 @@
 
 Each object is validated against its own kind and version, and each held object against what its
 holder's version accepts. Every finding is about the node whose file holds the object, since
-that node's writers are the ones who can fix it.
+that node's writers are the ones who can fix it. A ref is resolved where it stands, and what its
+file holds is checked as if it had been written there.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any, cast
 
@@ -21,24 +22,35 @@ from treepos.framework.kind import KindDef, Role
 from treepos.framework.placed import Placed
 from treepos.phases.compile.validate import validate
 
+type Resolve = Callable[[Built, Holds, NodePath, FieldPath], Outcome[Built | None]]
+"""What a ref brings in: given the ref as built, what its field holds, the node it stands in and
+where it's written, the object its file holds, built, or the findings that say why there's none."""
+
 
 def build(
-    document: object, *, catalogue: Catalogue, within: NodePath, file_node: NodePath
+    document: object,
+    *,
+    catalogue: Catalogue,
+    within: NodePath,
+    file_node: NodePath,
+    resolve: Resolve | None = None,
 ) -> Outcome[Built | None]:
     """The object a file holds, built, with the findings of everything written in it.
 
     `within` is the node the file's object sits in, and `file_node` the node the file is the input
-    of: for a node kind, `within` and the object's handle.
+    of: for a node kind, `within` and the object's handle. A ref is resolved through `resolve`.
     """
-    walk = _Walk(catalogue, file_node)
+    walk = _Walk(catalogue, file_node, resolve)
     built = walk.object(document, within=within, at=FieldPath())
     return Outcome(built, tuple(walk.findings))
 
 
 class _Walk:
-    def __init__(self, catalogue: Catalogue, file_node: NodePath) -> None:
+    def __init__(self, catalogue: Catalogue, file_node: NodePath, resolve: Resolve | None) -> None:
         self.catalogue = catalogue
         self.file_node = file_node
+        self.resolve = resolve
+        self.in_ref = False  # walking a ref's own fields, none of which may be a ref
         self.findings: list[Finding] = []
 
     def object(self, document: object, *, within: NodePath, at: FieldPath) -> Built | None:
@@ -63,9 +75,46 @@ class _Walk:
     ) -> Built | None:
         """A held object, once it's the kind and version its holder takes there."""
         definition = self._declared(document)
+        if definition is not None and definition.kind.role is Role.REF:
+            return self.ref(holder, document, holds, within=within, at=at)
         if definition is not None and not self._takes(holder, holds, definition, at):
             return None
         return self.object(document, within=within, at=at)
+
+    def ref(
+        self, holder: Placed[Any], document: Held, holds: Holds, *, within: NodePath, at: FieldPath
+    ) -> Built | None:
+        """What a ref brings in, which may stand anywhere, checked as if written in its place."""
+        if self.resolve is None:
+            raise ValueError("a ref was met in a walk given no way to resolve one")
+        if self.in_ref:
+            problem = "a ref's own fields are never refs"
+            self.findings.append(
+                Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
+            )
+            return None
+        before = len(self.findings)
+        self.in_ref = True
+        try:
+            ref = self.object(document, within=within, at=at)
+        finally:
+            self.in_ref = False
+        if ref is None or len(self.findings) > before:
+            return None  # a ref written wrongly points nowhere, as its findings say
+        outcome = self.resolve(ref, holds, within, at)
+        self.findings.extend(outcome.findings)
+        target = outcome.value
+        if target is None:
+            return None
+        if target.placed.handle != ref.placed.handle:
+            problem = f"the ref's file holds {target.placed.handle}, not {ref.placed.handle}"
+            self.findings.append(
+                Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
+            )
+            return None
+        if not self._takes(holder, holds, target.placed.definition, at):
+            return None
+        return target
 
     def _declared(self, document: Held) -> KindDef[Any] | None:
         """The definition `document` names, if it names one; validating it says why not."""

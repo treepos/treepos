@@ -58,3 +58,15 @@ def test_a_holder_line_says_which_lines_of_each_held_kind_it_accepts() -> None:
 def test_a_catalogue_declared_wrongly_is_refused(kinds: list[Kind[Any]], problem: str) -> None:
     with pytest.raises(DefinitionError, match=problem):
         Catalogue.build(kinds)
+
+
+def test_the_catalogue_knows_which_kinds_are_nodes() -> None:
+    node = Kind(
+        name="realm",
+        role=Role.OBJECT,
+        model=Gadget,
+        node=True,
+        versions=(Version[Gadget, Gadget](line="0.1", spec=Gadget),),
+    )
+    catalogue = Catalogue.build([node, gadget("0.1")])
+    assert (catalogue.is_node("realm"), catalogue.is_node("gadget")) == (True, False)

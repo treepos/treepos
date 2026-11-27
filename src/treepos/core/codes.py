@@ -36,6 +36,12 @@ class Code(StrEnum):
     SCHEMA_INVALID = "schema_invalid"
     UNKNOWN_FIELD = "unknown_field"
     VERSION_NOT_ACCEPTED = "version_not_accepted"
+    REF_UNREADABLE = "ref_unreadable"
+    RENDER_ERROR = "render_error"
+    YAML_NOT_STRICT = "yaml_not_strict"
+    REF_CYCLE = "ref_cycle"
+    REF_DEPTH_EXCEEDED = "ref_depth_exceeded"
+    RENDERER_NOT_ALLOWED = "renderer_not_allowed"
 
     @property
     def info(self) -> CodeInfo:
@@ -47,6 +53,20 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.UNKNOWN_FIELD: CodeInfo("isn't a field of {kind} {line}", Severity.ERROR, Effect.NODE),
     Code.VERSION_NOT_ACCEPTED: CodeInfo(
         "{holder} {holder_line} accepts {kind} {accepted} here, not {written}",
+        Severity.ERROR,
+        Effect.NODE,
+    ),
+    Code.REF_UNREADABLE: CodeInfo("{file} can't be read: {problem}", Severity.ERROR, Effect.NODE),
+    Code.RENDER_ERROR: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
+    Code.YAML_NOT_STRICT: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
+    Code.REF_CYCLE: CodeInfo(
+        "{file} refs {target}, already read on this line: {steps}", Severity.ERROR, Effect.NODE
+    ),
+    Code.RENDERER_NOT_ALLOWED: CodeInfo(
+        "{renderer} isn't a renderer this runner runs", Severity.ERROR, Effect.NODE
+    ),
+    Code.REF_DEPTH_EXCEEDED: CodeInfo(
+        "this ref would be hop {hop} on its line, past the cap of {cap}",
         Severity.ERROR,
         Effect.NODE,
     ),

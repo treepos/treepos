@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from treepos.core.codes import Code
+from treepos.core.files import FileAt
 from treepos.core.paths import FieldPath, NodePath
 
 
@@ -19,6 +20,8 @@ class Finding:
     node: NodePath
     params: Mapping[str, str] = field(default_factory=dict[str, str])
     at: FieldPath | None = None  # the field it's about, within the object
+    file: FileAt | None = None  # the file it was written in, once one was read
+    line: int | None = None  # its line in that file, as rendered
 
     @property
     def summary(self) -> str:

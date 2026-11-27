@@ -12,3 +12,14 @@ def test_a_field_path_reads_as_it_is_written() -> None:
     assert str(FieldPath(("spec", "repositories", 0, "handle"))) == "spec.repositories[0].handle"
     assert str(FieldPath(("spec",)) / FieldPath(("github", "name"))) == "spec.github.name"
     assert str(FieldPath()) == ""
+
+
+def test_a_field_path_is_a_json_pointer_with_its_keys_escaped() -> None:
+    assert FieldPath(("spec", "repositories", 0, "handle")).pointer == "/spec/repositories/0/handle"
+    assert FieldPath(("a/b", "c~d")).pointer == "/a~1b/c~0d"
+    assert FieldPath().pointer == ""
+
+
+def test_a_fields_parent_is_the_path_without_its_last_part() -> None:
+    assert FieldPath(("spec", "name")).parent == FieldPath(("spec",))
+    assert FieldPath().parent is None

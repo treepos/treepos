@@ -15,6 +15,7 @@ from treepos.framework.compile import compile_kind
 from treepos.framework.errors import DefinitionError
 from treepos.framework.interfaces import check_interfaces
 from treepos.framework.kind import Kind, KindDef, Role
+from treepos.framework.node_fields import check_node_fields
 
 _KIND_NAME = re.compile(r"[a-z]+(_[a-z]+)*(/[a-z]+(_[a-z]+)*)?")
 
@@ -44,6 +45,7 @@ class Catalogue:
                 compiled[definition.line] = definition
         check_accepts(lines)
         check_interfaces(lines)
+        check_node_fields(lines)
         return cls(lines)
 
     @property
@@ -52,6 +54,9 @@ class Catalogue:
 
     def __contains__(self, kind: object) -> bool:
         return kind in self._lines
+
+    def is_node(self, kind: str) -> bool:
+        return next(iter(self._lines[kind].values())).kind.node
 
     def role(self, kind: str) -> Role:
         return next(iter(self._lines[kind].values())).kind.role

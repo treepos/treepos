@@ -52,8 +52,7 @@ and says how to make one:
 
 ```python
 class TestMemorySource(SourceContract):
-    def make(self, files: Mapping[FileAt, str]) -> Source:
-        ...
+    def make(self, files: Mapping[FileAt, str]) -> Source: ...
 ```
 
 So a fake can't drift from the real adapter: if one behaved differently, the same test would fail
