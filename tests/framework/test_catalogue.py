@@ -27,7 +27,7 @@ class Shelf(Spec):
 
 
 def shelf(*lines: str) -> Kind[Shelf]:
-    version = Version[Shelf, Shelf](line="0.1", spec=Shelf, accepts={"gadget": lines})
+    version = Version[Shelf, Shelf](line="0.1", spec=Shelf, accepts={"gadgets": {"gadget": lines}})
     return Kind(name="shelf", role=Role.OBJECT, model=Shelf, versions=(version,))
 
 
@@ -43,7 +43,7 @@ def test_each_version_is_read_by_its_own_line() -> None:
 def test_a_holder_line_says_which_lines_of_each_held_kind_it_accepts() -> None:
     catalogue = Catalogue.build([shelf("0.1", "0.2"), gadget("0.1", "0.2")])
     holder = catalogue.definition("shelf", SemVer.parse("0.1.0"))
-    assert holder.accepts == {"gadget": frozenset({Line(0, 1), Line(0, 2)})}
+    assert holder.accepts == {"gadgets": {"gadget": frozenset({Line(0, 1), Line(0, 2)})}}
 
 
 @pytest.mark.parametrize(

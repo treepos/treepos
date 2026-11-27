@@ -9,7 +9,9 @@ TEAM = Kind(
     name="team",
     role=Role.OBJECT,
     model=TeamSpec,
-    versions=(Version(line="0.1", spec=TeamSpec, accepts={"member_source": ("0.1",)}),),
+    versions=(
+        Version(line="0.1", spec=TeamSpec, accepts={"github.members": {"member_source": ("0.1",)}}),
+    ),
     tree_check=tree_check,
     desired=desired,
 )

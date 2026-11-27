@@ -32,17 +32,17 @@ class NamedShelf(Spec):
 
 
 def shelf(model: type[Spec], held: str, *lines: str) -> Kind[Any]:
-    version = Version[Any, Any](line="0.1", spec=model, accepts={held: lines})
+    version = Version[Any, Any](line="0.1", spec=model, accepts={"items": {held: lines}})
     return Kind(name="shelf", role=Role.OBJECT, model=model, versions=(version,))
 
 
 @pytest.mark.parametrize(
     ("kinds", "problem"),
     [
-        ([shelf(Shelf, "gadget", "0.1")], "shelf 0.1 accepts gadget, which is no kind"),
+        ([shelf(Shelf, "gadget", "0.1")], "shelf 0.1 items accepts gadget, which is no kind"),
         (
             [shelf(Shelf, "gadget", "0.2"), gadget()],
-            r"shelf 0\.1 accepts gadget 0\.2, which gadget doesn't declare",
+            r"shelf 0\.1 items accepts gadget 0\.2, which gadget doesn't declare",
         ),
         (
             [
@@ -50,7 +50,7 @@ def shelf(model: type[Spec], held: str, *lines: str) -> Kind[Any]:
                 gadget(role=Role.CONTRACT),
                 gadget("gadget/blue", Role.VALUE, contract="0.1"),
             ],
-            "shelf 0.1 accepts gadget/blue: accept its contract, gadget",
+            "shelf 0.1 items accepts gadget/blue: accept its contract, gadget",
         ),
     ],
     ids=["no kind", "undeclared line", "an implementation by name"],

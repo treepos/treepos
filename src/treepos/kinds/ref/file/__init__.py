@@ -9,7 +9,12 @@ REF_FILE = Kind(
     role=Role.REF,
     model=RefFileSpec,
     versions=(
-        Version(line="0.1", spec=RefFileSpec, contract="0.1", accepts={"renderer": ("0.1",)}),
+        Version(
+            line="0.1",
+            spec=RefFileSpec,
+            contract="0.1",
+            accepts={"renderer": {"renderer": ("0.1",)}},
+        ),
     ),
     locate=locate,
 )

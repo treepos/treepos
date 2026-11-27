@@ -6,7 +6,7 @@ import pytest
 
 from treepos.core.paths import FieldPath
 from treepos.framework.errors import DefinitionError
-from treepos.framework.holds import Held, Holds, held_in, held_kinds
+from treepos.framework.holds import Held, Holds, held_in, holding_fields
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
 
@@ -20,20 +20,40 @@ class Garden(Spec):
     tree: Annotated[Held | None, Holds("tree", "shrub")] = None
 
 
-def test_a_types_held_kinds_include_those_of_the_models_it_holds() -> None:
-    assert held_kinds(Garden) == {"plant", "tree", "shrub"}
+class Tulip(Spec):
+    bulbs: Annotated[Many[Held], Holds("bulb")] = ()
+
+
+class Rose(Spec):
+    bulbs: Annotated[Many[Held], Holds("seed")] = ()
+
+
+class Either(Spec):
+    flower: Tulip | Rose | None = None
+
+
+def test_a_path_holding_different_kinds_by_its_type_is_refused() -> None:
+    with pytest.raises(DefinitionError, match=r"flower.bulbs holds different kinds"):
+        holding_fields(Either)
 
 
 def test_a_models_values_give_each_held_object_and_where_it_is() -> None:
     garden = Garden.model_validate(
         {"beds": [{"plants": [{"kind": "plant"}]}, {}], "tree": {"kind": "tree"}}
     )
-    assert [(str(at), holds.kinds, held) for at, holds, held in held_in(garden)] == [
-        ("beds[0].plants[0]", ("plant",), {"kind": "plant"}),
-        ("tree", ("tree", "shrub"), {"kind": "tree"}),
+    assert [(str(at), field, holds.kinds, held) for at, field, holds, held in held_in(garden)] == [
+        ("beds[0].plants[0]", "beds.plants", ("plant",), {"kind": "plant"}),
+        ("tree", "tree", ("tree", "shrub"), {"kind": "tree"}),
     ]
     assert list(held_in(Garden())) == []
-    assert all(isinstance(at, FieldPath) for at, _, _ in held_in(garden))
+    assert all(isinstance(at, FieldPath) for at, _, _, _ in held_in(garden))
+
+
+def test_a_models_fields_holding_objects_are_named_by_their_paths() -> None:
+    assert {path: holds.kinds for path, holds in holding_fields(Garden).items()} == {
+        "beds.plants": ("plant",),
+        "tree": ("tree", "shrub"),
+    }
 
 
 class InASet(Spec):
@@ -52,4 +72,4 @@ def test_a_model_holding_objects_where_nothing_reads_them_is_refused(
     model: type[Spec], problem: str
 ) -> None:
     with pytest.raises(DefinitionError, match=problem):
-        held_kinds(model)
+        holding_fields(model)

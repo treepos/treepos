@@ -48,7 +48,7 @@ CATALOGUE = Catalogue.build(
             role=Role.OBJECT,
             model=Realm,
             node=True,
-            versions=(Version(line="0.1", spec=Realm, accepts={"lamp": ("0.1",)}),),
+            versions=(Version(line="0.1", spec=Realm, accepts={"lamps": {"lamp": ("0.1",)}}),),
         ),
         Kind(
             name="lamp",

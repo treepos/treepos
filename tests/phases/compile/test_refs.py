@@ -37,6 +37,7 @@ ACME = NodePath(("acme",))
 class Realm(Spec):
     realms: Annotated[Many[Held], Holds("realm")] = ()
     widgets: Annotated[Many[Held], Holds("widget")] = ()
+    featured: Annotated[Held | None, Holds("widget")] = None  # accepts widget 0.2, unlike widgets
 
 
 class FancySpec(RendererSpec):
@@ -69,7 +70,15 @@ CATALOGUE = Catalogue.build(
             model=Realm,
             node=True,
             versions=(
-                Version(line="0.1", spec=Realm, accepts={"realm": ("0.1",), "widget": ("0.1",)}),
+                Version(
+                    line="0.1",
+                    spec=Realm,
+                    accepts={
+                        "realms": {"realm": ("0.1",)},
+                        "widgets": {"widget": ("0.1",)},
+                        "featured": {"widget": ("0.2",)},
+                    },
+                ),
             ),
         ),
         Kind(
@@ -201,6 +210,16 @@ def test_a_refs_file_must_hold_what_the_field_holds_at_an_accepted_version() -> 
         }
     )
     assert [f.code for f in findings] == [Code.VERSION_NOT_ACCEPTED]
+
+
+def test_a_refs_file_is_checked_against_what_the_field_the_ref_stands_in_accepts() -> None:
+    _, findings = read(
+        {
+            BASE: realm("acme", featured=file_ref("docs", "widgets/docs.yaml")),
+            DOCS: widget("docs", version="0.2.0"),
+        }
+    )
+    assert findings == []
 
 
 def test_a_refs_file_that_cant_be_read_is_reported_at_the_ref_for_its_node() -> None:

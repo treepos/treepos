@@ -2,9 +2,10 @@
 
 A model holds objects in its fields: directly, in a tuple or an optional value, and in the models
 those fields hold. Never in a mapping, since no key in config is a name, nor in a set, which has
-no order. `held_kinds` reads a model's type, for `compile_kind` to check what a line accepts;
-`held_in` reads a model's values, for the walk. A type `held_kinds` accepts holds nothing
-`held_in` can't reach.
+no order. A field is named by its path through the models, `github.members`. `holding_fields`
+reads a model's type, for `compile_kind` to check what a line accepts in each field; `held_in`
+reads a model's values, for the walk. A type `holding_fields` accepts holds nothing `held_in`
+can't reach.
 """
 
 from collections.abc import Iterator
@@ -35,33 +36,42 @@ class Holds:
         object.__setattr__(self, "kinds", kinds)
 
 
-def holds_of(model: type[BaseModel]) -> Iterator[Holds]:
-    """Each field's marker in a model's type, and in the models its fields hold."""
-    return _holds(model)
+def holding_fields(model: type[BaseModel]) -> dict[str, Holds]:
+    """Each field of a model's type that holds objects, by its path, and what it holds. A model
+    that holds objects in a mapping is refused, and so is one where a path, through models a
+    field may hold any of, holds different kinds in each: a value can't say which it meant."""
+    fields: dict[str, Holds] = {}
+    for path, holds in _holds(model, ""):
+        if fields.get(path, holds) != holds:
+            raise DefinitionError(f"{model.__name__}: {path} holds different kinds by its type")
+        fields[path] = holds
+    return fields
 
 
-def held_kinds(model: type[BaseModel]) -> frozenset[str]:
-    """Every kind a model's type holds; a model that holds objects in a mapping is refused."""
-    return frozenset(kind for holds in _holds(model) for kind in holds.kinds)
+def held_in(model: BaseModel) -> Iterator[tuple[FieldPath, str, Holds, Held]]:
+    """Each object a model's values hold, where it is, its field's path, and what that holds."""
+    for at, holds, held in _held_in(model, FieldPath()):
+        yield at, field_of(at), holds, held
 
 
-def held_in(model: BaseModel) -> Iterator[tuple[FieldPath, Holds, Held]]:
-    """Each object a model's values hold, where it is, and what its field holds."""
-    return _held_in(model, FieldPath())
+def field_of(at: FieldPath) -> str:
+    """The path of the field `at` is in: its names, without the indexes of list items."""
+    return ".".join(part for part in at.parts if isinstance(part, str))
 
 
-def _holds(model: type[BaseModel]) -> Iterator[Holds]:
+def _holds(model: type[BaseModel], prefix: str) -> Iterator[tuple[str, Holds]]:
     for name, info in model.model_fields.items():
         where = f"{model.__name__}.{name}"
+        path = f"{prefix}{name}"
         markers = [m for m in info.metadata if isinstance(m, Holds)]
         if len(markers) > 1:
             raise DefinitionError(f"{where} says what it holds twice")
         for holds in markers:
             if not holds.kinds:
                 raise DefinitionError(f"{where} holds no kinds")
-            yield holds
+            yield path, holds
         for inner in _models_in(info.annotation, where):
-            yield from _holds(inner)
+            yield from _holds(inner, f"{path}.")
 
 
 def _models_in(annotation: object, where: str) -> Iterator[type[BaseModel]]:

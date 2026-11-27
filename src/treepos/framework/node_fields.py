@@ -9,14 +9,14 @@ from typing import Any
 
 from treepos.core.versions import Line
 from treepos.framework.errors import DefinitionError
-from treepos.framework.holds import holds_of
+from treepos.framework.holds import holding_fields
 from treepos.framework.kind import KindDef
 
 
 def check_node_fields(lines: Mapping[str, Mapping[Line, KindDef[Any]]]) -> None:
     for name, compiled in lines.items():
         for definition in compiled.values():
-            for holds in holds_of(definition.kind.model):
+            for holds in holding_fields(definition.spec).values():
                 nodes = {kind: _is_node(lines, kind) for kind in holds.kinds if kind in lines}
                 if len(set(nodes.values())) > 1:
                     held = ", ".join(holds.kinds)

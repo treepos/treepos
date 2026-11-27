@@ -3,6 +3,7 @@
 from typing import Annotated, Any
 
 import pytest
+from tests.support.accepts import accepting
 
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
@@ -42,7 +43,11 @@ CATALOGUE = Catalogue.build(
             model=Realm,
             node=True,
             versions=(
-                Version(line="0.1", spec=Realm, accepts={"realm": ("0.1",), "widget": ("0.1",)}),
+                Version(
+                    line="0.1",
+                    spec=Realm,
+                    accepts=accepting(Realm, realm=("0.1",), widget=("0.1",)),
+                ),
             ),
         ),
         Kind(
@@ -176,7 +181,7 @@ INTERFACES = Catalogue.build(
             name="club",
             role=Role.OBJECT,
             model=Club,
-            versions=(Version(line="0.1", spec=Club, accepts={"source": ("0.1",)}),),
+            versions=(Version(line="0.1", spec=Club, accepts={"source": {"source": ("0.1",)}}),),
         ),
         Kind(
             name="source",
@@ -227,3 +232,95 @@ def test_an_implementation_of_a_contract_line_it_doesnt_accept_names_what_was_wr
 def test_a_contract_is_never_written_as_an_object(version: str) -> None:
     _, findings = built_club({"kind": "source", "version": version, "spec": {}})
     assert findings == ["source is an interface: write one of source/group, source/list"]
+
+
+class Pair(Spec):
+    left: Annotated[Held | None, Holds("widget")] = None
+    right: Annotated[Held | None, Holds("widget")] = None
+
+
+PAIRS = Catalogue.build(
+    [
+        Kind(
+            name="pair",
+            role=Role.OBJECT,
+            model=Pair,
+            versions=(
+                Version(
+                    line="0.1",
+                    spec=Pair,
+                    accepts={"left": {"widget": ("0.1",)}, "right": {"widget": ("0.2",)}},
+                ),
+            ),
+        ),
+        Kind(
+            name="widget",
+            role=Role.OBJECT,
+            model=Widget,
+            versions=(Version(line="0.1", spec=Widget), Version(line="0.2", spec=Widget)),
+        ),
+    ]
+)
+
+
+def test_each_field_takes_the_lines_it_accepts_though_another_holds_the_same_kind() -> None:
+    pair = {
+        "kind": "pair",
+        "version": "0.1.0",
+        "handle": "p",
+        "spec": {"left": widget("a", "0.2.0"), "right": widget("b", "0.2.0")},
+    }
+    outcome = build(pair, catalogue=PAIRS, within=NodePath(), file_node=FILE)
+    assert [(f.code, str(f.at)) for f in outcome.findings] == [
+        (Code.VERSION_NOT_ACCEPTED, "spec.left")
+    ]
+
+
+class Box(Spec):
+    widgets: Annotated[Many[Held], Holds("widget")] = ()
+
+
+class Crate(Spec):
+    boxes: Many[Box] = ()
+    loose: Annotated[Held | None, Holds("widget")] = None
+
+
+CRATES = Catalogue.build(
+    [
+        Kind(
+            name="crate",
+            role=Role.OBJECT,
+            model=Crate,
+            versions=(
+                Version(
+                    line="0.1",
+                    spec=Crate,
+                    accepts={"boxes.widgets": {"widget": ("0.2",)}, "loose": {"widget": ("0.1",)}},
+                ),
+            ),
+        ),
+        Kind(
+            name="widget",
+            role=Role.OBJECT,
+            model=Widget,
+            versions=(Version(line="0.1", spec=Widget), Version(line="0.2", spec=Widget)),
+        ),
+    ]
+)
+
+
+def test_a_field_in_a_list_of_models_takes_what_its_path_accepts_whatever_the_index() -> None:
+    crate = {
+        "kind": "crate",
+        "version": "0.1.0",
+        "handle": "c",
+        "spec": {
+            "boxes": [{"widgets": [widget("a", "0.2.0")]}, {"widgets": [widget("b", "0.1.0")]}],
+            "loose": widget("c", "0.2.0"),
+        },
+    }
+    outcome = build(crate, catalogue=CRATES, within=NodePath(), file_node=FILE)
+    assert [(f.code, str(f.at)) for f in outcome.findings] == [
+        (Code.VERSION_NOT_ACCEPTED, "spec.boxes[1].widgets[0]"),
+        (Code.VERSION_NOT_ACCEPTED, "spec.loose"),
+    ]

@@ -13,7 +13,7 @@ REF_REPO = Kind(
             line="0.1",
             spec=RefRepoSpec,
             contract="0.1",
-            accepts={"renderer": ("0.1",), "revision": ("0.1",)},
+            accepts={"renderer": {"renderer": ("0.1",)}, "at": {"revision": ("0.1",)}},
         ),
     ),
     locate=locate,

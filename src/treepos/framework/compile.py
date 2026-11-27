@@ -6,7 +6,7 @@ from typing import Any
 from treepos.core.versions import Line, VersionError
 from treepos.framework.envelope import envelope_for
 from treepos.framework.errors import DefinitionError
-from treepos.framework.holds import held_kinds
+from treepos.framework.holds import holding_fields
 from treepos.framework.kind import Implements, Kind, KindDef, Role, Version
 from treepos.framework.spec import STRICT, Spec
 
@@ -23,7 +23,7 @@ def compile_kind[M: Spec](kind: Kind[M], version: Version[Any, M]) -> KindDef[M]
         raise DefinitionError(f"{kind.name}: a ref says where it points, with a locate part")
     if kind.role is not Role.REF and kind.locate is not None:
         raise DefinitionError(f"{kind.name}: only a ref locates, and its role isn't REF")
-    accepts = _accepts(where, kind, version)
+    accepts = _accepts(where, version)
     contract = _contract(where, kind, version)
     envelope = envelope_for(
         f"{_title(kind.name)}{line.major}_{line.minor}",
@@ -64,19 +64,28 @@ def _to_model[M: Spec](where: str, kind: Kind[M], version: Version[Any, M]) -> C
     return _same
 
 
-def _accepts(
-    where: str, kind: Kind[Any], version: Version[Any, Any]
-) -> Mapping[str, frozenset[Line]]:
-    held = held_kinds(kind.model)
-    if frozenset(version.accepts) != held:
-        named, holds = sorted(version.accepts), sorted(held)
-        raise DefinitionError(f"{where}: accepts {named}, but its model holds {holds}")
-    if empty := sorted(k for k, lines in version.accepts.items() if not lines):
-        raise DefinitionError(f"{where}: accepts no lines of {', '.join(empty)}")
-    try:
-        return {k: frozenset(map(Line.parse, lines)) for k, lines in version.accepts.items()}
-    except VersionError as error:
-        raise DefinitionError(f"{where}: {error}") from error
+def _accepts(where: str, version: Version[Any, Any]) -> Mapping[str, Mapping[str, frozenset[Line]]]:
+    """What each field of the version's own spec accepts: its objects are written in the spec,
+    whatever the kind's model holds."""
+    fields = holding_fields(version.spec)
+    if set(version.accepts) != set(fields):
+        named, holding = sorted(version.accepts), sorted(fields)
+        raise DefinitionError(
+            f"{where}: accepts for {named}, but its spec's fields holding objects are {holding}"
+        )
+    accepts: dict[str, dict[str, frozenset[Line]]] = {}
+    for path, holds in fields.items():
+        accepted = version.accepts[path]
+        if set(accepted) != set(holds.kinds):
+            named, held = sorted(accepted), sorted(holds.kinds)
+            raise DefinitionError(f"{where}: {path} accepts {named}, but holds {held}")
+        if empty := sorted(k for k, lines in accepted.items() if not lines):
+            raise DefinitionError(f"{where}: {path} accepts no lines of {', '.join(empty)}")
+        try:
+            accepts[path] = {k: frozenset(map(Line.parse, ls)) for k, ls in accepted.items()}
+        except VersionError as error:
+            raise DefinitionError(f"{where}: {error}") from error
+    return accepts
 
 
 def _contract(where: str, kind: Kind[Any], version: Version[Any, Any]) -> Implements | None:

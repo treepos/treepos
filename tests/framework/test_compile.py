@@ -52,8 +52,13 @@ class Empty(Spec):
     gadgets: Annotated[Many[Held], Holds()] = ()
 
 
+class Pair(Spec):
+    left: Annotated[Held | None, Holds("gadget")] = None
+    right: Annotated[Held | None, Holds("gadget")] = None
+
+
 def shelf_line(**accepts: tuple[str, ...]) -> Version[Shelf, Shelf]:
-    return Version[Shelf, Shelf](line="0.1", spec=Shelf, accepts=accepts)
+    return Version[Shelf, Shelf](line="0.1", spec=Shelf, accepts={"gadgets": accepts})
 
 
 def compiled(
@@ -67,17 +72,36 @@ def compiled(
     return compile_kind(kind, version)
 
 
-def test_a_line_keeps_its_spec_converter_and_what_it_accepts() -> None:
-    version = Version[Shelf, Shelf](line="0.1", spec=Shelf, accepts={"gadget": ("0.1", "0.2")})
-    definition = compiled(Shelf, version)
+def test_a_line_keeps_its_spec_converter_and_what_each_field_accepts() -> None:
+    definition = compiled(Shelf, shelf_line(gadget=("0.1", "0.2")))
     assert (definition.name, definition.line) == ("thing", Line(0, 1))
-    assert definition.accepts == {"gadget": frozenset({Line(0, 1), Line(0, 2)})}
+    assert definition.accepts == {"gadgets": {"gadget": frozenset({Line(0, 1), Line(0, 2)})}}
 
 
-def test_a_kind_held_in_a_nested_value_must_be_accepted_too() -> None:
-    with pytest.raises(DefinitionError, match=r"its model holds \['gadget'\]"):
+def test_two_fields_holding_one_kind_may_accept_different_lines_of_it() -> None:
+    accepts = {"left": {"gadget": ("0.1",)}, "right": {"gadget": ("0.2",)}}
+    definition = compiled(Pair, Version[Pair, Pair](line="0.1", spec=Pair, accepts=accepts))
+    assert definition.accepts == {
+        "left": {"gadget": frozenset({Line(0, 1)})},
+        "right": {"gadget": frozenset({Line(0, 2)})},
+    }
+
+
+def test_a_field_in_a_nested_value_is_named_by_its_path_and_must_be_accepted_too() -> None:
+    with pytest.raises(DefinitionError, match=r"inner\.gadgets"):
         compiled(Drawer, Version[Drawer, Drawer](line="0.1", spec=Drawer))
-    compiled(Drawer, Version[Drawer, Drawer](line="0.1", spec=Drawer, accepts={"gadget": ("0.1",)}))
+    accepts = {"inner.gadgets": {"gadget": ("0.1",)}}
+    compiled(Drawer, Version[Drawer, Drawer](line="0.1", spec=Drawer, accepts=accepts))
+
+
+def empty_shelf(spec: Gadget) -> Shelf:
+    return Shelf()
+
+
+def test_what_a_line_accepts_is_read_from_its_own_spec_not_the_kinds_model() -> None:
+    # The kind's model holds gadgets, but this line's spec holds nothing, so it accepts nothing.
+    version = Version[Gadget, Shelf](line="0.1", spec=Gadget, to_model=empty_shelf)
+    assert compiled(Shelf, version).accepts == {}
 
 
 @pytest.mark.parametrize(
@@ -93,17 +117,14 @@ def test_a_kind_held_in_a_nested_value_must_be_accepted_too() -> None:
         (
             Shelf,
             Version[Shelf, Shelf](line="0.1", spec=Shelf),
-            r"accepts \[\], but its model holds",
+            r"accepts for \[\], but its spec's fields holding objects are \['gadgets'\]",
         ),
+        (Shelf, shelf_line(gadget=()), "gadgets accepts no lines of gadget"),
+        (Shelf, shelf_line(gadget=("1",)), r"MAJOR\.MINOR"),
         (
             Shelf,
-            Version[Shelf, Shelf](line="0.1", spec=Shelf, accepts={"gadget": ()}),
-            "accepts no lines of gadget",
-        ),
-        (
-            Shelf,
-            Version[Shelf, Shelf](line="0.1", spec=Shelf, accepts={"gadget": ("1",)}),
-            r"MAJOR\.MINOR",
+            shelf_line(gadget=("0.1",), widget=("0.1",)),
+            r"gadgets accepts \['gadget', 'widget'\], but holds \['gadget'\]",
         ),
         (
             Cabinet,
@@ -114,9 +135,9 @@ def test_a_kind_held_in_a_nested_value_must_be_accepted_too() -> None:
         (
             Shelf,
             Version[Shelf, Shelf](
-                line="0.1", spec=Shelf, accepts={"gadget": ("0.1",), "widget": ("0.1",)}
+                line="0.1", spec=Shelf, accepts={"gadgets": {"gadget": ("0.1",)}, "bins": {}}
             ),
-            r"accepts \['gadget', 'widget'\], but its model holds \['gadget'\]",
+            r"accepts for \['bins', 'gadgets'\]",
         ),
     ],
 )

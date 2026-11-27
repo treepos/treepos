@@ -3,6 +3,7 @@
 from typing import Annotated, Any
 
 import pytest
+from tests.support.accepts import accepting
 
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.errors import DefinitionError
@@ -28,7 +29,7 @@ class Apart(Spec):
 def kind(
     name: str, model: type[Spec], *, node: bool = False, **accepts: tuple[str, ...]
 ) -> Kind[Any]:
-    version = Version[Any, Any](line="0.1", spec=model, accepts=accepts)
+    version = Version[Any, Any](line="0.1", spec=model, accepts=accepting(model, **accepts))
     return Kind(name=name, role=Role.OBJECT, model=model, node=node, versions=(version,))
 
 

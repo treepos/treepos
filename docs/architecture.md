@@ -51,10 +51,12 @@ WIDGET = Kind(
 - **The rules every kind shares are written once**, in the framework: the envelope, the handle a
   role needs, strictness, and no field a line doesn't define. A spec can't opt out: the catalogue
   refuses one that isn't strict, frozen and closed to unknown fields.
-- **An object written inside another is held, not typed.** The model marks the field with the
-  kinds it holds, `Annotated[Many[Held], Holds("repository")]`, and each version says which lines
-  of each held kind it accepts. The holder checks only that a held object is a mapping; the walk
-  then checks it against its own kind and version, and against what the holder accepts.
+- **An object written inside another is held, not typed.** A version's spec marks each field with
+  the kinds it holds, `Annotated[Many[Held], Holds("repository")]`, and the version says, for each
+  such field by its path, which lines of each kind it accepts there:
+  `accepts={"teams": {"team": ("0.1",)}}`. Only what a field holds directly is its holder's to
+  restrict; what that holds is its own. The holder checks only that a held object is a mapping;
+  the walk then checks it against its own kind and version, and against what its field accepts.
 - **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
   extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
   `locate`, the file it points at.

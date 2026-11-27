@@ -40,8 +40,11 @@ class Version[S: Spec, M: Spec]:
     line: str
     spec: type[S]
     to_model: Callable[[S], M] | None = None
-    accepts: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
-    """For each kind the model holds, the lines of it this version accepts."""
+    accepts: Mapping[str, Mapping[str, tuple[str, ...]]] = field(
+        default_factory=dict[str, Mapping[str, tuple[str, ...]]]
+    )
+    """For each field of the spec that holds objects, by its path (`teams`, `github.members`), the
+    lines of each kind it holds that this version accepts there."""
     contract: str | None = None
     """For an implementation (`<contract>/<name>`), the contract line this version implements."""
 
@@ -79,7 +82,7 @@ class KindDef[M: Spec]:
     spec: type[Spec]
     envelope: type[Envelope]
     to_model: Callable[[Any], M]
-    accepts: Mapping[str, frozenset[Line]]
+    accepts: Mapping[str, Mapping[str, frozenset[Line]]]  # by field, then by kind
     contract: Implements | None = None
 
     @property

@@ -4,6 +4,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Annotated, Any
 
+from tests.support.accepts import accepting
+
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
@@ -59,7 +61,9 @@ CATALOGUE = Catalogue.build(
             model=Realm,
             node=True,
             versions=(
-                Version(line="0.1", spec=Realm, accepts={"realm": ("0.1",), "lamp": ("0.1",)}),
+                Version(
+                    line="0.1", spec=Realm, accepts=accepting(Realm, realm=("0.1",), lamp=("0.1",))
+                ),
             ),
         ),
         Kind(

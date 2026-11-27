@@ -1,9 +1,9 @@
 """Walk a file's object and every object written inside it, into the built tree.
 
-Each object is validated against its own kind and version, and each held object against what its
-holder's version accepts. Every finding is about the node whose file holds the object, since
-that node's writers are the ones who can fix it. A ref is resolved where it stands, and what its
-file holds is checked as if it had been written there.
+Each object is validated against its own kind and version, and each held object against what the
+field it's written in accepts, in its holder's version. Every finding is about the node whose file
+holds the object, since that node's writers are the ones who can fix it. A ref is resolved where
+it stands, and what its file holds is checked as if it had been written there.
 """
 
 from collections.abc import Callable, Iterator
@@ -62,27 +62,41 @@ class _Walk:
         # A node kind needs a handle, which the catalogue checks, so a node always has one.
         node = within.child(cast(str, placed.handle)) if placed.definition.kind.node else within
         children: list[Child] = []
-        for inner, holds, held in held_in(placed.spec):
+        for inner, field, holds, held in held_in(placed.spec):
             child = self.held(
-                placed, held, holds, within=node, at=at / FieldPath(("spec",)) / inner
+                placed, held, field, holds, within=node, at=at / FieldPath(("spec",)) / inner
             )
             if child is not None:
                 children.append(Child(inner, child))
         return Built(placed, node, tuple(children), at=at, file_node=self.file_node)
 
     def held(
-        self, holder: Placed[Any], document: Held, holds: Holds, *, within: NodePath, at: FieldPath
+        self,
+        holder: Placed[Any],
+        document: Held,
+        field: str,
+        holds: Holds,
+        *,
+        within: NodePath,
+        at: FieldPath,
     ) -> Built | None:
-        """A held object, once it's the kind and version its holder takes there."""
+        """A held object, once it's the kind and version its holder takes in `field`."""
         definition = self._declared(document)
         if definition is not None and definition.kind.role is Role.REF:
-            return self.ref(holder, document, holds, within=within, at=at)
-        if definition is not None and not self._takes(holder, holds, definition, at):
+            return self.ref(holder, document, field, holds, within=within, at=at)
+        if definition is not None and not self._takes(holder, field, holds, definition, at):
             return None
         return self.object(document, within=within, at=at)
 
     def ref(
-        self, holder: Placed[Any], document: Held, holds: Holds, *, within: NodePath, at: FieldPath
+        self,
+        holder: Placed[Any],
+        document: Held,
+        field: str,
+        holds: Holds,
+        *,
+        within: NodePath,
+        at: FieldPath,
     ) -> Built | None:
         """What a ref brings in, which may stand anywhere, checked as if written in its place."""
         if self.resolve is None:
@@ -112,7 +126,7 @@ class _Walk:
                 Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
             )
             return None
-        if not self._takes(holder, holds, target.placed.definition, at):
+        if not self._takes(holder, field, holds, target.placed.definition, at):
             return None
         return target
 
@@ -127,7 +141,12 @@ class _Walk:
             return None
 
     def _takes(
-        self, holder: Placed[Any], holds: Holds, definition: KindDef[Any], at: FieldPath
+        self,
+        holder: Placed[Any],
+        field: str,
+        holds: Holds,
+        definition: KindDef[Any],
+        at: FieldPath,
     ) -> bool:
         if definition.kind.role is Role.CONTRACT:
             return True  # never written as an object, which validating it reports
@@ -142,7 +161,7 @@ class _Walk:
                 Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
             )
             return False
-        lines = holder.definition.accepts[held_as]
+        lines = holder.definition.accepts[field][held_as]
         if not accepted(line, lines):
             params = {
                 "holder": holder.definition.name,

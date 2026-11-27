@@ -19,8 +19,14 @@ def check_accepts(lines: Mapping[str, Mapping[Line, KindDef[Any]]]) -> None:
 
 
 def _check(definition: KindDef[Any], lines: Mapping[str, Mapping[Line, Any]]) -> None:
-    holder = f"{definition.name} {definition.line}"
-    for held, accepted in definition.accepts.items():
+    for path, kinds in definition.accepts.items():
+        _check_field(f"{definition.name} {definition.line} {path}", kinds, lines)
+
+
+def _check_field(
+    holder: str, kinds: Mapping[str, frozenset[Line]], lines: Mapping[str, Mapping[Line, Any]]
+) -> None:
+    for held, accepted in kinds.items():
         if held not in lines:
             raise DefinitionError(f"{holder} accepts {held}, which is no kind")
         if "/" in held:

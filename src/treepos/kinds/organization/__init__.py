@@ -8,5 +8,5 @@ ORGANIZATION = Kind(
     role=Role.OBJECT,
     model=OrganizationSpec,
     node=True,
-    versions=(Version(line="0.1", spec=OrganizationSpec, accepts={"team": ("0.1",)}),),
+    versions=(Version(line="0.1", spec=OrganizationSpec, accepts={"teams": {"team": ("0.1",)}}),),
 )

@@ -7,5 +7,5 @@ REF = Kind(
     name="ref",
     role=Role.CONTRACT,
     model=RefSpec,
-    versions=(Version(line="0.1", spec=RefSpec, accepts={"renderer": ("0.1",)}),),
+    versions=(Version(line="0.1", spec=RefSpec, accepts={"renderer": {"renderer": ("0.1",)}}),),
 )
