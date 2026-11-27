@@ -1,0 +1,60 @@
+"""A check of a rule's `validate`: a path, the keywords its value must satisfy, and `when`."""
+
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from treepos.kinds.policy.check import Check
+
+
+def check(**fields: Any) -> Check:
+    return Check.model_validate({"path": "github.visibility"} | fields)
+
+
+def test_each_keyword_reads_as_written() -> None:
+    written = check(
+        const="internal",
+        glob=["platform-*"],
+        includes=["main"],
+        when=[{"path": "github.archived", "const": False}],
+    )
+    assert (written.const, written.glob, written.includes) == (
+        "internal",
+        ("platform-*",),
+        ("main",),
+    )
+    assert written.when[0].const is False
+    assert check(**{"in": ["private", "internal"]}).in_ == ("private", "internal")
+    assert (check(min=1, max=3.5).min, check(min=1, max=3.5).max) == (1, 3.5)
+
+
+REFUSED: list[tuple[dict[str, Any], str]] = [
+    ({}, "has no keyword, one of const, in, glob, min, max, includes"),
+    ({"const": 1, "in": [1]}, "has const and in"),
+    ({"min": 3, "max": 1}, "has a min above its max"),
+    ({"in": []}, "at least 1 item"),
+    ({"glob": ["*-x"]}, "isn't a name pattern"),
+    ({"min": True}, "min"),
+    ({"const": 1, "when": [{"path": "b", "const": 1, "when": []}]}, "when.0.when"),
+    ({"path": "github..name", "const": 1}, "isn't a field path"),
+]
+
+
+@pytest.mark.parametrize(
+    ("fields", "says"),
+    REFUSED,
+    ids=[
+        "no keyword",
+        "const and in",
+        "min above max",
+        "an empty in",
+        "a glob",
+        "a boolean as a number",
+        "a when in a when",
+        "a path",
+    ],
+)
+def test_a_check_research_refuses_is_refused_saying_why(fields: dict[str, Any], says: str) -> None:
+    with pytest.raises(ValidationError, match=says):
+        check(**fields)

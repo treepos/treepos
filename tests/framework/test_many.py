@@ -1,9 +1,9 @@
-"""A list in config, held as a tuple."""
+"""A list in config, held as a tuple, and a field taking one value or a list of them."""
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.many import Many
+from treepos.framework.many import Many, OneOrMany
 from treepos.framework.spec import Spec
 
 
@@ -19,3 +19,17 @@ def test_a_list_in_config_is_held_as_a_tuple() -> None:
 def test_its_items_stay_strict() -> None:
     with pytest.raises(ValidationError, match="valid string"):
         Tagged.model_validate({"tags": [22]})
+
+
+def test_a_field_taking_one_or_many_holds_a_tuple_either_way() -> None:
+    adapter = TypeAdapter[tuple[str, ...]](OneOrMany[str])
+    assert (adapter.validate_python("a"), adapter.validate_python(["a", "b"])) == (
+        ("a",),
+        ("a", "b"),
+    )
+    assert Optional.model_validate({}).tags is None
+    assert Optional.model_validate({"tags": None}).tags is None
+
+
+class Optional(Spec):
+    tags: OneOrMany[str] | None = None
