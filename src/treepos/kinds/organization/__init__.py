@@ -1,0 +1,12 @@
+"""`organization`: a GitHub org, its people's access, and what it declares."""
+
+from treepos.framework.kind import Kind, Role, Version
+from treepos.kinds.organization.spec import OrganizationSpec
+
+ORGANIZATION = Kind(
+    name="organization",
+    role=Role.OBJECT,
+    model=OrganizationSpec,
+    node=True,
+    versions=(Version(line="0.1", spec=OrganizationSpec, accepts={"team": ("0.1",)}),),
+)
