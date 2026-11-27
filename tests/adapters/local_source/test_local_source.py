@@ -1,5 +1,7 @@
-"""A repo read from a local folder, against the source contract, and kept inside its folder."""
+"""A repo read from a local folder, against the source contract, and never through a link."""
 
+import os
+import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -69,7 +71,7 @@ def test_a_folder_missing_from_disk_is_an_error(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "target",
     ["real.yaml", "../outside.yaml", "nothing.yaml", ".treepos/base.yaml"],
-    ids=["inside", "outside", "dangling", "itself"],
+    ids=["inside", "outside", "dangling", "loop"],
 )
 def test_a_file_read_through_a_symlink_is_refused_wherever_it_points(
     tmp_path: Path, target: str
@@ -94,3 +96,15 @@ def test_the_folder_itself_reached_through_a_symlink_is_followed(tmp_path: Path)
     write(tmp_path / "repo" / MAIN.path, "a: 1\n")
     symlink(tmp_path / "link", tmp_path / "repo")
     assert source(tmp_path / "link").read(MAIN) == "a: 1\n"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="junctions are Windows'")
+def test_a_folder_on_the_path_that_is_a_windows_junction_is_refused(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    write(repo / "shared" / "base.yaml", "a: 1" + chr(10))
+    link, target = repo / ".treepos", repo / "shared"
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True
+    )
+    with pytest.raises(SourceError, match="symlink"):
+        source(repo).read(MAIN)

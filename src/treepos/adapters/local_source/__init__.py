@@ -3,8 +3,9 @@
 A folder stands in for one repo at one revision, such as the working copy of the runner repo. The
 folder itself is resolved first, so a link on the way to it, which whoever named it chose, is
 followed. Inside it, a path is read as a repo path, its case exact even where the disk ignores
-case, and a file reached through a symlink is refused wherever the link points: a ref shares a
-file instead. Git's blob and tree hashes, which change detection needs, aren't read yet.
+case, and a file reached through a symlink, or a Windows junction, is refused wherever the link
+points: a ref shares a file instead. Git's blob and tree hashes, which change detection needs,
+aren't read yet.
 """
 
 import os
@@ -44,9 +45,9 @@ def _walk(root: Path, path: str, at: FileAt) -> Path:
         if part not in os.listdir(here):
             raise SourceError(f"{at} doesn't exist")
         here = here / part
-        if here.is_symlink():
+        if here.is_symlink() or here.is_junction():  # a junction is Windows' link to a folder
             raise SourceError(
-                f"{at} is read through a symlink, {here}: share a file with a ref/file"
+                f"{at} is read through a symlink or junction, {here}: use a ref/file instead"
             )
     return here
 
