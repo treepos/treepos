@@ -18,8 +18,8 @@ def check_interfaces(lines: Lines) -> None:
                 _check_implementation(definition, definition.contract, lines)
 
 
-def _check_implementation(definition: KindDef[Any], implements: Implements, lines: Lines) -> None:
-    where = f"{definition.name} {definition.line}"
+def contract_line(where: str, implements: Implements, lines: Lines) -> KindDef[Any]:
+    """The contract line `where` implements; one that's no contract's line is a mistake."""
     name, line = implements.kind, implements.line
     compiled = lines.get(name)
     if compiled is None or _role(compiled) is not Role.CONTRACT:
@@ -27,6 +27,13 @@ def _check_implementation(definition: KindDef[Any], implements: Implements, line
     contract = compiled.get(line)
     if contract is None:
         raise DefinitionError(f"{where} implements {name} {line}, which {name} doesn't declare")
+    return contract
+
+
+def _check_implementation(definition: KindDef[Any], implements: Implements, lines: Lines) -> None:
+    where = f"{definition.name} {definition.line}"
+    name, line = implements.kind, implements.line
+    contract = contract_line(where, implements, lines)
     if not issubclass(definition.spec, contract.spec):
         raise DefinitionError(f"{where}: its spec must extend {name} {line}'s")
     if not issubclass(definition.kind.model, contract.kind.model):

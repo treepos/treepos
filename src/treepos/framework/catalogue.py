@@ -9,12 +9,12 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from treepos.core.versions import Line, SemVer, line_for
+from treepos.core.versions import Line, SemVer, VersionError, line_for
 from treepos.framework.accepted_lines import check_accepts
 from treepos.framework.compile import compile_kind
 from treepos.framework.errors import DefinitionError
-from treepos.framework.interfaces import check_interfaces
-from treepos.framework.kind import Kind, KindDef, Role
+from treepos.framework.interfaces import check_interfaces, contract_line
+from treepos.framework.kind import Implements, Kind, KindDef, Role, Version
 from treepos.framework.node_fields import check_node_fields
 
 _KIND_NAME = re.compile(r"[a-z]+(_[a-z]+)*(/[a-z]+(_[a-z]+)*)?")
@@ -28,7 +28,9 @@ class Catalogue:
     def build(cls, kinds: Iterable[Kind[Any]]) -> Catalogue:
         """Compile every kind's lines; a kind declared wrongly is a `DefinitionError`."""
         lines: dict[str, dict[Line, KindDef[Any]]] = {}
-        for kind in kinds:
+        listed = list(kinds)
+        # Contracts first, so an implementation's line can take what its contract line accepts.
+        for kind in sorted(listed, key=lambda each: each.role is not Role.CONTRACT):
             if not _KIND_NAME.fullmatch(kind.name):
                 raise DefinitionError(
                     f"{kind.name!r} isn't a kind name, such as member_source/list"
@@ -39,10 +41,12 @@ class Catalogue:
                 raise DefinitionError(f"{kind.name} has no versions")
             compiled = lines[kind.name] = {}
             for version in kind.versions:
-                definition = compile_kind(kind, version)
+                inherited = _contract_accepts(kind, version, lines)
+                definition = compile_kind(kind, version, inherited=inherited)
                 if definition.line in compiled:
                     raise DefinitionError(f"{kind.name} {definition.line} is declared twice")
                 compiled[definition.line] = definition
+        lines = {kind.name: lines[kind.name] for kind in listed}  # in the order they were listed
         check_accepts(lines)
         check_interfaces(lines)
         check_node_fields(lines)
@@ -73,3 +77,18 @@ class Catalogue:
         """The line of `kind` that reads `version`; a `VersionError` says why none does."""
         lines = self._lines[kind]
         return lines[line_for(version, lines)]
+
+
+def _contract_accepts(
+    kind: Kind[Any], version: Version[Any, Any], lines: Mapping[str, Mapping[Line, KindDef[Any]]]
+) -> Mapping[str, Mapping[str, frozenset[Line]]]:
+    """What the contract line `version` implements accepts; naming a line that's no contract's is
+    a mistake, reported before anything that follows from it."""
+    if kind.implements is None or version.contract is None:
+        return {}  # compiling the line says whether it should name one
+    try:
+        line = Line.parse(version.contract)
+    except VersionError:
+        return {}  # compiling the line says why
+    where = f"{kind.name} {version.line}"
+    return contract_line(where, Implements(kind.implements, line), lines).accepts

@@ -13,7 +13,6 @@ REF_FILE = Kind(
             line="0.1",
             spec=RefFileSpec,
             contract="0.1",
-            accepts={"renderer": {"renderer": ("0.1",)}},
         ),
     ),
     locate=locate,

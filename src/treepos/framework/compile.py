@@ -10,9 +10,14 @@ from treepos.framework.holds import holding_fields
 from treepos.framework.kind import Implements, Kind, KindDef, Role, Version
 from treepos.framework.spec import STRICT, Spec
 
+type Accepts = Mapping[str, Mapping[str, frozenset[Line]]]  # by field, then by kind
 
-def compile_kind[M: Spec](kind: Kind[M], version: Version[Any, M]) -> KindDef[M]:
-    """One line of `kind`, checked and compiled; a mistake is a `DefinitionError`."""
+
+def compile_kind[M: Spec](
+    kind: Kind[M], version: Version[Any, M], *, inherited: Accepts | None = None
+) -> KindDef[M]:
+    """One line of `kind`, checked and compiled; a mistake is a `DefinitionError`. `inherited` is
+    what the contract line an implementation implements accepts, in the contract's fields."""
     line = _line(kind.name, version.line)
     where = f"{kind.name} {line}"
     _check_strict(where, version.spec, kind.model)
@@ -23,8 +28,8 @@ def compile_kind[M: Spec](kind: Kind[M], version: Version[Any, M]) -> KindDef[M]
         raise DefinitionError(f"{kind.name}: a ref says where it points, with a locate part")
     if kind.role is not Role.REF and kind.locate is not None:
         raise DefinitionError(f"{kind.name}: only a ref locates, and its role isn't REF")
-    accepts = _accepts(where, version)
     contract = _contract(where, kind, version)
+    accepts = _accepts(where, version, inherited or {})
     envelope = envelope_for(
         f"{_title(kind.name)}{line.major}_{line.minor}",
         version.spec,
@@ -64,16 +69,25 @@ def _to_model[M: Spec](where: str, kind: Kind[M], version: Version[Any, M]) -> C
     return _same
 
 
-def _accepts(where: str, version: Version[Any, Any]) -> Mapping[str, Mapping[str, frozenset[Line]]]:
+def _accepts(where: str, version: Version[Any, Any], inherited: Accepts) -> Accepts:
     """What each field of the version's own spec accepts: its objects are written in the spec,
-    whatever the kind's model holds."""
-    fields = holding_fields(version.spec)
+    whatever the kind's model holds. A field its contract defines accepts what the contract's line
+    does, stated there once, so the implementation never says it again."""
+    if restated := sorted(set(version.accepts) & set(inherited)):
+        raise DefinitionError(
+            f"{where}: {', '.join(restated)} is its contract's, which says what it accepts"
+        )
+    holding = holding_fields(version.spec)
+    for path, kinds in inherited.items():
+        if path not in holding or set(holding[path].kinds) != set(kinds):
+            raise DefinitionError(f"{where}: {path} holds what its contract's {path} does")
+    fields = {p: h for p, h in holding.items() if p not in inherited}
     if set(version.accepts) != set(fields):
         named, holding = sorted(version.accepts), sorted(fields)
         raise DefinitionError(
             f"{where}: accepts for {named}, but its spec's fields holding objects are {holding}"
         )
-    accepts: dict[str, dict[str, frozenset[Line]]] = {}
+    accepts: dict[str, Mapping[str, frozenset[Line]]] = dict(inherited)
     for path, holds in fields.items():
         accepted = version.accepts[path]
         if set(accepted) != set(holds.kinds):
