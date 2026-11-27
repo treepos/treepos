@@ -303,3 +303,14 @@ def test_what_is_spared_is_never_removed_though_nobody_wants_it() -> None:
     snapshot = Snapshot("acme", {"dir": {"runner": Dir("runner"), "gone": Dir("gone")}})
     outcome = reconcile((), snapshot, {"dir": DIRS}, spared=frozenset({("dir", "runner")}))
     assert [p.operation for p in outcome.value.operations] == [Drop("gone")]
+
+
+def tracked(live: Dir) -> bool:
+    return live.name != "untracked"
+
+
+def test_a_live_object_its_type_says_isnt_removable_is_left_alone() -> None:
+    keeping = replace(DIRS, removable=tracked)
+    snapshot = Snapshot("acme", {"dir": {"untracked": Dir("untracked"), "gone": Dir("gone")}})
+    outcome = reconcile((), snapshot, {"dir": keeping})
+    assert [p.operation for p in outcome.value.operations] == [Drop("gone")]

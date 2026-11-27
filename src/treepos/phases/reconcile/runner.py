@@ -123,7 +123,7 @@ def _removals(
         (name, address): each
         for name, found in followed.items()
         for address, each in found.items()
-        if (name, address) not in kept
+        if (name, address) not in kept and types[name].removable(each)
     }
     removals: list[Planned] = []
     for name in followed:
