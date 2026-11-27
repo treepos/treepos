@@ -37,7 +37,7 @@
         "repo": "acme-runner",
         "revision": "local",
         "file": ".treepos/org.yaml",
-        "line": 8
+        "line": 15
       },
       "params": {
         "path": "spec.teams[0].spec.github.colour",

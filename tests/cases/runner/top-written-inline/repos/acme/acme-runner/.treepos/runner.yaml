@@ -6,4 +6,4 @@ spec:
     kind: organization
     version: 0.1.0
     handle: acme
-    spec: {github: {login: acme, owners: [will]}, break_glass: [will]}
+    spec: {github: {login: acme, owners: [will], members: [will]}, break_glass: [will], people: {kind: people, version: 0.1.0, handle: acme-people, spec: {accounts: [{kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}]}}}

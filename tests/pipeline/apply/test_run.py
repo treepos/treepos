@@ -23,8 +23,15 @@ ORG = """kind: organization
 version: 0.1.0
 handle: acme
 spec:
-  github: {login: acme, owners: [will]}
+  github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
+  people:
+    kind: people
+    version: 0.1.0
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
   teams:
     - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs, parent: Platform}}}
     - kind: team

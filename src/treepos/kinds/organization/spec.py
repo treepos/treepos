@@ -1,11 +1,13 @@
-"""`organization` 0.1: the org's own settings, its break-glass owners, and its teams.
+"""`organization` 0.1: the org's own settings, its break-glass owners, its teams, and the people
+registry its handles are read through.
 
-The org's people registry, repositories, roles and variables arrive with their kinds, and the
-rules that read the registry with it; until then, they're refused as unknown fields. So are its
-provider fields, which come with the provider's schema. Of the rules on owners, this checks that a
-break-glass owner is in `owners`; that they're current owners is read live, that owners are
-members waits for member lists built from parts, and that no team is claimed twice is checked
-over the built tree, since teams may arrive through refs.
+The org's repositories, roles and variables arrive with their kinds; until then, they're refused
+as unknown fields. So are its provider fields, which come with the provider's schema.
+
+Of the rules on owners, this checks that a break-glass owner is in `owners`; that they're current
+owners is read live. Each handle naming an account, and owners being members, are checked over
+the built tree, against the people registry, and no team being claimed twice when what's wanted
+of GitHub is planned.
 """
 
 import re
@@ -59,6 +61,9 @@ class OrganizationSpec(Spec):
     suspended: Set[AccountId] = ()
     max_members: Annotated[int, Field(ge=1)] | None = None
     teams: Annotated[Many[Held], Holds("team")] = ()
+    people: Annotated[Held | None, Holds("people")] = (
+        None  # who each handle is, by convention a ref
+    )
 
     @model_validator(mode="after")
     def _break_glass_are_owners(self) -> Self:

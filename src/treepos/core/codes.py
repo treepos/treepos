@@ -51,6 +51,8 @@ class Code(StrEnum):
     PRECONDITION_FAILED = "precondition_failed"
     APPLY_ERROR = "apply_error"
     PEOPLE_BINDING_INVALID = "people_binding_invalid"
+    RETIRED_HANDLE_USED = "retired_handle_used"
+    NOT_A_MEMBER = "not_a_member"
 
     @property
     def info(self) -> CodeInfo:
@@ -102,6 +104,12 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "GitHub refused operation {operation}: {reason}", Severity.ERROR, Effect.CHANGE
     ),
     Code.PEOPLE_BINDING_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
+    Code.RETIRED_HANDLE_USED: CodeInfo(
+        "{handle} is retired, so it's dropped from this list", Severity.WARNING, Effect.REPORT
+    ),
+    Code.NOT_A_MEMBER: CodeInfo(
+        "{handle} isn't one of the org's members", Severity.ERROR, Effect.NODE
+    ),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",
         Severity.ERROR,
