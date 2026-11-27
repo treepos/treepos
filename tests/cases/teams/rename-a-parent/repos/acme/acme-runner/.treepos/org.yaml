@@ -1,0 +1,15 @@
+kind: organization
+version: 0.1.0
+handle: acme
+spec:
+  github: {login: acme, owners: [will]}
+  break_glass: [will]
+  teams:
+    - kind: team
+      version: 0.1.0
+      handle: platform
+      spec: {github: {name: Platform Engineering}, previously: [eng]}
+    - kind: team
+      version: 0.1.0
+      handle: devs
+      spec: {github: {name: devs, parent: Platform Engineering}}

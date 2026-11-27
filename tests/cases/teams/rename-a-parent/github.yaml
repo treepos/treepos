@@ -1,0 +1,5 @@
+orgs:
+  acme:
+    teams:
+      - {name: eng, privacy: closed}
+      - {name: devs, privacy: closed, parent: eng}

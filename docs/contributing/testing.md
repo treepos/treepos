@@ -30,6 +30,7 @@ a validation error into a finding at its field.
 | **Contract** | `tests/contracts/<port>.py`, run from each adapter's test | What every implementation of a port keeps ([below](#ports-fakes-and-contract-tests)) |
 | **Walk** | `tests/phases/<phase>/` | A phase over several objects, with a small catalogue the test builds |
 | **Property** | Beside the unit tests of what they test | An invariant over every input Hypothesis builds ([below](#property-tests)) |
+| **Case** | `tests/cases/<area>/<case>/`, run by `tests/test_cases.py` | A command run end to end from a folder of files, against golden files ([below](#test-cases)) |
 
 **Functions more than one test file needs live in `tests/support/`**, imported as
 `tests.support`. Example kinds and data stay in the test file that uses them, so it shows what it
@@ -86,6 +87,25 @@ leaves the repo or names a folder. Compare values as JSON where Python's `==` wo
 deadline, so a slow runner never fails a test that passes elsewhere. `HYPOTHESIS_PROFILE=explore`
 searches afresh with many more examples; run it after changing what a property tests. Keep inputs
 bounded, in size and depth, so a run stays quick.
+
+## Test cases
+
+**A case is a folder, and its command line is one anyone can run there by hand.** It holds
+`case.yaml`, with the arguments after `treepos` (`run:`) and the exit code they give (`exit:`), and
+the files the command reads: the runner repo under `repos/<owner>/<name>/`, a live state in
+`github.yaml`. A case that runs after another, such as an apply after the plan it applies, names it
+in `after:`, and starts from that case's files and what it wrote. Each case runs in a copy of its
+folder. A sources file and a bounds document come with the options that read them.
+
+- **Golden files are compared byte for byte.** Every file the command writes or changes, and its
+  stderr as `stderr.txt`, is in the case's `expected/`. The formats fix their key and list order,
+  so a difference is a real one.
+- **Golden files are rewritten only by `pytest --update-golden`**, and the rewrite is reviewed in
+  the diff like code: a golden file is a claim about what the command does.
+- **Every plan case is held to the invariant** that its plan, applied to the live state it was made
+  from, leaves nothing to plan.
+- **A case shows one behaviour**, with nothing else in its files changing the result, and says
+  which in a comment at the top of its `case.yaml`.
 
 ## How a test reads
 

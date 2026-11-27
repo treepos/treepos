@@ -1,0 +1,60 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: unknown_field",
+      "location": null,
+      "params": {
+        "codes": "unknown_field"
+      }
+    },
+    {
+      "code": "unknown_field",
+      "level": "error",
+      "node": "acme",
+      "summary": "isn't a field of team 0.1",
+      "location": {
+        "repo": "acme-runner",
+        "revision": "local",
+        "file": ".treepos/org.yaml",
+        "line": 8
+      },
+      "params": {
+        "path": "spec.teams[0].spec.github.colour",
+        "kind": "team",
+        "line": "0.1"
+      }
+    }
+  ],
+  "snapshot": "sha256:8eb690e9a71cb5c070eb5eb975626cda084f61526ab14153d8e7801336545c4b",
+  "applicable": false,
+  "held": [
+    {
+      "node": "acme",
+      "codes": [
+        "unknown_field"
+      ]
+    }
+  ],
+  "operations": []
+}

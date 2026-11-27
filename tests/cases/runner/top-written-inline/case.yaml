@@ -1,0 +1,3 @@
+# The runner's top is a ref to the org's file, not the org written in the runner file.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 2

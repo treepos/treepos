@@ -1,0 +1,9 @@
+kind: runner
+version: 0.1.0
+handle: acme-runner
+spec:
+  top:
+    kind: organization
+    version: 0.1.0
+    handle: acme
+    spec: {github: {login: acme, owners: [will]}, break_glass: [will]}

@@ -4,10 +4,12 @@ import sys
 from collections.abc import Iterable
 
 from treepos.core.findings import Finding
+from treepos.pipeline.result.header import ordered
 
 
 def log(findings: Iterable[Finding]) -> None:
-    for finding in findings:
+    """Each finding on stderr, in the order the result lists them."""
+    for finding in ordered(findings):
         print(line(finding), file=sys.stderr)
 
 

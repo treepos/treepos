@@ -1,0 +1,1 @@
+error runner_object_invalid (root): top is a ref to a file in the runner repo, not written in the runner file (acme-runner@local:.treepos/runner.yaml:5, spec.top)

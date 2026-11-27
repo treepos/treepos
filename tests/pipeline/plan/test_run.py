@@ -100,7 +100,9 @@ def test_the_whole_result_is_json(tmp_path: Path) -> None:
     run = run_plan(repo(tmp_path), live_state=tmp_path / "github.yaml")
     result = json.loads(json.dumps(plan_result(run)))
     assert [op["op"] for op in result["operations"]] == ["create", "delete"]
-    assert result["sources"] == [{"key": "acme-runner", "path": str(tmp_path / "acme-runner")}]
+    assert result["sources"] == [
+        {"key": "acme-runner", "path": (tmp_path / "acme-runner").as_posix()}
+    ]
 
 
 def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(

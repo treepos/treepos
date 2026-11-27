@@ -32,7 +32,7 @@ def run_plan(runner: Path, *, live_state: Path) -> PlanRun:
     """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start."""
     repo = runner_repo(runner)
     state = from_live_state(live_state)
-    sources = ((repo.file.repo, str(repo.folder)),)
+    sources = (repo.source,)
     compiled = compile_runner(repo)
     top = compiled.top
     if compiled.tree is None or top is None:

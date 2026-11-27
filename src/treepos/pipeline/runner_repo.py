@@ -19,6 +19,12 @@ PREVIEW = ("sources",)  # a result read from the folder is a preview: a source o
 class RunnerRepo:
     folder: Path
     file: FileAt  # the runner file, in the repo named after its folder
+    named: str  # the folder as it was named, which a result reports, so it reads the same anywhere
+
+    @property
+    def source(self) -> tuple[str, str]:
+        """The repo, and the folder it was read from, as a result's `sources` lists them."""
+        return (self.file.repo, self.named)
 
 
 def runner_repo(path: Path) -> RunnerRepo:
@@ -28,4 +34,6 @@ def runner_repo(path: Path) -> RunnerRepo:
     if not resolved.is_file():
         raise BootstrapError(f"there's no runner file at {path}")
     folder = resolved.parent.parent
-    return RunnerRepo(folder, FileAt(folder.name, LOCAL, RUNNER_FILE))
+    return RunnerRepo(
+        folder, FileAt(folder.name, LOCAL, RUNNER_FILE), path.parent.parent.as_posix()
+    )

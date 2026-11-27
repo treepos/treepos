@@ -7,7 +7,7 @@ revision, file and line, with the field's path among its params. The format's `t
 and `lowered_by`, come with what makes them.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from importlib.metadata import version
 
 from treepos.core.codes import Severity
@@ -36,8 +36,13 @@ def header(
         "counts": counts,
         "sources": [{"key": key, "path": path} for key, path in sources],
         "preview": list(preview),
-        "findings": [_finding(each) for each in sorted(findings, key=_place)],
+        "findings": [_finding(each) for each in ordered(findings)],
     }
+
+
+def ordered(findings: Iterable[Finding]) -> list[Finding]:
+    """Findings in the order a result lists them: by node, file and line."""
+    return sorted(findings, key=_place)
 
 
 def _place(finding: Finding) -> tuple[str, str, int]:

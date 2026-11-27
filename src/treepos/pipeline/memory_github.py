@@ -29,6 +29,8 @@ def from_live_state(path: Path) -> LiveState:
     try:
         data = path.read_bytes()
         text = data.decode("utf-8")
+    except FileNotFoundError as error:
+        raise BootstrapError(f"there's no live state at {path}") from error
     except (OSError, UnicodeDecodeError) as error:
         raise BootstrapError(f"the live state {path} can't be read: {error}") from error
     try:

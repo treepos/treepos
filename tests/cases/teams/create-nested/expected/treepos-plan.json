@@ -1,0 +1,81 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [],
+  "snapshot": "sha256:f3afc16331e9c5a72d3a99eb28ecefb5c598e0cea6a4548adb4f1dc67acc95f6",
+  "applicable": false,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "team",
+        "org": "acme",
+        "name": "Engineering"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "privacy": "closed",
+        "parent": null
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "team",
+        "org": "acme",
+        "name": "devs"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "privacy": "closed",
+        "parent": "engineering"
+      },
+      "needs": [
+        1
+      ]
+    },
+    {
+      "id": 3,
+      "op": "create",
+      "target": {
+        "kind": "team",
+        "org": "acme",
+        "name": "web"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "privacy": "closed",
+        "parent": "devs"
+      },
+      "needs": [
+        2
+      ]
+    }
+  ]
+}

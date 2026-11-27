@@ -1,0 +1,4 @@
+orgs:
+  acme:
+    teams:
+      - {name: legacy, privacy: secret}

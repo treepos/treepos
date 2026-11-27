@@ -22,6 +22,19 @@ def test_the_repo_is_the_folder_holding_treepos_and_is_named_after_it(tmp_path: 
     assert repo.file == FileAt("acme-runner", Branch("local"), ".treepos/runner.yaml")
 
 
+def test_the_folder_is_reported_as_it_was_named_so_a_result_reads_the_same_anywhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner_file(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert runner_repo(Path("acme-runner/.treepos/runner.yaml")).source == (
+        "acme-runner",
+        "acme-runner",
+    )
+    monkeypatch.chdir(tmp_path / "acme-runner")
+    assert runner_repo(Path(".treepos/runner.yaml")).source == ("acme-runner", ".")
+
+
 def test_a_file_elsewhere_isnt_a_runner_file(tmp_path: Path) -> None:
     other = runner_file(tmp_path).with_name("other.yaml")
     other.write_text("kind: runner\n", encoding="utf-8")

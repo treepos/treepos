@@ -1,0 +1,6 @@
+orgs:
+  acme:
+    teams:
+      - {name: devs, privacy: secret}
+      - {name: legacy, privacy: closed}
+      - {name: legacy-web, privacy: closed, parent: legacy}

@@ -1,0 +1,44 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [],
+  "snapshot": "sha256:969a1a974224cc5fc056b77fad125185d80c93e2a403ff67009e764495128956",
+  "applicable": false,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "update",
+      "target": {
+        "kind": "team",
+        "team_id": 1,
+        "slug": "eng"
+      },
+      "preconditions": {
+        "name": "eng",
+        "privacy": "closed",
+        "parent": null
+      },
+      "changes": {
+        "name": "Platform Engineering"
+      },
+      "needs": []
+    }
+  ]
+}

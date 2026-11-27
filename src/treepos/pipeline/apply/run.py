@@ -47,5 +47,5 @@ def run_apply(plan: Path, *, runner: Path, live_state: Path) -> ApplyRun:
     finally:
         if dump(github) != before:
             write_back(github, live_state)
-    sources = ((repo.file.repo, str(repo.folder)),)
+    sources = (repo.source,)
     return ApplyRun(outcome.findings, outcome.value, PREVIEW, sources)

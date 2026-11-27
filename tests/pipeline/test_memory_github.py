@@ -36,7 +36,7 @@ def test_a_state_written_back_is_what_the_file_then_holds(tmp_path: Path) -> Non
 
 
 def test_a_missing_live_state_file_is_a_bootstrap_error(tmp_path: Path) -> None:
-    with pytest.raises(BootstrapError, match="can't be read"):
+    with pytest.raises(BootstrapError, match="there's no live state at"):
         from_live_state(tmp_path / "github.yaml")
 
 

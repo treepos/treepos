@@ -1,0 +1,5 @@
+kind: runner
+version: 0.1.0
+handle: acme-runner
+spec:
+  top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}

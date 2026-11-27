@@ -1,0 +1,42 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [],
+  "snapshot": "sha256:0df689493e7ad95a07fa28b5fdba2515d1a5258528cf087232e77a0254b95982",
+  "applicable": false,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "delete",
+      "target": {
+        "kind": "team",
+        "team_id": 2,
+        "slug": "legacy"
+      },
+      "preconditions": {
+        "name": "legacy",
+        "privacy": "closed",
+        "parent": null
+      },
+      "changes": {},
+      "needs": []
+    }
+  ]
+}

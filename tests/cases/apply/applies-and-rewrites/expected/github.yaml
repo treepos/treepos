@@ -1,0 +1,5 @@
+"orgs":
+  "acme":
+    "teams":
+      - {"name": "Platform Engineering", "privacy": "closed"}
+      - {"name": "devs", "privacy": "closed", "parent": "platform-engineering"}

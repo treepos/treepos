@@ -1,0 +1,4 @@
+# The rename the plan in teams/rename-a-parent makes, applied to the live state it read.
+after: teams/rename-a-parent
+run: [apply, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0
