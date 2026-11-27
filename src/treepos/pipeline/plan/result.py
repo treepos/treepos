@@ -2,8 +2,8 @@
 
 Each operation is described by its object type, with an id, its place in the order applied, and
 the ids it needs. The held nodes are listed with the codes that hold them, even where no plan
-could be made. The format's lock and snapshot digests, `plan_id`, `generation`, `unmanaged`,
-`waiting` and provenance come with what makes them.
+could be made, and so is the live state's snapshot it was made against. The format's lock digest,
+`plan_id`, `generation`, `unmanaged`, `waiting` and provenance come with what makes them.
 """
 
 from collections.abc import Mapping
@@ -21,6 +21,7 @@ from treepos.pipeline.result.header import header
 def plan_result(run: PlanRun) -> dict[str, JSON]:
     plan = run.plan
     result = header("plan", run.findings, sources=run.sources, preview=run.preview)
+    result["snapshot"] = run.snapshot
     result["applicable"] = plan is not None and not run.preview and not stopped(run)
     result["held"] = _held(held(run.findings) if plan is None else plan.held)
     result["operations"] = [] if plan is None else _operations(plan)

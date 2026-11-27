@@ -1,0 +1,129 @@
+"""Reading a plan file back for apply, and refusing one that can't be applied."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from treepos.github.team.model import Team
+from treepos.github.team.operations import CreateTeam, DeleteTeam
+from treepos.github.team.type_name import TYPE_NAME
+from treepos.phases.reconcile.plan import Plan, Planned
+from treepos.pipeline.apply.plan_file import read_plan
+from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.plan.result import plan_result
+from treepos.pipeline.plan.run import PlanRun
+
+SNAPSHOT = "sha256:abc"
+SEEN = {"id": 2, "name": "old", "privacy": "secret", "parent": None}
+OPERATIONS = (
+    Planned(TYPE_NAME, CreateTeam(Team(name="devs", privacy="closed")), None),
+    Planned(TYPE_NAME, DeleteTeam("old", expect=SEEN), None, needs=(0,)),
+)
+
+
+def written(tmp_path: Path, **changed: Any) -> Path:
+    """A plan file for `OPERATIONS`, previewed against `SNAPSHOT`, with `changed` fields."""
+    result = plan_result(PlanRun((), Plan("acme", OPERATIONS), ("sources",), snapshot=SNAPSHOT))
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(result | changed), encoding="utf-8")
+    return path
+
+
+def test_a_preview_reads_back_against_the_live_state_it_was_planned_from(tmp_path: Path) -> None:
+    plan = read_plan(written(tmp_path), org="acme", snapshot=SNAPSHOT)
+    assert plan == Plan("acme", OPERATIONS)
+
+
+def test_a_preview_is_refused_against_any_other_live_state(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match="planned against another live state"):
+        read_plan(written(tmp_path), org="acme", snapshot="sha256:def")
+
+
+def test_a_preview_for_another_reason_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match="below_root"):
+        read_plan(
+            written(tmp_path, preview=["sources", "below_root"]), org="acme", snapshot=SNAPSHOT
+        )
+
+
+def test_a_plan_an_error_stopped_is_refused(tmp_path: Path) -> None:
+    stopped = [{"code": "runner_object_invalid", "level": "error"}]
+    with pytest.raises(BootstrapError, match="runner_object_invalid"):
+        read_plan(written(tmp_path, findings=stopped), org="acme", snapshot=SNAPSHOT)
+
+
+def test_a_result_of_another_command_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match="isn't a plan"):
+        read_plan(written(tmp_path, command="apply"), org="acme", snapshot=SNAPSHOT)
+
+
+def test_an_operation_its_type_cant_read_back_is_refused(tmp_path: Path) -> None:
+    path = written(tmp_path)
+    result = json.loads(path.read_text(encoding="utf-8"))
+    result["operations"][0]["target"]["org"] = "other"
+    path.write_text(json.dumps(result), encoding="utf-8")
+    with pytest.raises(BootstrapError, match=r"operation 1: .*other"):
+        read_plan(path, org="acme", snapshot=SNAPSHOT)
+
+
+@pytest.mark.parametrize(
+    ("operations", "says"),
+    [
+        ([{"id": 2}], "ids"),
+        ([{"id": 1, "op": "create", "target": {"kind": "repository"}}], "repository"),
+        ([{"id": 1, "needs": [1]}], "needs"),
+    ],
+    ids=["ids out of order", "a type it doesn't know", "a need not before it"],
+)
+def test_operations_that_arent_a_plan_are_refused(
+    tmp_path: Path, operations: list[dict[str, Any]], says: str
+) -> None:
+    base: dict[str, Any] = {"op": "create", "target": {"kind": TYPE_NAME}, "needs": []}
+    shaped = [base | each for each in operations]
+    with pytest.raises(BootstrapError, match=says):
+        read_plan(written(tmp_path, operations=shaped), org="acme", snapshot=SNAPSHOT)
+
+
+def test_a_file_that_isnt_json_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "plan.json"
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(BootstrapError, match="isn't JSON"):
+        read_plan(path, org="acme", snapshot=SNAPSHOT)
+
+
+def test_an_applicable_plan_is_still_refused_against_another_live_state(tmp_path: Path) -> None:
+    path = written(tmp_path, applicable=True, preview=[])
+    with pytest.raises(BootstrapError, match="another live state"):
+        read_plan(path, org="acme", snapshot="sha256:def")
+
+
+def test_a_preview_whose_reasons_arent_listed_is_refused_saying_so(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match="none listed"):
+        read_plan(written(tmp_path, preview="sources"), org="acme", snapshot=SNAPSHOT)
+
+
+@pytest.mark.parametrize(
+    ("changed", "says"),
+    [
+        ({"operations": {}}, "operations isn't a list"),
+        ({"operations": ["create"]}, "operation 1 isn't a JSON object"),
+        ({"findings": "none"}, "findings isn't a list"),
+    ],
+    ids=["operations", "an operation", "findings"],
+)
+def test_a_plan_in_another_shape_is_refused_saying_why(
+    tmp_path: Path, changed: dict[str, Any], says: str
+) -> None:
+    with pytest.raises(BootstrapError, match=says):
+        read_plan(written(tmp_path, **changed), org="acme", snapshot=SNAPSHOT)
+
+
+def test_a_need_written_as_true_isnt_an_id(tmp_path: Path) -> None:
+    path = written(tmp_path)
+    result = json.loads(path.read_text(encoding="utf-8"))
+    result["operations"][1]["needs"] = [True]
+    path.write_text(json.dumps(result), encoding="utf-8")
+    with pytest.raises(BootstrapError, match="needs only"):
+        read_plan(path, org="acme", snapshot=SNAPSHOT)

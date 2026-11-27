@@ -15,7 +15,7 @@ from treepos.cli.out import OutError, write
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.plan.result import plan_result, stopped
 from treepos.pipeline.plan.run import run_plan
-from treepos.pipeline.plan.runner_repo import RUNNER_FILE
+from treepos.pipeline.runner_repo import RUNNER_FILE
 
 
 def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn't export

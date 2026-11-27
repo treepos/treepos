@@ -55,6 +55,10 @@ class Code(StrEnum):
     def info(self) -> CodeInfo:
         return _CATALOGUE[self]
 
+    def effect_at(self, level: Severity) -> Effect | None:
+        """What a finding of this code at `level` does to the run: its effect, only at error."""
+        return self.info.effect if level is Severity.ERROR else None
+
 
 _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.SCHEMA_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),

@@ -1,0 +1,51 @@
+"""Running `apply`: a plan read back and applied to the live-state file it was planned against.
+
+The runner is read for the org the plan applies to, as the runner says, and the plan is refused,
+a `BootstrapError`, unless it may be applied to that file. Whenever applying changed the state,
+even partway through, it's written back over the file, so the next plan reads what's there; a
+refused plan, or one whose every operation was skipped, leaves the file as it was. The result
+reports apply's own findings: the tree's were the plan's. Live GitHub and the credential come
+with the GitHub adapter.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from treepos.adapters.memory_github.live_state import dump
+from treepos.catalogue import OBJECT_TYPES
+from treepos.core.findings import Finding
+from treepos.phases.apply.runner import Applied, apply
+from treepos.pipeline.apply.plan_file import read_plan
+from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.memory_github import from_live_state, readers, write_back, writers
+from treepos.pipeline.runner_repo import PREVIEW, runner_repo
+from treepos.pipeline.runner_tree import compile_runner, login
+
+
+@dataclass(frozen=True)
+class ApplyRun:
+    findings: tuple[Finding, ...]
+    applied: Applied
+    preview: tuple[str, ...]
+    sources: tuple[tuple[str, str], ...]
+
+
+def run_apply(plan: Path, *, runner: Path, live_state: Path) -> ApplyRun:
+    """`plan` applied to the live state; a `BootstrapError` if it can't be."""
+    repo = runner_repo(runner)
+    compiled = compile_runner(repo)
+    top = compiled.top
+    if top is None:
+        why = "; ".join(finding.summary for finding in compiled.findings) or "it has no top"
+        raise BootstrapError(f"the runner object can't be read, so nor can its org: {why}")
+    state = from_live_state(live_state)
+    applying = read_plan(plan, org=login(top), snapshot=state.snapshot)
+    github = state.github
+    before = dump(github)
+    try:
+        outcome = apply(applying, OBJECT_TYPES, readers(github), writers(github), root=top.node)
+    finally:
+        if dump(github) != before:
+            write_back(github, live_state)
+    sources = ((repo.file.repo, str(repo.folder)),)
+    return ApplyRun(outcome.findings, outcome.value, PREVIEW, sources)

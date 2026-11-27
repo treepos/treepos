@@ -83,3 +83,8 @@ def test_with_no_plan_the_nodes_held_are_still_listed() -> None:
     assert plan_result(PlanRun((broken,), None, ()))["held"] == [
         {"node": "acme", "codes": ["render_error"]}
     ]
+
+
+def test_the_plan_names_the_live_state_snapshot_it_was_made_against() -> None:
+    run = PlanRun((), Plan("acme", ()), ("sources",), snapshot="sha256:abc")
+    assert plan_result(run)["snapshot"] == "sha256:abc"

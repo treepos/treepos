@@ -1,0 +1,127 @@
+"""Running `apply`: a plan applied to the live-state file it was made from, then planned again."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from treepos.pipeline.apply.result import apply_result
+from treepos.pipeline.apply.run import run_apply
+from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.plan.result import plan_result
+from treepos.pipeline.plan.run import run_plan
+
+RUNNER = """kind: runner
+version: 0.1.0
+handle: acme-runner
+spec:
+  top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
+"""
+
+ORG = """kind: organization
+version: 0.1.0
+handle: acme
+spec:
+  github: {login: acme, owners: [will]}
+  break_glass: [will]
+  teams:
+    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs, parent: Platform}}}
+    - kind: team
+      version: 0.1.0
+      handle: platform
+      spec: {github: {name: Platform}, previously: [eng]}
+"""
+
+LIVE = """orgs:
+  acme:
+    teams:
+      - {name: eng, privacy: closed}
+      - {name: legacy, privacy: secret}
+"""
+
+
+def repo(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """The runner file, the live state and where the plan goes."""
+    treepos = tmp_path / "acme-runner" / ".treepos"
+    treepos.mkdir(parents=True)
+    (treepos / "runner.yaml").write_text(RUNNER, encoding="utf-8")
+    (treepos / "org.yaml").write_text(ORG, encoding="utf-8")
+    (tmp_path / "github.yaml").write_text(LIVE, encoding="utf-8")
+    return treepos / "runner.yaml", tmp_path / "github.yaml", tmp_path / "plan.json"
+
+
+def plan(runner: Path, live: Path, out: Path) -> list[str]:
+    """Plan, write the plan to `out`, and say each operation's op."""
+    result = plan_result(run_plan(runner, live_state=live))
+    out.write_text(json.dumps(result), encoding="utf-8")
+    return [op["op"] for op in result["operations"]]  # type: ignore[index, union-attr]
+
+
+def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(tmp_path: Path) -> None:
+    runner, live, out = repo(tmp_path)
+    assert plan(runner, live, out) == ["update", "create", "delete"]
+    run = run_apply(out, runner=runner, live_state=live)
+    assert (run.findings, run.applied.complete) == ((), True)
+    assert plan(runner, live, out) == []
+
+
+def test_the_result_says_each_operations_status_and_whether_all_applied(tmp_path: Path) -> None:
+    runner, live, out = repo(tmp_path)
+    plan(runner, live, out)
+    result = apply_result(run_apply(out, runner=runner, live_state=live))
+    assert (result["command"], result["ok"], result["complete"]) == ("apply", True, True)
+    assert result["operations"] == [
+        {"id": 1, "status": "applied", "reason": None},
+        {"id": 2, "status": "applied", "reason": None},
+        {"id": 3, "status": "applied", "reason": None},
+    ]
+
+
+def test_a_plan_applied_twice_is_refused_the_second_time_as_its_state_has_moved_on(
+    tmp_path: Path,
+) -> None:
+    runner, live, out = repo(tmp_path)
+    plan(runner, live, out)
+    run_apply(out, runner=runner, live_state=live)
+    with pytest.raises(BootstrapError, match="another live state"):
+        run_apply(out, runner=runner, live_state=live)
+
+
+def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path) -> None:
+    runner, live, out = repo(tmp_path)
+    plan(runner, live, out)
+    result = json.loads(out.read_text(encoding="utf-8"))
+    result["operations"][2]["preconditions"]["privacy"] = "closed"  # as if legacy changed since
+    out.write_text(json.dumps(result), encoding="utf-8")
+    run = run_apply(out, runner=runner, live_state=live)
+    assert [step.status.value for step in run.applied.steps] == ["applied", "applied", "skipped"]
+    assert [f.code.value for f in run.findings] == ["precondition_failed"]
+
+
+def test_a_refused_plan_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
+    runner, live, out = repo(tmp_path)
+    plan(runner, live, out)
+    live.write_text(LIVE + "# edited since\n", encoding="utf-8")
+    before = live.read_bytes()
+    with pytest.raises(BootstrapError):
+        run_apply(out, runner=runner, live_state=live)
+    assert live.read_bytes() == before
+
+
+def test_a_plan_that_changes_nothing_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
+    runner, live, out = repo(tmp_path)
+    plan(runner, live, out)
+    result = json.loads(out.read_text(encoding="utf-8"))
+    result["operations"] = []
+    out.write_text(json.dumps(result), encoding="utf-8")
+    before = live.read_bytes()
+    assert run_apply(out, runner=runner, live_state=live).applied.complete
+    assert live.read_bytes() == before
+
+
+def test_a_runner_with_no_org_is_a_bootstrap_error_saying_why(tmp_path: Path) -> None:
+    runner, live, out = repo(tmp_path)
+    plan(runner, live, out)
+    (runner.parent / "org.yaml").write_text("kind: organization\nversion: [", encoding="utf-8")
+    with pytest.raises(BootstrapError, match="runner object can't be read"):
+        run_apply(out, runner=runner, live_state=live)

@@ -1,29 +1,60 @@
-"""The in-memory GitHub, loaded from a live-state file, and the readers a run observes."""
+"""The in-memory GitHub, loaded from a live-state file, and the readers and writers it's used by.
 
+A live-state file's snapshot is the SHA-256 of its bytes, so a plan made from the file can be
+applied to it, and to no other.
+"""
+
+import hashlib
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from treepos.adapters.memory_github.live_state import LiveStateError, load
+from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.adapters.memory_github.teams import TeamsReader
+from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.pipeline.errors import BootstrapError
-from treepos.ports.github import Reader
+from treepos.ports.github import Reader, Writer
 
 
-def from_live_state(path: Path) -> MemoryGitHub:
-    """The in-memory GitHub a live-state file holds."""
+@dataclass(frozen=True)
+class LiveState:
+    github: MemoryGitHub
+    snapshot: str  # `sha256:` and the file's digest
+
+
+def from_live_state(path: Path) -> LiveState:
+    """The in-memory GitHub a live-state file holds, and the file's snapshot."""
     try:
-        text = path.read_text(encoding="utf-8")
+        data = path.read_bytes()
+        text = data.decode("utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise BootstrapError(f"the live state {path} can't be read: {error}") from error
     try:
-        return load(text, file=str(path))
+        github = load(text, file=str(path))
     except LiveStateError as error:
         raise BootstrapError(str(error)) from error
+    return LiveState(github, f"sha256:{hashlib.sha256(data).hexdigest()}")
+
+
+def write_back(github: MemoryGitHub, path: Path) -> None:
+    """`github`'s state written over the live-state file it was loaded from, all at once: a
+    write that fails leaves the file as it was."""
+    partial = path.with_name(f".{path.name}.writing")
+    try:
+        partial.write_bytes(dump(github).encode("utf-8"))
+        partial.replace(path)
+    except OSError as error:
+        partial.unlink(missing_ok=True)
+        raise BootstrapError(f"the live state {path} can't be written: {error}") from error
 
 
 def readers(github: MemoryGitHub) -> Mapping[str, Reader[Any]]:
     """A reader for each object type the catalogue holds."""
     return {TEAM: TeamsReader(github)}
+
+
+def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
+    """A writer for each object type the catalogue holds; only apply is given them."""
+    return {TEAM: TeamsWriter(github)}

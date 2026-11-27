@@ -7,7 +7,7 @@ change it later.
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from treepos.core.codes import Code, Effect, Severity
+from treepos.core.codes import Code, Effect
 from treepos.core.files import FileAt
 from treepos.core.paths import FieldPath, NodePath
 
@@ -27,8 +27,7 @@ class Finding:
     def effect(self) -> Effect | None:
         """What it does to the run: its code's effect, only at error level, which `checks` may
         lower it from."""
-        info = self.code.info
-        return info.effect if info.severity is Severity.ERROR else None
+        return self.code.effect_at(self.code.info.severity)
 
     @property
     def summary(self) -> str:

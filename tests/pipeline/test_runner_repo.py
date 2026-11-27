@@ -6,7 +6,7 @@ import pytest
 
 from treepos.core.files import Branch, FileAt
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.plan.runner_repo import runner_repo
+from treepos.pipeline.runner_repo import runner_repo
 
 
 def runner_file(tmp_path: Path) -> Path:
