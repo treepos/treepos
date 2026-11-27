@@ -10,15 +10,14 @@ from typing import Any
 
 from githubkit import GitHub
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api import UNAUTHENTICATED, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.framework.built import Built
 from treepos.kinds.credential.fine_grained_pat.spec import FineGrainedPatSpec
+from treepos.pipeline.credential import token
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.keys import keys
 from treepos.pipeline.sign_in.signed_in import SignedIn
-
-UNAUTHENTICATED = 401
 
 
 def sign_in(
@@ -28,8 +27,8 @@ def sign_in(
     connect: Callable[[str], GitHub[Any]] = client,
 ) -> SignedIn:
     spec: FineGrainedPatSpec = credential.placed.spec
-    for number, key in keys(credential, environ):
-        api = GithubkitApi(connect(key))
+    for number, text, where in keys(credential, environ):
+        api = GithubkitApi(connect(token(text, where)))
         try:
             account = api.identity()
         except ApiError as error:

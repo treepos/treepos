@@ -9,6 +9,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+UNAUTHENTICATED = 401  # the status for a credential GitHub doesn't take, which another key may mend
+
 
 class ApiError(Exception):
     """A call GitHub answered with an error, or that never reached it."""
