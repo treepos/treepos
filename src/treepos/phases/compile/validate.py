@@ -75,7 +75,9 @@ def _findings(error: ValidationError, definition: KindDef[Any], node: NodePath) 
     found: list[Finding] = []
     for problem in error.errors():
         at = FieldPath(tuple(problem["loc"]))
-        if problem["type"] == "extra_forbidden":
+        if problem["type"] == "duplicate_entry":
+            found.append(Finding(Code.DUPLICATE_ENTRY, node, {"problem": problem["msg"]}, at))
+        elif problem["type"] == "extra_forbidden":
             params = {"kind": definition.name, "line": str(definition.line)}
             found.append(Finding(Code.UNKNOWN_FIELD, node, params, at))
         else:

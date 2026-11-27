@@ -33,11 +33,11 @@ def test_its_members_default_to_an_empty_list() -> None:
 
 
 def test_its_members_are_read_from_the_member_source_it_names() -> None:
-    members = written("member_source/list", members=["alice"])
+    members = written("member_source/list", exclude=["alice"])
     team, findings = built(written("team", "devs", github={"name": "devs", "members": members}))
     assert findings == []
     assert team is not None
-    assert team.children[0].built.placed.spec.members == ("alice",)
+    assert team.children[0].built.placed.spec.exclude == ("alice",)
 
 
 def test_a_team_with_a_parent_is_closed_as_github_nests_no_secret_team() -> None:

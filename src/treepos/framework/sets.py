@@ -3,15 +3,23 @@
 from typing import Annotated, Any
 
 from pydantic import AfterValidator, BeforeValidator
+from pydantic_core import PydanticCustomError
 
 from treepos.framework.many import as_tuple
+
+
+def written_twice(value: object, why: str) -> PydanticCustomError:
+    """The error for a value written twice, which validation reports as a `duplicate_entry`."""
+    return PydanticCustomError(
+        "duplicate_entry", "{value} is written twice: {why}", {"value": repr(value), "why": why}
+    )
 
 
 def _once(values: tuple[Any, ...]) -> tuple[Any, ...]:
     seen: set[object] = set()
     for value in values:
         if value in seen:
-            raise ValueError(f"{value!r} is written twice: a set holds each value once")
+            raise written_twice(value, "a set holds each value once")
         seen.add(value)
     return values
 

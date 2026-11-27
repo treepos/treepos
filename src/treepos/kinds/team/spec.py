@@ -11,6 +11,7 @@ from pydantic import AfterValidator, model_validator
 
 from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
+from treepos.framework.sets import written_twice
 from treepos.framework.spec import Spec
 from treepos.github.team.slug import slug
 
@@ -57,6 +58,6 @@ class TeamSpec(Spec):
             if (earlier := seen.get(slug(name))) == self.github.name:
                 raise ValueError(f"{name!r} is its name now, so it isn't a former one")
             if earlier is not None:
-                raise ValueError(f"{name!r} is written twice: GitHub reads it as {earlier!r}")
+                raise written_twice(name, f"GitHub reads it as {earlier!r}")
             seen[slug(name)] = name
         return self

@@ -10,6 +10,7 @@ from treepos.framework.catalogue import Catalogue
 from treepos.framework.errors import DefinitionError
 from treepos.framework.kind import Kind, Role, Version
 from treepos.framework.placed import Placed
+from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.phases.compile.validate import validate
 
@@ -35,6 +36,7 @@ def widget_from_0_1(spec: WidgetSpec0_1) -> Widget:
 
 class LabelSpec0_1(Spec):
     text: str
+    tags: Set[str] = ()
 
 
 CATALOGUE = Catalogue.build(
@@ -94,6 +96,12 @@ class TestValid:
 
 
 class TestInvalid:
+    def test_a_value_written_twice_in_a_set_is_a_duplicate_entry(self) -> None:
+        label = {"kind": "label", "version": "0.1.0", "spec": {"text": "hi", "tags": ["a", "a"]}}
+        [(code, at, summary)] = problems(label)
+        assert (code, at) == (Code.DUPLICATE_ENTRY, "spec.tags")
+        assert summary.startswith("'a' is written twice")
+
     def test_a_field_the_version_doesnt_have_is_unknown(self) -> None:
         [(code, at, summary)] = problems(document(spec={"name": "w", "width": 3}))
         assert (code, at) == (Code.UNKNOWN_FIELD, "spec.width")

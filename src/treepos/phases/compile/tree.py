@@ -1,0 +1,38 @@
+"""Compiling the tree: the top file read, then every tree check run once the tree is built."""
+
+from collections.abc import Iterator
+
+from treepos.core.files import FileAt
+from treepos.core.findings import Finding
+from treepos.core.outcome import Outcome
+from treepos.core.paths import NodePath
+from treepos.framework.built import Built
+from treepos.framework.tree import TreeContext
+from treepos.phases.compile.lines import line_of
+from treepos.phases.compile.read import read_file
+from treepos.phases.compile.reading import Reading
+
+
+def compile_tree(top: FileAt, reading: Reading, *, file_node: NodePath) -> Outcome[Built | None]:
+    """The tree whose top object `top` holds, built and checked."""
+    read = read_file(
+        top, reading, renderer=reading.default_renderer, within=NodePath(), file_node=file_node
+    )
+    if read.value is None:
+        return read
+    return Outcome(read.value, (*read.findings, *check_tree(read.value)))
+
+
+def check_tree(tree: Built) -> tuple[Finding, ...]:
+    """Every object's tree check, each problem placed where its object was written."""
+    return tuple(_checked(tree, TreeContext(tree=tree)))
+
+
+def _checked(built: Built, ctx: TreeContext) -> Iterator[Finding]:
+    part = built.placed.definition.kind.tree_check
+    for problem in () if part is None else part(built, ctx):
+        at = built.at / problem.at
+        line = line_of(at, built.lines)
+        yield Finding(problem.code, built.file_node, problem.params, at, built.file, line)
+    for child in built.children:
+        yield from _checked(child.built, ctx)

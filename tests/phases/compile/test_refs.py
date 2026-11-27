@@ -126,6 +126,17 @@ def test_a_refs_file_is_read_where_the_ref_stands() -> None:
     assert (docs.at, docs.built.placed.handle) == (FieldPath(("widgets", 0)), "docs")
 
 
+def test_each_object_remembers_where_it_was_written() -> None:
+    top, _ = read(
+        {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: widget("docs")}
+    )
+    assert top is not None
+    docs = top.children[0].built
+    assert (top.file, top.at, top.file_node) == (BASE, FieldPath(), ACME)
+    assert (docs.file, docs.at, docs.file_node) == (DOCS, FieldPath(), ACME)
+    assert docs.lines[""] == 1
+
+
 def test_a_refs_file_is_an_input_of_the_node_that_refs_it() -> None:
     _, [finding] = read(
         {

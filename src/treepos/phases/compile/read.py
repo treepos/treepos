@@ -58,7 +58,7 @@ def read_file(
         resolve=_resolver(at, reading, file_node, line),
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
-    top = walked.value
+    top = None if walked.value is None else _written(walked.value, at, rendered)
     if top is not None and top.placed.definition.kind.role is Role.REF:
         problem = {"problem": "a file holds an object, never a ref to one"}
         stands = Finding(Code.SCHEMA_INVALID, file_node, problem, FieldPath(), at, 1)
@@ -99,6 +99,14 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
         return Outcome(read.value, tuple(_at_the_ref(f, target, at) for f in read.findings))
 
     return resolve
+
+
+def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:
+    """`built`, and each object in it from this file, marked with the file and its lines."""
+    if built.file is not None:
+        return built  # brought in by a ref, and marked by its own file
+    children = tuple(replace(c, built=_written(c.built, at, rendered)) for c in built.children)
+    return replace(built, children=children, file=at, lines=rendered.lines)
 
 
 def _renderer(ref: Built, default: str) -> str:

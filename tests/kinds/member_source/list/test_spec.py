@@ -6,10 +6,15 @@ from pydantic import ValidationError
 from treepos.kinds.member_source.list.spec import ListSpec
 
 
-def test_members_and_exclusions_are_handles_and_both_default_empty() -> None:
+def test_members_and_exclusions_default_empty() -> None:
     assert ListSpec.model_validate({}) == ListSpec(members=(), exclude=())
-    listed = ListSpec.model_validate({"members": ["alice", "bob"], "exclude": ["bob"]})
-    assert (listed.members, listed.exclude) == (("alice", "bob"), ("bob",))
+    assert ListSpec.model_validate({"exclude": ["bob"]}).exclude == ("bob",)
+
+
+def test_members_written_wait_for_the_people_registry() -> None:
+    # A plan couldn't add them before handles resolve to accounts, so it says so.
+    with pytest.raises(ValidationError, match="members need the people registry"):
+        ListSpec.model_validate({"members": ["alice"]})
 
 
 @pytest.mark.parametrize(

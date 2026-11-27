@@ -68,7 +68,7 @@ class _Walk:
             )
             if child is not None:
                 children.append(Child(inner, child))
-        return Built(placed, node, tuple(children))
+        return Built(placed, node, tuple(children), at=at, file_node=self.file_node)
 
     def held(
         self, holder: Placed[Any], document: Held, holds: Holds, *, within: NodePath, at: FieldPath
