@@ -153,7 +153,9 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
     assert main(arguments) == 1
     result = written(tmp_path)
-    assert [f["code"] for f in result["findings"]] == ["live_unreadable", "node_held"]
+    unreadable = [(f["code"], f["params"]["type"]) for f in result["findings"][:-1]]
+    assert unreadable == [("live_unreadable", "team"), ("live_unreadable", "team_member")]
+    assert result["findings"][-1]["code"] == "node_held"
     assert result["operations"] == []
     assert "t0k" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
 

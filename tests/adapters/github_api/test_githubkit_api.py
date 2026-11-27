@@ -13,7 +13,7 @@ import pytest
 import respx
 from tests.support.github_answers import invitation, user
 
-from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData
+from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData, TeamMemberData
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 
 API = "https://api.github.com"
@@ -221,3 +221,51 @@ def test_a_membership_state_is_read_and_none_where_github_has_no_membership(
         "pending",
         None,
     )
+
+
+@respx.mock
+def test_a_teams_members_are_read_with_their_role_and_whether_inherited_where_github_says(
+    api: GithubkitApi,
+) -> None:
+    said = user(2, "alice") | {"role": "maintainer", "inherited": False}
+    respx.get(f"{API}/orgs/acme/teams/devs/members", params={"per_page": "100"}).mock(
+        return_value=httpx.Response(200, json=[said, user(3, "bob")])
+    )
+    assert api.team_members("acme", "devs") == [
+        TeamMemberData(2, "maintainer", False),
+        TeamMemberData(3, None, None),
+    ]
+
+
+@respx.mock
+def test_a_teams_invitations_are_read_with_each_invitees_login(api: GithubkitApi) -> None:
+    respx.get(f"{API}/orgs/acme/teams/devs/invitations", params={"per_page": "100"}).mock(
+        return_value=httpx.Response(200, json=[invitation(60, "bob", "direct_member")])
+    )
+    assert api.team_invitations("acme", "devs") == [InvitationData("bob", "direct_member")]
+
+
+@respx.mock
+def test_a_team_membership_is_set_plain_and_removed_by_login(api: GithubkitApi) -> None:
+    put = respx.put(f"{API}/orgs/acme/teams/devs/memberships/alice").mock(
+        return_value=httpx.Response(200, json={})
+    )
+    deleted = respx.delete(f"{API}/orgs/acme/teams/devs/memberships/bob").mock(
+        return_value=httpx.Response(204)
+    )
+    api.set_team_membership("acme", "devs", "alice")
+    api.remove_team_membership("acme", "devs", "bob")
+    assert json.loads(put.calls.last.request.content) == {"role": "member"}
+    assert deleted.called
+
+
+@respx.mock
+def test_a_team_membership_state_is_read_and_none_where_github_has_none(api: GithubkitApi) -> None:
+    respx.get(f"{API}/orgs/acme/teams/devs/memberships/alice").mock(
+        return_value=httpx.Response(200, json={"state": "active", "role": "member"})
+    )
+    respx.get(f"{API}/orgs/acme/teams/devs/memberships/bob").mock(
+        return_value=httpx.Response(404, json={"message": "Not Found"})
+    )
+    states = [api.team_membership_state("acme", "devs", who) for who in ("alice", "bob")]
+    assert states == ["active", None]

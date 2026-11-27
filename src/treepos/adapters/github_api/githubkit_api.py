@@ -14,7 +14,7 @@ from githubkit import GitHub
 from githubkit.exception import GitHubException, RequestFailed
 from githubkit.utils import UNSET
 
-from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData
+from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData, TeamMemberData
 from treepos.github.team.model import PRIVACIES, Privacy
 
 PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
@@ -76,15 +76,22 @@ class GithubkitApi:
 
     def membership_state(self, org: str, login: str) -> str | None:
         orgs = self._github.rest.orgs
+        return self._state(
+            f"{login}'s membership of {org}",
+            lambda: orgs.get_membership_for_user(org, login).json(),
+        )
+
+    def _state(self, what: str, read: Callable[[], object]) -> str | None:
+        """A membership's state, or none where GitHub answers there's no such membership."""
         try:
-            answer = self._call(lambda: orgs.get_membership_for_user(org, login).json())
+            answer = self._call(read)
         except ApiError as error:
             if error.status == 404:
                 return None
             raise
         state = _field(answer, "state")
         if not isinstance(state, str):
-            raise ApiError(f"GitHub's answer for {login}'s membership of {org} names no state")
+            raise ApiError(f"GitHub's answer for {what} names no state")
         return state
 
     def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
@@ -93,6 +100,55 @@ class GithubkitApi:
 
     def remove_membership(self, org: str, login: str) -> None:
         self._call(lambda: self._github.rest.orgs.remove_membership_for_user(org, login))
+
+    def team_members(self, org: str, slug: str) -> list[TeamMemberData]:
+        rest = self._github.rest
+        listed = self._call(
+            lambda: list(
+                rest.paginate(
+                    rest.teams.list_members_in_org, org=org, team_slug=slug, per_page=PER_PAGE
+                )
+            )
+        )
+        return [
+            TeamMemberData(
+                user.id,
+                user.role if isinstance(user.role, str) else None,
+                user.inherited if isinstance(user.inherited, bool) else None,
+            )
+            for user in listed
+        ]
+
+    def team_invitations(self, org: str, slug: str) -> list[InvitationData]:
+        rest = self._github.rest
+        listed = self._call(
+            lambda: list(
+                rest.paginate(
+                    rest.teams.list_pending_invitations_in_org,
+                    org=org,
+                    team_slug=slug,
+                    per_page=PER_PAGE,
+                )
+            )
+        )
+        return [InvitationData(each.login, each.role) for each in listed]
+
+    def team_membership_state(self, org: str, slug: str, login: str) -> str | None:
+        teams = self._github.rest.teams
+        return self._state(
+            f"{login}'s membership of {org}'s team {slug}",
+            lambda: teams.get_membership_for_user_in_org(org, slug, login).json(),
+        )
+
+    def set_team_membership(self, org: str, slug: str, login: str) -> None:
+        teams = self._github.rest.teams
+        self._call(
+            lambda: teams.add_or_update_membership_for_user_in_org(org, slug, login, role="member")
+        )
+
+    def remove_team_membership(self, org: str, slug: str, login: str) -> None:
+        teams = self._github.rest.teams
+        self._call(lambda: teams.remove_membership_for_user_in_org(org, slug, login))
 
     def teams(self, org: str) -> list[TeamData]:
         rest = self._github.rest.teams

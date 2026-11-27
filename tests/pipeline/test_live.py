@@ -7,6 +7,7 @@ import pytest
 import respx
 
 from treepos.adapters.github_api.org_members import OrgMembersReader as GitHubOrgMembers
+from treepos.adapters.github_api.team_members import TeamMembersReader as GitHubTeamMembers
 from treepos.adapters.github_api.teams import TeamsReader as GitHubTeams
 from treepos.adapters.memory_github.org_members import OrgMembersReader as MemoryOrgMembers
 from treepos.adapters.memory_github.team_members import TeamMembersReader as MemoryTeamMembers
@@ -40,7 +41,8 @@ def test_live_github_is_read_through_the_api_with_a_raw_token_so_is_a_preview(
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
     respx.get("https://api.github.com/user").mock(return_value=httpx.Response(200, json={"id": 7}))
     live = open_live(LiveGitHub("env:TREEPOS_TEST_TOKEN"), repo=REPO)
-    assert set(live.readers) == {"team", "org_member"}  # the API adapter reads no other yet
+    assert set(live.readers) == set(OBJECT_TYPES)
     assert isinstance(live.readers["team"], GitHubTeams)
     assert isinstance(live.readers["org_member"], GitHubOrgMembers)
+    assert isinstance(live.readers["team_member"], GitHubTeamMembers)
     assert (live.snapshot, live.preview, live.identity) == (None, ("raw_token",), 7)
