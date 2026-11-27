@@ -11,6 +11,8 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.github.org_member.model import ROLES, OrgMember
+from treepos.github.repository.marks import PROPERTIES, STATUSES, Marks
+from treepos.github.repository.model import Repo, Visibility
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.github.team_member.model import ROLES as TEAM_ROLES
@@ -43,7 +45,7 @@ def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
             "orgs: {acme: {teams: [{name: a, privacy: open}]}}",
             r"^github.yaml:1: orgs.acme.teams\[0\].privacy: ",
         ),
-        ("orgs: {acme: {repos: []}}", "orgs.acme.repos: Extra inputs"),
+        ("orgs: {acme: {webhooks: []}}", "orgs.acme.webhooks: Extra inputs"),
         (
             "orgs: {acme: {teams: [{name: a, privacy: closed, id: 7}]}}",
             r"teams\[0\]\.id: Extra inputs",
@@ -116,10 +118,11 @@ def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | Non
 
 
 def held(github: MemoryGitHub) -> tuple[object, ...]:
-    """Each org's teams and members, whatever order they're kept in."""
+    """Each org's teams, members, repos and custom properties, whatever order they're kept in."""
     members = {org: github.members(org) for org in github.orgs}
     reader = TeamMembersReader(github)
-    return team_names(github), members, {org: reader.read(org) for org in github.orgs}
+    repos = {org: (github.repos(org), github.properties(org)) for org in github.orgs}
+    return team_names(github), members, {org: reader.read(org) for org in github.orgs}, repos
 
 
 def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said() -> None:
@@ -203,9 +206,60 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
             chosen = draw(st.lists(pairs, max_size=6, unique=True))
             in_teams = [TeamMember(t, a, draw(st.sampled_from(TEAM_ROLES))) for t, a in chosen]
             github.seed_team_members(org, in_teams)
+        names = draw(st.lists(REPO_NAMES, max_size=4, unique_by=str.lower))
+        marks = st.none() | st.builds(Marks, NAMES, NAMES, NAMES, st.sampled_from(STATUSES))
+        repos = [
+            Repo(n, draw(st.sampled_from(VISIBILITIES)), id=None, marks=draw(marks)) for n in names
+        ]
+        github.seed_repos(org, repos)
+        if draw(st.booleans()):
+            github.properties(org).update(PROPERTIES)
     return github
+
+
+REPO_NAMES = st.text(alphabet="abc.-_", min_size=1, max_size=8).filter(
+    lambda n: n not in (".", "..") and not n.lower().endswith(".git")
+)
+VISIBILITIES: list[Visibility] = ["private", "public", "internal"]
 
 
 @given(states())
 def test_any_state_github_could_hold_reads_back_as_it_was_written(github: MemoryGitHub) -> None:
     assert held(load(dump(github), file="github.yaml")) == held(github)
+
+
+REPOS = """orgs:
+  acme:
+    custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]
+    repos:
+      - {id: 812044, name: acme-runner}
+      - id: 9
+        name: api
+        visibility: public
+        topics: [config]
+        marks: {tree: "812044", node: "812044", handle: api}
+"""
+
+
+def test_each_orgs_repos_keep_their_ids_settings_and_marks_through_a_round_trip() -> None:
+    github = load(REPOS, file="github.yaml")
+    repos = github.repos("acme")
+    assert repos[9] == Repo(
+        "api", "public", ("config",), False, 9, Marks("812044", "812044", "api")
+    )
+    assert held(load(dump(github), file="github.yaml")) == held(github)
+    assert github.properties("acme") == set(PROPERTIES)
+
+
+def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:
+    github = load(REPOS, file="github.yaml")
+    assert github.new_repo_id() > 812044
+
+
+def test_two_repos_with_one_name_or_one_id_are_refused() -> None:
+    for repos, says in (
+        ("[{id: 1, name: api}, {id: 2, name: API}]", "named API"),
+        ("[{id: 1, name: api}, {id: 1, name: web}]", "the ID 1"),
+    ):
+        with pytest.raises(LiveStateError, match=says):
+            load(f"orgs: {{acme: {{repos: {repos}}}}}", file="github.yaml")

@@ -1,17 +1,20 @@
 """A live-state file: the in-memory GitHub's starting state, for tests and previews.
 
 Interim, and GitHub-shaped: each org by login, with its teams as GitHub keeps them, a parent
-written before its children and each with its members, and the org's members and invitees, each
-by account ID. Each team is made through the in-memory GitHub's own writer, so a state GitHub
-couldn't hold is refused, and given GitHub's next ID, as GitHub would; an account listed twice in
-the org or in a team, or in a team and not the org, is refused too. A state is written back in
-the same form, from the same models, each value as JSON that YAML reads as written, so applying a
-plan to the file it was made from leaves the file as GitHub would be. The form `import` writes,
-objects of the kinds, replaces it.
+written before its children and each with its members, the org's members and invitees, each by
+account ID, its repos, each with its ID, settings and marks, and the custom properties it
+defines. A repo's ID is written, since marks name a node by its repo's ID; a team's isn't. Each
+team is made through the in-memory GitHub's own writer, so a state GitHub couldn't hold is
+refused, and given GitHub's next ID, as GitHub would; an account listed twice in the org or in a
+team, or in a team and not the org, is refused too, and so are two repos with one name or ID. A
+state is written back in the same form, from the same models, each value as JSON that YAML reads
+as written, so applying a plan to the file it was made from leaves the file as GitHub would be.
+The form `import` writes, objects of the kinds, replaces it.
 """
 
 import json
 from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import asdict
 from typing import Annotated, cast
 
 from pydantic import BaseModel, Field, ValidationError
@@ -23,8 +26,11 @@ from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.adapters.renderer_none.parse import parse
 from treepos.core.paths import FieldPath
 from treepos.framework.many import Many
+from treepos.framework.sets import Set
 from treepos.framework.spec import STRICT
 from treepos.github.org_member.model import OrgMember, Role
+from treepos.github.repository.marks import Marks, Status
+from treepos.github.repository.model import Repo, Visibility
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
 from treepos.github.team.slug import slug
@@ -62,10 +68,30 @@ class _Member(BaseModel):
     pending: bool = False  # invited, not yet accepted
 
 
+class _Marks(BaseModel):
+    model_config = STRICT
+    tree: str
+    node: str
+    handle: str
+    status: Status = "managed"
+
+
+class _Repo(BaseModel):
+    model_config = STRICT
+    id: Annotated[int, Field(ge=1)]  # GitHub's, which marks name a node by, so it's kept
+    name: str
+    visibility: Visibility = "private"
+    topics: Many[str] = ()
+    archived: bool = False
+    marks: _Marks | None = None
+
+
 class _Org(BaseModel):
     model_config = STRICT
     teams: Many[_Team] = ()
     members: Many[_Member] = ()
+    repos: Many[_Repo] = ()
+    custom_properties: Set[str] = ()  # the names the org defines, treepos's marks among them
 
 
 class _State(BaseModel):
@@ -98,9 +124,22 @@ def load(text: str, *, file: str) -> MemoryGitHub:
             for team in settings.teams
             for m in team.members
         ]
+        repos = [
+            Repo(
+                r.name,
+                r.visibility,
+                tuple(r.topics),
+                r.archived,
+                r.id,
+                None if r.marks is None else Marks(**r.marks.model_dump()),
+            )
+            for r in settings.repos
+        ]
         try:
             github.seed_members(org, members)
             github.seed_team_members(org, in_teams)
+            github.seed_repos(org, repos)
+            github.properties(org).update(settings.custom_properties)
         except ValueError as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
@@ -122,9 +161,11 @@ def _at(file: str, line: int | None) -> str:
 
 def dump(github: MemoryGitHub) -> str:
     """`github`'s state as a live-state file: each org's teams, a parent before its children,
-    each with its members, and the org's members and invitees.
+    each with its members, the org's members and invitees, its repos and the custom properties
+    it defines.
 
-    IDs aren't written: loading gives each team GitHub's next, in the order written.
+    A team's ID isn't written: loading gives each GitHub's next, in the order written. A repo's
+    is, since marks name a node by its repo's ID.
     """
     state = _State(orgs={org: _org(github, org) for org in github.orgs})
     return "\n".join(_block(state.model_dump(exclude_defaults=True), "")) + "\n"
@@ -146,6 +187,18 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
             _Member(id=m.account, role=m.role, pending=m.pending)
             for m in github.members(org).values()
         ),
+        repos=tuple(
+            _Repo(
+                id=repo.id or 0,
+                name=repo.name,
+                visibility=repo.visibility,
+                topics=repo.topics,
+                archived=repo.archived,
+                marks=None if repo.marks is None else _Marks(**asdict(repo.marks)),
+            )
+            for repo in github.repos(org).values()
+        ),
+        custom_properties=tuple(sorted(github.properties(org))),
     )
 
 
