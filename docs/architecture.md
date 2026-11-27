@@ -10,7 +10,7 @@ phase never edits every kind.
 ```
 compile    files -> each object validated, policies checked, refs rendered -> the built tree
 desired    the built tree -> the GitHub objects it describes, each with its node and former addresses
-observe    GitHub -> each of those objects as it is: present, absent, or unknown
+observe    GitHub -> each object type's live objects, by address; a type it couldn't read is unknown
 reconcile  desired + observed -> holds, linking, diff, order -> the plan
 apply      the plan -> each operation re-checked, then written
 ```

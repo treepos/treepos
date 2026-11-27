@@ -44,6 +44,7 @@ class Code(StrEnum):
     REF_CYCLE = "ref_cycle"
     REF_DEPTH_EXCEEDED = "ref_depth_exceeded"
     RENDERER_NOT_ALLOWED = "renderer_not_allowed"
+    LIVE_UNREADABLE = "live_unreadable"
 
     @property
     def info(self) -> CodeInfo:
@@ -68,6 +69,11 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     ),
     Code.RENDERER_NOT_ALLOWED: CodeInfo(
         "{renderer} isn't a renderer this runner runs", Severity.ERROR, Effect.NODE
+    ),
+    Code.LIVE_UNREADABLE: CodeInfo(
+        "the org's {type}s couldn't be read, so none is planned: {reason}",
+        Severity.ERROR,
+        Effect.NODE,
     ),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",
