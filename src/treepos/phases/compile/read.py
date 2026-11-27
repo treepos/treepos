@@ -17,6 +17,8 @@ from treepos.framework.built import Built
 from treepos.framework.holds import Holds
 from treepos.framework.kind import Role
 from treepos.framework.parts import LocateError
+from treepos.framework.pass_through import Above
+from treepos.phases.compile.entry import entry_node
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.walk import Resolve, build
@@ -36,8 +38,10 @@ def read_file(
     within: NodePath,
     file_node: NodePath,
     line: Line = (),
+    above: Above = (),
 ) -> Outcome[Built | None]:
-    """The object `at` holds, built, with every finding in it located."""
+    """The object `at` holds, built, with every finding in it located; `above` are the
+    pass-throughs above it, in the files that bring it in."""
     line = (*line, (at, renderer))
     scope = Scope(entry=at.path, read=lambda path: reading.source.read(replace(at, path=path)))
     if renderer not in reading.renderers:
@@ -56,6 +60,7 @@ def read_file(
         within=within,
         file_node=file_node,
         resolve=_resolver(at, reading, file_node, line),
+        above=above,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
@@ -69,7 +74,9 @@ def read_file(
 def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -> Resolve:
     """How a ref in `file` is resolved: located from where it's written, then read in turn."""
 
-    def resolve(ref: Built, holds: Holds, within: NodePath, at: FieldPath) -> Outcome[Built | None]:
+    def resolve(
+        ref: Built, holds: Holds, within: NodePath, at: FieldPath, above: Above
+    ) -> Outcome[Built | None]:
         locate = ref.placed.definition.kind.locate
         assert locate is not None  # every ref's kind locates, which the catalogue checks
         try:
@@ -87,14 +94,24 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
             params = {"hop": str(len(line) + 1), "cap": str(MAX_HOPS)}
             return Outcome(None, (Finding(Code.REF_DEPTH_EXCEEDED, file_node, params, at),))
         # A child node's entry file is that node's input; any other file is its referrer's.
-        catalogue = reading.catalogue
-        child = all(k in catalogue and catalogue.is_node(k) for k in holds.kinds)
-        node = within.child(str(ref.placed.handle)) if child else file_node
+        node = entry_node(
+            reading.catalogue,
+            holds,
+            str(ref.placed.handle),
+            within=within,
+            otherwise=file_node,
+        )
         if renderer not in reading.renderers:
             params = {"renderer": renderer}
             return Outcome(None, (Finding(Code.RENDERER_NOT_ALLOWED, file_node, params, at),))
         read = read_file(
-            target, reading, renderer=renderer, within=within, file_node=node, line=line
+            target,
+            reading,
+            renderer=renderer,
+            within=within,
+            file_node=node,
+            line=line,
+            above=above,
         )
         return Outcome(read.value, tuple(_at_the_ref(f, target, at) for f in read.findings))
 

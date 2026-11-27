@@ -9,18 +9,14 @@ found twice is reported once.
 """
 
 from collections.abc import Iterator
-from typing import Any
 
 from treepos.core.codes import Effect
 from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
-from treepos.framework.kind import Kind
-from treepos.framework.pass_through import Wrapping
+from treepos.framework.pass_through import Above, wrappings
 from treepos.framework.problem import Problem
 from treepos.phases.compile.lines import line_of
-
-type Chain = tuple[tuple[Built, int], ...]  # each pass-through above, and its child's node depth
 
 
 def check_bounds(tree: Built, held: frozenset[NodePath] = frozenset()) -> tuple[Finding, ...]:
@@ -30,7 +26,7 @@ def check_bounds(tree: Built, held: frozenset[NodePath] = frozenset()) -> tuple[
     return _once((*objects, *_subtrees(tree, (), held)))
 
 
-def _objects(built: Built, chain: Chain) -> Iterator[Finding]:
+def _objects(built: Built, chain: Above) -> Iterator[Finding]:
     here = chain
     for wrapper in built.wrapped_by:
         yield from _checked(wrapper, here)
@@ -40,12 +36,12 @@ def _objects(built: Built, chain: Chain) -> Iterator[Finding]:
         yield from _objects(child.built, here)
 
 
-def _subtrees(built: Built, chain: Chain, held: frozenset[NodePath]) -> Iterator[Finding]:
+def _subtrees(built: Built, chain: Above, held: frozenset[NodePath]) -> Iterator[Finding]:
     here = chain
     for wrapper in built.wrapped_by:
         kind = wrapper.placed.definition.kind
         if kind.subtree_bounds is not None:
-            above = tuple(_own(here, wrapper, kind))
+            above = wrappings(here, kind, len(wrapper.node.handles))
             for about, problem in kind.subtree_bounds(wrapper, built, above, held):
                 yield _placed(about, problem)
         here = (*here, (wrapper, len(built.node.handles)))
@@ -53,19 +49,14 @@ def _subtrees(built: Built, chain: Chain, held: frozenset[NodePath]) -> Iterator
         yield from _subtrees(child.built, here, held)
 
 
-def _checked(built: Built, chain: Chain) -> Iterator[Finding]:
+def _checked(built: Built, chain: Above) -> Iterator[Finding]:
     kinds = {w.placed.definition.kind.name: w.placed.definition.kind for w, _ in chain}
     for kind in kinds.values():
         if kind.bounds is not None:
-            for about, problem in kind.bounds(tuple(_own(chain, built, kind)), built):
+            for about, problem in kind.bounds(
+                wrappings(chain, kind, len(built.node.handles)), built
+            ):
                 yield _placed(about, problem)
-
-
-def _own(chain: Chain, built: Built, kind: Kind[Any]) -> Iterator[Wrapping]:
-    """The pass-throughs in `chain` of `kind`, each with `built`'s depth below its child."""
-    for wrapper, depth in chain:
-        if wrapper.placed.definition.kind is kind:
-            yield Wrapping(wrapper, len(built.node.handles) - depth)
 
 
 def _placed(about: Built, problem: Problem) -> Finding:

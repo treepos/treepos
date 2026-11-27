@@ -44,6 +44,11 @@ part's kind, outermost first, and the object; each problem with the object it's 
 be a pass-through in the chain."""
 
 
+type Admits = Callable[[Sequence[Wrapping], Built], Iterable[Problem]]
+"""A pass-through's part on a ref below it, before it's fetched: what's wrong with the ref, as
+built, given every pass-through of its kind above it, outermost first."""
+
+
 type SubtreeBounds = Callable[
     [Built, Built, Sequence[Wrapping], frozenset[NodePath]], Iterable[tuple[Built, Problem]]
 ]
@@ -59,3 +64,4 @@ class Parts:
     desired: Desire | None = None
     bounds: Bounds | None = None
     subtree_bounds: SubtreeBounds | None = None
+    admits: Admits | None = None

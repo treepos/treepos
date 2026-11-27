@@ -6,10 +6,12 @@ holds the object, since that node's writers are the ones who can fix it. A ref i
 it stands, and what its file holds is checked as if it had been written there. A pass-through,
 such as a policy, is checked as itself, then its child as if written in its place, which keeps
 the position, wrapped; one standing as a file's object is unwrapped the same way, so whatever
-holds the file takes its child.
+holds the file takes its child. A ref below a pass-through is put to it before it's fetched, and
+one it refuses brings nothing in.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any, cast
 
@@ -22,13 +24,15 @@ from treepos.framework.built import Built, Child
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds, held_in
 from treepos.framework.kind import KindDef, Role
-from treepos.framework.pass_through import CHILD, child_of
+from treepos.framework.pass_through import CHILD, Above, child_of, wrappings
 from treepos.framework.placed import Placed
+from treepos.phases.compile.entry import entry_node
 from treepos.phases.compile.validate import validate
 
-type Resolve = Callable[[Built, Holds, NodePath, FieldPath], Outcome[Built | None]]
-"""What a ref brings in: given the ref as built, what its field holds, the node it stands in and
-where it's written, the object its file holds, built, or the findings that say why there's none."""
+type Resolve = Callable[[Built, Holds, NodePath, FieldPath, Above], Outcome[Built | None]]
+"""What a ref brings in: given the ref as built, what its field holds, the node it stands in,
+where it's written and the pass-throughs above it, the object its file holds, built, or the
+findings that say why there's none."""
 
 
 def build(
@@ -38,22 +42,27 @@ def build(
     within: NodePath,
     file_node: NodePath,
     resolve: Resolve | None = None,
+    above: Above = (),
 ) -> Outcome[Built | None]:
     """The object a file holds, built, with the findings of everything written in it.
 
     `within` is the node the file's object sits in, and `file_node` the node the file is the input
     of: for a node kind, `within` and the object's handle. A ref is resolved through `resolve`.
+    `above` are the pass-throughs above the file's object, in the files that bring it in.
     """
-    walk = _Walk(catalogue, file_node, resolve)
+    walk = _Walk(catalogue, file_node, resolve, above)
     built = walk.unwrapped(document, within=within, at=FieldPath())
     return Outcome(built, tuple(walk.findings))
 
 
 class _Walk:
-    def __init__(self, catalogue: Catalogue, file_node: NodePath, resolve: Resolve | None) -> None:
+    def __init__(
+        self, catalogue: Catalogue, file_node: NodePath, resolve: Resolve | None, above: Above
+    ) -> None:
         self.catalogue = catalogue
         self.file_node = file_node
         self.resolve = resolve
+        self.above = above  # the pass-throughs above where the walk is
         self.in_ref = False  # walking a ref's own fields, none of which may be a ref
         self.findings: list[Finding] = []
 
@@ -85,8 +94,29 @@ class _Walk:
         child = None if wrapper is None else self._child(wrapper, at)
         if wrapper is None or child is None:
             return None
-        inner = self.unwrapped(child, within=within, at=at / FieldPath(("spec", CHILD)))
+        with self._inside(wrapper, child, within, None):
+            inner = self.unwrapped(child, within=within, at=at / FieldPath(("spec", CHILD)))
         return None if inner is None else replace(inner, wrapped_by=(wrapper, *inner.wrapped_by))
+
+    @contextmanager
+    def _inside(
+        self, wrapper: Built, child: Held, within: NodePath, holds: Holds | None
+    ) -> Generator[None]:
+        """Walking `wrapper`'s child, with `wrapper` above it and its child's node: the node it
+        is, or for a ref in a field `holds` says, the node its file is the entry of."""
+        definition, handle = self._declared(child), child.get("handle")
+        node = within
+        if definition is not None and isinstance(handle, str):
+            if definition.kind.role is Role.REF and holds is not None:
+                node = entry_node(self.catalogue, holds, handle, within=within, otherwise=within)
+            elif definition.kind.node:
+                node = within.child(handle)
+        outer = self.above
+        self.above = (*outer, (wrapper, len(node.handles)))
+        try:
+            yield
+        finally:
+            self.above = outer
 
     def _child(self, wrapper: Built, at: FieldPath) -> Held | None:
         """What a pass-through passes through, if it's an object written as a mapping."""
@@ -136,7 +166,8 @@ class _Walk:
         if wrapper is None or child is None:
             return None
         inner_at = at / FieldPath(("spec", CHILD))
-        inner = self.held(holder, child, field, holds, within=within, at=inner_at)
+        with self._inside(wrapper, child, within, holds):
+            inner = self.held(holder, child, field, holds, within=within, at=inner_at)
         return None if inner is None else replace(inner, wrapped_by=(wrapper, *inner.wrapped_by))
 
     def ref(
@@ -166,7 +197,9 @@ class _Walk:
             self.in_ref = False
         if ref is None or len(self.findings) > before:
             return None  # a ref written wrongly points nowhere, as its findings say
-        outcome = self.resolve(ref, holds, within, at)
+        if self._refused(ref, at):
+            return None  # a ref a pass-through above refuses is never fetched
+        outcome = self.resolve(ref, holds, within, at, self.above)
         self.findings.extend(outcome.findings)
         target = outcome.value
         if target is None:
@@ -180,6 +213,22 @@ class _Walk:
         if not self._takes(holder, field, holds, target.placed.definition, at):
             return None
         return target
+
+    def _refused(self, ref: Built, at: FieldPath) -> bool:
+        """Whether a pass-through above refuses `ref`, each refusal a finding; a ref belongs to
+        the node whose file holds it."""
+        kinds = {w.placed.definition.kind.name: w.placed.definition.kind for w, _ in self.above}
+        refused = False
+        for kind in kinds.values():
+            if kind.admits is None:
+                continue
+            own = wrappings(self.above, kind, len(self.file_node.handles))
+            for problem in kind.admits(own, ref):
+                refused = True
+                self.findings.append(
+                    Finding(problem.code, self.file_node, problem.params, at / problem.at)
+                )
+        return refused
 
     def _declared(self, document: Held) -> KindDef[Any] | None:
         """The definition `document` names, if it names one; validating it says why not."""

@@ -397,3 +397,75 @@ def test_a_policy_in_a_refs_file_around_what_the_field_doesnt_take_is_refused() 
         {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: policy}
     )
     assert [f.summary for f in findings] == ["this field holds widget, not realm"]
+
+
+DENY_REFS = {"handle": "no-refs", "match": {"kind": "ref/*"}, "deny": True}
+
+
+def test_a_ref_a_policy_above_refuses_is_never_fetched() -> None:
+    policy = written("policy", "p", rules=[DENY_REFS], child=file_ref("docs", "widgets/docs.yaml"))
+    top, findings = read({BASE: realm("acme", widgets=[policy])})  # docs.yaml isn't there
+    assert [(f.code, str(f.at), f.summary) for f in findings] == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.widgets[0].spec.child",
+            "rule no-refs of policy p, by acme, denies ref/file docs",
+        )
+    ]
+    assert top is not None
+    assert top.children == ()
+
+
+def test_a_rules_checks_run_on_a_refs_own_fields_before_its_fetched() -> None:
+    only_widgets = {
+        "handle": "widget-files",
+        "match": {"kind": "ref/file"},
+        "validate": [{"path": "file", "glob": ["widgets/*"]}],
+    }
+    docs = written("policy", "p", rules=[only_widgets], child=file_ref("docs", "widgets/docs.yaml"))
+    _, findings = read({BASE: realm("acme", widgets=[docs]), DOCS: widget("docs")})
+    assert [f.code for f in findings if f.code is Code.POLICY_VIOLATION] == []
+    elsewhere = written("policy", "p", rules=[only_widgets], child=file_ref("docs", "docs.yaml"))
+    _, findings = read({BASE: realm("acme", widgets=[elsewhere])})
+    assert [f.summary for f in findings] == [
+        "ref/file docs's file fails rule widget-files of policy p, by acme"
+    ]
+
+
+def test_a_ref_in_a_file_a_policys_child_brings_in_is_below_the_policy_too() -> None:
+    inner_only = DENY_REFS | {"match": {"kind": "ref/*", "handle": "inner"}}
+    sub = BASE.beside("sub.yaml")
+    policy = written("policy", "p", rules=[inner_only], child=file_ref("sub", "sub.yaml"))
+    files: dict[FileAt, dict[str, Any] | str] = {
+        BASE: realm("acme", realms=[policy]),
+        sub: realm("sub", widgets=[file_ref("inner", "widgets/docs.yaml")]),
+        DOCS: widget("inner"),
+    }
+    _, findings = read(files)
+    assert [f.summary for f in findings] == [
+        "rule no-refs of policy p, by acme, denies ref/file inner"
+    ]
+
+
+def test_a_ref_in_the_file_of_a_node_a_policys_ref_brings_in_is_at_depth_0() -> None:
+    at_the_child = DENY_REFS | {"match": {"kind": "ref/*", "handle": "inner", "depth": 0}}
+    sub = BASE.beside("sub.yaml")
+    policy = written("policy", "p", rules=[at_the_child], child=file_ref("sub", "sub.yaml"))
+    files: dict[FileAt, dict[str, Any] | str] = {
+        BASE: realm("acme", realms=[policy]),
+        sub: realm("sub", widgets=[file_ref("inner", "widgets/docs.yaml")]),
+        DOCS: widget("inner"),
+    }
+    _, findings = read(files)
+    assert [f.summary for f in findings] == [
+        "rule no-refs of policy p, by acme, denies ref/file inner"
+    ]
+
+
+def test_the_ref_a_policys_child_is_is_the_childs_own_at_depth_0() -> None:
+    own = DENY_REFS | {"match": {"kind": "ref/*", "depth": 0}}
+    policy = written("policy", "p", rules=[own], child=file_ref("sub", "sub.yaml"))
+    _, findings = read({BASE: realm("acme", realms=[policy])})
+    assert [f.summary for f in findings] == [
+        "rule no-refs of policy p, by acme, denies ref/file sub"
+    ]

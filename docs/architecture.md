@@ -19,7 +19,8 @@ apply      the plan -> each operation re-checked, then written
   never sets its own level; its code has a default severity and a fixed effect on the run, such
   as holding its node.
 - **Compile is a walk.** Each object is validated, then checked, and a ref's rendered file is
-  read next, as if it had been written where the ref stands.
+  read next, as if it had been written where the ref stands, once every pass-through above the
+  ref admits it.
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.
@@ -60,9 +61,9 @@ WIDGET = Kind(
 - **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
   extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
   `locate`, the file it points at; a pass-through's gives `bounds`, its verdict on each object
-  below it, given every pass-through of its kind above that object, and `subtree_bounds`, its
-  verdict across its own subtree, given the nodes held already, so the phase that runs them never
-  names a policy.
+  below it, given every pass-through of its kind above that object; `subtree_bounds`, its
+  verdict across its own subtree, given the nodes held already; and `admits`, its verdict on a ref
+  below it before it's fetched, so the phases that run them never name a policy.
 - **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
   holds the fields every implementation shares, and is never written itself. An implementation
   is named `<contract>/<name>`, extends the contract's spec and model, and says per line which

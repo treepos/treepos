@@ -22,9 +22,28 @@ def child_of(pass_through: Placed[Any]) -> object:
     return getattr(pass_through.spec, CHILD)
 
 
+type Above = tuple[tuple[Built, int], ...]
+"""The pass-throughs above a place in the tree, outermost first, each with its child's node depth:
+how many handles the node its child is in has."""
+
+
 @dataclass(frozen=True)
 class Wrapping:
-    """A pass-through above an object: it, and how many nodes the object is below its child."""
+    """A pass-through above an object: it, and how many nodes the object is below its child.
+
+    Never below 0: what's written in the pass-through's own file, in its child's place, such as
+    the ref that brings the child in, is the child's.
+    """
 
     wrapper: Built
     depth: int
+
+
+def wrappings(above: Above, kind: object, nodes: int) -> tuple[Wrapping, ...]:
+    """The pass-throughs in `above` of `kind`, each with the depth of an object in a node of
+    `nodes` handles below its child."""
+    return tuple(
+        Wrapping(wrapper, max(0, nodes - base))
+        for wrapper, base in above
+        if wrapper.placed.definition.kind is kind
+    )
