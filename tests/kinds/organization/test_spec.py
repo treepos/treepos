@@ -108,14 +108,13 @@ def test_its_teams_hold_teams_and_nothing_else() -> None:
 @pytest.mark.parametrize(
     ("fields", "at"),
     [
-        ({"repositories": []}, "spec.repositories"),
         ({"github": {"login": "acme", "owners": ["will"], "roles": []}}, "spec.github.roles"),
         (
             {"github": {"login": "acme", "owners": ["will"], "variables": []}},
             "spec.github.variables",
         ),
     ],
-    ids=["repositories", "roles", "variables"],
+    ids=["roles", "variables"],
 )
 def test_what_isnt_built_yet_is_refused_as_unknown(fields: dict[str, Any], at: str) -> None:
     _, findings = built(org(**fields))

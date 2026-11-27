@@ -22,7 +22,9 @@ def compile_kind[M: Spec](
     where = f"{kind.name} {line}"
     _check_strict(where, version.spec, kind.model)
     to_model = _to_model(where, kind, version)
-    if kind.node and not kind.role.needs_handle:
+    if kind.node and kind.node_when is not None:
+        raise DefinitionError(f"{kind.name}: a kind always a node needs no node_when")
+    if kind.may_be_node and not kind.role.needs_handle:
         raise DefinitionError(f"{kind.name}: a node is named by its handle, which its role lacks")
     if kind.role is Role.REF and kind.locate is None:
         raise DefinitionError(f"{kind.name}: a ref says where it points, with a locate part")

@@ -1,0 +1,24 @@
+"""A repo's name, in GitHub's syntax: ASCII letters, digits, `.`, `-` and `_`, at most 100, and
+never `.` or `..`, nor ending `.git`, which GitHub strips. GitHub compares names ignoring case.
+Its docs state no syntax, so this is what community sources report, unverified; a name outside it
+is refused, so GitHub never rewrites one.
+"""
+
+import re
+from typing import Annotated
+
+from pydantic import AfterValidator
+
+_NAME = re.compile(r"[A-Za-z0-9._-]{1,100}")
+
+
+def _repo_name(name: str) -> str:
+    if not _NAME.fullmatch(name) or name in (".", "..") or name.lower().endswith(".git"):
+        raise ValueError(
+            f"{name!r} isn't a repo name: ASCII letters, digits, ., - and _, at most 100,"
+            " never . or .., nor ending .git"
+        )
+    return name
+
+
+type RepoName = Annotated[str, AfterValidator(_repo_name)]

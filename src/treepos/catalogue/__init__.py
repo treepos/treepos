@@ -22,6 +22,8 @@ from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.ref.repo import REF_REPO
 from treepos.kinds.renderer import RENDERER
 from treepos.kinds.renderer.none import RENDERER_NONE
+from treepos.kinds.repository import REPOSITORY
+from treepos.kinds.repository_config import REPOSITORY_CONFIG
 from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
@@ -46,6 +48,8 @@ CATALOGUE = Catalogue.build(
         REF_REPO,
         RENDERER,
         RENDERER_NONE,
+        REPOSITORY,
+        REPOSITORY_CONFIG,
         REVISION,
         REVISION_BRANCH,
         REVISION_COMMIT,

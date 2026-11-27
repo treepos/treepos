@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any, cast
 
+from pydantic import ValidationError
+
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
@@ -43,15 +45,17 @@ def build(
     file_node: NodePath,
     resolve: Resolve | None = None,
     above: Above = (),
+    entry: bool = False,
 ) -> Outcome[Built | None]:
     """The object a file holds, built, with the findings of everything written in it.
 
     `within` is the node the file's object sits in, and `file_node` the node the file is the input
     of: for a node kind, `within` and the object's handle. A ref is resolved through `resolve`.
-    `above` are the pass-throughs above the file's object, in the files that bring it in.
+    `above` are the pass-throughs above the file's object, in the files that bring it in; `entry`
+    says the file is a child node's entry, so its object is that node whatever it holds.
     """
     walk = _Walk(catalogue, file_node, resolve, above)
-    built = walk.unwrapped(document, within=within, at=FieldPath())
+    built = walk.unwrapped(document, within=within, at=FieldPath(), entry=entry)
     return Outcome(built, tuple(walk.findings))
 
 
@@ -66,14 +70,17 @@ class _Walk:
         self.in_ref = False  # walking a ref's own fields, none of which may be a ref
         self.findings: list[Finding] = []
 
-    def object(self, document: object, *, within: NodePath, at: FieldPath) -> Built | None:
+    def object(
+        self, document: object, *, within: NodePath, at: FieldPath, entry: bool = False
+    ) -> Built | None:
         outcome = validate(document, catalogue=self.catalogue, node=self.file_node)
         self.findings.extend(_under(at, outcome.findings))
         placed = outcome.value
         if placed is None:
             return None
         # A node kind needs a handle, which the catalogue checks, so a node always has one.
-        node = within.child(cast(str, placed.handle)) if placed.definition.kind.node else within
+        is_node = _is_node(placed.definition, placed.spec, entry)
+        node = within.child(cast(str, placed.handle)) if is_node else within
         children: list[Child] = []
         for inner, field, holds, held in held_in(placed.spec):
             child = self.held(
@@ -83,33 +90,37 @@ class _Walk:
                 children.append(Child(inner, child))
         return Built(placed, node, tuple(children), at=at, file_node=self.file_node)
 
-    def unwrapped(self, document: object, *, within: NodePath, at: FieldPath) -> Built | None:
+    def unwrapped(
+        self, document: object, *, within: NodePath, at: FieldPath, entry: bool = False
+    ) -> Built | None:
         """A file's object, built, or the child it passes through if it's a pass-through, wrapped:
         whoever holds the file takes the child as its position takes it."""
         declared = isinstance(document, dict)
         definition = self._declared(cast(Held, document)) if declared else None
         if definition is None or definition.kind.role is not Role.PASS_THROUGH:
-            return self.object(document, within=within, at=at)
+            return self.object(document, within=within, at=at, entry=entry)
         wrapper = self.object(document, within=within, at=at)
         child = None if wrapper is None else self._child(wrapper, at)
         if wrapper is None or child is None:
             return None
-        with self._inside(wrapper, child, within, None):
-            inner = self.unwrapped(child, within=within, at=at / FieldPath(("spec", CHILD)))
+        with self._inside(wrapper, child, within, None, entry):
+            child_at = at / FieldPath(("spec", CHILD))
+            inner = self.unwrapped(child, within=within, at=child_at, entry=entry)
         return None if inner is None else replace(inner, wrapped_by=(wrapper, *inner.wrapped_by))
 
     @contextmanager
     def _inside(
-        self, wrapper: Built, child: Held, within: NodePath, holds: Holds | None
+        self, wrapper: Built, child: Held, within: NodePath, holds: Holds | None, entry: bool
     ) -> Generator[None]:
         """Walking `wrapper`'s child, with `wrapper` above it and its child's node: the node it
-        is, or for a ref in a field `holds` says, the node its file is the entry of."""
+        is, as `object` will decide, or for a ref in a field `holds` says, the node its file is
+        the entry of. A child that isn't valid is in `within`, as its findings will say."""
         definition, handle = self._declared(child), child.get("handle")
         node = within
         if definition is not None and isinstance(handle, str):
             if definition.kind.role is Role.REF and holds is not None:
                 node = entry_node(self.catalogue, holds, handle, within=within, otherwise=within)
-            elif definition.kind.node:
+            elif _is_node(definition, _spec(definition, child), entry):
                 node = within.child(handle)
         outer = self.above
         self.above = (*outer, (wrapper, len(node.handles)))
@@ -166,7 +177,7 @@ class _Walk:
         if wrapper is None or child is None:
             return None
         inner_at = at / FieldPath(("spec", CHILD))
-        with self._inside(wrapper, child, within, holds):
+        with self._inside(wrapper, child, within, holds, False):
             inner = self.held(holder, child, field, holds, within=within, at=inner_at)
         return None if inner is None else replace(inner, wrapped_by=(wrapper, *inner.wrapped_by))
 
@@ -181,8 +192,6 @@ class _Walk:
         at: FieldPath,
     ) -> Built | None:
         """What a ref brings in, which may stand anywhere, checked as if written in its place."""
-        if self.resolve is None:
-            raise ValueError("a ref was met in a walk given no way to resolve one")
         if self.in_ref:
             problem = "a ref's own fields are never refs"
             self.findings.append(
@@ -199,6 +208,8 @@ class _Walk:
             return None  # a ref written wrongly points nowhere, as its findings say
         if self._refused(ref, at):
             return None  # a ref a pass-through above refuses is never fetched
+        if self.resolve is None:
+            raise ValueError("a ref was met in a walk given no way to resolve one")
         outcome = self.resolve(ref, holds, within, at, self.above)
         self.findings.extend(outcome.findings)
         target = outcome.value
@@ -273,6 +284,25 @@ class _Walk:
             self.findings.append(Finding(Code.VERSION_NOT_ACCEPTED, self.file_node, params, at))
             return False
         return True
+
+
+def _is_node(definition: KindDef[Any], spec: object, entry: bool) -> bool:
+    """Whether an object is a node: its kind always is, or is when its spec says so, or when it's
+    a child node's entry file's object. A spec that isn't valid is none."""
+    kind = definition.kind
+    if kind.node:
+        return True
+    if kind.node_when is None:
+        return False
+    return entry or (spec is not None and kind.node_when(spec))
+
+
+def _spec(definition: KindDef[Any], document: Held) -> object:
+    """`document`'s spec, read by its version, or none if it isn't one: the walk reports why."""
+    try:
+        return definition.spec.model_validate(document.get("spec", {}))
+    except ValidationError:
+        return None
 
 
 def _under(at: FieldPath, findings: tuple[Finding, ...]) -> Iterator[Finding]:

@@ -12,13 +12,21 @@ def team(name: str, **github: Any) -> dict[str, Any]:
     return written("team", name.lower(), github={"name": name} | github)
 
 
-def problems(*teams: dict[str, Any]) -> list[tuple[str, str, str]]:
+def repo(handle: str, *teams: dict[str, Any]) -> dict[str, Any]:
+    config = written("repository_config", handle, teams=list(teams))
+    return written("repository", handle, github={"name": handle}, config=config)
+
+
+def problems(
+    *teams: dict[str, Any], repos: tuple[dict[str, Any], ...] = ()
+) -> list[tuple[str, str, str]]:
     org = written(
         "organization",
         "acme",
         github={"login": "acme", "owners": ["will"]},
         break_glass=["will"],
         teams=list(teams),
+        repositories=list(repos),
     )
     tree, findings = built(org)
     assert (findings, tree is not None) == ([], True)
@@ -45,3 +53,14 @@ def test_a_secret_team_with_a_child_is_refused_as_github_nests_no_secret_team() 
     assert problems(team("eng", privacy="secret"), team("devs", parent="eng")) == [
         ("eng", "spec.github.privacy", "schema_invalid")
     ]
+
+
+def test_a_team_nests_under_its_own_nodes_teams_or_a_node_aboves() -> None:
+    assert problems(team("eng"), repos=(repo("platform", team("devs", parent="eng")),)) == []
+
+
+def test_a_team_never_nests_under_a_descendants_or_a_siblings_team() -> None:
+    below = problems(team("eng", parent="devs"), repos=(repo("platform", team("devs")),))
+    assert below == [("eng", "spec.github.parent", "team_direction")]
+    beside = problems(repos=(repo("a", team("devs")), repo("b", team("web", parent="devs"))))
+    assert beside == [("web", "spec.github.parent", "team_direction")]

@@ -1,8 +1,8 @@
-"""`organization` 0.1: the org's own settings, its break-glass owners, its teams, and the people
-registry its handles are read through.
+"""`organization` 0.1: the org's own settings, its break-glass owners, its teams and repositories,
+and the people registry its handles are read through.
 
-The org's repositories, roles and variables arrive with their kinds; until then, they're refused
-as unknown fields. So are its provider fields, which come with the provider's schema.
+The org's roles and variables arrive with their kinds; until then, they're refused as unknown
+fields. So are its provider fields, which come with the provider's schema.
 
 `hand_grants: report` is refused until reporting hand grants is built. Of the rules on owners,
 this checks that a break-glass owner is in `owners`; that they're current
@@ -50,6 +50,7 @@ class OrganizationSpec(Spec):
     suspended: Set[AccountId] = ()
     max_members: Annotated[int, Field(ge=1)] | None = None
     teams: Annotated[Many[Held], Holds("team")] = ()
+    repositories: Annotated[Many[Held], Holds("repository")] = ()
     people: Annotated[Held | None, Holds("people")] = (
         None  # who each handle is, by convention a ref
     )

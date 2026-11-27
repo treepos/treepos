@@ -80,7 +80,9 @@ WIDGET = Kind(
 - **Lists are tuples**, written `Many[T]`, so a model's own fields are immutable. A held object
   stays a mapping in its holder's model until the walk reads it into a model of its own.
 - **A node kind** (`node=True`) makes a node of the tree, named by its handle under its holder's
-  node. Every other object is content of the node it sits in. A finding is about the node whose
+  node; one that's a node only sometimes, as a repository's config is, says when with
+  `node_when`, and one a ref brings in from a file of its own is a node whatever it holds. Every
+  other object is content of the node it sits in. A finding is about the node whose
   file holds the object, since that node's writers can fix it.
 - **The catalogue is the one list of kinds.** `Catalogue.build` compiles every line and refuses a
   kind declared wrongly when it's built, before anything runs. A test builds its own catalogue from

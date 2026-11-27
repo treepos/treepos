@@ -39,6 +39,7 @@ def read_file(
     file_node: NodePath,
     line: Line = (),
     above: Above = (),
+    entry: bool = False,
 ) -> Outcome[Built | None]:
     """The object `at` holds, built, with every finding in it located; `above` are the
     pass-throughs above it, in the files that bring it in."""
@@ -61,6 +62,7 @@ def read_file(
         file_node=file_node,
         resolve=_resolver(at, reading, file_node, line),
         above=above,
+        entry=entry,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
@@ -112,6 +114,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
             file_node=node,
             line=line,
             above=above,
+            entry=node == within.child(str(ref.placed.handle)),
         )
         return Outcome(read.value, tuple(_at_the_ref(f, target, at) for f in read.findings))
 

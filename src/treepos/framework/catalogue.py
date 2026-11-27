@@ -60,7 +60,7 @@ class Catalogue:
         return kind in self._lines
 
     def is_node(self, kind: str) -> bool:
-        return next(iter(self._lines[kind].values())).kind.node
+        return next(iter(self._lines[kind].values())).kind.may_be_node
 
     def role(self, kind: str) -> Role:
         return next(iter(self._lines[kind].values())).kind.role

@@ -58,7 +58,15 @@ class Kind[M: Spec](Parts):
     role: Role
     model: type[M]
     versions: tuple[Version[Any, M], ...]
-    node: bool = False  # whether it's a node of the tree, holding children, as a repository is
+    node: bool = False  # whether it's a node of the tree, holding children, as an org is
+    # For a kind that's a node only sometimes, as a repository's config is: whether one is, by
+    # its spec. One a ref brings in from a file of its own is a node whatever it holds.
+    node_when: Callable[[Any], bool] | None = None
+
+    @property
+    def may_be_node(self) -> bool:
+        """Whether one of it is ever a node, so a field holding it holds nodes."""
+        return self.node or self.node_when is not None
 
     @property
     def implements(self) -> str | None:

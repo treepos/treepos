@@ -24,4 +24,4 @@ def check_node_fields(lines: Mapping[str, Mapping[Line, KindDef[Any]]]) -> None:
 
 
 def _is_node(lines: Mapping[str, Mapping[Line, KindDef[Any]]], kind: str) -> bool:
-    return next(iter(lines[kind].values())).kind.node
+    return next(iter(lines[kind].values())).kind.may_be_node
