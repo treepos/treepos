@@ -10,9 +10,9 @@ from dataclasses import replace
 from typing import Any, assert_never
 
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.github.team.diff import SETTINGS
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.settings import SETTINGS
 from treepos.ports.github import ReadError, WriteRefused
 
 

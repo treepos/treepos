@@ -7,6 +7,8 @@ from treepos.github.team.follow import follow
 from treepos.github.team.model import Team
 from treepos.github.team.operations import TeamOperation
 from treepos.github.team.order import needs, provides, remove
+from treepos.github.team.precondition import unmet
+from treepos.github.team.read_back import read_back
 from treepos.github.team.type_name import TYPE_NAME
 
 TEAM_TYPE = ObjectType[Team, TeamOperation](
@@ -15,6 +17,8 @@ TEAM_TYPE = ObjectType[Team, TeamOperation](
     diff=diff,
     remove=remove,
     describe=describe,
+    read_back=read_back,
+    unmet=unmet,
     needs=needs,
     provides=provides,
     follow=follow,

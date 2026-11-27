@@ -8,6 +8,7 @@ from treepos.github.team.operations import CreateTeam, UpdateTeam
 
 LIVE = Team(name="devs", privacy="closed", parent="engineering", id=7)
 DESIRED = replace(LIVE, id=None)  # a desired team has no ID: GitHub gives it one
+SEEN = {"id": 7, "name": "devs", "privacy": "closed", "parent": "engineering"}
 
 
 def test_a_team_github_doesnt_have_is_created_as_desired() -> None:
@@ -24,21 +25,19 @@ def test_each_changed_setting_is_written_carrying_what_the_plan_saw() -> None:
         UpdateTeam(
             "devs",
             changes={"privacy": "secret", "parent": None},
-            expect={"id": 7, "privacy": "closed", "parent": "engineering"},
+            expect=SEEN,
         ),
     )
 
 
 def test_a_rename_updates_the_live_team_under_its_old_slug_keeping_its_id() -> None:
     renamed = replace(DESIRED, name="Developers")
-    assert diff(renamed, LIVE) == (
-        UpdateTeam("devs", changes={"name": "Developers"}, expect={"id": 7, "name": "devs"}),
-    )
+    assert diff(renamed, LIVE) == (UpdateTeam("devs", changes={"name": "Developers"}, expect=SEEN),)
 
 
 def test_a_change_of_case_alone_is_a_rename() -> None:
     [update] = diff(replace(DESIRED, name="Devs"), LIVE)
-    assert update == UpdateTeam("devs", changes={"name": "Devs"}, expect={"id": 7, "name": "devs"})
+    assert update == UpdateTeam("devs", changes={"name": "Devs"}, expect=SEEN)
 
 
 def test_an_id_is_githubs_and_never_a_change() -> None:

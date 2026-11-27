@@ -33,6 +33,8 @@ LIGHTS = ObjectType[Light, str](
     diff=unchanged,
     remove=lambda lights: (),
     describe=lambda op, org: Described("toy", {}, {}, {}),
+    read_back=lambda described, org: "on",
+    unmet=lambda op, live: None,
 )
 
 

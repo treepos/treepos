@@ -86,6 +86,8 @@ a team's member, has a package in `github/` holding pure parts, each in a file o
   plan makes a parent before its children, and how the live objects nobody declares are removed.
 - **How a plan writes each operation**: its `op`, its target as GitHub names it, what apply checks
   is still live first, and what it changes, so the plan format names no type.
+- **How apply reads each one back**, refusing one that isn't the type's, and **its precondition**:
+  why it can't be written against the live objects now, re-checked just before each write.
 - **What GitHub changes on its own**, such as a child team that follows its parent's rename, so
   the diff plans no change GitHub has already made.
 

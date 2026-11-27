@@ -7,9 +7,9 @@ it, as GitHub deletes them together.
 
 from collections.abc import Sequence
 
-from treepos.github.team.diff import SETTINGS
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.settings import as_seen
 from treepos.github.team.slug import slug
 
 
@@ -47,4 +47,4 @@ def remove(live: Sequence[Team]) -> tuple[DeleteTeam, ...]:
 
 
 def _delete(team: Team) -> DeleteTeam:
-    return DeleteTeam(team.slug, expect={"id": team.id} | {f: getattr(team, f) for f in SETTINGS})
+    return DeleteTeam(team.slug, expect=as_seen(team))
