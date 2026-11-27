@@ -57,6 +57,7 @@ class Code(StrEnum):
     EXCLUSION_UNUSED = "exclusion_unused"
     MEMBER_SUSPENDED = "member_suspended"
     POLICY_VIOLATION = "policy_violation"
+    POLICY_INVALID = "policy_invalid"
     BREAK_GLASS_SUSPENDED = "break_glass_suspended"
 
     @property
@@ -125,6 +126,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "{handle} is suspended, so it's dropped from these members", Severity.WARNING, Effect.REPORT
     ),
     Code.POLICY_VIOLATION: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
+    Code.POLICY_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.BREAK_GLASS_SUSPENDED: CodeInfo(
         "{handle} is break-glass, so treepos never removes them, and suspended, so it must: say"
         " which",

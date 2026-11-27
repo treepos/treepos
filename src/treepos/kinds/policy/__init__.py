@@ -3,6 +3,7 @@
 from treepos.framework.kind import Kind, Role, Version
 from treepos.kinds.policy.bounds import bounds
 from treepos.kinds.policy.spec import PolicySpec
+from treepos.kinds.policy.tree_check import tree_check
 
 POLICY = Kind(
     name="policy",
@@ -10,4 +11,5 @@ POLICY = Kind(
     model=PolicySpec,
     versions=(Version(line="0.1", spec=PolicySpec),),
     bounds=bounds,
+    tree_check=tree_check,
 )
