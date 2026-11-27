@@ -1,0 +1,115 @@
+"""The client protocol over githubkit: GitHub's REST API, typed, every page of a list read.
+
+`client` builds the githubkit client treepos uses. It keeps no HTTP cache, since GitHub marks some
+answers cacheable for a minute, and apply's re-read before each write must see GitHub as it is. It
+retries nothing: a write GitHub made but answered with a 5xx, sent again, would be refused, and a
+run that fails is planned again by the next; the rate-limit budget brings retries that are safe.
+"""
+
+import json
+from collections.abc import Callable, Mapping
+from typing import Any, cast
+
+from githubkit import GitHub
+from githubkit.exception import GitHubException, RequestFailed
+from githubkit.utils import UNSET
+
+from treepos.adapters.github_api.api import ApiError, TeamData
+from treepos.github.team.model import PRIVACIES, Privacy
+
+PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
+
+
+def client(token: str, **settings: Any) -> GitHub[Any]:
+    """githubkit's client for `token`, keeping no cache and retrying nothing; `settings` are
+    githubkit's own."""
+    return GitHub(token, http_cache=False, auto_retry=False, **settings)
+
+
+class GithubkitApi:
+    def __init__(self, github: GitHub[Any]) -> None:
+        self._github = github
+
+    def teams(self, org: str) -> list[TeamData]:
+        rest = self._github.rest.teams
+        listed = self._call(
+            lambda: list(self._github.rest.paginate(rest.list, org=org, per_page=PER_PAGE))
+        )
+        return [
+            TeamData(
+                id=team.id,
+                name=team.name,
+                slug=team.slug,
+                privacy=team.privacy if isinstance(team.privacy, str) else "",
+                parent=None if team.parent is None else team.parent.slug,
+            )
+            for team in listed
+        ]
+
+    def team_id(self, org: str, slug: str) -> int:
+        team_id = _id(self._call(lambda: self._github.rest.teams.get_by_name(org, slug).json()))
+        if not isinstance(team_id, int):
+            raise ApiError(f"GitHub's answer for team {slug} in {org} names no ID")
+        return team_id
+
+    def create_team(self, org: str, *, name: str, privacy: str, parent_id: int | None) -> None:
+        teams = self._github.rest.teams
+        self._call(
+            lambda: teams.create(
+                org,
+                name=name,
+                privacy=_privacy(privacy),
+                parent_team_id=UNSET if parent_id is None else parent_id,
+            )
+        )
+
+    def update_team(self, org: str, slug: str, changes: Mapping[str, object]) -> None:
+        name, privacy = changes.get("name", UNSET), changes.get("privacy", UNSET)
+        parent = changes.get("parent_team_id", UNSET)
+        teams = self._github.rest.teams
+        self._call(
+            lambda: teams.update_in_org(
+                org,
+                slug,
+                name=UNSET if name is UNSET else str(name),
+                privacy=UNSET if privacy is UNSET else _privacy(str(privacy)),
+                parent_team_id=UNSET if parent is UNSET else cast(int | None, parent),
+            )
+        )
+
+    def delete_team(self, org: str, slug: str) -> None:
+        self._call(lambda: self._github.rest.teams.delete_in_org(org, slug))
+
+    def _call[T](self, call: Callable[[], T]) -> T:
+        try:
+            return call()
+        except RequestFailed as failed:
+            response = failed.response
+            raise ApiError(
+                f"GitHub answered {response.status_code}: {_message(response.text)}",
+                status=response.status_code,
+            ) from failed
+        except GitHubException as error:
+            raise ApiError(f"GitHub's answer never came: {error}") from error
+
+
+def _id(answer: object) -> object:
+    """The `id` of a JSON object GitHub answered with, whatever it holds."""
+    return cast(dict[str, object], answer).get("id") if isinstance(answer, dict) else None
+
+
+def _privacy(privacy: str) -> Privacy:
+    if privacy not in PRIVACIES:
+        raise ApiError(f"{privacy!r} isn't a privacy GitHub takes: {', '.join(PRIVACIES)}")
+    return privacy
+
+
+def _message(text: str) -> str:
+    """GitHub's own message from an error's body, or the body itself."""
+    try:
+        body = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(body, dict):
+        return str(cast(dict[str, object], body).get("message", text))
+    return text

@@ -1,11 +1,12 @@
 """A GitHub team as GitHub keeps it: its name, privacy, parent and ID."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 from treepos.github.team.slug import slug
 
 type Privacy = Literal["secret", "closed"]
+PRIVACIES: tuple[Privacy, ...] = get_args(Privacy.__value__)
 
 
 @dataclass(frozen=True)

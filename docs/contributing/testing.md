@@ -61,6 +61,12 @@ class TestMemorySource(SourceContract):
 So a fake can't drift from the real adapter: if one behaved differently, the same test would fail
 for it. An adapter's own test file adds only what's particular to it.
 
+**The GitHub adapter runs its contract suites against a sandbox org**, marked `sandbox`, and only
+where `TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it
+in `TREEPOS_SANDBOX_TOKEN`; never in CI, and never against an org anyone uses. Everywhere else, its
+own tests replay GitHub's answers with respx, written from GitHub's published schema until a
+sandbox run records real ones.
+
 **A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
 happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the
 port changes. Never patch treepos's own modules (`mock.patch`, `monkeypatch` on treepos code): a
