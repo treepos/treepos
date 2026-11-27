@@ -1,0 +1,62 @@
+"""The result header: what every command's result starts with, in the result format's subset.
+
+Findings are ordered by node, file and line. Each keeps its code's default level until the
+runner's `checks` can change it, and says where it was written once a file was read: its repo,
+revision, file and line, with the field's path among its params. The format's `tree_id`, `scope`,
+`identity`, `overrides` and `not_checked`, and a finding's link, column, commit, `via`, `related`
+and `lowered_by`, come with what makes them.
+"""
+
+from collections.abc import Sequence
+from importlib.metadata import version
+
+from treepos.core.codes import Severity
+from treepos.core.files import Branch, FileAt
+from treepos.core.findings import Finding
+from treepos.core.json import JSON
+
+RESULT = "0.1.0"  # the result format's version
+
+
+def header(
+    command: str,
+    findings: Sequence[Finding],
+    *,
+    sources: Sequence[tuple[str, str]],
+    preview: Sequence[str],
+) -> dict[str, JSON]:
+    """The header; `sources` are the source overrides read, each a repo and its local folder."""
+    levels = [finding.code.info.severity.value for finding in findings]
+    counts: dict[str, JSON] = {level: levels.count(level) for level in ("error", "warning", "info")}
+    return {
+        "result": RESULT,
+        "command": command,
+        "engine": version("treepos"),
+        "ok": Severity.ERROR.value not in levels,
+        "counts": counts,
+        "sources": [{"key": key, "path": path} for key, path in sources],
+        "preview": list(preview),
+        "findings": [_finding(each) for each in sorted(findings, key=_place)],
+    }
+
+
+def _place(finding: Finding) -> tuple[str, str, int]:
+    file = "" if finding.file is None else str(finding.file)
+    return (str(finding.node), file, finding.line or 0)
+
+
+def _finding(finding: Finding) -> JSON:
+    params: dict[str, JSON] = {} if finding.at is None else {"path": str(finding.at)}
+    return {
+        "code": finding.code.value,
+        "level": finding.code.info.severity.value,
+        "node": str(finding.node),
+        "summary": finding.summary,
+        "location": None if finding.file is None else _location(finding.file, finding.line),
+        "params": params | dict(finding.params),
+    }
+
+
+def _location(file: FileAt, line: int | None) -> JSON:
+    revision = file.revision.name if isinstance(file.revision, Branch) else file.revision.sha
+    return {"repo": file.repo, "revision": revision, "file": file.path, "line": line}

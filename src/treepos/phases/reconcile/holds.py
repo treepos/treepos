@@ -7,7 +7,7 @@ codes that held it.
 
 from collections.abc import Iterable, Mapping
 
-from treepos.core.codes import Code, Effect, Severity
+from treepos.core.codes import Code, Effect
 from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 
@@ -16,8 +16,7 @@ def held(findings: Iterable[Finding]) -> Mapping[NodePath, tuple[Code, ...]]:
     """Each node a finding holds, with the codes that hold it, in the order they were found."""
     holds: dict[NodePath, tuple[Code, ...]] = {}
     for finding in findings:
-        info = finding.code.info
-        if info.severity is Severity.ERROR and info.effect is Effect.NODE:
+        if finding.effect is Effect.NODE:
             codes = holds.get(finding.node, ())
             if finding.code not in codes:
                 holds[finding.node] = (*codes, finding.code)

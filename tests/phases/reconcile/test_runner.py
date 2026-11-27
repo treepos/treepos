@@ -161,6 +161,7 @@ def test_a_held_node_says_what_held_it_and_a_warning_holds_nothing() -> None:
         (want("b", OTHER),), Snapshot("acme", {"dir": {}}), {"dir": DIRS}, findings=found
     )
     [held] = outcome.findings
+    assert outcome.value.held == {SUB: (Code.SCHEMA_INVALID,)}
     assert held.summary == (
         "held with everything below it: nothing is planned for them, and nothing is removed, "
         "until this is fixed: schema_invalid"

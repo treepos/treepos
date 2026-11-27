@@ -1,0 +1,56 @@
+"""The plan's result: the result header, then the plan, in the plan format's subset built so far.
+
+Each operation is described by its object type, with an id, its place in the order applied, and
+the ids it needs. The held nodes are listed with the codes that hold them, even where no plan
+could be made. The format's lock and snapshot digests, `plan_id`, `generation`, `unmanaged`,
+`waiting` and provenance come with what makes them.
+"""
+
+from collections.abc import Mapping
+
+from treepos.catalogue import OBJECT_TYPES
+from treepos.core.codes import Code, Effect
+from treepos.core.json import JSON
+from treepos.core.paths import NodePath
+from treepos.phases.reconcile.holds import held
+from treepos.phases.reconcile.plan import Plan, Planned
+from treepos.pipeline.plan.run import PlanRun
+from treepos.pipeline.result.header import header
+
+
+def plan_result(run: PlanRun) -> dict[str, JSON]:
+    plan = run.plan
+    result = header("plan", run.findings, sources=run.sources, preview=run.preview)
+    result["applicable"] = plan is not None and not run.preview and not stopped(run)
+    result["held"] = _held(held(run.findings) if plan is None else plan.held)
+    result["operations"] = [] if plan is None else _operations(plan)
+    return result
+
+
+def stopped(run: PlanRun) -> bool:
+    """Whether an error stopped the run, so its plan can't be applied."""
+    return any(finding.effect is Effect.RUN for finding in run.findings)
+
+
+def _operations(plan: Plan) -> list[JSON]:
+    return [_operation(plan, index) for index in range(len(plan.operations))]
+
+
+def _held(holds: Mapping[NodePath, tuple[Code, ...]]) -> list[JSON]:
+    return [
+        {"node": str(node), "codes": [code.value for code in codes]}
+        for node, codes in holds.items()
+    ]
+
+
+def _operation(plan: Plan, index: int) -> JSON:
+    planned: Planned = plan.operations[index]
+    described = OBJECT_TYPES[planned.type].describe(planned.operation, plan.org)
+    return {
+        "id": index + 1,
+        "op": described.op,
+        "target": dict(described.target),
+        "preconditions": dict(described.preconditions),
+        "changes": dict(described.changes),
+        "needs": [need + 1 for need in planned.needs],
+    }

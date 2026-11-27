@@ -1,8 +1,10 @@
 """A plan: the operations that make GitHub match the tree, in the order they're applied."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
+from treepos.core.codes import Code
 from treepos.core.paths import NodePath
 
 
@@ -19,3 +21,6 @@ class Planned:
 class Plan:
     org: str
     operations: tuple[Planned, ...]
+    held: Mapping[NodePath, tuple[Code, ...]] = field(
+        default_factory=dict[NodePath, tuple[Code, ...]]
+    )

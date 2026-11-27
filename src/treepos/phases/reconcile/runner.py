@@ -51,7 +51,7 @@ def reconcile(
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
     removals = () if holds else _removals(live, kept, types, renames)
-    plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)))
+    plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(plan, (*claims, *reported(holds)))
 
 
