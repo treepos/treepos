@@ -5,8 +5,20 @@ below it: an organization holds repos, and a repo's config can declare more repo
 branch of the tree can be handed to the team that owns it, who can hand part of theirs on in
 turn. A **runner** repo reads the tree from files in GitHub and makes GitHub match it.
 
-> **Status: pre-alpha.** This repository is the `treepos` command-line tool. Nothing is built
-> yet: it holds the project's conventions and checks, and the code starts from here.
+> **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
+> org's teams, against a live-state file rather than live GitHub, and changes nothing.
+
+## Try it
+
+From a runner repo, whose `.treepos/runner.yaml` refs the org's file:
+
+```sh
+uv run treepos plan --live-state github.yaml --out -
+```
+
+`github.yaml` is the starting state of an in-memory GitHub, in the form
+[live_state.py](src/treepos/adapters/memory_github/live_state.py) reads. The plan goes to `--out`,
+and findings to stderr.
 
 ## Why
 

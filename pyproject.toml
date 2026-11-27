@@ -19,6 +19,9 @@ dependencies = [
     "ruamel-yaml>=0.18",
 ]
 
+[project.scripts]
+treepos = "treepos.cli.main:run"
+
 [dependency-groups]
 dev = [
     "hypothesis>=6.100",
