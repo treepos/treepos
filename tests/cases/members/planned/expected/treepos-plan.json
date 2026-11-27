@@ -1,0 +1,131 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 1,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [
+    {
+      "code": "member_suspended",
+      "level": "warning",
+      "node": "acme",
+      "summary": "bob is suspended, so it's dropped from these members",
+      "location": {
+        "repo": "acme-runner",
+        "revision": "local",
+        "file": ".treepos/org.yaml",
+        "line": 5
+      },
+      "params": {
+        "path": "spec.github.members[2]",
+        "handle": "bob"
+      }
+    }
+  ],
+  "snapshot": "sha256:398666ecc8020b379a46a114649b566aa913884f418787358c7fed05062d72be",
+  "applicable": false,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "invite",
+      "target": {
+        "kind": "org_member",
+        "org": "acme",
+        "account_id": 2
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "role": "member"
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "add",
+      "target": {
+        "kind": "team_member",
+        "org": "acme",
+        "team": "devs",
+        "account_id": 2
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {},
+      "needs": [
+        1
+      ]
+    },
+    {
+      "id": 3,
+      "op": "update",
+      "target": {
+        "kind": "team_member",
+        "org": "acme",
+        "team": "devs",
+        "account_id": 5
+      },
+      "preconditions": {
+        "role": "maintainer"
+      },
+      "changes": {
+        "role": "member"
+      },
+      "needs": []
+    },
+    {
+      "id": 4,
+      "op": "remove",
+      "target": {
+        "kind": "org_member",
+        "org": "acme",
+        "account_id": 3
+      },
+      "preconditions": {
+        "role": "member",
+        "pending": false
+      },
+      "changes": {},
+      "needs": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": 5,
+      "op": "remove",
+      "target": {
+        "kind": "org_member",
+        "org": "acme",
+        "account_id": 4
+      },
+      "preconditions": {
+        "role": "member",
+        "pending": false
+      },
+      "changes": {},
+      "needs": [
+        1,
+        2,
+        3
+      ]
+    }
+  ]
+}

@@ -1,2 +1,4 @@
 orgs:
-  acme: {}
+  acme:
+    members:
+      - {id: 1, role: owner}

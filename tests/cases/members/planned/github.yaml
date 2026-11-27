@@ -1,0 +1,13 @@
+orgs:
+  acme:
+    teams:
+      - name: devs
+        privacy: secret
+        members:
+          - {id: 4}
+          - {id: 5, role: maintainer}
+    members:
+      - {id: 1, role: owner}
+      - {id: 3}
+      - {id: 4}
+      - {id: 5}

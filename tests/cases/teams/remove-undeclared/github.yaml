@@ -1,5 +1,7 @@
 orgs:
   acme:
+    members:
+      - {id: 1, role: owner}
     teams:
       - {name: devs, privacy: secret}
       - {name: legacy, privacy: closed}

@@ -1,0 +1,5 @@
+# Config's members against live GitHub's: alice is invited, then added to devs; bob is suspended,
+# so removed with a warning; carol, whom nobody declares, is removed, and with her goes her place
+# in devs; dan, a maintainer of devs, is made a plain member.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0

@@ -6,8 +6,9 @@ branch of the tree can be handed to the team that owns it, who can hand part of 
 turn. A **runner** repo reads the tree from files in GitHub and makes GitHub match it.
 
 > **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
-> org's teams, against live GitHub or a live-state file, and applies a plan only to a live-state
-> file, so it changes nothing on GitHub.
+> org's teams, against live GitHub or a live-state file, and its members and team members against
+> a live-state file only. It applies a plan only to a live-state file, so it changes nothing on
+> GitHub.
 
 ## Try it
 

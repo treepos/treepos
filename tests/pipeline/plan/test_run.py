@@ -42,6 +42,8 @@ spec:
 
 LIVE = """orgs:
   acme:
+    members:
+      - {id: 1, role: owner}
     teams:
       - {name: Engineering, privacy: closed}
       - {name: old, privacy: secret}

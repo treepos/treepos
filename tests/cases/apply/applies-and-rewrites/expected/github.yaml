@@ -3,3 +3,5 @@
     "teams":
       - {"name": "Platform Engineering", "privacy": "closed"}
       - {"name": "devs", "privacy": "closed", "parent": "platform-engineering"}
+    "members":
+      - {"id": 1, "role": "owner"}

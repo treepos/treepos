@@ -1,0 +1,28 @@
+"""What an org wants of GitHub: its members, each an owner or a plain member.
+
+Its members are those `members` names, by account, but for those it excludes or suspends, in the
+order first named; an owner among them is an owner. With no registry built, nothing is read, and
+the registry's errors hold the org.
+"""
+
+from collections.abc import Iterator
+from typing import Any
+
+from treepos.framework.built import Built
+from treepos.framework.tree import TreeContext, Wanted
+from treepos.github.org_member.model import OrgMember
+from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
+from treepos.kinds.organization.people import member_accounts, org_registry
+from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.people.resolve import accounts, in_order
+
+
+def desired(org: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
+    spec: OrganizationSpec = org.placed.spec
+    names = org_registry(org)
+    if names is None:
+        return
+    owners = accounts(names, spec.github.owners)
+    for account in in_order(names, spec.github.members, member_accounts(org, names)):
+        member = OrgMember(account, "owner" if account in owners else "member")
+        yield Wanted(ORG_MEMBER_TYPE, member, org.node)

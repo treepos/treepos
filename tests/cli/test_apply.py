@@ -40,7 +40,9 @@ def repo(tmp_path: Path) -> dict[str, Path]:
     (treepos / "runner.yaml").write_text(RUNNER, encoding="utf-8")
     (treepos / "org.yaml").write_text(ORG, encoding="utf-8")
     (tmp_path / "github.yaml").write_text(
-        "orgs:\n  acme:\n    teams:\n      - {name: old, privacy: secret}\n", encoding="utf-8"
+        "orgs:\n  acme:\n    teams:\n      - {name: old, privacy: secret}\n"
+        "    members:\n      - {id: 1, role: owner}\n",
+        encoding="utf-8",
     )
     return {
         "runner": treepos / "runner.yaml",

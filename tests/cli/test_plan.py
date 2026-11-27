@@ -41,7 +41,8 @@ def repo(tmp_path: Path, *, runner: str = RUNNER, org: str = ORG) -> list[str]:
     treepos.mkdir(parents=True)
     (treepos / "runner.yaml").write_text(runner, encoding="utf-8")
     (treepos / "org.yaml").write_text(org, encoding="utf-8")
-    (tmp_path / "github.yaml").write_text("orgs: {acme: {}}\n", encoding="utf-8")
+    live = "orgs: {acme: {members: [{id: 1, role: owner}]}}\n"
+    (tmp_path / "github.yaml").write_text(live, encoding="utf-8")
     return [
         "plan",
         "--runner",

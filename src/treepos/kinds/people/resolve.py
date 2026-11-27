@@ -33,15 +33,25 @@ def unresolved(
             yield Problem(Code.PEOPLE_BINDING_INVALID, {"problem": problem}, at(index))
 
 
+def accounts(names: Registry, handles: Sequence[str]) -> frozenset[int]:
+    """The accounts `handles` name, the retired and unknown naming none."""
+    return frozenset(a for a in map(names.account, handles) if a is not None)
+
+
 def excluded(names: Registry, exclude: Sequence[str]) -> frozenset[int]:
     """The accounts `exclude` names."""
-    return frozenset(a for a in map(names.account, exclude) if a is not None)
+    return accounts(names, exclude)
 
 
 def kept(names: Registry, members: Sequence[str], exclude: Sequence[str]) -> frozenset[int]:
     """The accounts `members` name that `exclude` doesn't."""
-    accounts = frozenset(a for a in map(names.account, members) if a is not None)
-    return accounts - excluded(names, exclude)
+    return accounts(names, members) - excluded(names, exclude)
+
+
+def in_order(names: Registry, handles: Sequence[str], keep: frozenset[int]) -> tuple[int, ...]:
+    """The accounts of `handles` among `keep`, each once, in the order first named."""
+    named = (names.account(handle) for handle in handles)
+    return tuple(dict.fromkeys(a for a in named if a is not None and a in keep))
 
 
 def item_at(field: str) -> Callable[[int], FieldPath]:

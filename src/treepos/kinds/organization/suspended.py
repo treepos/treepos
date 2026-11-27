@@ -12,6 +12,7 @@ from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.people.registry import Registry
+from treepos.kinds.people.resolve import accounts
 
 
 def suspended(org: Built) -> frozenset[int]:
@@ -24,7 +25,7 @@ def break_glass_accounts(org: Built, names: Registry) -> frozenset[int]:
     """The accounts of the org's break-glass owners."""
     spec = org.placed.spec
     assert isinstance(spec, OrganizationSpec)
-    return frozenset(a for a in map(names.account, spec.break_glass) if a is not None)
+    return accounts(names, spec.break_glass)
 
 
 def suspended_in(
