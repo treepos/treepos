@@ -1,8 +1,14 @@
 """The plan's result: the header, then the plan in the plan format, each operation described."""
 
+from dataclasses import replace
+
+import pytest
+
+from treepos.catalogue import OBJECT_TYPES
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
+from treepos.framework.described import Described
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.github.team.type_name import TYPE_NAME
@@ -88,3 +94,16 @@ def test_with_no_plan_the_nodes_held_are_still_listed() -> None:
 def test_the_plan_names_the_live_state_snapshot_it_was_made_against() -> None:
     run = PlanRun((), Plan("acme", ()), ("sources",), snapshot="sha256:abc")
     assert plan_result(run)["snapshot"] == "sha256:abc"
+
+
+def no_kind(operation: object, org: str) -> Described:
+    return Described("x", {}, {}, {})
+
+
+def test_an_operation_described_under_another_kind_is_a_bug_in_its_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    buggy = replace(OBJECT_TYPES[TYPE_NAME], describe=no_kind)
+    monkeypatch.setattr("treepos.pipeline.plan.result.OBJECT_TYPES", {TYPE_NAME: buggy})
+    with pytest.raises(ValueError, match="a team operation is described as a None"):
+        plan_result(PlanRun((), Plan("acme", (CREATE,)), ()))

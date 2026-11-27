@@ -32,7 +32,7 @@ OPERATIONS: st.SearchStrategy[OrgMemberOperation] = st.one_of(
     st.builds(_set_role, ACCOUNTS, ROLES),
     st.builds(_remove, ACCOUNTS, SEEN),
 )
-OWNER = {"kind": "org_owner", "org": "acme", "account_id": 7}
+MEMBER = {"kind": "org_member", "org": "acme", "account_id": 7}
 
 
 @given(OPERATIONS)
@@ -78,9 +78,37 @@ def test_an_operation_reads_back_as_it_was_described(operation: OrgMemberOperati
             Described("rename", {"kind": "org_member", "org": "acme", "account_id": 7}, {}, {}),
             "rename",
         ),
-        (Described("add", OWNER, {"role": "owner", "pending": False}, {}), "not in that role"),
-        (Described("remove", OWNER, {"role": "member", "pending": False}, {}), "not in that role"),
-        (Described("add", OWNER, {"role": "member", "pending": True}, {}), "not in that role"),
+        (
+            Described("update", MEMBER, {"role": "owner", "pending": False}, {"role": "owner"}),
+            "other role",
+        ),
+        (
+            Described(
+                "update",
+                MEMBER,
+                {"role": "owner", "pending": False},
+                {"role": "member", "pending": True},
+            ),
+            "sets role",
+        ),
+        (
+            Described("update", MEMBER, {"role": "member", "pending": True}, {"role": "owner"}),
+            "accepted",
+        ),
+        (
+            Described("remove", MEMBER, {"role": "member", "pending": False}, {"role": "owner"}),
+            "changes nothing",
+        ),
+        (
+            Described(
+                "update",
+                {**MEMBER, "kind": "org_owner"},
+                {"role": "member", "pending": False},
+                {"role": "owner"},
+            ),
+            "targets a org_owner",
+        ),
+        (Described("invite", MEMBER, {"absent": 1}, {"role": "member"}), "absent"),
     ],
     ids=[
         "another org",
@@ -89,8 +117,11 @@ def test_an_operation_reads_back_as_it_was_described(operation: OrgMemberOperati
         "partial preconditions",
         "an op",
         "an owner made an owner",
-        "a member made a member",
+        "more than the role set",
         "someone only invited made an owner",
+        "a removal that changes something",
+        "another kind",
+        "absent as a number",
     ],
 )
 def test_what_isnt_an_org_member_operation_in_the_org_is_refused(

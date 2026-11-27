@@ -9,35 +9,37 @@ from collections.abc import Mapping
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
-from treepos.github.org_member.describe import OWNER
 from treepos.github.org_member.model import ROLES, Role
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
 from treepos.github.org_member.type_name import TYPE_NAME
 
 
 def read_back(described: Described, org: str) -> OrgMemberOperation:
-    kind, account = _target(described.target, org)
-    match (described.op, kind):
-        case ("invite", "org_member"):
-            if dict(described.preconditions) != {"absent": True}:
+    account = _target(described.target, org)
+    match described.op:
+        case "invite":
+            if (
+                set(described.preconditions) != {"absent"}
+                or described.preconditions["absent"] is not True
+            ):
                 raise PlanError("an invitation expects them absent, and only that")
-            _keys("an invitation sets", described.changes, {"role"})
-            return Invite(account, _role(described.changes["role"]))
-        case ("add" | "remove", "org_owner"):
-            role: Role = "owner" if described.op == "add" else "member"
-            seen = _seen(described)
+            return Invite(account, _role_set(described))
+        case "update":
+            role, seen = _role_set(described), _seen(described)
             if seen != {"role": "member" if role == "owner" else "owner", "pending": False}:
-                raise PlanError(f"{described.op} org_owner expects a member not in that role yet")
+                raise PlanError("a role change expects a member, accepted, in the other role")
             return SetRole(account, role, expect=seen)
-        case ("remove", "org_member"):
+        case "remove":
+            if described.changes:
+                raise PlanError("a removal changes nothing")
             return Remove(account, expect=_seen(described))
-        case (op, kind):
-            raise PlanError(f"{op} on {kind} isn't an operation on an org member")
+        case op:
+            raise PlanError(f"{op} isn't an operation on an org member")
 
 
-def _target(target: Mapping[str, JSON], org: str) -> tuple[str, int]:
+def _target(target: Mapping[str, JSON], org: str) -> int:
     kind = target.get("kind")
-    if kind not in (TYPE_NAME, OWNER):
+    if kind != TYPE_NAME:
         raise PlanError(f"an org member's operation targets a {kind}, not an org member")
     _keys("an org member's operation targets", target, {"kind", "org", "account_id"})
     if target["org"] != org:
@@ -45,12 +47,15 @@ def _target(target: Mapping[str, JSON], org: str) -> tuple[str, int]:
     account = target["account_id"]
     if isinstance(account, bool) or not isinstance(account, int) or account < 1:
         raise PlanError("an org member's operation names its account by account_id, a number")
-    return str(kind), account
+    return account
+
+
+def _role_set(described: Described) -> Role:
+    _keys("an invitation or a role change sets", described.changes, {"role"})
+    return _role(described.changes["role"])
 
 
 def _seen(described: Described) -> dict[str, object]:
-    if described.changes:
-        raise PlanError("a change to a member names what it expects, and changes nothing else")
     seen = described.preconditions
     _keys("a change to a member expects", seen, {"role", "pending"})
     if not isinstance(seen["pending"], bool):

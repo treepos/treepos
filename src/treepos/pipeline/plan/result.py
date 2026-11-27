@@ -1,9 +1,10 @@
 """The plan's result: the result header, then the plan, in the plan format's subset built so far.
 
-Each operation is described by its object type, with an id, its place in the order applied, and
-the ids it needs. The held nodes are listed with the codes that hold them, even where no plan
-could be made, and so is the live state's snapshot it was made against. The format's lock digest,
-`plan_id`, `generation`, `unmanaged`, `waiting` and provenance come with what makes them.
+Each operation is described by its object type, its target's kind the type's name, with an id,
+its place in the order applied, and the ids it needs. The held nodes are listed with the codes
+that hold them, even where no plan could be made, and so is the live state's snapshot it was made
+against. The format's lock digest, `plan_id`, `generation`, `unmanaged`, `waiting` and
+provenance come with what makes them.
 """
 
 from collections.abc import Mapping
@@ -47,6 +48,9 @@ def _held(holds: Mapping[NodePath, tuple[Code, ...]]) -> list[JSON]:
 def _operation(plan: Plan, index: int) -> JSON:
     planned: Planned = plan.operations[index]
     described = OBJECT_TYPES[planned.type].describe(planned.operation, plan.org)
+    if (kind := described.target.get("kind")) != planned.type:
+        # Apply reads an operation back by its target's kind, so it must be the type's name.
+        raise ValueError(f"a {planned.type} operation is described as a {kind}: a bug in the type")
     return {
         "id": operation_id(index),
         "op": described.op,

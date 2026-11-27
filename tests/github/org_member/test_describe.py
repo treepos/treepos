@@ -13,19 +13,15 @@ def test_an_invitation_is_invite_org_member_expecting_them_absent() -> None:
     assert (described.preconditions, described.changes) == ({"absent": True}, {"role": "owner"})
 
 
-def test_making_an_owner_is_add_org_owner_and_unmaking_one_remove_org_owner() -> None:
+def test_a_role_change_is_an_update_of_the_org_member_setting_the_role() -> None:
     seen = {"role": "member", "pending": False}
-    up, down = (
-        describe(SetRole(7, "owner", expect=seen), "acme"),
-        describe(SetRole(7, "member", expect=seen), "acme"),
+    described = describe(SetRole(7, "owner", expect=seen), "acme")
+    assert (described.op, described.target, described.preconditions, described.changes) == (
+        "update",
+        {"kind": "org_member", "org": "acme", "account_id": 7},
+        seen,
+        {"role": "owner"},
     )
-    assert (up.op, up.target["kind"], down.op, down.target["kind"]) == (
-        "add",
-        "org_owner",
-        "remove",
-        "org_owner",
-    )
-    assert up.preconditions == seen
 
 
 def test_a_removal_is_remove_org_member_expecting_them_as_seen() -> None:

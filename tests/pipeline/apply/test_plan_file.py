@@ -6,6 +6,8 @@ from typing import Any
 
 import pytest
 
+from treepos.github.org_member.operations import Invite, Remove, SetRole
+from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.github.team.type_name import TYPE_NAME
@@ -17,9 +19,13 @@ from treepos.pipeline.plan.run import PlanRun
 
 SNAPSHOT = "sha256:abc"
 SEEN = {"id": 2, "name": "old", "privacy": "secret", "parent": None}
-OPERATIONS = (
+MEMBER = {"role": "member", "pending": False}
+OPERATIONS = (  # one of each type's operations, so each is read back through the plan file
     Planned(TYPE_NAME, CreateTeam(Team(name="devs", privacy="closed")), None),
-    Planned(TYPE_NAME, DeleteTeam("old", expect=SEEN), None, needs=(0,)),
+    Planned(ORG_MEMBER, Invite(7, "member"), None),
+    Planned(ORG_MEMBER, SetRole(8, "owner", expect=MEMBER), None),
+    Planned(TYPE_NAME, DeleteTeam("old", expect=SEEN), None, needs=(0, 1, 2)),
+    Planned(ORG_MEMBER, Remove(9, expect=MEMBER), None, needs=(0, 1, 2)),
 )
 
 
