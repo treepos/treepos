@@ -28,7 +28,8 @@ class ObjectType[M, Op]:
     name: str
     address: Callable[[M], str]  # what GitHub tells two of the type apart by, such as a slug
     diff: Callable[[M, M | None], tuple[Op, ...]]  # desired and live: the operations between them
-    remove: Callable[[Sequence[M]], tuple[Op, ...]]  # the live ones nobody declares, in order
+    # The live ones nobody declares: operations independent of each other, as each runs alone.
+    remove: Callable[[Sequence[M]], tuple[Op, ...]]
     needs: Callable[[Op], tuple[str, ...]] = _nothing
     provides: Callable[[Op], tuple[str, ...]] = _nothing
     follow: Callable[[M, Mapping[str, str]], M] = _as_is

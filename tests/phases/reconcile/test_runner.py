@@ -123,6 +123,13 @@ def test_a_live_object_nobody_wants_is_removed_after_everything_else() -> None:
     assert ops == [Resize("a", 0), Drop("gone")]
 
 
+def test_a_removal_waits_for_every_change_so_one_failing_keeps_it_from_removing_anything() -> None:
+    wanted = (want("a", size=1), want("b", size=1))
+    snapshot = Snapshot("acme", {"dir": {"gone": Dir("gone"), "x": Dir("x")}})
+    outcome = reconcile(wanted, snapshot, {"dir": DIRS})
+    assert [p.needs for p in outcome.value.operations] == [(), (), (0, 1), (0, 1)]
+
+
 def test_an_operation_waits_for_what_it_needs() -> None:
     ops, _ = plan([want("child", parent="parent"), want("parent")], {})
     assert ops == [Make(Dir("parent")), Make(Dir("child", parent="parent"))]

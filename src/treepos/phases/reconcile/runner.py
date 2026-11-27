@@ -4,11 +4,13 @@ Each wanted object is paired with the live one under its address, or else under 
 from `previously`, which a live object still under any wanted object's own address, held or not,
 is never taken by. A live object is diffed as it will be once the plan's renames have run. What
 differs is changed; what's missing is made. A live object nobody wants is removed, after every
-other operation, but only while nothing in the tree is held: a held node could want anything. A
-type GitHub couldn't be read for plans nothing.
+other operation and waiting for each, so a change that fails, such as moving a team off a parent
+being removed, keeps anything from being removed. Nothing is removed while anything in the tree is
+held: a held node could want anything. A type GitHub couldn't be read for plans nothing.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from treepos.core.findings import Finding
@@ -46,8 +48,11 @@ def reconcile(
         for was in [_as_planned(w.type, at, live, renames)]
     ]
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
+    changes = in_order(chains)
+    everything = tuple(range(len(changes)))
     removals = () if holds else _removals(live, kept, types)
-    return Outcome(Plan(snapshot.org, (*in_order(chains), *removals)), (*claims, *reported(holds)))
+    plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)))
+    return Outcome(plan, (*claims, *reported(holds)))
 
 
 def _owned(known: Sequence[Wanted[Any]], live: Live) -> set[tuple[str, str]]:

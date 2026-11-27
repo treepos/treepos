@@ -51,6 +51,16 @@ def test_a_need_nothing_in_the_plan_provides_is_taken_as_live() -> None:
     assert operations([[make(0, needs="x")], [make(1)]]) == [0, 1]
 
 
+def needs(chains: list[list[Step]]) -> list[tuple[int, ...]]:
+    return [planned.needs for planned in in_order(chains)]
+
+
+def test_a_step_names_the_one_before_it_in_its_chain_and_each_that_provides_its_needs() -> None:
+    chains = [[make(0, needs="p"), make(1)], [make(2, provides="p")], [make(3)]]
+    assert operations(chains) == [2, 0, 1, 3]
+    assert needs(chains) == [(), (0,), (1,), ()]
+
+
 def test_where_nothing_waits_the_order_given_is_kept() -> None:
     assert operations([[make(2), make(0)], [make(1)]]) == [2, 0, 1]
 
@@ -80,3 +90,11 @@ def test_every_step_is_kept_in_its_chains_order_and_after_what_it_needs(
         for earlier in steps:
             if later.needs & earlier.provides:
                 assert at[earlier.planned.operation] < at[later.planned.operation]
+    position = {s.planned.operation: s for s in steps}
+    for planned in in_order(chains):
+        first = position[planned.operation]
+        chain = next(c for c in chains if first in c)
+        before = chain[: chain.index(first)]
+        providers = {at[s.planned.operation] for s in steps if s.provides & first.needs}
+        expected = providers | ({at[before[-1].planned.operation]} if before else set[int]())
+        assert set(planned.needs) == expected
