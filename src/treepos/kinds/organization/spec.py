@@ -13,6 +13,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, model_validator
 
+from treepos.framework.account_id import AccountId
 from treepos.framework.handle import Handle
 from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
@@ -30,7 +31,6 @@ def _login(login: str) -> str:
 
 
 type OrgLogin = Annotated[str, AfterValidator(_login)]
-type AccountId = Annotated[int, Field(ge=1)]
 
 
 class Oidc(Spec):

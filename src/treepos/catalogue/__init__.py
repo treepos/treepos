@@ -6,9 +6,11 @@ from typing import Any
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.object_type import ObjectType
 from treepos.github.team.object_type import TEAM_TYPE
+from treepos.kinds.account import ACCOUNT
 from treepos.kinds.member_source import MEMBER_SOURCE
 from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
 from treepos.kinds.organization import ORGANIZATION
+from treepos.kinds.people import PEOPLE
 from treepos.kinds.ref import REF
 from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.ref.repo import REF_REPO
@@ -22,9 +24,11 @@ from treepos.kinds.team import TEAM
 
 CATALOGUE = Catalogue.build(
     [
+        ACCOUNT,
         MEMBER_SOURCE,
         MEMBER_SOURCE_LIST,
         ORGANIZATION,
+        PEOPLE,
         REF,
         REF_FILE,
         REF_REPO,

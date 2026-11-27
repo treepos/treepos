@@ -50,6 +50,7 @@ class Code(StrEnum):
     RUNNER_OBJECT_INVALID = "runner_object_invalid"
     PRECONDITION_FAILED = "precondition_failed"
     APPLY_ERROR = "apply_error"
+    PEOPLE_BINDING_INVALID = "people_binding_invalid"
 
     @property
     def info(self) -> CodeInfo:
@@ -100,6 +101,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.APPLY_ERROR: CodeInfo(
         "GitHub refused operation {operation}: {reason}", Severity.ERROR, Effect.CHANGE
     ),
+    Code.PEOPLE_BINDING_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",
         Severity.ERROR,
