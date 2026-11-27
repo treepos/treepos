@@ -75,13 +75,17 @@ WIDGET = Kind(
 ## How a GitHub object is written
 
 **A GitHub object type models GitHub, not config.** Each object treepos writes, such as a team or
-a team's member, has a package in `github/` holding three pure parts, each in a file of its own:
+a team's member, has a package in `github/` holding pure parts, each in a file of its own:
 
 - **Its model**: plain frozen data in GitHub's shape, with GitHub's field names and IDs. A kind's
   `desired` part turns config into these models, so a kind never knows GitHub's API.
 - **Its diff**: from a desired model and the live one, or its absence, the operations that make
   GitHub match, each carrying the live values it read, so apply can check nothing changed since.
 - **Its operations**: what a plan holds, such as `CreateTeam` or `UpdateTeam`, as data.
+- **Its order**: what each operation needs and provides, such as a parent team's slug, so the
+  plan makes a parent before its children, and how the live objects nobody declares are removed.
+- **What GitHub changes on its own**, such as a child team that follows its parent's rename, so
+  the diff plans no change GitHub has already made.
 
 **Every read and write goes through a reader and a writer for the object type**, two generic
 protocols in `ports/github.py` that each type fills in with its own models and operations:

@@ -45,6 +45,8 @@ class Code(StrEnum):
     REF_DEPTH_EXCEEDED = "ref_depth_exceeded"
     RENDERER_NOT_ALLOWED = "renderer_not_allowed"
     LIVE_UNREADABLE = "live_unreadable"
+    NAME_CLAIMED_TWICE = "name_claimed_twice"
+    NODE_HELD = "node_held"
 
     @property
     def info(self) -> CodeInfo:
@@ -74,6 +76,15 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "the org's {type}s couldn't be read, so none is planned: {reason}",
         Severity.ERROR,
         Effect.NODE,
+    ),
+    Code.NAME_CLAIMED_TWICE: CodeInfo(
+        "{type} {address} is claimed here and by {other}: one must go", Severity.ERROR, Effect.NODE
+    ),
+    Code.NODE_HELD: CodeInfo(
+        "held with everything below it: nothing is planned for them, and nothing is removed, "
+        "until this is fixed: {codes}",
+        Severity.WARNING,
+        Effect.REPORT,
     ),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",

@@ -1,13 +1,13 @@
 """A GitHub team's diff: from the desired team and the live one, the operations to make them match.
 
 Pure: it reads nothing and writes nothing. Which live team a desired one is paired with, by slug
-or a former name, and what happens to a live team nobody declares, are the reconciler's.
+or a former name, is the reconciler's, and removing one nobody declares is in `order`.
 """
 
 from dataclasses import fields
 
 from treepos.github.team.model import Team
-from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.operations import CreateTeam, TeamOperation, UpdateTeam
 
 SETTINGS = tuple(f.name for f in fields(Team) if f.name != "id")  # what config sets; GitHub sets id
 
@@ -21,8 +21,3 @@ def diff(desired: Team, live: Team | None) -> tuple[TeamOperation, ...]:
     # The ID too, so a team deleted and made again under the slug isn't changed in its place.
     expect = {"id": live.id} | {f: getattr(live, f) for f in changes}
     return (UpdateTeam(live.slug, changes=changes, expect=expect),)
-
-
-def remove(live: Team) -> DeleteTeam:
-    """Delete a live team, expecting it to be the one the plan saw."""
-    return DeleteTeam(live.slug, expect={"id": live.id})

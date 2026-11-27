@@ -27,7 +27,7 @@ def unchanged(desired: Light, live: Light | None) -> tuple[str, ...]:
 
 
 LIGHTS = ObjectType[Light, str](
-    name="light", address=lambda light: light.name, diff=unchanged, remove=lambda light: "off"
+    name="light", address=lambda light: light.name, diff=unchanged, remove=lambda lights: ()
 )
 
 

@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from treepos.github.team.diff import diff, remove
+from treepos.github.team.diff import diff
 from treepos.github.team.model import Team
-from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
+from treepos.github.team.operations import CreateTeam, UpdateTeam
 
 LIVE = Team(name="devs", privacy="closed", parent="engineering", id=7)
 DESIRED = replace(LIVE, id=None)  # a desired team has no ID: GitHub gives it one
@@ -43,10 +43,6 @@ def test_a_change_of_case_alone_is_a_rename() -> None:
 
 def test_an_id_is_githubs_and_never_a_change() -> None:
     assert diff(replace(DESIRED, id=None), replace(LIVE, id=8)) == ()
-
-
-def test_a_team_nobody_declares_is_deleted_by_slug_expecting_its_id() -> None:
-    assert remove(LIVE) == DeleteTeam("devs", expect={"id": 7})
 
 
 def test_a_teams_slug_is_derived_from_its_name() -> None:

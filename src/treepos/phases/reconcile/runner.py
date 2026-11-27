@@ -1,0 +1,105 @@
+"""The reconcile phase: what the tree wants against what GitHub has, as an ordered plan.
+
+Each wanted object is paired with the live one under its address, or else under a former one
+from `previously`, which a live object still under any wanted object's own address, held or not,
+is never taken by. A live object is diffed as it will be once the plan's renames have run. What
+differs is changed; what's missing is made. A live object nobody wants is removed, after every
+other operation, but only while nothing in the tree is held: a held node could want anything. A
+type GitHub couldn't be read for plans nothing.
+"""
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from treepos.core.findings import Finding
+from treepos.core.live import Unknown
+from treepos.core.outcome import Outcome
+from treepos.framework.object_type import ObjectType
+from treepos.framework.tree import Wanted
+from treepos.phases.observe.runner import Snapshot
+from treepos.phases.reconcile.claims import claimed_twice
+from treepos.phases.reconcile.holds import held, is_held, reported
+from treepos.phases.reconcile.order import in_order, step
+from treepos.phases.reconcile.plan import Plan, Planned
+
+type Live = Mapping[str, Mapping[str, Any]]  # the live objects of each type read, by address
+
+
+def reconcile(
+    wanted: Sequence[Wanted[Any]],
+    snapshot: Snapshot,
+    types: Mapping[str, ObjectType[Any, Any]],
+    *,
+    findings: Sequence[Finding] = (),
+) -> Outcome[Plan]:
+    """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes."""
+    claims = claimed_twice(wanted)
+    holds = held((*findings, *claims))
+    live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
+    known = [w for w in wanted if w.type.name in live]
+    planning = [w for w in known if not is_held(w.node, holds)]
+    paired = _pair(planning, live, _owned(known, live))
+    renames = _renames(planning, paired)
+    chains = [
+        [step(w.type, Planned(w.type.name, op, w.node)) for op in w.type.diff(w.model, was)]
+        for w, at in zip(planning, paired, strict=True)
+        for was in [_as_planned(w.type, at, live, renames)]
+    ]
+    kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
+    removals = () if holds else _removals(live, kept, types)
+    return Outcome(Plan(snapshot.org, (*in_order(chains), *removals)), (*claims, *reported(holds)))
+
+
+def _owned(known: Sequence[Wanted[Any]], live: Live) -> set[tuple[str, str]]:
+    """The live addresses some wanted object, held or not, has as its own."""
+    owned = {(w.type.name, w.type.address(w.model)) for w in known}
+    return {(name, address) for name, address in owned if address in live[name]}
+
+
+def _pair(
+    planning: Sequence[Wanted[Any]], live: Live, owned: set[tuple[str, str]]
+) -> list[str | None]:
+    """Each wanted object's live address, if any: its own first, then a former one not taken."""
+    taken = set(owned)
+    paired: list[str | None] = []
+    for w in planning:
+        address, found = w.type.address(w.model), live[w.type.name]
+        at = address if address in found else _former(w, found, taken)
+        if at is not None:
+            taken.add((w.type.name, at))
+        paired.append(at)
+    return paired
+
+
+def _former(w: Wanted[Any], found: Mapping[str, Any], taken: set[tuple[str, str]]) -> str | None:
+    return next((f for f in w.former if f in found and (w.type.name, f) not in taken), None)
+
+
+def _as_planned(
+    type: ObjectType[Any, Any], at: str | None, live: Live, renames: Mapping[str, Mapping[str, str]]
+) -> Any | None:
+    """The live object at `at`, if any, as it will be once the plan's renames have run."""
+    return None if at is None else type.follow(live[type.name][at], renames[type.name])
+
+
+def _renames(
+    planning: Sequence[Wanted[Any]], paired: Sequence[str | None]
+) -> Mapping[str, Mapping[str, str]]:
+    """Each type's planned renames, old address to new."""
+    renames: dict[str, dict[str, str]] = {w.type.name: {} for w in planning}
+    for w, at in zip(planning, paired, strict=True):
+        address = w.type.address(w.model)
+        if at is not None and at != address:
+            renames[w.type.name][at] = address
+    return renames
+
+
+def _removals(
+    live: Live, kept: set[tuple[str, str | None]], types: Mapping[str, ObjectType[Any, Any]]
+) -> tuple[Planned, ...]:
+    removals: list[Planned] = []
+    for name, found in live.items():
+        gone = [each for address, each in found.items() if (name, address) not in kept]
+        if gone:
+            removals += (Planned(name, op, None) for op in types[name].remove(gone))
+    return tuple(removals)

@@ -4,8 +4,14 @@ import pytest
 
 from treepos.core.codes import Code, Effect, Severity
 
+WARNINGS = [code for code in Code if code.info.severity is Severity.WARNING]
 
-@pytest.mark.parametrize("code", list(Code))
-def test_every_code_is_an_error_that_holds_its_node(code: Code) -> None:
-    # True of every code so far; a code with another severity or effect gets its own test.
-    assert (code.info.severity, code.info.effect) == (Severity.ERROR, Effect.NODE)
+
+@pytest.mark.parametrize("code", [code for code in Code if code not in WARNINGS])
+def test_every_error_code_so_far_holds_its_node(code: Code) -> None:
+    assert code.info.effect is Effect.NODE
+
+
+@pytest.mark.parametrize("code", WARNINGS)
+def test_a_warning_only_reports(code: Code) -> None:
+    assert code.info.effect is Effect.REPORT
