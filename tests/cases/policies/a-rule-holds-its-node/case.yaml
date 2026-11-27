@@ -1,0 +1,4 @@
+# devs is wrapped in a policy whose rule names teams platform-*, so its name fails the rule: acme,
+# whose content it is, is held, and nothing is planned for it.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 1

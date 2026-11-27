@@ -152,4 +152,5 @@ def test_a_runner_file_holding_a_policy_around_the_runner_is_refused(tmp_path: P
     wrapped = f"kind: policy\nversion: 0.1.0\nhandle: around\nspec:\n  child:\n{child}"
     run = run_plan(repo(tmp_path, runner=wrapped), live=LiveStateFile(tmp_path / "github.yaml"))
     assert run.plan is None
-    assert [f.code for f in run.findings] == [Code.RUNNER_OBJECT_INVALID]
+    *denied, refused = (f.code for f in run.findings)  # a policy with no rules denies everything
+    assert (set(denied), refused) == ({Code.POLICY_VIOLATION}, Code.RUNNER_OBJECT_INVALID)

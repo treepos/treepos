@@ -10,10 +10,11 @@ from typing import TYPE_CHECKING
 from treepos.core.files import FileAt
 
 if TYPE_CHECKING:  # the built tree names the kinds, so it's named here only for types
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
     from typing import Any
 
     from treepos.framework.built import Built
+    from treepos.framework.pass_through import Wrapping
     from treepos.framework.problem import Problem
     from treepos.framework.tree import TreeContext, Wanted
 
@@ -36,8 +37,15 @@ type TreeCheck = Callable[[Built, TreeContext], Iterable[Problem]]
 """A kind's rules on one of its objects that need the whole tree, run once it's built."""
 
 
+type Bounds = Callable[[Sequence[Wrapping], Built], Iterable[tuple[Built, Problem]]]
+"""A pass-through's part: what's wrong with an object, given every pass-through above it of the
+part's kind, outermost first, and the object; each problem with the object it's about, which may
+be a pass-through in the chain."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class Parts:
     locate: Locate | None = None
     tree_check: TreeCheck | None = None
     desired: Desire | None = None
+    bounds: Bounds | None = None

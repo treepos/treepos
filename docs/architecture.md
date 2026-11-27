@@ -59,7 +59,9 @@ WIDGET = Kind(
   the walk then checks it against its own kind and version, and against what its field accepts.
 - **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
   extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
-  `locate`, the file it points at.
+  `locate`, the file it points at; a pass-through's gives `bounds`, its verdict on each object
+  below it, given every pass-through of its kind above that object, so the phase that runs it
+  never names a policy.
 - **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
   holds the fields every implementation shares, and is never written itself. An implementation
   is named `<contract>/<name>`, extends the contract's spec and model, and says per line which

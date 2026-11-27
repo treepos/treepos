@@ -1,0 +1,49 @@
+"""Whether a check holds on an object's values: `when` first, then each keyword at its path."""
+
+from typing import Any
+
+import pytest
+
+from treepos.kinds.policy.check import Check
+from treepos.kinds.policy.evaluate.checks import applies, holds
+
+VALUES: dict[str, Any] = {
+    "visibility": "internal",
+    "approvals": 2,
+    "archived": False,
+    "branches": ["main", "dev"],
+    "people": [{"role": "read"}, {"role": "write"}],
+}
+
+
+def check(path: str, **keywords: Any) -> Check:
+    return Check.model_validate({"path": path} | keywords)
+
+
+@pytest.mark.parametrize(
+    ("written", "passes"),
+    [
+        (check("visibility", const="internal"), True),
+        (check("visibility", **{"in": ["private"]}), False),
+        (check("visibility", glob=["inter*"]), True),
+        (check("approvals", min=1, max=2), True),
+        (check("approvals", min=3), False),
+        (check("archived", const=False), True),
+        (check("archived", const=0), False),  # never the same as false
+        (check("approvals", const=2.0), False),
+        (check("branches", includes=["main"]), True),
+        (check("branches", includes=["main", "release"]), False),
+        (check("people[].role", **{"in": ["read", "write"]}), True),
+        (check("people[].role", const="read"), False),
+        (check("missing", const=1), False),
+        (check("visibility", min=1), False),
+    ],
+)
+def test_every_keyword_must_hold_on_the_value_as_it_ends_up(written: Check, passes: bool) -> None:
+    assert holds(written, VALUES) is passes
+
+
+def test_a_check_applies_only_where_every_when_holds() -> None:
+    conditioned = check("approvals", min=5, when=[{"path": "visibility", "const": "public"}])
+    assert not applies(conditioned, VALUES)
+    assert applies(check("approvals", min=5, when=[{"path": "archived", "const": False}]), VALUES)

@@ -6,9 +6,13 @@ pass-throughs standing in its place come with it, outermost first, each in the n
 holds it. A policy is one.
 """
 
-from typing import Any
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 from treepos.framework.placed import Placed
+
+if TYPE_CHECKING:  # the built tree holds pass-throughs, so it's named here only for types
+    from treepos.framework.built import Built
 
 CHILD = "child"  # the field of a pass-through's spec that holds what it passes through
 
@@ -16,3 +20,11 @@ CHILD = "child"  # the field of a pass-through's spec that holds what it passes 
 def child_of(pass_through: Placed[Any]) -> object:
     """What `pass_through` passes through, as written."""
     return getattr(pass_through.spec, CHILD)
+
+
+@dataclass(frozen=True)
+class Wrapping:
+    """A pass-through above an object: it, and how many nodes the object is below its child."""
+
+    wrapper: Built
+    depth: int

@@ -1,4 +1,5 @@
-"""Compiling the tree: the top file read, then every tree check run once the tree is built."""
+"""Compiling the tree: the top file read, then every tree check and every pass-through's bounds run
+once the tree is built."""
 
 from collections.abc import Iterator
 
@@ -8,6 +9,7 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.tree import TreeContext
+from treepos.phases.compile.bounds import check_bounds
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
@@ -20,7 +22,7 @@ def compile_tree(top: FileAt, reading: Reading, *, file_node: NodePath) -> Outco
     )
     if read.value is None:
         return read
-    return Outcome(read.value, (*read.findings, *check_tree(read.value)))
+    return Outcome(read.value, (*read.findings, *check_tree(read.value), *check_bounds(read.value)))
 
 
 def check_tree(tree: Built) -> tuple[Finding, ...]:

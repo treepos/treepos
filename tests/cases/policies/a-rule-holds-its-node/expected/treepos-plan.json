@@ -1,0 +1,59 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: policy_violation",
+      "location": null,
+      "params": {
+        "codes": "policy_violation"
+      }
+    },
+    {
+      "code": "policy_violation",
+      "level": "error",
+      "node": "acme",
+      "summary": "team devs's github.name fails rule names of policy platform-teams, by acme",
+      "location": {
+        "repo": "acme-runner",
+        "revision": "local",
+        "file": ".treepos/org.yaml",
+        "line": 24
+      },
+      "params": {
+        "path": "spec.teams[0].spec.child.spec.github.name",
+        "problem": "team devs's github.name fails rule names of policy platform-teams, by acme"
+      }
+    }
+  ],
+  "snapshot": "sha256:165de6d8c557ecc1fad550e35955465e467dc1dee1e1ec264a5790b936878cb6",
+  "applicable": false,
+  "held": [
+    {
+      "node": "acme",
+      "codes": [
+        "policy_violation"
+      ]
+    }
+  ],
+  "operations": []
+}
