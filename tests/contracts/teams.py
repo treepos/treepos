@@ -1,0 +1,115 @@
+"""What every reader and writer of GitHub teams keeps: GitHub's rules for teams.
+
+A test marked `unverified` states a rule research doesn't record from GitHub's docs, to confirm
+against a sandbox org; the rest are rules research records.
+"""
+
+from collections.abc import Iterable
+
+import pytest
+
+from treepos.github.team.model import Team
+from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
+
+ORG = "acme"
+ENGINEERING = Team(name="Engineering", privacy="closed")
+DEVS = Team(name="devs", privacy="closed", parent="engineering")
+
+
+class TeamsContract:
+    def make(self, teams: Iterable[Team]) -> tuple[Reader[Team], Writer[TeamOperation]]:
+        """A reader and a writer over org `acme`, holding exactly these teams."""
+        raise NotImplementedError
+
+    def teams(self, *teams: Team) -> tuple[Reader[Team], Writer[TeamOperation]]:
+        return self.make(teams)
+
+    def test_an_orgs_teams_are_read_by_slug_each_with_its_id(self) -> None:
+        reader, _ = self.teams(ENGINEERING, DEVS)
+        live = reader.read(ORG)
+        assert set(live) == {"engineering", "devs"}
+        assert live["devs"].parent == "engineering"
+        assert all(team.id is not None for team in live.values())
+
+    def test_an_org_that_cant_be_read_is_a_read_error_never_an_org_with_no_teams(self) -> None:
+        reader, _ = self.teams()
+        with pytest.raises(ReadError):
+            reader.read("no-such-org")
+
+    def test_a_created_team_is_read_back_with_an_id_of_its_own(self) -> None:
+        reader, writer = self.teams(ENGINEERING)
+        writer.run(ORG, CreateTeam(DEVS))
+        created = reader.read(ORG)["devs"]
+        assert (created.name, created.privacy, created.parent) == ("devs", "closed", "engineering")
+        assert created.id is not None
+        assert created.id != reader.read(ORG)["engineering"].id
+
+    def test_an_org_with_no_teams_reads_as_none(self) -> None:
+        reader, _ = self.teams()
+        assert reader.read(ORG) == {}
+
+    @pytest.mark.unverified
+    def test_a_team_isnt_created_where_its_slug_is_taken(self) -> None:
+        _, writer = self.teams(Team(name="Devs", privacy="secret"))
+        with pytest.raises(WriteRefused, match="devs"):
+            writer.run(ORG, CreateTeam(Team(name="devs", privacy="secret")))
+
+    @pytest.mark.unverified
+    def test_a_team_is_created_only_under_a_parent_that_exists(self) -> None:
+        _, writer = self.teams()
+        with pytest.raises(WriteRefused, match="engineering"):
+            writer.run(ORG, CreateTeam(DEVS))
+
+    def test_github_nests_no_secret_team(self) -> None:
+        _, writer = self.teams(ENGINEERING)
+        with pytest.raises(WriteRefused, match="secret"):
+            writer.run(ORG, CreateTeam(Team(name="devs", privacy="secret", parent="engineering")))
+
+    @pytest.mark.unverified
+    def test_a_rename_keeps_the_team_and_its_children_follow(self) -> None:
+        reader, writer = self.teams(ENGINEERING, DEVS)
+        before = reader.read(ORG)["engineering"].id
+        writer.run(ORG, UpdateTeam("engineering", changes={"name": "Eng"}, expect={}))
+        live = reader.read(ORG)
+        assert (live["eng"].id, live["devs"].parent) == (before, "eng")
+        assert "engineering" not in live
+
+    def test_a_setting_is_changed_in_place(self) -> None:
+        reader, writer = self.teams(ENGINEERING)
+        writer.run(ORG, UpdateTeam("engineering", changes={"privacy": "secret"}, expect={}))
+        assert reader.read(ORG)["engineering"].privacy == "secret"
+
+    def test_a_team_with_a_parent_or_a_child_isnt_made_secret(self) -> None:
+        _, writer = self.teams(ENGINEERING, DEVS)
+        for slug in ("engineering", "devs"):
+            with pytest.raises(WriteRefused, match="secret"):
+                writer.run(ORG, UpdateTeam(slug, changes={"privacy": "secret"}, expect={}))
+
+    def test_an_owner_deleting_a_team_deletes_its_children_with_it(self) -> None:
+        reader, writer = self.teams(ENGINEERING, DEVS)
+        writer.run(ORG, DeleteTeam("engineering", expect={}))
+        assert reader.read(ORG) == {}
+
+    def test_following_parents_never_comes_back_to_the_team(self) -> None:
+        _, writer = self.teams(ENGINEERING, DEVS)
+        for parent in ("devs", "engineering"):
+            with pytest.raises(WriteRefused, match="back to"):
+                writer.run(ORG, UpdateTeam("engineering", changes={"parent": parent}, expect={}))
+
+    def test_only_a_teams_name_privacy_and_parent_are_changed(self) -> None:
+        _, writer = self.teams(ENGINEERING)
+        with pytest.raises(WriteRefused, match="id"):
+            writer.run(ORG, UpdateTeam("engineering", changes={"id": 99}, expect={}))
+
+    def test_a_write_to_an_org_that_doesnt_exist_is_refused(self) -> None:
+        _, writer = self.teams()
+        with pytest.raises(WriteRefused, match="no-such-org"):
+            writer.run("no-such-org", CreateTeam(ENGINEERING))
+
+    def test_changing_or_deleting_a_team_that_doesnt_exist_is_refused(self) -> None:
+        _, writer = self.teams()
+        with pytest.raises(WriteRefused, match="devs"):
+            writer.run(ORG, UpdateTeam("devs", changes={"privacy": "closed"}, expect={}))
+        with pytest.raises(WriteRefused, match="devs"):
+            writer.run(ORG, DeleteTeam("devs", expect={}))

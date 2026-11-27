@@ -2,7 +2,7 @@
 
 import pytest
 
-from treepos.kinds.team.slug import slug
+from treepos.github.team.slug import slug
 
 
 @pytest.mark.parametrize(

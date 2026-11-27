@@ -92,8 +92,8 @@ phase names only the generic protocols, never a team, as the layers require.
   re-reads get readers, and only apply gets writers. Planning holds no writer, so it can't write,
   and a plan is data before anything runs it.
 - **Each type's reader and writer have two implementations**, in `adapters/`: the real one, over
-  GitHub's API, and an in-memory GitHub that keeps GitHub's rules (a deleted team's children lose
-  their parent, say), which tests use and the dry run rehearses a plan on. Both run the type's
+  GitHub's API, and an in-memory GitHub that keeps GitHub's rules (an owner deleting a team
+  deletes its children too, say), which tests use and the dry run rehearses a plan on. Both run the type's
   contract suite, so the in-memory GitHub can't drift from the real one.
 
 ## What belongs to the phases

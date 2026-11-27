@@ -1,0 +1,89 @@
+"""Teams in the in-memory GitHub, with GitHub's rules for them.
+
+The rules are the teams contract's (tests/contracts/teams.py), which this keeps for tests and the
+dry run: a slug names one team, a parent exists and never leads back, a nested team is closed, a
+rename keeps the team, and deleting a team deletes its children.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from typing import Any, assert_never
+
+from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.github.team.diff import SETTINGS
+from treepos.github.team.model import Team
+from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.ports.github import ReadError, WriteRefused
+
+
+class TeamsReader:
+    def __init__(self, github: MemoryGitHub) -> None:
+        self._github = github
+
+    def read(self, org: str) -> Mapping[str, Team]:
+        return dict(self._github.teams(org))
+
+
+class TeamsWriter:
+    def __init__(self, github: MemoryGitHub) -> None:
+        self._github = github
+
+    def run(self, org: str, operation: TeamOperation) -> None:
+        try:
+            teams = self._github.teams(org)
+        except ReadError as error:
+            raise WriteRefused(str(error)) from error
+        match operation:
+            case CreateTeam(team=team):
+                _create(teams, replace(team, id=self._github.new_id()))
+            case UpdateTeam(slug=slug, changes=changes):
+                _update(teams, _existing(teams, slug), changes)
+            case DeleteTeam(slug=slug):
+                _delete(teams, _existing(teams, slug))
+            case _:
+                assert_never(operation)
+
+
+def _existing(teams: Mapping[str, Team], slug: str) -> Team:
+    if slug not in teams:
+        raise WriteRefused(f"there's no team {slug}")
+    return teams[slug]
+
+
+def _create(teams: dict[str, Team], team: Team) -> None:
+    if team.slug in teams:
+        raise WriteRefused(f"a team named {teams[team.slug].name} already has the slug {team.slug}")
+    _check_nesting(teams, team, children=())
+    teams[team.slug] = team
+
+
+def _update(teams: dict[str, Team], team: Team, changes: Mapping[str, Any]) -> None:
+    if unknown := sorted(set(changes) - set(SETTINGS)):
+        raise WriteRefused(f"a team's {', '.join(unknown)} can't be changed")
+    changed = replace(team, **changes)
+    children = [child for child in teams.values() if child.parent == team.slug]
+    if changed.slug != team.slug and changed.slug in teams:
+        raise WriteRefused(f"a team already has the slug {changed.slug}")
+    _check_nesting(teams, changed, children)
+    del teams[team.slug]
+    teams[changed.slug] = changed
+    for child in children:  # a rename keeps the team, so its children follow it
+        teams[child.slug] = replace(child, parent=changed.slug)
+
+
+def _delete(teams: dict[str, Team], team: Team) -> None:
+    for child in [child for child in teams.values() if child.parent == team.slug]:
+        _delete(teams, child)  # GitHub deletes a parent's children with it
+    del teams[team.slug]
+
+
+def _check_nesting(teams: Mapping[str, Team], team: Team, children: Sequence[Team]) -> None:
+    if team.parent is not None and team.parent not in teams:
+        raise WriteRefused(f"there's no parent team {team.parent}")
+    parent = team.parent
+    while parent is not None:
+        if parent == team.slug:
+            raise WriteRefused(f"following {team.name}'s parents comes back to it")
+        parent = teams[parent].parent if parent in teams else None
+    if team.privacy == "secret" and (team.parent is not None or children):
+        raise WriteRefused(f"{team.name} has a parent or a child, so it can't be secret")

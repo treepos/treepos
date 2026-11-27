@@ -12,7 +12,7 @@ from pydantic import AfterValidator, model_validator
 from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
-from treepos.kinds.team.slug import slug
+from treepos.github.team.slug import slug
 
 
 def _team_name(name: str) -> str:

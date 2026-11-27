@@ -71,6 +71,9 @@ testpaths = ["tests"]
 pythonpath = ["scripts", "."]  # so tests share tests.contracts and tests.support
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
+markers = [
+    "unverified: states a GitHub rule GitHub's docs don't, until a sandbox org run confirms it",
+]
 
 # --- import-linter: the layers in docs/architecture.md -------------------------
 [tool.importlinter]

@@ -37,9 +37,11 @@ relies on.
 
 ## Ports, fakes and contract tests
 
-**Code that reaches outside does it through a port**, a `Protocol` in `src/treepos/ports/`: so far,
-reading a file and rendering it, and next a reader and a writer for each GitHub object type
-([architecture](../architecture.md#how-a-github-object-is-written)). The rest is pure ([architecture](../architecture.md#the-phases)),
+**Code that reaches outside does it through a port**, a `Protocol` in `src/treepos/ports/`: reading a
+file, rendering it, and a reader and a writer for each GitHub object type
+([architecture](../architecture.md#how-a-github-object-is-written)). A GitHub object type's
+contract suite is GitHub's rules for it; a test marked `unverified` states one research doesn't
+record from GitHub's docs, for a sandbox org run to confirm (`pytest -m unverified`). The rest is pure ([architecture](../architecture.md#the-phases)),
 so a test passes it plain values and checks what comes back.
 
 **A test replaces a port with a fake: a real, simple implementation**, such as the in-memory source
