@@ -4,7 +4,8 @@ registry its handles are read through.
 The org's repositories, roles and variables arrive with their kinds; until then, they're refused
 as unknown fields. So are its provider fields, which come with the provider's schema.
 
-Of the rules on owners, this checks that a break-glass owner is in `owners`; that they're current
+`hand_grants: report` is refused until reporting hand grants is built. Of the rules on owners,
+this checks that a break-glass owner is in `owners`; that they're current
 owners is read live. Each handle naming an account, and owners being members, are checked over
 the built tree, against the people registry, and no team being claimed twice when what's wanted
 of GitHub is planned.
@@ -64,6 +65,14 @@ class OrganizationSpec(Spec):
     people: Annotated[Held | None, Holds("people")] = (
         None  # who each handle is, by convention a ref
     )
+
+    @model_validator(mode="after")
+    def _hand_grants_reverted(self) -> Self:
+        if self.hand_grants == "report":
+            raise ValueError(
+                "hand_grants: report isn't built yet: for now, hand grants can only be reverted"
+            )
+        return self
 
     @model_validator(mode="after")
     def _break_glass_are_owners(self) -> Self:
