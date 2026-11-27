@@ -1,9 +1,10 @@
 """A source read from local folders: each a repo at a revision, uncommitted changes included.
 
-A folder stands in for one repo at one revision, such as the working copy of the runner repo. A
-path is read as GitHub would read it: a repo path, its case exact even where the disk ignores
-case, and inside its folder only, a symlink followed only to a file inside it. Git's blob and tree
-hashes, which change detection needs, aren't read yet.
+A folder stands in for one repo at one revision, such as the working copy of the runner repo. The
+folder itself is resolved first, so a link on the way to it, which whoever named it chose, is
+followed. Inside it, a path is read as a repo path, its case exact even where the disk ignores
+case, and a file reached through a symlink is refused wherever the link points: a ref shares a
+file instead. Git's blob and tree hashes, which change detection needs, aren't read yet.
 """
 
 import os
@@ -24,31 +25,30 @@ class LocalSource:
             raise SourceError(f"there's no local folder for {at.repo} at {at.revision}")
         try:
             path = repo_path(at.path)
-            root = folder.resolve(strict=True)
-            if not _exact(root, path):
-                raise SourceError(f"{at} doesn't exist")
-            target = (root / path).resolve(strict=True)
+            target = _walk(folder.resolve(strict=True), path, at)
         except PathError as error:
             raise SourceError(f"{at} isn't a path in a repo: {error}") from error
         except FileNotFoundError as error:
             raise SourceError(f"{at} doesn't exist: {error}") from error
-        except (OSError, RuntimeError, ValueError) as error:  # a symlink loop, a NUL byte
+        except (OSError, ValueError) as error:  # a NUL byte, a path too long
             raise SourceError(f"{at} can't be read: {error}") from error
-        if not target.is_relative_to(root):
-            raise SourceError(f"{at} leads outside its folder, {folder}")
         if not target.is_file():
             raise SourceError(f"{at} isn't a file")
         return _text(target, at)
 
 
-def _exact(root: Path, path: str) -> bool:
-    """Whether each part of `path` is named on disk as written, case and all."""
+def _walk(root: Path, path: str, at: FileAt) -> Path:
+    """`path` under `root`, each part named on disk as written, case and all, and none a link."""
     here = root
     for part in path.split("/"):
         if part not in os.listdir(here):
-            return False
+            raise SourceError(f"{at} doesn't exist")
         here = here / part
-    return True
+        if here.is_symlink():
+            raise SourceError(
+                f"{at} is read through a symlink, {here}: share a file with a ref/file"
+            )
+    return here
 
 
 def _text(target: Path, at: FileAt) -> str:

@@ -61,41 +61,36 @@ def test_a_file_that_isnt_utf8_is_an_error(tmp_path: Path) -> None:
         source(tmp_path).read(MAIN)
 
 
-def test_a_symlink_out_of_the_folder_is_refused(tmp_path: Path) -> None:
-    write(tmp_path / "outside.yaml", "a: 1\n")
-    repo = tmp_path / "repo"
-    symlink(repo / MAIN.path, tmp_path / "outside.yaml")
-    with pytest.raises(SourceError, match="outside"):
-        source(repo).read(MAIN)
-
-
-def test_a_symlink_within_the_folder_is_followed(tmp_path: Path) -> None:
-    write(tmp_path / "real.yaml", "a: 1\n")
-    symlink(tmp_path / MAIN.path, tmp_path / "real.yaml")
-    assert source(tmp_path).read(MAIN) == "a: 1\n"
-
-
 def test_a_folder_missing_from_disk_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(SourceError, match="doesn't exist"):
         source(tmp_path / "gone").read(MAIN)
 
 
-def test_a_symlinked_folder_leading_out_is_refused(tmp_path: Path) -> None:
-    write(tmp_path / "outside" / "base.yaml", "a: 1\n")
+@pytest.mark.parametrize(
+    "target",
+    ["real.yaml", "../outside.yaml", "nothing.yaml", ".treepos/base.yaml"],
+    ids=["inside", "outside", "dangling", "itself"],
+)
+def test_a_file_read_through_a_symlink_is_refused_wherever_it_points(
+    tmp_path: Path, target: str
+) -> None:
     repo = tmp_path / "repo"
-    repo.mkdir()
-    symlink(repo / ".treepos", tmp_path / "outside")
-    with pytest.raises(SourceError, match="outside"):
+    write(repo / "real.yaml", "a: 1\n")
+    write(tmp_path / "outside.yaml", "a: 1\n")
+    symlink(repo / MAIN.path, repo / target)
+    with pytest.raises(SourceError, match=r"symlink.*ref/file"):
         source(repo).read(MAIN)
 
 
-def test_a_dangling_symlink_doesnt_exist(tmp_path: Path) -> None:
-    symlink(tmp_path / MAIN.path, tmp_path / "nothing.yaml")
-    with pytest.raises(SourceError, match="doesn't exist"):
-        source(tmp_path).read(MAIN)
+def test_a_folder_on_the_path_that_is_a_symlink_is_refused(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    write(repo / "shared" / "base.yaml", "a: 1\n")
+    symlink(repo / ".treepos", repo / "shared")
+    with pytest.raises(SourceError, match="symlink"):
+        source(repo).read(MAIN)
 
 
-def test_a_symlink_loop_is_an_error_not_a_crash(tmp_path: Path) -> None:
-    symlink(tmp_path / MAIN.path, tmp_path / MAIN.path)
-    with pytest.raises(SourceError):
-        source(tmp_path).read(MAIN)
+def test_the_folder_itself_reached_through_a_symlink_is_followed(tmp_path: Path) -> None:
+    write(tmp_path / "repo" / MAIN.path, "a: 1\n")
+    symlink(tmp_path / "link", tmp_path / "repo")
+    assert source(tmp_path / "link").read(MAIN) == "a: 1\n"
