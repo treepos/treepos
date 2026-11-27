@@ -2,11 +2,15 @@
 
 Interim, and GitHub-shaped: each org by login, with its teams as GitHub keeps them, a parent
 written before its children. Each team is made through the in-memory GitHub's own writer, so a
-state GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would. The form
-`import` writes, objects of the kinds, replaces it.
+state GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would. A state is
+written back in the same form, from the same models, each value as JSON that YAML reads as
+written, so applying a plan to the file it was made from leaves the file as GitHub would be. The
+form `import` writes, objects of the kinds, replaces it.
 """
 
-from collections.abc import Mapping
+import json
+from collections.abc import Iterable, Iterator, Mapping
+from typing import cast
 
 from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails
@@ -78,3 +82,70 @@ def _problem(file: str, error: ErrorDetails, lines: Mapping[str, int]) -> str:
 
 def _at(file: str, line: int | None) -> str:
     return file if line is None else f"{file}:{line}"
+
+
+def dump(github: MemoryGitHub) -> str:
+    """`github`'s state as a live-state file: each org's teams, a parent before its children.
+
+    IDs aren't written: loading gives each team GitHub's next, in the order written.
+    """
+    state = _State(
+        orgs={
+            org: _Org(
+                teams=tuple(
+                    _Team(name=team.name, privacy=team.privacy, parent=team.parent)
+                    for team in _parents_first(org, github.teams(org).values())
+                )
+            )
+            for org in github.orgs
+        }
+    )
+    return "\n".join(_block(state.model_dump(exclude_defaults=True), "")) + "\n"
+
+
+def _block(mapping: Mapping[str, object], indent: str) -> Iterator[str]:
+    """A mapping in YAML's block style, each sequence's items and each leaf as JSON."""
+    for key, value in mapping.items():
+        nested: object = value
+        if isinstance(nested, Mapping) and nested:
+            yield f"{indent}{_flow(key)}:"
+            yield from _block(cast(Mapping[str, object], nested), indent + "  ")
+        elif isinstance(nested, tuple | list) and nested:
+            yield f"{indent}{_flow(key)}:"
+            items = cast(Iterable[object], nested)
+            yield from (f"{indent}  - {_flow(item)}" for item in items)
+        else:
+            yield f"{indent}{_flow(key)}: {_flow(cast(object, nested))}"
+
+
+def _flow(value: object) -> str:
+    """`value` as JSON, which YAML reads as written once what YAML can't hold raw is escaped."""
+    text = json.dumps(value, ensure_ascii=False)
+    return "".join(c if _printable(c) else f"\\u{ord(c):04x}" for c in text)
+
+
+def _printable(c: str) -> bool:
+    """Whether YAML reads `c` back as written: its printable set, less the characters a YAML 1.1
+    reader takes as line breaks (NEL, LS and PS), which it would fold to a space."""
+    code = ord(c)
+    return (
+        0x20 <= code <= 0x7E
+        or 0xA0 <= code <= 0xD7FF
+        or 0xE000 <= code <= 0xFFFD
+        or code >= 0x10000
+    ) and code not in (0x2028, 0x2029)
+
+
+def _parents_first(org: str, teams: Iterable[Team]) -> list[Team]:
+    """`teams` in their order, each moved after its parent. The writer keeps parents from
+    looping; a state seeded around it that loops can't be written, and says so."""
+    pending, done, order = list(teams), set[str](), list[Team]()
+    while pending:
+        ready = next((t for t in pending if t.parent is None or t.parent in done), None)
+        if ready is None:
+            looping = ", ".join(team.slug for team in pending)
+            raise ValueError(f"{org}'s teams' parents loop, so they can't be written: {looping}")
+        pending.remove(ready)
+        done.add(ready.slug)
+        order.append(ready)
+    return order

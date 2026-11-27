@@ -13,6 +13,10 @@ class MemoryGitHub:
         self._teams: dict[str, dict[str, Team]] = {org: {} for org in orgs}
         self._ids = count(1)
 
+    @property
+    def orgs(self) -> tuple[str, ...]:
+        return tuple(self._teams)
+
     def teams(self, org: str) -> dict[str, Team]:
         """The org's teams by slug, for its readers and writers to change."""
         if org not in self._teams:
