@@ -11,29 +11,17 @@ the built tree, against the people registry, and no team being claimed twice whe
 of GitHub is planned.
 """
 
-import re
 from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import Field, model_validator
 
 from treepos.framework.account_id import AccountId
 from treepos.framework.handle import Handle
 from treepos.framework.holds import Held, Holds
+from treepos.framework.login import Login
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
-
-_LOGIN = re.compile(r"[A-Za-z0-9-]+")
-
-
-def _login(login: str) -> str:
-    # Letters, digits and hyphens; GitHub's exact rules aren't recorded, so this is unverified.
-    if not _LOGIN.fullmatch(login):
-        raise ValueError(f"{login!r} isn't an org login: letters, digits and hyphens")
-    return login
-
-
-type OrgLogin = Annotated[str, AfterValidator(_login)]
 
 
 class Oidc(Spec):
@@ -45,7 +33,7 @@ class Actions(Spec):
 
 
 class OrganizationGitHub(Spec):
-    login: OrgLogin
+    login: Login
     owners: Set[Handle] = ()
     members: Set[Handle] = ()
     exclude_members: Set[Handle] = ()
