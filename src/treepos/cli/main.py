@@ -9,13 +9,16 @@ import sys
 from collections.abc import Sequence
 from typing import NoReturn
 
-from treepos.cli import plan
+from treepos.cli import apply, plan
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="treepos", description="Plan a GitHub org from a tree.")
+    parser = argparse.ArgumentParser(
+        prog="treepos", description="Plan and apply a GitHub org from a tree."
+    )
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
     plan.add(commands)
+    apply.add(commands)
     try:
         arguments = parser.parse_args(argv)
     except SystemExit as stop:  # argparse's usage errors and --help

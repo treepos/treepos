@@ -6,19 +6,23 @@ branch of the tree can be handed to the team that owns it, who can hand part of 
 turn. A **runner** repo reads the tree from files in GitHub and makes GitHub match it.
 
 > **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
-> org's teams, against a live-state file rather than live GitHub, and changes nothing.
+> org's teams and applies the plan, against a live-state file rather than live GitHub, so it
+> changes nothing on GitHub.
 
 ## Try it
 
 From a runner repo, whose `.treepos/runner.yaml` refs the org's file:
 
 ```sh
-uv run treepos plan --live-state github.yaml --out -
+uv run treepos plan --live-state github.yaml
+uv run treepos apply --live-state github.yaml
+uv run treepos plan --live-state github.yaml --out -    # checks there's nothing left to plan
 ```
 
-`github.yaml` is the starting state of an in-memory GitHub, in the form
-[live_state.py](src/treepos/adapters/memory_github/live_state.py) reads. The plan goes to `--out`,
-and findings to stderr.
+`github.yaml` is the state of an in-memory GitHub, in the form
+[live_state.py](src/treepos/adapters/memory_github/live_state.py) reads. `plan` writes the plan to
+`treepos-plan.json`, and `apply` applies it to the same file, rewriting it to the state it
+leaves; any comments in it are lost. Results go to `--out`, and findings to stderr.
 
 ## Why
 
