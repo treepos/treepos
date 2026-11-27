@@ -32,6 +32,17 @@ class Lamp(Spec):
     lit: bool = False
 
 
+class Shade(Spec):
+    child: Held
+
+
+def always(shade: Built, ctx: TreeContext) -> Iterator[Problem]:
+    """A pass-through's own rule: here, one that's always broken."""
+    yield Problem(
+        Code.SCHEMA_INVALID, {"problem": "a shade is never right"}, FieldPath(("handle",))
+    )
+
+
 def one_lit(lamp: Built, ctx: TreeContext) -> Iterator[Problem]:
     """A lamp is lit only if it's the only lit lamp in the tree."""
     lit = [other for other in ctx.of_kind("lamp") if other.placed.spec.lit]
@@ -56,6 +67,13 @@ CATALOGUE = Catalogue.build(
             model=Lamp,
             versions=(Version(line="0.1", spec=Lamp),),
             tree_check=one_lit,
+        ),
+        Kind(
+            name="shade",
+            role=Role.PASS_THROUGH,
+            model=Shade,
+            versions=(Version(line="0.1", spec=Shade),),
+            tree_check=always,
         ),
     ]
 )
@@ -92,3 +110,22 @@ def test_a_tree_check_finds_what_only_the_whole_tree_shows_where_it_was_written(
 def test_a_tree_that_passes_its_checks_has_no_findings() -> None:
     top, findings = compiled(REALM % "false")
     assert (findings, top is not None) == ([], True)
+
+
+SHADED = """kind: realm
+version: 0.1.0
+handle: acme
+spec:
+  lamps:
+    - kind: shade
+      version: 0.1.0
+      handle: s
+      spec: {child: {kind: lamp, version: 0.1.0, handle: a, spec: {}}}
+"""
+
+
+def test_a_pass_throughs_own_tree_check_runs_where_it_was_written() -> None:
+    _, findings = compiled(SHADED)
+    assert [(f.code, str(f.at), f.line) for f in findings] == [
+        (Code.SCHEMA_INVALID, "spec.lamps[0].handle", 8)
+    ]

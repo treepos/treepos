@@ -31,6 +31,8 @@ def check_tree(tree: Built) -> tuple[Finding, ...]:
 
 
 def _checked(built: Built, ctx: TreeContext) -> Iterator[Finding]:
+    for wrapper in built.wrapped_by:  # a pass-through's own rules, such as a policy's
+        yield from _checked(wrapper, ctx)
     part = built.placed.definition.kind.tree_check
     for problem in () if part is None else part(built, ctx):
         at = built.at / problem.at

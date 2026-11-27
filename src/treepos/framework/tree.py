@@ -24,11 +24,13 @@ class TreeContext:
     tree: Built
 
     def of_kind(self, kind: str) -> Iterator[Built]:
-        """Every object of `kind` in the tree, in tree order."""
+        """Every object of `kind` in the tree, in tree order: each pass-through before the
+        object it stands around."""
         return _of_kind(self.tree, kind)
 
 
 def _of_kind(built: Built, kind: str) -> Iterator[Built]:
+    yield from (w for w in built.wrapped_by if w.placed.definition.name == kind)
     if built.placed.definition.name == kind:
         yield built
     for child in built.children:
