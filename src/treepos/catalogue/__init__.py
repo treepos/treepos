@@ -5,6 +5,7 @@ from typing import Any
 
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.object_type import ObjectType
+from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.kinds.account import ACCOUNT
 from treepos.kinds.member_source import MEMBER_SOURCE
@@ -42,4 +43,6 @@ CATALOGUE = Catalogue.build(
     ]
 )
 
-OBJECT_TYPES: Mapping[str, ObjectType[Any, Any]] = {each.name: each for each in (TEAM_TYPE,)}
+OBJECT_TYPES: Mapping[str, ObjectType[Any, Any]] = {
+    each.name: each for each in (TEAM_TYPE, ORG_MEMBER_TYPE)
+}

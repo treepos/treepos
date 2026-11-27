@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
+from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
+from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.pipeline.errors import BootstrapError
 from treepos.ports.github import Reader, Writer
@@ -54,9 +56,9 @@ def write_back(github: MemoryGitHub, path: Path) -> None:
 
 def readers(github: MemoryGitHub) -> Mapping[str, Reader[Any]]:
     """A reader for each object type the catalogue holds."""
-    return {TEAM: TeamsReader(github)}
+    return {TEAM: TeamsReader(github), ORG_MEMBER: OrgMembersReader(github)}
 
 
 def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
     """A writer for each object type the catalogue holds; only apply is given them."""
-    return {TEAM: TeamsWriter(github)}
+    return {TEAM: TeamsWriter(github), ORG_MEMBER: OrgMembersWriter(github)}

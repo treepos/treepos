@@ -1,9 +1,10 @@
-"""The in-memory GitHub's store: each org's objects, and the IDs GitHub would give them."""
+"""The in-memory GitHub's store: each org's teams and members, and the IDs GitHub would give."""
 
 from collections.abc import Iterable
 from dataclasses import replace
 from itertools import count
 
+from treepos.github.org_member.model import OrgMember
 from treepos.github.team.model import Team
 from treepos.ports.github import ReadError
 
@@ -11,6 +12,7 @@ from treepos.ports.github import ReadError
 class MemoryGitHub:
     def __init__(self, orgs: Iterable[str]) -> None:
         self._teams: dict[str, dict[str, Team]] = {org: {} for org in orgs}
+        self._members: dict[str, dict[int, OrgMember]] = {org: {} for org in self._teams}
         self._ids = count(1)
 
     @property
@@ -22,6 +24,26 @@ class MemoryGitHub:
         if org not in self._teams:
             raise ReadError(f"there's no org {org}")
         return self._teams[org]
+
+    def members(self, org: str) -> dict[int, OrgMember]:
+        """The org's members and invitees by account ID, for its readers and writers to change."""
+        if org not in self._members:
+            raise ReadError(f"there's no org {org}")
+        return self._members[org]
+
+    def seed_members(self, org: str, members: Iterable[OrgMember]) -> None:
+        """Start the org with these members and invitees, as if added earlier; an account twice is
+        a mistake in the test, so it's refused."""
+        seeded = self.members(org)
+        for member in members:
+            if member.account in seeded:
+                raise ValueError(f"account {member.account} is seeded twice")
+            seeded[member.account] = member
+
+    def accept(self, org: str, account: int) -> None:
+        """Account `account` accepts its invitation, as only they can."""
+        members = self.members(org)
+        members[account] = replace(members[account], pending=False)
 
     def new_id(self) -> int:
         return next(self._ids)

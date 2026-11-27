@@ -2,7 +2,8 @@
 
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, with the token the credential's form names; a raw token makes
-the result a preview. A snapshot of live GitHub comes with the snapshot's digest.
+the result a preview. The adapter reads teams so far: a type it has no reader for is no part of
+the snapshot, so nothing is planned for it. A snapshot of live GitHub comes with its digest.
 """
 
 from collections.abc import Mapping

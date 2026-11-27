@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsWriter
+from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.ports.github import WriteRefused
@@ -52,6 +53,9 @@ def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
             "orgs: {acme: {teams: [{name: a, privacy: closed}, {name: A, privacy: closed}]}}",
             "team A: a team named a already has the slug a",
         ),
+        ("orgs: {acme: {members: [{id: 7, role: admin}]}}", "role"),
+        ("orgs: {acme: {members: [{id: 0}]}}", "id"),
+        ("orgs: {acme: {members: [{id: 7}, {id: 7, role: owner}]}}", "acme: account 7 is seeded"),
     ],
     ids=[
         "not yaml",
@@ -60,6 +64,9 @@ def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
         "an id",
         "no parent",
         "a slug twice",
+        "a role GitHub has no",
+        "an account ID GitHub never gives",
+        "an account twice",
     ],
 )
 def test_a_state_github_couldnt_hold_is_refused_saying_why(text: str, says: str) -> None:
@@ -89,9 +96,26 @@ def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | Non
     }
 
 
+def held(github: MemoryGitHub) -> tuple[object, ...]:
+    """Each org's teams and members, whatever order they're kept in."""
+    return team_names(github), {org: github.members(org) for org in github.orgs}
+
+
+def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said() -> None:
+    github = load(
+        "orgs: {acme: {members: [{id: 7}, {id: 8, role: owner, pending: true}]}}",
+        file="github.yaml",
+    )
+    assert github.members("acme") == {
+        7: OrgMember(account=7, role="member"),
+        8: OrgMember(account=8, role="owner", pending=True),
+    }
+
+
 def test_a_state_written_back_reads_as_it_was() -> None:
     github = load(STATE, file="github.yaml")
-    assert team_names(load(dump(github), file="github.yaml")) == team_names(github)
+    github.seed_members("acme", [OrgMember(7, "owner"), OrgMember(8, "member", pending=True)])
+    assert held(load(dump(github), file="github.yaml")) == held(github)
 
 
 def test_a_parent_is_written_before_its_children_whatever_order_they_were_made_in() -> None:
@@ -149,9 +173,12 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
                 operation = CreateTeam(team)
             with suppress(WriteRefused):  # GitHub wouldn't hold it, so nor does the state
                 writer.run(org, operation)
+        accounts = draw(st.lists(st.integers(1, 2**40), max_size=5, unique=True))
+        roles = st.sampled_from(ROLES)
+        github.seed_members(org, [OrgMember(a, draw(roles), draw(st.booleans())) for a in accounts])
     return github
 
 
 @given(states())
 def test_any_state_github_could_hold_reads_back_as_it_was_written(github: MemoryGitHub) -> None:
-    assert team_names(load(dump(github), file="github.yaml")) == team_names(github)
+    assert held(load(dump(github), file="github.yaml")) == held(github)

@@ -99,9 +99,10 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
     run = run_plan(
         repo(tmp_path, live="orgs: {other: {}}\n"), live=LiveStateFile(tmp_path / "github.yaml")
     )
-    assert [(f.code, f.node) for f in run.findings] == [
-        (Code.LIVE_UNREADABLE, ACME),
-        (Code.NODE_HELD, ACME),
+    assert [(f.code, f.node, f.params.get("type")) for f in run.findings] == [
+        (Code.LIVE_UNREADABLE, ACME, "team"),
+        (Code.LIVE_UNREADABLE, ACME, "org_member"),
+        (Code.NODE_HELD, ACME, None),
     ]
     assert run.plan is not None
     assert run.plan.operations == ()

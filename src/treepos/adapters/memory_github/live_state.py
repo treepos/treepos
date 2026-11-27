@@ -1,8 +1,9 @@
 """A live-state file: the in-memory GitHub's starting state, for tests and previews.
 
 Interim, and GitHub-shaped: each org by login, with its teams as GitHub keeps them, a parent
-written before its children. Each team is made through the in-memory GitHub's own writer, so a
-state GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would. A state is
+written before its children, and its members and invitees by account ID. Each team is made
+through the in-memory GitHub's own writer, so a state GitHub couldn't hold is refused, and given
+GitHub's next ID, as GitHub would; an account listed twice is refused too. A state is
 written back in the same form, from the same models, each value as JSON that YAML reads as
 written, so applying a plan to the file it was made from leaves the file as GitHub would be. The
 form `import` writes, objects of the kinds, replaces it.
@@ -10,9 +11,9 @@ form `import` writes, objects of the kinds, replaces it.
 
 import json
 from collections.abc import Iterable, Iterator, Mapping
-from typing import cast
+from typing import Annotated, cast
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -21,6 +22,7 @@ from treepos.adapters.renderer_none.parse import parse
 from treepos.core.paths import FieldPath
 from treepos.framework.many import Many
 from treepos.framework.spec import STRICT
+from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
 from treepos.ports.github import WriteRefused
@@ -38,9 +40,17 @@ class _Team(BaseModel):
     parent: str | None = None  # the parent's slug
 
 
+class _Member(BaseModel):
+    model_config = STRICT
+    id: Annotated[int, Field(ge=1)]  # the account's, as GitHub numbers them
+    role: Role = "member"
+    pending: bool = False  # invited, not yet accepted
+
+
 class _Org(BaseModel):
     model_config = STRICT
     teams: Many[_Team] = ()
+    members: Many[_Member] = ()
 
 
 class _State(BaseModel):
@@ -67,6 +77,11 @@ def load(text: str, *, file: str) -> MemoryGitHub:
                 writer.run(org, CreateTeam(Team(team.name, team.privacy, team.parent)))
             except WriteRefused as error:
                 raise LiveStateError(f"{file}: {org}: team {team.name}: {error}") from error
+        members = [OrgMember(m.id, m.role, m.pending) for m in settings.members]
+        try:
+            github.seed_members(org, members)
+        except ValueError as error:
+            raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
 
 
@@ -85,7 +100,8 @@ def _at(file: str, line: int | None) -> str:
 
 
 def dump(github: MemoryGitHub) -> str:
-    """`github`'s state as a live-state file: each org's teams, a parent before its children.
+    """`github`'s state as a live-state file: each org's teams, a parent before its children,
+    and its members and invitees.
 
     IDs aren't written: loading gives each team GitHub's next, in the order written.
     """
@@ -95,7 +111,11 @@ def dump(github: MemoryGitHub) -> str:
                 teams=tuple(
                     _Team(name=team.name, privacy=team.privacy, parent=team.parent)
                     for team in _parents_first(org, github.teams(org).values())
-                )
+                ),
+                members=tuple(
+                    _Member(id=m.account, role=m.role, pending=m.pending)
+                    for m in github.members(org).values()
+                ),
             )
             for org in github.orgs
         }
