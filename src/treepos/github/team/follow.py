@@ -1,13 +1,15 @@
 """A live team once the plan's renames have run: GitHub keeps a child under its parent by ID."""
 
-from collections.abc import Mapping
 from dataclasses import replace
 
+from treepos.framework.object_type import Renames
 from treepos.github.team.model import Team
+from treepos.github.team.type_name import TYPE_NAME
 
 
-def follow(live: Team, renames: Mapping[str, str]) -> Team:
+def follow(live: Team, renames: Renames) -> Team:
     """`live`, under its parent's new slug if the plan renames the parent."""
-    if live.parent is None or live.parent not in renames:
+    teams = renames.get(TYPE_NAME, {})
+    if live.parent is None or live.parent not in teams:
         return live
-    return replace(live, parent=renames[live.parent])
+    return replace(live, parent=teams[live.parent])

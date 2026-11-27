@@ -85,14 +85,15 @@ a team's member, has a package in `github/` holding pure parts, each in a file o
 - **Its diff**: from a desired model and the live one, or its absence, the operations that make
   GitHub match, each carrying the live values it read, so apply can check nothing changed since.
 - **Its operations**: what a plan holds, such as `CreateTeam` or `UpdateTeam`, as data.
-- **Its order**: what each operation needs and provides, such as a parent team's slug, so the
-  plan makes a parent before its children, and how the live objects nobody declares are removed.
+- **Its order**: what each operation needs and provides, keys naming their type such as a parent
+  team's `("team", slug)`, so the plan makes a parent before its children, or a team before its
+  members, and how the live objects nobody declares are removed.
 - **How a plan writes each operation**: its `op`, its target as GitHub names it, what apply checks
   is still live first, and what it changes, so the plan format names no type.
 - **How apply reads each one back**, refusing one that isn't the type's, and **its precondition**:
   why it can't be written against the live objects now, re-checked just before each write.
-- **What GitHub changes on its own**, such as a child team that follows its parent's rename, so
-  the diff plans no change GitHub has already made.
+- **What GitHub changes on its own** when the plan renames something of any type, such as a child
+  team that follows its parent's rename, so the diff plans no change GitHub has already made.
 
 **Every read and write goes through a reader and a writer for the object type**, two generic
 protocols in `ports/github.py` that each type fills in with its own models and operations:

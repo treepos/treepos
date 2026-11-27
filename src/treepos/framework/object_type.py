@@ -3,17 +3,20 @@
 Each type fills it in with its own model and operations, `ObjectType[Team, TeamOperation]`, so the
 reconciler handles every type the same way without naming any.
 
-An operation's `needs` and `provides` are keys within its type, such as a team's slug: one waits
-for every other in the plan that provides a key it needs. A key nothing in the plan provides is
-taken to be live already. Keys across types come with the first type that needs another's.
+An operation's `needs` and `provides` are keys, each an object type's name and a key within it,
+such as `("team", "devs")`: one waits for every other in the plan that provides a key it needs,
+of its own type or another's. A key nothing in the plan provides is taken to be live already.
 
 `describe` is an operation as the plan format writes it, and `read_back` reads one back from it, a
 `PlanError` for one that isn't the type's. `unmet` says why an operation's precondition doesn't
 hold against the live objects now, by address, or none if it does: apply re-checks it before
 each write.
 
-`follow` is a live object as GitHub will have it once the plan's renames, old address to new,
-have run, such as a team still under its renamed parent, so the diff plans no move for it.
+`follow` is a live object as GitHub will have it once the plan's renames have run, each type's old
+address to new, such as a team still under its renamed parent, or a member still in a renamed
+team, so it's paired where it will be and no change is planned that GitHub makes itself. Two live
+objects never follow to one address. A type whose address follows another's, as a member's
+follows its team's, takes no former addresses: its objects are added and removed, never renamed.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -21,12 +24,15 @@ from dataclasses import dataclass
 
 from treepos.framework.described import Described
 
+type Key = tuple[str, str]  # an object type's name, and a key within it
+type Renames = Mapping[str, Mapping[str, str]]  # by object type, each old address to its new
 
-def _nothing(operation: object) -> tuple[str, ...]:
+
+def _nothing(operation: object) -> tuple[Key, ...]:
     return ()
 
 
-def _as_is[M](live: M, renames: Mapping[str, str]) -> M:
+def _as_is[M](live: M, renames: Renames) -> M:
     return live
 
 
@@ -40,6 +46,6 @@ class ObjectType[M, Op]:
     describe: Callable[[Op, str], Described]  # an operation in the org, as the plan writes it
     read_back: Callable[[Described, str], Op]
     unmet: Callable[[Op, Mapping[str, M]], str | None]
-    needs: Callable[[Op], tuple[str, ...]] = _nothing
-    provides: Callable[[Op], tuple[str, ...]] = _nothing
-    follow: Callable[[M, Mapping[str, str]], M] = _as_is
+    needs: Callable[[Op], tuple[Key, ...]] = _nothing
+    provides: Callable[[Op], tuple[Key, ...]] = _nothing
+    follow: Callable[[M, Renames], M] = _as_is

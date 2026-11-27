@@ -1,4 +1,4 @@
-"""How a team's operations depend on each other: through parents, keyed by slug.
+"""How a team's operations depend on each other: through parents, each keyed `("team", slug)`.
 
 A team is made or moved only once its parent is there, and changed only once the parent it
 expects is, such as a parent the plan renames first. A parent removed takes its children with
@@ -7,32 +7,31 @@ it, as GitHub deletes them together.
 
 from collections.abc import Sequence
 
+from treepos.framework.object_type import Key
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.settings import as_seen
 from treepos.github.team.slug import slug
+from treepos.github.team.type_name import TYPE_NAME
 
 
-def needs(operation: TeamOperation) -> tuple[str, ...]:
+def needs(operation: TeamOperation) -> tuple[Key, ...]:
     match operation:
         case CreateTeam(team=Team(parent=str(parent))):
-            return (parent,)
+            return ((TYPE_NAME, parent),)
         case UpdateTeam(changes=changes, expect=expect):
-            return tuple(
-                parent
-                for parent in (changes.get("parent"), expect.get("parent"))
-                if isinstance(parent, str)
-            )
+            parents = (changes.get("parent"), expect.get("parent"))
+            return tuple((TYPE_NAME, parent) for parent in parents if isinstance(parent, str))
         case _:
             return ()
 
 
-def provides(operation: TeamOperation) -> tuple[str, ...]:
+def provides(operation: TeamOperation) -> tuple[Key, ...]:
     match operation:
         case CreateTeam(team=team):
-            return (team.slug,)
+            return ((TYPE_NAME, team.slug),)
         case UpdateTeam(changes={"name": str(name)}):
-            return (slug(name),)
+            return ((TYPE_NAME, slug(name)),)
         case _:
             return ()
 

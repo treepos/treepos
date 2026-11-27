@@ -4,6 +4,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+import pytest
+
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
@@ -66,18 +68,19 @@ def remove(lives: Sequence[Dir]) -> tuple[Any, ...]:
     return tuple(Drop(d.name) for d in lives)
 
 
-def needs(op: Any) -> tuple[str, ...]:
-    return (op.dir.parent,) if isinstance(op, Make) and op.dir.parent else ()
+def needs(op: Any) -> tuple[tuple[str, str], ...]:
+    return (("dir", op.dir.parent),) if isinstance(op, Make) and op.dir.parent else ()
 
 
-def provides(op: Any) -> tuple[str, ...]:
+def provides(op: Any) -> tuple[tuple[str, str], ...]:
     if isinstance(op, Make):
-        return (op.dir.name,)
-    return (op.new,) if isinstance(op, Rename) else ()
+        return (("dir", op.dir.name),)
+    return (("dir", op.new),) if isinstance(op, Rename) else ()
 
 
-def follow(live: Dir, renames: Mapping[str, str]) -> Dir:
-    return replace(live, parent=renames.get(live.parent, live.parent)) if live.parent else live
+def follow(live: Dir, renames: Mapping[str, Mapping[str, str]]) -> Dir:
+    dirs = renames.get("dir", {})
+    return replace(live, parent=dirs.get(live.parent, live.parent)) if live.parent else live
 
 
 DIRS = ObjectType[Dir, Any](
@@ -219,3 +222,70 @@ def test_a_live_object_follows_its_parents_rename_so_isnt_moved_again() -> None:
     live = {"p": Dir("p"), "c": Dir("c", parent="p")}
     ops, _ = plan([want("q", former=["p"]), want("c", parent="q")], live)
     assert ops == [Rename("p", "q")]
+
+
+@dataclass(frozen=True)
+class File:
+    """A second toy object, kept in a dir, and addressed through it."""
+
+    dir: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Put:
+    file: File
+
+
+@dataclass(frozen=True)
+class Unlink:
+    file: File
+
+
+FILES = ObjectType[File, Any](
+    name="file",
+    address=lambda f: f"{f.dir}/{f.name}",
+    diff=lambda desired, live: () if live else (Put(desired),),
+    remove=lambda lives: tuple(Unlink(f) for f in lives),
+    describe=lambda op, org: Described("toy", {}, {}, {}),
+    read_back=lambda described, org: None,
+    unmet=lambda op, live: None,
+    needs=lambda op: (("dir", op.file.dir),) if isinstance(op, Put) else (),
+    follow=lambda live, renames: replace(live, dir=renames.get("dir", {}).get(live.dir, live.dir)),
+)
+
+
+def both(wanted: list[Wanted[Any]], dirs: dict[str, Dir], files: dict[str, File]) -> list[Any]:
+    snapshot = Snapshot("acme", {"dir": dirs, "file": files})
+    outcome = reconcile(tuple(wanted), snapshot, {"dir": DIRS, "file": FILES})
+    return [p.operation for p in outcome.value.operations]
+
+
+def file(dir: str, name: str) -> Wanted[File]:
+    return Wanted(FILES, File(dir, name), ACME)
+
+
+def test_an_operation_waits_for_what_another_type_provides() -> None:
+    ops = both([file("c", "y"), want("c")], {}, {})
+    assert ops == [Make(Dir("c")), Put(File("c", "y"))]
+
+
+def test_a_live_object_follows_another_types_rename_so_is_paired_where_it_will_be() -> None:
+    ops = both([want("b", former=["a"]), file("b", "x")], {"a": Dir("a")}, {"a/x": File("a", "x")})
+    assert ops == [Rename("a", "b")]
+
+
+def test_what_nobody_wants_is_removed_where_it_will_be_once_renames_have_run() -> None:
+    ops = both([want("b", former=["a"])], {"a": Dir("a")}, {"a/x": File("a", "x")})
+    assert ops == [Rename("a", "b"), Unlink(File("b", "x"))]
+
+
+def all_to_z(live: Dir, renames: Mapping[str, Mapping[str, str]]) -> Dir:
+    return replace(live, name="z")
+
+
+def test_two_live_objects_following_to_one_address_are_a_bug_in_their_type() -> None:
+    buggy = replace(DIRS, follow=all_to_z)
+    snapshot = Snapshot("acme", {"dir": {"a": Dir("a"), "b": Dir("b")}})
+    with pytest.raises(ValueError, match="both be at z"):
+        reconcile((), snapshot, {"dir": buggy})
