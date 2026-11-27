@@ -53,6 +53,8 @@ class Code(StrEnum):
     PEOPLE_BINDING_INVALID = "people_binding_invalid"
     RETIRED_HANDLE_USED = "retired_handle_used"
     NOT_A_MEMBER = "not_a_member"
+    MEMBER_EXCLUDED = "member_excluded"
+    EXCLUSION_UNUSED = "exclusion_unused"
 
     @property
     def info(self) -> CodeInfo:
@@ -109,6 +111,12 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     ),
     Code.NOT_A_MEMBER: CodeInfo(
         "{handle} isn't one of the org's members", Severity.ERROR, Effect.NODE
+    ),
+    Code.MEMBER_EXCLUDED: CodeInfo(
+        "{handle} is excluded, so it's dropped from these members", Severity.WARNING, Effect.REPORT
+    ),
+    Code.EXCLUSION_UNUSED: CodeInfo(
+        "{handle} is excluded, but no member here is them", Severity.WARNING, Effect.REPORT
     ),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",
