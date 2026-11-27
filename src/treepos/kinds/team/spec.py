@@ -29,7 +29,8 @@ type TeamName = Annotated[str, AfterValidator(_team_name)]
 
 
 def _no_members() -> Held:
-    return {"kind": "member_source/list", "version": "0.1.0", "spec": {"members": []}}
+    """An empty list, which writes nothing: a default is never what a team's writers wrote."""
+    return {"kind": "member_source/list", "version": "0.1.0", "spec": {}}
 
 
 class TeamGitHub(Spec):
