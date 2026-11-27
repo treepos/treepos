@@ -1,12 +1,14 @@
-"""The in-memory GitHub's store: each org's teams, members and team members, and the IDs GitHub
-would give. A team keeps its members by its ID, so a renamed team keeps them and a deleted one's
-are gone; someone who leaves the org leaves its teams."""
+"""The in-memory GitHub's store: each org's teams, members, team members, repos and custom
+property definitions, and the IDs GitHub would give. A team keeps its members by its ID, so a
+renamed team keeps them and a deleted one's are gone; someone who leaves the org leaves its teams.
+"""
 
 from collections.abc import Iterable
 from dataclasses import replace
 from itertools import count
 
 from treepos.github.org_member.model import OrgMember
+from treepos.github.repository.model import Repo
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
@@ -18,7 +20,10 @@ class MemoryGitHub:
         self._teams: dict[str, dict[str, Team]] = {org: {} for org in orgs}
         self._members: dict[str, dict[int, OrgMember]] = {org: {} for org in self._teams}
         self._in_teams: dict[str, dict[tuple[int, int], TeamRole]] = {o: {} for o in self._teams}
+        self._repos: dict[str, dict[int, Repo]] = {org: {} for org in self._teams}
+        self._properties: dict[str, set[str]] = {org: set() for org in self._teams}
         self._ids = count(1)
+        self._repo_ids = count(1)  # GitHub numbers repos apart from teams
 
     @property
     def orgs(self) -> tuple[str, ...]:
@@ -78,8 +83,40 @@ class MemoryGitHub:
         members = self.members(org)
         members[account] = replace(members[account], pending=False)
 
+    def repos(self, org: str) -> dict[int, Repo]:
+        """The org's repos by ID, archived ones too, for its readers and writers to change."""
+        self.members(org)  # an org there's none of is a read error
+        return self._repos[org]
+
+    def properties(self, org: str) -> set[str]:
+        """The custom properties the org defines, by name, for its writers to add to."""
+        self.members(org)
+        return self._properties[org]
+
+    def seed_repos(self, org: str, repos: Iterable[Repo]) -> None:
+        """Start the org with these repos, as if made earlier, each keeping its ID or given the
+        next. Two with one name, ignoring case, or one ID, is a mistake in the test, so it's
+        refused. The custom properties a marked repo needs are the org's to define apart."""
+        seeded = self.repos(org)
+        for repo in repos:
+            if any(r.name.lower() == repo.name.lower() for r in seeded.values()):
+                raise ValueError(f"two seeded repos are named {repo.name}")
+            if repo.id is not None and repo.id in seeded:
+                raise ValueError(f"two seeded repos have the ID {repo.id}")
+            made = repo if repo.id is not None else replace(repo, id=self.new_repo_id())
+            seeded[made.id or 0] = made
+        self._repos_past(max(seeded, default=0))
+
     def new_id(self) -> int:
         return next(self._ids)
+
+    def new_repo_id(self) -> int:
+        return next(self._repo_ids)
+
+    def _repos_past(self, taken: int) -> None:
+        """Give no repo ID up to `taken` again, so a seeded one is never handed out twice."""
+        upcoming = next(self._repo_ids)
+        self._repo_ids = count(max(upcoming, taken + 1))
 
     def seed_teams(self, org: str, teams: Iterable[Team]) -> None:
         """Start the org with these teams, as if made earlier, each given an ID. A starting state

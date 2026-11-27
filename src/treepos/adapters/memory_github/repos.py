@@ -1,0 +1,99 @@
+"""An org's repos in the in-memory GitHub, with GitHub's rules for them.
+
+The rules are the repos contract's (tests/contracts/repos.py): a name names one repo, compared
+ignoring case; a rename keeps the repo and its ID; an archived repo is read-only, so changing one is
+refused (unverified); and a repo is marked only with properties the org defines. Archiving marks
+the repo removed, as treepos's removal does both; an archived repo may still be marked anew.
+Restoring one, a declared repo marked removed, comes with claims.
+"""
+
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any, assert_never
+
+from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.github.repository.marks import PROPERTIES, Marks
+from treepos.github.repository.model import Repo
+from treepos.github.repository.operations import (
+    ArchiveRepo,
+    CreateRepo,
+    RepoOperation,
+    SetMarks,
+    UpdateRepo,
+)
+from treepos.github.repository.settings import SETTINGS
+from treepos.ports.github import ReadError, WriteRefused
+
+
+class ReposReader:
+    """Every repo of the org, by ID: what the repository type reads its addresses from."""
+
+    def __init__(self, github: MemoryGitHub) -> None:
+        self._github = github
+
+    def read(self, org: str) -> Mapping[str, Repo]:
+        return {str(id): repo for id, repo in self._github.repos(org).items()}
+
+
+class ReposWriter:
+    def __init__(self, github: MemoryGitHub) -> None:
+        self._github = github
+
+    def run(self, org: str, operation: RepoOperation) -> None:
+        try:
+            repos, properties = self._github.repos(org), self._github.properties(org)
+        except ReadError as error:
+            raise WriteRefused(str(error)) from error
+        match operation:
+            case CreateRepo(repo=repo):
+                _free(repos, repo.name)
+                _markable(properties, repo.marks)
+                made = replace(repo, id=self._github.new_repo_id(), archived=False)
+                repos[made.id or 0] = made
+            case UpdateRepo(name=name, changes=changes):
+                repo = _writable(repos, name)
+                _changed(repos, repo, changes)
+            case SetMarks(name=name, marks=marks):
+                repo = _existing(repos, name)
+                _markable(properties, marks)
+                repos[repo.id or 0] = replace(repo, marks=marks)
+            case ArchiveRepo(name=name):
+                repo = _existing(repos, name)
+                removed = None if repo.marks is None else replace(repo.marks, status="removed")
+                repos[repo.id or 0] = replace(repo, archived=True, marks=removed)
+            case _:
+                assert_never(operation)
+
+
+def _existing(repos: Mapping[int, Repo], name: str) -> Repo:
+    found = next((r for r in repos.values() if r.name.lower() == name.lower()), None)
+    if found is None:
+        raise WriteRefused(f"there's no repo {name}")
+    return found
+
+
+def _writable(repos: Mapping[int, Repo], name: str) -> Repo:
+    repo = _existing(repos, name)
+    if repo.archived:
+        raise WriteRefused(f"repo {name} is archived, so read-only")
+    return repo
+
+
+def _free(repos: Mapping[int, Repo], name: str) -> None:
+    if any(r.name.lower() == name.lower() for r in repos.values()):
+        raise WriteRefused(f"a repo is named {name} already")
+
+
+def _markable(properties: set[str], marks: Marks | None) -> None:
+    if marks is not None and not set(PROPERTIES) <= properties:
+        raise WriteRefused("the org doesn't define treepos's custom properties")
+
+
+def _changed(repos: dict[int, Repo], repo: Repo, changes: Mapping[str, Any]) -> None:
+    if unknown := sorted(set(changes) - set(SETTINGS)):
+        raise WriteRefused(f"a repo's {', '.join(unknown)} can't be changed here")
+    name = changes.get("name", repo.name)
+    if str(name).lower() != repo.name.lower():
+        _free(repos, str(name))
+    changed = dict(changes) | {"topics": tuple(changes.get("topics", repo.topics))}
+    repos[repo.id or 0] = replace(repo, **changed)
