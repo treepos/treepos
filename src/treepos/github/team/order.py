@@ -7,6 +7,7 @@ it, as GitHub deletes them together.
 
 from collections.abc import Sequence
 
+from treepos.github.team.diff import SETTINGS
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.slug import slug
@@ -37,11 +38,13 @@ def provides(operation: TeamOperation) -> tuple[str, ...]:
 
 
 def remove(live: Sequence[Team]) -> tuple[DeleteTeam, ...]:
-    """Delete the live teams nobody declares, each expected to be the one the plan saw.
+    """Delete the live teams nobody declares, each expected as the plan saw it, ID and settings.
 
     Only those whose parent isn't deleted too: GitHub deletes the rest with it.
     """
     gone = {team.slug for team in live}
-    return tuple(
-        DeleteTeam(team.slug, expect={"id": team.id}) for team in live if team.parent not in gone
-    )
+    return tuple(_delete(team) for team in live if team.parent not in gone)
+
+
+def _delete(team: Team) -> DeleteTeam:
+    return DeleteTeam(team.slug, expect={"id": team.id} | {f: getattr(team, f) for f in SETTINGS})

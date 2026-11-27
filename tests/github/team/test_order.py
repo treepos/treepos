@@ -27,6 +27,9 @@ def test_a_change_waits_for_the_parent_it_expects_as_a_parent_renamed_first_woul
 def test_a_parent_removed_with_its_children_is_deleted_alone_as_github_deletes_them_too() -> None:
     other = Team(name="ops", privacy="secret", id=3)
     assert remove((DEVS, ENG, other)) == (
-        DeleteTeam("engineering", expect={"id": 1}),
-        DeleteTeam("ops", expect={"id": 3}),
+        DeleteTeam(
+            "engineering",
+            expect={"id": 1, "name": "Engineering", "privacy": "closed", "parent": None},
+        ),
+        DeleteTeam("ops", expect={"id": 3, "name": "ops", "privacy": "secret", "parent": None}),
     )

@@ -7,12 +7,16 @@ An operation's `needs` and `provides` are keys within its type, such as a team's
 for every other in the plan that provides a key it needs. A key nothing in the plan provides is
 taken to be live already. Keys across types come with the first type that needs another's.
 
+`describe` is an operation as the plan format writes it.
+
 `follow` is a live object as GitHub will have it once the plan's renames, old address to new,
 have run, such as a team still under its renamed parent, so the diff plans no move for it.
 """
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+
+from treepos.framework.described import Described
 
 
 def _nothing(operation: object) -> tuple[str, ...]:
@@ -30,6 +34,7 @@ class ObjectType[M, Op]:
     diff: Callable[[M, M | None], tuple[Op, ...]]  # desired and live: the operations between them
     # The live ones nobody declares: operations independent of each other, as each runs alone.
     remove: Callable[[Sequence[M]], tuple[Op, ...]]
+    describe: Callable[[Op, str], Described]  # an operation in the org, as the plan writes it
     needs: Callable[[Op], tuple[str, ...]] = _nothing
     provides: Callable[[Op], tuple[str, ...]] = _nothing
     follow: Callable[[M, Mapping[str, str]], M] = _as_is

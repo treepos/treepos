@@ -58,6 +58,10 @@ CASES: dict[str, tuple[tuple[Team, ...], list[Wanted[Team]]]] = {
         (ENG, DEVS),
         [team("devs"), team("Engineering Org", former=("eng",))],
     ),
+    "a team removed under a parent that's renamed": (
+        (ENG, DEVS),
+        [team("Engineering Org", former=("eng",))],
+    ),
     "a child moved under a new parent": (
         (ENG, DEVS),
         [team("eng"), team("devs", "ops"), team("ops")],

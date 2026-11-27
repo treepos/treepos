@@ -84,6 +84,8 @@ a team's member, has a package in `github/` holding pure parts, each in a file o
 - **Its operations**: what a plan holds, such as `CreateTeam` or `UpdateTeam`, as data.
 - **Its order**: what each operation needs and provides, such as a parent team's slug, so the
   plan makes a parent before its children, and how the live objects nobody declares are removed.
+- **How a plan writes each operation**: its `op`, its target as GitHub names it, what apply checks
+  is still live first, and what it changes, so the plan format names no type.
 - **What GitHub changes on its own**, such as a child team that follows its parent's rename, so
   the diff plans no change GitHub has already made.
 

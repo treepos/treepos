@@ -8,6 +8,7 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.paths import NodePath
+from treepos.framework.described import Described
 from treepos.framework.object_type import ObjectType
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
@@ -84,6 +85,7 @@ DIRS = ObjectType[Dir, Any](
     address=lambda d: d.name,
     diff=diff,
     remove=remove,
+    describe=lambda op, org: Described("toy", {}, {}, {}),
     needs=needs,
     provides=provides,
     follow=follow,

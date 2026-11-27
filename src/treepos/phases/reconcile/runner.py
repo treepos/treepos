@@ -50,7 +50,7 @@ def reconcile(
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
-    removals = () if holds else _removals(live, kept, types)
+    removals = () if holds else _removals(live, kept, types, renames)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)))
     return Outcome(plan, (*claims, *reported(holds)))
 
@@ -100,11 +100,20 @@ def _renames(
 
 
 def _removals(
-    live: Live, kept: set[tuple[str, str | None]], types: Mapping[str, ObjectType[Any, Any]]
+    live: Live,
+    kept: set[tuple[str, str | None]],
+    types: Mapping[str, ObjectType[Any, Any]],
+    renames: Mapping[str, Mapping[str, str]],
 ) -> tuple[Planned, ...]:
+    """What nobody wants, removed as it will be once the plan's changes have run."""
     removals: list[Planned] = []
     for name, found in live.items():
-        gone = [each for address, each in found.items() if (name, address) not in kept]
+        type, renamed = types[name], renames.get(name, {})
+        gone = [
+            type.follow(each, renamed)
+            for address, each in found.items()
+            if (name, address) not in kept
+        ]
         if gone:
-            removals += (Planned(name, op, None) for op in types[name].remove(gone))
+            removals += (Planned(name, op, None) for op in type.remove(gone))
     return tuple(removals)
