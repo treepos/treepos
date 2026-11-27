@@ -38,3 +38,15 @@ class SourceContract:
     def test_anything_missing_is_an_error_never_an_empty_file(self, missing: FileAt) -> None:
         with pytest.raises(SourceError):
             self.make({MAIN: "a: 1\n"}).read(missing)
+
+    def test_a_path_in_another_case_is_another_file_as_on_github(self) -> None:
+        upper = FileAt(MAIN.repo, MAIN.revision, MAIN.path.upper())
+        with pytest.raises(SourceError):
+            self.make({MAIN: "a: 1\n"}).read(upper)
+
+    @pytest.mark.parametrize(
+        "path", ["", ".", "/etc/passwd", "../base.yaml", ".treepos\\base.yaml", ".treepos/"]
+    )
+    def test_what_isnt_a_path_to_a_file_in_the_repo_is_an_error(self, path: str) -> None:
+        with pytest.raises(SourceError):
+            self.make({MAIN: "a: 1\n"}).read(FileAt(MAIN.repo, MAIN.revision, path))
