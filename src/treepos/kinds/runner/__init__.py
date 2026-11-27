@@ -1,0 +1,13 @@
+"""`runner`: the root of resolution, holding the top object's ref and the runner's settings."""
+
+from treepos.framework.kind import Kind, Role, Version
+from treepos.kinds.runner.spec import RunnerSpec
+from treepos.kinds.runner.tree_check import tree_check
+
+RUNNER = Kind(
+    name="runner",
+    role=Role.OBJECT,
+    model=RunnerSpec,
+    versions=(Version(line="0.1", spec=RunnerSpec, accepts={"organization": ("0.1",)}),),
+    tree_check=tree_check,
+)

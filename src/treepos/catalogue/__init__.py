@@ -12,6 +12,7 @@ from treepos.kinds.renderer.none import RENDERER_NONE
 from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
+from treepos.kinds.runner import RUNNER
 from treepos.kinds.team import TEAM
 
 CATALOGUE = Catalogue.build(
@@ -27,6 +28,7 @@ CATALOGUE = Catalogue.build(
         REVISION,
         REVISION_BRANCH,
         REVISION_COMMIT,
+        RUNNER,
         TEAM,
     ]
 )

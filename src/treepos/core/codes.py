@@ -47,6 +47,7 @@ class Code(StrEnum):
     LIVE_UNREADABLE = "live_unreadable"
     NAME_CLAIMED_TWICE = "name_claimed_twice"
     NODE_HELD = "node_held"
+    RUNNER_OBJECT_INVALID = "runner_object_invalid"
 
     @property
     def info(self) -> CodeInfo:
@@ -86,6 +87,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Severity.WARNING,
         Effect.REPORT,
     ),
+    Code.RUNNER_OBJECT_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",
         Severity.ERROR,

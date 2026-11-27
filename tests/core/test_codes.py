@@ -8,8 +8,13 @@ WARNINGS = [code for code in Code if code.info.severity is Severity.WARNING]
 
 
 @pytest.mark.parametrize("code", [code for code in Code if code not in WARNINGS])
-def test_every_error_code_so_far_holds_its_node(code: Code) -> None:
-    assert code.info.effect is Effect.NODE
+def test_an_error_does_more_than_report(code: Code) -> None:
+    assert code.info.effect is not Effect.REPORT
+
+
+def test_a_broken_runner_object_stops_the_run() -> None:
+    info = Code.RUNNER_OBJECT_INVALID.info
+    assert (info.severity, info.effect) == (Severity.ERROR, Effect.RUN)
 
 
 @pytest.mark.parametrize("code", WARNINGS)
