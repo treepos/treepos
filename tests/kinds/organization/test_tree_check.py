@@ -28,10 +28,15 @@ def problems(
     *,
     people: dict[str, Any] | None = PEOPLE,
     break_glass: tuple[str, ...] = ("will",),
+    suspended: tuple[int, ...] = (),
     **github: Any,
 ) -> list[tuple[str, str, str]]:
     github = {"login": "acme", "owners": ["will"], "members": ["will"]} | github
-    fields: dict[str, Any] = {"github": github, "break_glass": list(break_glass)}
+    fields: dict[str, Any] = {
+        "github": github,
+        "break_glass": list(break_glass),
+        "suspended": list(suspended),
+    }
     if people is not None:
         fields["people"] = people
     org, findings = built(written("organization", "acme", **fields))
@@ -139,3 +144,20 @@ def test_a_registry_that_couldnt_be_built_holds_the_org_and_says_nothing_more() 
     assert findings != []
     assert org is not None
     assert list(tree_check(org, TreeContext(tree=org))) == []
+
+
+def test_a_suspended_member_is_dropped_with_a_warning_at_each_list() -> None:
+    assert problems(owners=["will", "ally"], members=["will", "alice"], suspended=(2,)) == [
+        ("member_suspended", "spec.github.owners[1]", "ally"),
+        ("member_suspended", "spec.github.members[1]", "alice"),
+    ]
+
+
+def test_a_suspended_break_glass_owner_is_an_error_and_only_that() -> None:
+    found = problems(owners=["will"], members=["will"], suspended=(1,))
+    assert found == [("break_glass_suspended", "spec.break_glass[0]", "will")]
+
+
+def test_a_break_glass_owner_suspended_is_found_by_account_whatever_handle_names_them() -> None:
+    found = problems(owners=["alice"], members=["ally"], break_glass=("alice",), suspended=(2,))
+    assert found == [("break_glass_suspended", "spec.break_glass[0]", "alice")]

@@ -2,8 +2,10 @@
 
 Each handle names an account or is retired, as the org's do. An excluded handle is dropped from
 the members, compared by account, with a warning; an exclusion matching no member is a warning
-too. Every member kept is one of the org's members. The tree is one org for now, so the org is
-the tree's; a registry that couldn't be built says nothing here, as for the org.
+too. A member the org suspends is dropped with a warning, but for a break-glass owner, whose
+suspension is an error on the org. Every other member kept is one of the org's members. The tree
+is one org for now, so the org is the tree's; a registry that couldn't be built says nothing
+here, as for the org.
 """
 
 from collections.abc import Iterator
@@ -15,6 +17,7 @@ from treepos.framework.tree import TreeContext
 from treepos.kinds.member_source.list.spec import ListSpec
 from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.people import member_accounts, org_registry
+from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
 from treepos.kinds.people.resolve import excluded, item_at, kept, unresolved
 
 
@@ -36,8 +39,12 @@ def tree_check(source: Built, ctx: TreeContext) -> Iterator[Problem]:
         account = names.account(handle)
         if account is not None and account not in listed:
             yield Problem(Code.EXCLUSION_UNUSED, {"handle": handle}, exclusions(index))
+    out = suspended(org)
+    yield from suspended_in(
+        names, spec.members, members, out, quiet=break_glass_accounts(org, names)
+    )
     keeping, org_members = kept(names, spec.members, spec.exclude), member_accounts(org, names)
     for index, handle in enumerate(spec.members):
         account = names.account(handle)
-        if account in keeping and account not in org_members:
+        if account in keeping and account not in org_members and account not in out:
             yield Problem(Code.NOT_A_MEMBER, {"handle": handle}, members(index))

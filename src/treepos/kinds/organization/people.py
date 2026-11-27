@@ -8,6 +8,7 @@ from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.organization.suspended import suspended
 from treepos.kinds.people.registry import Registry, registry
 from treepos.kinds.people.resolve import kept
 from treepos.kinds.people.spec import PeopleSpec
@@ -27,7 +28,7 @@ def org_registry(org: Built) -> Registry | None:
 
 
 def member_accounts(org: Built, names: Registry) -> frozenset[int]:
-    """The accounts of the org's members, once its exclusions are dropped."""
+    """The accounts of the org's members, once its exclusions and the suspended are dropped."""
     spec = org.placed.spec
     assert isinstance(spec, OrganizationSpec)
-    return kept(names, spec.github.members, spec.github.exclude_members)
+    return kept(names, spec.github.members, spec.github.exclude_members) - suspended(org)

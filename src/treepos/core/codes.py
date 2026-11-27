@@ -55,6 +55,8 @@ class Code(StrEnum):
     NOT_A_MEMBER = "not_a_member"
     MEMBER_EXCLUDED = "member_excluded"
     EXCLUSION_UNUSED = "exclusion_unused"
+    MEMBER_SUSPENDED = "member_suspended"
+    BREAK_GLASS_SUSPENDED = "break_glass_suspended"
 
     @property
     def info(self) -> CodeInfo:
@@ -117,6 +119,15 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     ),
     Code.EXCLUSION_UNUSED: CodeInfo(
         "{handle} is excluded, but no member here is them", Severity.WARNING, Effect.REPORT
+    ),
+    Code.MEMBER_SUSPENDED: CodeInfo(
+        "{handle} is suspended, so it's dropped from these members", Severity.WARNING, Effect.REPORT
+    ),
+    Code.BREAK_GLASS_SUSPENDED: CodeInfo(
+        "{handle} is break-glass, so treepos never removes them, and suspended, so it must: say"
+        " which",
+        Severity.ERROR,
+        Effect.NODE,
     ),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",

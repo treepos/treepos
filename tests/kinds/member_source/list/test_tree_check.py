@@ -27,6 +27,7 @@ def problems(
     exclude: list[str] | None = None,
     *,
     org_excludes: list[str] | None = None,
+    suspended: tuple[int, ...] = (),
     people: dict[str, Any] | None = PEOPLE,
 ) -> list[tuple[str, str, str]]:
     source = {
@@ -41,7 +42,12 @@ def problems(
         "members": ["will", "alice"],
         "exclude_members": org_excludes or [],
     }
-    fields: dict[str, Any] = {"github": github, "break_glass": ["will"], "teams": [team]}
+    fields: dict[str, Any] = {
+        "github": github,
+        "break_glass": ["will"],
+        "teams": [team],
+        "suspended": list(suspended),
+    }
     if people is not None:
         fields["people"] = people
     org, findings = built(written("organization", "acme", **fields))
@@ -111,3 +117,20 @@ def test_the_member_list_kind_runs_this_check() -> None:
         CATALOGUE.definition("member_source/list", SemVer.parse("0.1.0")).kind.tree_check
         is tree_check
     )
+
+
+def test_a_suspended_member_is_dropped_with_a_warning_and_is_no_member_to_miss() -> None:
+    assert problems(["will", "ally"], suspended=(2,)) == [
+        ("member_suspended", "spec.members[1]", "ally")
+    ]
+
+
+def test_a_member_excluded_and_suspended_is_warned_on_for_each() -> None:
+    assert problems(["will", "alice"], ["ally"], suspended=(2,)) == [
+        ("member_excluded", "spec.members[1]", "alice"),
+        ("member_suspended", "spec.members[1]", "alice"),
+    ]
+
+
+def test_a_break_glass_owner_suspended_is_told_so_on_the_org_not_here() -> None:
+    assert problems(["will", "alice"], suspended=(1,)) == []
