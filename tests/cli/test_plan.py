@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from tests.support.github_answers import API, user
 
 from treepos.cli.main import main
 
@@ -109,22 +110,31 @@ def test_without_a_live_state_file_plan_reads_github_with_the_runners_credential
     assert "env:<VAR>, file:<path>, stdin or gh" in capsys.readouterr().err
 
 
+def members(*, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None = None) -> None:
+    """Answer the org's members, owners and plain, and its invitations, of which it has none."""
+    for role, users in (("admin", admin), ("member", member or [])):
+        respx.get(f"{API}/orgs/acme/members", params={"role": role}).mock(
+            return_value=httpx.Response(200, json=users)
+        )
+    respx.get(f"{API}/orgs/acme/invitations").mock(return_value=httpx.Response(200, json=[]))
+
+
 @respx.mock
 def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
-    respx.get("https://api.github.com/user").mock(return_value=httpx.Response(200, json={"id": 1}))
-    listed = respx.get("https://api.github.com/orgs/acme/teams").mock(
-        return_value=httpx.Response(200, json=[])
-    )
+    bot = 99  # the token's own account, a member nobody declares
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": bot}))
+    listed = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
+    members(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
     arguments = repo(tmp_path)
     arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
     assert main(arguments) == 0
     assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
     result = written(tmp_path)
     assert (result["preview"], result["applicable"]) == (["raw_token", "sources"], False)
-    assert [op["op"] for op in result["operations"]] == ["create"]
+    assert [op["op"] for op in result["operations"]] == ["create"]  # the token's account stays
     assert "t0k-secret" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
     assert "t0k-secret" not in capsys.readouterr().err
 
@@ -134,10 +144,11 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
-    respx.get("https://api.github.com/user").mock(return_value=httpx.Response(200, json={"id": 1}))
-    respx.get("https://api.github.com/orgs/acme/teams").mock(
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 1}))
+    respx.get(f"{API}/orgs/acme/teams").mock(
         return_value=httpx.Response(401, json={"message": "Bad credentials"})
     )
+    members(admin=[user(1, "will")])
     arguments = repo(tmp_path)
     arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
     assert main(arguments) == 1

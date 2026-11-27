@@ -11,8 +11,9 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from tests.support.github_answers import invitation, user
 
-from treepos.adapters.github_api.api import ApiError, TeamData
+from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 
 API = "https://api.github.com"
@@ -144,3 +145,79 @@ def test_an_answer_naming_no_account_id_is_an_api_error(api: GithubkitApi) -> No
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"login": "bot"}))
     with pytest.raises(ApiError, match="names no ID"):
         api.identity()
+
+
+@respx.mock
+def test_an_orgs_members_in_a_role_are_read_by_account_id_every_page(api: GithubkitApi) -> None:
+    respx.get(f"{API}/orgs/acme/members", params={"role": "admin", "per_page": "100"}).mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json=[user(1, "will")],
+                headers={
+                    "Link": f'<{API}/orgs/acme/members?role=admin&per_page=100&page=2>; rel="next"'
+                },
+            ),
+            httpx.Response(200, json=[user(2, "alice")]),
+        ]
+    )
+    assert api.members("acme", role="admin") == [1, 2]
+
+
+@respx.mock
+def test_invitations_are_read_with_the_invitees_login_and_role(api: GithubkitApi) -> None:
+    respx.get(f"{API}/orgs/acme/invitations", params={"per_page": "100"}).mock(
+        return_value=httpx.Response(
+            200, json=[invitation(50, "bob", "direct_member"), invitation(51, None, "admin")]
+        )
+    )
+    assert api.invitations("acme") == [
+        InvitationData("bob", "direct_member"),
+        InvitationData(None, "admin"),
+    ]
+
+
+@respx.mock
+def test_an_accounts_id_and_login_are_looked_up_each_from_the_other(api: GithubkitApi) -> None:
+    respx.get(f"{API}/users/bob").mock(return_value=httpx.Response(200, json=user(3, "bob")))
+    respx.get(f"{API}/user/3").mock(return_value=httpx.Response(200, json=user(3, "bob")))
+    assert (api.account_id("bob"), api.login(3)) == (3, "bob")
+
+
+@respx.mock
+def test_an_invitation_names_the_invitee_by_id(api: GithubkitApi) -> None:
+    sent = respx.post(f"{API}/orgs/acme/invitations").mock(
+        return_value=httpx.Response(201, json=invitation(52, "alice", "direct_member"))
+    )
+    api.invite("acme", 2, role="direct_member")
+    assert json.loads(sent.calls.last.request.content) == {"invitee_id": 2, "role": "direct_member"}
+
+
+@respx.mock
+def test_a_role_is_set_and_a_membership_removed_by_login(api: GithubkitApi) -> None:
+    put = respx.put(f"{API}/orgs/acme/memberships/alice").mock(
+        return_value=httpx.Response(200, json={})
+    )
+    deleted = respx.delete(f"{API}/orgs/acme/memberships/bob").mock(
+        return_value=httpx.Response(204)
+    )
+    api.set_membership("acme", "alice", role="admin")
+    api.remove_membership("acme", "bob")
+    assert json.loads(put.calls.last.request.content) == {"role": "admin"}
+    assert deleted.called
+
+
+@respx.mock
+def test_a_membership_state_is_read_and_none_where_github_has_no_membership(
+    api: GithubkitApi,
+) -> None:
+    respx.get(f"{API}/orgs/acme/memberships/alice").mock(
+        return_value=httpx.Response(200, json={"state": "pending", "role": "member"})
+    )
+    respx.get(f"{API}/orgs/acme/memberships/bob").mock(
+        return_value=httpx.Response(404, json={"message": "Not Found"})
+    )
+    assert (api.membership_state("acme", "alice"), api.membership_state("acme", "bob")) == (
+        "pending",
+        None,
+    )

@@ -4,6 +4,9 @@ It runs only when `TREEPOS_SANDBOX_ORG` names an org whose teams it may delete a
 `TREEPOS_SANDBOX_TOKEN` holds a token that may administer them. Each test starts by deleting every
 team in the org, so it refuses an org without `sandbox` in its name, which a mistyped name of a
 real org won't have. It's marked `sandbox`, and skipped wherever they're unset, CI included.
+
+The org members contract isn't run here yet: it needs test accounts the sandbox may invite and
+remove, and that accept their invitations, which the sandbox doesn't have yet.
 """
 
 import os

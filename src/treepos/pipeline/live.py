@@ -2,9 +2,9 @@
 
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, with the token the credential's form names; a raw token makes
-the result a preview. The adapter reads teams so far: a type it has no reader for is no part of
-the snapshot, so nothing is planned for it. Live GitHub is read as the token's account, whose ID
-comes with it. A snapshot of live GitHub comes with its digest.
+the result a preview. The adapter reads teams and org members so far: a type it has no reader
+for is no part of the snapshot, so nothing is planned for it. Live GitHub is read as the token's
+account, whose ID comes with it. A snapshot of live GitHub comes with its digest.
 """
 
 from collections.abc import Mapping
@@ -14,7 +14,9 @@ from typing import Any
 
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.adapters.github_api.org_members import OrgMembersReader
 from treepos.adapters.github_api.teams import TeamsReader
+from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.pipeline import memory_github
 from treepos.pipeline.credential import read_token
@@ -57,4 +59,5 @@ def open_live(source: LiveSource, *, repo: RunnerRepo) -> Live:
                 identity = api.identity()
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
-            return Live({TEAM: TeamsReader(api)}, None, (RAW_TOKEN,), identity)
+            readers = {TEAM: TeamsReader(api), ORG_MEMBER: OrgMembersReader(api)}
+            return Live(readers, None, (RAW_TOKEN,), identity)

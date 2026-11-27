@@ -8,13 +8,13 @@ run that fails is planned again by the next; the rate-limit budget brings retrie
 
 import json
 from collections.abc import Callable, Mapping
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from githubkit import GitHub
 from githubkit.exception import GitHubException, RequestFailed
 from githubkit.utils import UNSET
 
-from treepos.adapters.github_api.api import ApiError, TeamData
+from treepos.adapters.github_api.api import ApiError, InvitationData, TeamData
 from treepos.github.team.model import PRIVACIES, Privacy
 
 PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
@@ -35,6 +35,64 @@ class GithubkitApi:
         if not isinstance(account, int):
             raise ApiError("GitHub's answer for the signed-in account names no ID")
         return account
+
+    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+        rest = self._github.rest
+        listed = self._call(
+            lambda: list(
+                rest.paginate(rest.orgs.list_members, org=org, role=role, per_page=PER_PAGE)
+            )
+        )
+        return [user.id for user in listed]
+
+    def invitations(self, org: str) -> list[InvitationData]:
+        rest = self._github.rest
+        listed = self._call(
+            lambda: list(
+                rest.paginate(rest.orgs.list_pending_invitations, org=org, per_page=PER_PAGE)
+            )
+        )
+        return [InvitationData(each.login, each.role) for each in listed]
+
+    def account_id(self, login: str) -> int:
+        account = _field(
+            self._call(lambda: self._github.rest.users.get_by_username(login).json()), "id"
+        )
+        if not isinstance(account, int):
+            raise ApiError(f"GitHub's answer for {login} names no ID")
+        return account
+
+    def login(self, account_id: int) -> str:
+        login = _field(
+            self._call(lambda: self._github.rest.users.get_by_id(account_id).json()), "login"
+        )
+        if not isinstance(login, str):
+            raise ApiError(f"GitHub's answer for account {account_id} names no login")
+        return login
+
+    def invite(self, org: str, account_id: int, *, role: Literal["admin", "direct_member"]) -> None:
+        orgs = self._github.rest.orgs
+        self._call(lambda: orgs.create_invitation(org, invitee_id=account_id, role=role))
+
+    def membership_state(self, org: str, login: str) -> str | None:
+        orgs = self._github.rest.orgs
+        try:
+            answer = self._call(lambda: orgs.get_membership_for_user(org, login).json())
+        except ApiError as error:
+            if error.status == 404:
+                return None
+            raise
+        state = _field(answer, "state")
+        if not isinstance(state, str):
+            raise ApiError(f"GitHub's answer for {login}'s membership of {org} names no state")
+        return state
+
+    def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
+        orgs = self._github.rest.orgs
+        self._call(lambda: orgs.set_membership_for_user(org, login, role=role))
+
+    def remove_membership(self, org: str, login: str) -> None:
+        self._call(lambda: self._github.rest.orgs.remove_membership_for_user(org, login))
 
     def teams(self, org: str) -> list[TeamData]:
         rest = self._github.rest.teams
@@ -101,7 +159,12 @@ class GithubkitApi:
 
 def _id(answer: object) -> object:
     """The `id` of a JSON object GitHub answered with, whatever it holds."""
-    return cast(dict[str, object], answer).get("id") if isinstance(answer, dict) else None
+    return _field(answer, "id")
+
+
+def _field(answer: object, name: str) -> object:
+    """A field of a JSON object GitHub answered with, whatever it holds."""
+    return cast(dict[str, object], answer).get(name) if isinstance(answer, dict) else None
 
 
 def _privacy(privacy: str) -> Privacy:
