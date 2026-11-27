@@ -3,6 +3,7 @@ once the tree is built."""
 
 from collections.abc import Iterator
 
+from treepos.core.codes import Effect
 from treepos.core.files import FileAt
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
@@ -22,7 +23,9 @@ def compile_tree(top: FileAt, reading: Reading, *, file_node: NodePath) -> Outco
     )
     if read.value is None:
         return read
-    return Outcome(read.value, (*read.findings, *check_tree(read.value), *check_bounds(read.value)))
+    checked = (*read.findings, *check_tree(read.value))
+    held = frozenset(f.node for f in checked if f.effect is Effect.NODE)
+    return Outcome(read.value, (*checked, *check_bounds(read.value, held)))
 
 
 def check_tree(tree: Built) -> tuple[Finding, ...]:

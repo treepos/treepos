@@ -13,6 +13,7 @@ if TYPE_CHECKING:  # the built tree names the kinds, so it's named here only for
     from collections.abc import Iterable, Sequence
     from typing import Any
 
+    from treepos.core.paths import NodePath
     from treepos.framework.built import Built
     from treepos.framework.pass_through import Wrapping
     from treepos.framework.problem import Problem
@@ -43,9 +44,18 @@ part's kind, outermost first, and the object; each problem with the object it's 
 be a pass-through in the chain."""
 
 
+type SubtreeBounds = Callable[
+    [Built, Built, Sequence[Wrapping], frozenset[NodePath]], Iterable[tuple[Built, Problem]]
+]
+"""A pass-through's part on its own subtree: given it, the child it stands around, the
+pass-throughs of its kind above it, outermost first, and the nodes held already, what's wrong
+across what it passes through; each problem with the object it's about."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class Parts:
     locate: Locate | None = None
     tree_check: TreeCheck | None = None
     desired: Desire | None = None
     bounds: Bounds | None = None
+    subtree_bounds: SubtreeBounds | None = None

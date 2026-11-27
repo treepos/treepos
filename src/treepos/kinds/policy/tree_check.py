@@ -11,9 +11,9 @@ from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.patterns.field_path import field_path
-from treepos.framework.patterns.segments import kind_pattern
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
+from treepos.kinds.policy.overlap import overlap
 from treepos.kinds.policy.rule import DENIED, Rule
 from treepos.kinds.policy.spec import PolicySpec
 
@@ -49,7 +49,7 @@ def _covered(rules: Sequence[Rule]) -> Iterator[Problem]:
                 continue
             taken = field_path(entry.removeprefix(DENIED))
             for other in rules:
-                if not _overlap(rule, other):
+                if not overlap(rule, other):
                     continue
                 for named in other.writable:
                     if named == "*" or named.startswith(DENIED):
@@ -60,15 +60,6 @@ def _covered(rules: Sequence[Rule]) -> Iterator[Problem]:
                             " write one or the other"
                         )
                         yield _invalid(problem, FieldPath(("spec", "rules", index, "writable", at)))
-
-
-def _overlap(one: Rule, other: Rule) -> bool:
-    """Whether two rules' kinds share a kind: one pattern lies inside another."""
-    return any(
-        kind_pattern(a).inside(kind_pattern(b)) or kind_pattern(b).inside(kind_pattern(a))
-        for a in one.match.kind
-        for b in other.match.kind
-    )
 
 
 def _invalid(problem: str, at: FieldPath) -> Problem:
