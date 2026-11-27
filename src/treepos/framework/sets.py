@@ -1,0 +1,22 @@
+"""A set in config: a list whose values are each written once, held as a tuple."""
+
+from typing import Annotated, Any
+
+from pydantic import AfterValidator, BeforeValidator
+
+from treepos.framework.many import as_tuple
+
+
+def _once(values: tuple[Any, ...]) -> tuple[Any, ...]:
+    seen: set[object] = set()
+    for value in values:
+        if value in seen:
+            raise ValueError(f"{value!r} is written twice: a set holds each value once")
+        seen.add(value)
+    return values
+
+
+type Set[T] = Annotated[tuple[T, ...], BeforeValidator(as_tuple), AfterValidator(_once)]
+"""A list in config whose values are each written once, in the order written. Its values are
+compared exactly, so they're hashable plain values such as handles; a set whose values GitHub
+compares another way, such as team names by slug, checks that itself."""

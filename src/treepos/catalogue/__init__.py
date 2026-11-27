@@ -1,6 +1,8 @@
 """The catalogue the engine ships: every kind and GitHub object type, in one list."""
 
 from treepos.framework.catalogue import Catalogue
+from treepos.kinds.member_source import MEMBER_SOURCE
+from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
 from treepos.kinds.ref import REF
 from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.ref.repo import REF_REPO
@@ -9,9 +11,12 @@ from treepos.kinds.renderer.none import RENDERER_NONE
 from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
+from treepos.kinds.team import TEAM
 
 CATALOGUE = Catalogue.build(
     [
+        MEMBER_SOURCE,
+        MEMBER_SOURCE_LIST,
         REF,
         REF_FILE,
         REF_REPO,
@@ -20,5 +25,6 @@ CATALOGUE = Catalogue.build(
         REVISION,
         REVISION_BRANCH,
         REVISION_COMMIT,
+        TEAM,
     ]
 )
