@@ -1,8 +1,8 @@
 """How a team's operations depend on each other: through parents, each keyed `("team", slug)`.
 
 A team is made or moved only once its parent is there, and changed only once the parent it
-expects is, such as a parent the plan renames first. A parent removed takes its children with
-it, as GitHub deletes them together.
+expects is, such as a parent the plan renames first. A team is within its parent, which GitHub
+deletes it with.
 """
 
 from collections.abc import Sequence
@@ -36,14 +36,10 @@ def provides(operation: TeamOperation) -> tuple[Key, ...]:
             return ()
 
 
+def within(team: Team) -> Key | None:
+    return None if team.parent is None else (TYPE_NAME, team.parent)
+
+
 def remove(live: Sequence[Team]) -> tuple[DeleteTeam, ...]:
-    """Delete the live teams nobody declares, each expected as the plan saw it, ID and settings.
-
-    Only those whose parent isn't deleted too: GitHub deletes the rest with it.
-    """
-    gone = {team.slug for team in live}
-    return tuple(_delete(team) for team in live if team.parent not in gone)
-
-
-def _delete(team: Team) -> DeleteTeam:
-    return DeleteTeam(team.slug, expect=as_seen(team))
+    """Delete the live teams nobody declares, each expected as the plan saw it, ID and settings."""
+    return tuple(DeleteTeam(team.slug, expect=as_seen(team)) for team in live)

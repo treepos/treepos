@@ -6,7 +6,7 @@ from treepos.github.team.diff import diff
 from treepos.github.team.follow import follow
 from treepos.github.team.model import Team
 from treepos.github.team.operations import TeamOperation
-from treepos.github.team.order import needs, provides, remove
+from treepos.github.team.order import needs, provides, remove, within
 from treepos.github.team.precondition import unmet
 from treepos.github.team.read_back import read_back
 from treepos.github.team.type_name import TYPE_NAME
@@ -22,4 +22,5 @@ TEAM_TYPE = ObjectType[Team, TeamOperation](
     needs=needs,
     provides=provides,
     follow=follow,
+    within=within,
 )

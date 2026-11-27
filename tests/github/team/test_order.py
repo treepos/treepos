@@ -1,8 +1,8 @@
-"""How a team's operations are ordered: a parent before its children, a parent deleted with them."""
+"""How a team's operations are ordered: a parent before its children, which are within it."""
 
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
-from treepos.github.team.order import needs, provides, remove
+from treepos.github.team.order import needs, provides, remove, within
 
 ENG = Team(name="Engineering", privacy="closed", id=1)
 DEVS = Team(name="devs", privacy="closed", parent="engineering", id=2)
@@ -24,12 +24,14 @@ def test_a_change_waits_for_the_parent_it_expects_as_a_parent_renamed_first_woul
     assert needs(update) == (("team", "engineering-org"),)
 
 
-def test_a_parent_removed_with_its_children_is_deleted_alone_as_github_deletes_them_too() -> None:
-    other = Team(name="ops", privacy="secret", id=3)
-    assert remove((DEVS, ENG, other)) == (
+def test_a_team_nobody_declares_is_deleted_expecting_it_as_seen() -> None:
+    assert remove((ENG,)) == (
         DeleteTeam(
             "engineering",
             expect={"id": 1, "name": "Engineering", "privacy": "closed", "parent": None},
         ),
-        DeleteTeam("ops", expect={"id": 3, "name": "ops", "privacy": "secret", "parent": None}),
     )
+
+
+def test_a_child_is_within_its_parent_so_is_deleted_with_it() -> None:
+    assert (within(DEVS), within(ENG)) == (("team", "engineering"), None)

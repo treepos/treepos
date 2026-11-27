@@ -94,6 +94,7 @@ DIRS = ObjectType[Dir, Any](
     needs=needs,
     provides=provides,
     follow=follow,
+    within=lambda d: ("dir", d.parent) if d.parent else None,
 )
 
 
@@ -252,6 +253,7 @@ FILES = ObjectType[File, Any](
     unmet=lambda op, live: None,
     needs=lambda op: (("dir", op.file.dir),) if isinstance(op, Put) else (),
     follow=lambda live, renames: replace(live, dir=renames.get("dir", {}).get(live.dir, live.dir)),
+    within=lambda f: ("dir", f.dir),
 )
 
 
@@ -278,6 +280,12 @@ def test_a_live_object_follows_another_types_rename_so_is_paired_where_it_will_b
 def test_what_nobody_wants_is_removed_where_it_will_be_once_renames_have_run() -> None:
     ops = both([want("b", former=["a"])], {"a": Dir("a")}, {"a/x": File("a", "x")})
     assert ops == [Rename("a", "b"), Unlink(File("b", "x"))]
+
+
+def test_what_is_within_something_removed_goes_with_it_so_only_the_outermost_is_removed() -> None:
+    dirs = {"a": Dir("a"), "b": Dir("b", parent="a"), "c": Dir("c", parent="b"), "d": Dir("d")}
+    ops = both([want("d")], dirs, {"b/x": File("b", "x"), "d/y": File("d", "y")})
+    assert ops == [Drop("a"), Unlink(File("d", "y"))]
 
 
 def all_to_z(live: Dir, renames: Mapping[str, Mapping[str, str]]) -> Dir:

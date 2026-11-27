@@ -111,10 +111,20 @@ def _renames(planning: Sequence[Wanted[Any]], paired: Sequence[str | None]) -> R
 def _removals(
     followed: Live, kept: set[tuple[str, str | None]], types: Mapping[str, ObjectType[Any, Any]]
 ) -> tuple[Planned, ...]:
-    """What nobody wants, removed as it will be once the plan's changes have run."""
+    """What nobody wants, removed as it will be once the plan's changes have run, but for what's
+    within something removed too, which GitHub removes with it."""
+    gone = {
+        (name, address): each
+        for name, found in followed.items()
+        for address, each in found.items()
+        if (name, address) not in kept
+    }
     removals: list[Planned] = []
-    for name, found in followed.items():
-        gone = [each for address, each in found.items() if (name, address) not in kept]
-        if gone:
-            removals += (Planned(name, op, None) for op in types[name].remove(gone))
+    for name in followed:
+        type = types[name]
+        alone = [
+            each for (of, _), each in gone.items() if of == name and type.within(each) not in gone
+        ]
+        if alone:
+            removals += (Planned(name, op, None) for op in type.remove(alone))
     return tuple(removals)
