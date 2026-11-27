@@ -8,6 +8,12 @@ RUNNER = Kind(
     name="runner",
     role=Role.OBJECT,
     model=RunnerSpec,
-    versions=(Version(line="0.1", spec=RunnerSpec, accepts={"top": {"organization": ("0.1",)}}),),
+    versions=(
+        Version(
+            line="0.1",
+            spec=RunnerSpec,
+            accepts={"top": {"organization": ("0.1",)}, "credential": {"credential": ("0.1",)}},
+        ),
+    ),
     tree_check=tree_check,
 )
