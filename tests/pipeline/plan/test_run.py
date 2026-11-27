@@ -9,6 +9,7 @@ from treepos.core.codes import Code
 from treepos.core.paths import NodePath
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.live import LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 
@@ -51,7 +52,7 @@ def repo(tmp_path: Path, *, runner: str = RUNNER, org: str = ORG, live: str = LI
 def test_the_tree_is_planned_against_the_live_state_and_the_result_is_a_preview(
     tmp_path: Path,
 ) -> None:
-    run = run_plan(repo(tmp_path), live_state=tmp_path / "github.yaml")
+    run = run_plan(repo(tmp_path), live=LiveStateFile(tmp_path / "github.yaml"))
     assert run.findings == ()
     assert run.preview == ("sources",)
     assert run.plan is not None
@@ -66,28 +67,31 @@ def test_the_tree_is_planned_against_the_live_state_and_the_result_is_a_preview(
 
 def test_a_broken_org_file_holds_the_org_so_nothing_is_planned(tmp_path: Path) -> None:
     run = run_plan(
-        repo(tmp_path, org="kind: organization\nversion: ["), live_state=tmp_path / "github.yaml"
+        repo(tmp_path, org="kind: organization\nversion: ["),
+        live=LiveStateFile(tmp_path / "github.yaml"),
     )
     assert [(f.code, f.node) for f in run.findings] == [(Code.RENDER_ERROR, ACME)]
     assert run.plan is None
 
 
 def test_a_runner_file_holding_another_kind_is_an_invalid_runner_object(tmp_path: Path) -> None:
-    run = run_plan(repo(tmp_path, runner=ORG), live_state=tmp_path / "github.yaml")
+    run = run_plan(repo(tmp_path, runner=ORG), live=LiveStateFile(tmp_path / "github.yaml"))
     assert [f.code for f in run.findings] == [Code.RUNNER_OBJECT_INVALID]
     assert run.plan is None
 
 
 def test_an_org_held_plans_nothing_for_it_and_removes_nothing(tmp_path: Path) -> None:
     broken = ORG.replace("{name: devs, parent: Engineering}", "{name: devs, colour: red}")
-    run = run_plan(repo(tmp_path, org=broken), live_state=tmp_path / "github.yaml")
+    run = run_plan(repo(tmp_path, org=broken), live=LiveStateFile(tmp_path / "github.yaml"))
     assert run.plan is not None
     assert run.plan.operations == ()
     assert run.plan.held == {ACME: (Code.UNKNOWN_FIELD,)}
 
 
 def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Path) -> None:
-    run = run_plan(repo(tmp_path, live="orgs: {other: {}}\n"), live_state=tmp_path / "github.yaml")
+    run = run_plan(
+        repo(tmp_path, live="orgs: {other: {}}\n"), live=LiveStateFile(tmp_path / "github.yaml")
+    )
     assert [(f.code, f.node) for f in run.findings] == [
         (Code.LIVE_UNREADABLE, ACME),
         (Code.NODE_HELD, ACME),
@@ -97,7 +101,7 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
 
 
 def test_the_whole_result_is_json(tmp_path: Path) -> None:
-    run = run_plan(repo(tmp_path), live_state=tmp_path / "github.yaml")
+    run = run_plan(repo(tmp_path), live=LiveStateFile(tmp_path / "github.yaml"))
     result = json.loads(json.dumps(plan_result(run)))
     assert [op["op"] for op in result["operations"]] == ["create", "delete"]
     assert result["sources"] == [
@@ -111,4 +115,4 @@ def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(
     runner = repo(tmp_path)
     (tmp_path / "github.yaml").write_text("orgs: [", encoding="utf-8")
     with pytest.raises(BootstrapError, match=r"github.yaml"):
-        run_plan(runner, live_state=tmp_path / "github.yaml")
+        run_plan(runner, live=LiveStateFile(tmp_path / "github.yaml"))

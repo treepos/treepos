@@ -12,7 +12,6 @@ from treepos.pipeline.errors import BootstrapError
 
 RUNNER_FILE = ".treepos/runner.yaml"
 LOCAL = Branch("local")
-PREVIEW = ("sources",)  # a result read from the folder is a preview: a source override read it
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ import pytest
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.live import LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 
@@ -52,7 +53,7 @@ def repo(tmp_path: Path) -> tuple[Path, Path, Path]:
 
 def plan(runner: Path, live: Path, out: Path) -> list[str]:
     """Plan, write the plan to `out`, and say each operation's op."""
-    result = plan_result(run_plan(runner, live_state=live))
+    result = plan_result(run_plan(runner, live=LiveStateFile(live)))
     out.write_text(json.dumps(result), encoding="utf-8")
     return [op["op"] for op in result["operations"]]  # type: ignore[index, union-attr]
 

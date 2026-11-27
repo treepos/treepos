@@ -18,8 +18,8 @@ from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.phases.reconcile.plan import Plan, Planned, operation_id
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.preview import SOURCES
 from treepos.pipeline.result.header import RESULT
-from treepos.pipeline.runner_repo import PREVIEW
 
 
 def read_plan(path: Path, *, org: str, snapshot: str) -> Plan:
@@ -53,7 +53,7 @@ def _check(result: dict[str, JSON], path: Path, snapshot: str) -> None:
     if stopping:
         raise BootstrapError(f"{path} can't be applied: an error stopped its run: {stopping[0]}")
     preview = result.get("preview")
-    if not isinstance(preview, list) or not set(cast(list[JSON], preview)) <= set(PREVIEW):
+    if not isinstance(preview, list) or not set(cast(list[JSON], preview)) <= {SOURCES}:
         reasons = preview if isinstance(preview, list) else "none listed"
         raise BootstrapError(
             f"{path} is a preview for a reason other than local sources, "

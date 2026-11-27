@@ -18,7 +18,8 @@ from treepos.phases.apply.runner import Applied, apply
 from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.memory_github import from_live_state, readers, write_back, writers
-from treepos.pipeline.runner_repo import PREVIEW, runner_repo
+from treepos.pipeline.preview import SOURCES
+from treepos.pipeline.runner_repo import runner_repo
 from treepos.pipeline.runner_tree import compile_runner, login
 
 
@@ -48,4 +49,4 @@ def run_apply(plan: Path, *, runner: Path, live_state: Path) -> ApplyRun:
         if dump(github) != before:
             write_back(github, live_state)
     sources = (repo.source,)
-    return ApplyRun(outcome.findings, outcome.value, PREVIEW, sources)
+    return ApplyRun(outcome.findings, outcome.value, (SOURCES,), sources)

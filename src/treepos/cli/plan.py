@@ -1,8 +1,8 @@
 """`treepos plan`: the tree from the runner file, planned against live state, written to `--out`.
 
-Live GitHub isn't read yet, so `--live-state` is needed: the in-memory GitHub's starting state.
-Findings are logged, then the result is written, even with error findings, so they can be
-read. A run that can't start writes nothing, and says why.
+Live state is read from GitHub with the token `--credential` names, or from the in-memory GitHub a
+`--live-state` file holds. Findings are logged, then the result is written, even with error
+findings, so they can be read. A run that can't start writes nothing, and says why.
 """
 
 import argparse
@@ -13,6 +13,7 @@ from treepos.cli import options
 from treepos.cli.log import log
 from treepos.cli.out import OutError, write
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
 from treepos.pipeline.plan.result import plan_result, stopped
 from treepos.pipeline.plan.run import run_plan
 
@@ -22,17 +23,20 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
         "plan", help="plan the tree against live state, changing nothing"
     )
     options.runner(parser)
+    options.credential(parser)
     options.live_state(parser)
     options.out(parser, "plan")
     parser.set_defaults(run=run)
 
 
 def run(arguments: argparse.Namespace) -> int:
-    if arguments.live_state is None:
-        print(options.no_live_state("plan"), file=sys.stderr)
-        return 2
+    live: LiveSource = (
+        LiveGitHub(arguments.credential)
+        if arguments.live_state is None
+        else LiveStateFile(arguments.live_state)
+    )
     try:
-        planned = run_plan(arguments.runner, live_state=arguments.live_state)
+        planned = run_plan(arguments.runner, live=live)
     except BootstrapError as error:
         print(f"treepos plan: {error}", file=sys.stderr)
         return 2

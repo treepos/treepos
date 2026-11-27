@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
+import respx
 
 from treepos.cli.main import main
 
@@ -90,13 +92,49 @@ def test_a_run_that_cant_start_exits_2_saying_why_and_writes_nothing(
     assert not (tmp_path / "plan.json").exists()
 
 
-def test_without_a_live_state_file_plan_exits_2_as_live_github_isnt_read_yet(
+def test_without_a_live_state_file_plan_reads_github_with_the_runners_credential_not_read_yet(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     arguments = repo(tmp_path)
     del arguments[3:5]
     assert main(arguments) == 2
-    assert "--live-state" in capsys.readouterr().err
+    assert "env:<VAR>, file:<path>, stdin or gh" in capsys.readouterr().err
+
+
+@respx.mock
+def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
+    listed = respx.get("https://api.github.com/orgs/acme/teams").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    arguments = repo(tmp_path)
+    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    assert main(arguments) == 0
+    assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
+    result = written(tmp_path)
+    assert (result["preview"], result["applicable"]) == (["raw_token", "sources"], False)
+    assert [op["op"] for op in result["operations"]] == ["create"]
+    assert "t0k-secret" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
+    assert "t0k-secret" not in capsys.readouterr().err
+
+
+@respx.mock
+def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
+    respx.get("https://api.github.com/orgs/acme/teams").mock(
+        return_value=httpx.Response(401, json={"message": "Bad credentials"})
+    )
+    arguments = repo(tmp_path)
+    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    assert main(arguments) == 1
+    result = written(tmp_path)
+    assert [f["code"] for f in result["findings"]] == ["live_unreadable", "node_held"]
+    assert result["operations"] == []
+    assert "t0k" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
 
 
 def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(

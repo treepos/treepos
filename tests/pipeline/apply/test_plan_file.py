@@ -41,6 +41,13 @@ def test_a_preview_is_refused_against_any_other_live_state(tmp_path: Path) -> No
         read_plan(written(tmp_path), org="acme", snapshot="sha256:def")
 
 
+def test_a_plan_read_with_a_raw_token_is_never_applied(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match="raw_token"):
+        read_plan(
+            written(tmp_path, preview=["raw_token", "sources"]), org="acme", snapshot=SNAPSHOT
+        )
+
+
 def test_a_preview_for_another_reason_is_refused(tmp_path: Path) -> None:
     with pytest.raises(BootstrapError, match="below_root"):
         read_plan(

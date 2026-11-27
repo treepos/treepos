@@ -104,8 +104,8 @@ phase names only the generic protocols, never a team, as the layers require.
   and a plan is data before anything runs it.
 - **Each type's reader and writer have two implementations**, in `adapters/`: the real one, over
   GitHub's API, and an in-memory GitHub that keeps GitHub's rules (an owner deleting a team
-  deletes its children too, say). Tests use it; `plan` and `apply` read it from a live-state file
-  instead of live GitHub, `apply` writing it back; and the dry run rehearses a plan on it. Both
+  deletes its children too, say). Tests use it; `plan --live-state` reads it from a file in place
+  of live GitHub, and `apply` writes it back; and the dry run rehearses a plan on it. Both
   run the type's contract suite, the real one against a sandbox org where one is set, so the
   in-memory GitHub can't drift from GitHub.
 

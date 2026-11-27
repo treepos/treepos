@@ -1,9 +1,10 @@
 """`treepos apply`: a plan applied to the live-state file it was made from, the result to `--out`.
 
-Live GitHub isn't written yet, so `--live-state` is needed, and the plan must have been made from
-that file. A plan that can't be applied is refused, writing nothing: exit 2. Otherwise each
-operation's status is the result; a write GitHub refused exits 1, and one skipped because its
-precondition changed doesn't, since the next plan plans it again.
+It applies with the runner object's credential, never a raw token, and that isn't read yet, so
+for now it applies only to a `--live-state` file, the one the plan was made from. A plan that
+can't be applied is refused, writing nothing: exit 2. Otherwise each operation's status is the
+result; a write GitHub refused exits 1, and one skipped because its precondition changed doesn't,
+since the next plan plans it again.
 """
 
 import argparse
@@ -34,7 +35,11 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
 
 def run(arguments: argparse.Namespace) -> int:
     if arguments.live_state is None:
-        print(options.no_live_state("apply"), file=sys.stderr)
+        print(
+            "treepos apply: it applies with the runner object's credential, which isn't read "
+            "yet; pass --live-state <file>, the live-state file the plan was made from",
+            file=sys.stderr,
+        )
         return 2
     try:
         applied = run_apply(
