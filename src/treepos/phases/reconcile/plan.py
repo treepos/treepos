@@ -24,3 +24,8 @@ class Plan:
     held: Mapping[NodePath, tuple[Code, ...]] = field(
         default_factory=dict[NodePath, tuple[Code, ...]]
     )
+
+
+def operation_id(position: int) -> int:
+    """An operation's ID in the plan, from its position: the first is 1."""
+    return position + 1

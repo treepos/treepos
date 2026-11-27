@@ -13,7 +13,7 @@ from treepos.core.codes import Code, Effect
 from treepos.core.json import JSON
 from treepos.core.paths import NodePath
 from treepos.phases.reconcile.holds import held
-from treepos.phases.reconcile.plan import Plan, Planned
+from treepos.phases.reconcile.plan import Plan, Planned, operation_id
 from treepos.pipeline.plan.run import PlanRun
 from treepos.pipeline.result.header import header
 
@@ -47,10 +47,10 @@ def _operation(plan: Plan, index: int) -> JSON:
     planned: Planned = plan.operations[index]
     described = OBJECT_TYPES[planned.type].describe(planned.operation, plan.org)
     return {
-        "id": index + 1,
+        "id": operation_id(index),
         "op": described.op,
         "target": dict(described.target),
         "preconditions": dict(described.preconditions),
         "changes": dict(described.changes),
-        "needs": [need + 1 for need in planned.needs],
+        "needs": [operation_id(need) for need in planned.needs],
     }

@@ -48,6 +48,8 @@ class Code(StrEnum):
     NAME_CLAIMED_TWICE = "name_claimed_twice"
     NODE_HELD = "node_held"
     RUNNER_OBJECT_INVALID = "runner_object_invalid"
+    PRECONDITION_FAILED = "precondition_failed"
+    APPLY_ERROR = "apply_error"
 
     @property
     def info(self) -> CodeInfo:
@@ -88,6 +90,12 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.REPORT,
     ),
     Code.RUNNER_OBJECT_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
+    Code.PRECONDITION_FAILED: CodeInfo(
+        "operation {operation} was skipped: {reason}", Severity.WARNING, Effect.REPORT
+    ),
+    Code.APPLY_ERROR: CodeInfo(
+        "GitHub refused operation {operation}: {reason}", Severity.ERROR, Effect.CHANGE
+    ),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
         "this ref would be hop {hop} on its line, past the cap of {cap}",
         Severity.ERROR,
