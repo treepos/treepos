@@ -131,3 +131,16 @@ def test_a_write_github_answered_with_a_server_error_is_never_sent_again(api: Gi
     with pytest.raises(ApiError, match="502"):
         api.create_team("acme", name="devs", privacy="closed", parent_id=None)
     assert created.call_count == 1
+
+
+@respx.mock
+def test_the_signed_in_account_is_read_by_its_id(api: GithubkitApi) -> None:
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 7, "login": "bot"}))
+    assert api.identity() == 7
+
+
+@respx.mock
+def test_an_answer_naming_no_account_id_is_an_api_error(api: GithubkitApi) -> None:
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"login": "bot"}))
+    with pytest.raises(ApiError, match="names no ID"):
+        api.identity()

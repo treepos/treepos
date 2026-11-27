@@ -16,6 +16,7 @@ from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.live import LiveSource, open_live
 from treepos.pipeline.preview import SOURCES, preview
+from treepos.pipeline.runner_identity import spared
 from treepos.pipeline.runner_repo import runner_repo
 from treepos.pipeline.runner_tree import compile_runner, login
 
@@ -41,6 +42,12 @@ def run_plan(runner: Path, *, live: LiveSource) -> PlanRun:
         return PlanRun(compiled.findings, None, reasons, sources, state.snapshot)
     observed = observe(login(top), state.readers, root=top.node)
     found = (*compiled.findings, *observed.findings)
-    reconciled = reconcile(desired(compiled.tree), observed.value, OBJECT_TYPES, findings=found)
+    reconciled = reconcile(
+        desired(compiled.tree),
+        observed.value,
+        OBJECT_TYPES,
+        findings=found,
+        spared=spared(state.identity),
+    )
     findings = (*found, *reconciled.findings)
     return PlanRun(findings, reconciled.value, reasons, sources, state.snapshot)

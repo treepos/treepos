@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 
 from treepos.adapters.github_api.teams import TeamsReader as GitHubTeams
 from treepos.adapters.memory_github.org_members import OrgMembersReader as MemoryOrgMembers
@@ -27,14 +29,16 @@ def test_a_live_state_file_is_read_by_the_in_memory_github_and_snapshotted(
     assert isinstance(live.readers["team_member"], MemoryTeamMembers)
     assert live.snapshot is not None
     assert live.snapshot.startswith("sha256:")
-    assert live.preview == ()
+    assert (live.preview, live.identity) == ((), None)
 
 
+@respx.mock
 def test_live_githubs_teams_are_read_through_the_api_with_a_raw_token_so_are_a_preview(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
+    respx.get("https://api.github.com/user").mock(return_value=httpx.Response(200, json={"id": 7}))
     live = open_live(LiveGitHub("env:TREEPOS_TEST_TOKEN"), repo=REPO)
     assert set(live.readers) == {"team"}  # the API adapter reads no other type yet
     assert isinstance(live.readers["team"], GitHubTeams)
-    assert (live.snapshot, live.preview) == (None, ("raw_token",))
+    assert (live.snapshot, live.preview, live.identity) == (None, ("raw_token",), 7)

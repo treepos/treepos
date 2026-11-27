@@ -297,3 +297,9 @@ def test_two_live_objects_following_to_one_address_are_a_bug_in_their_type() -> 
     snapshot = Snapshot("acme", {"dir": {"a": Dir("a"), "b": Dir("b")}})
     with pytest.raises(ValueError, match="both be at z"):
         reconcile((), snapshot, {"dir": buggy})
+
+
+def test_what_is_spared_is_never_removed_though_nobody_wants_it() -> None:
+    snapshot = Snapshot("acme", {"dir": {"runner": Dir("runner"), "gone": Dir("gone")}})
+    outcome = reconcile((), snapshot, {"dir": DIRS}, spared=frozenset({("dir", "runner")}))
+    assert [p.operation for p in outcome.value.operations] == [Drop("gone")]

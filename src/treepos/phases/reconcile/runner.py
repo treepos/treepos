@@ -12,13 +12,14 @@ nothing.
 """
 
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import replace
 from typing import Any
 
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
-from treepos.framework.object_type import ObjectType, Renames
+from treepos.framework.object_type import Key, ObjectType, Renames
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.claims import claimed_twice
@@ -35,8 +36,11 @@ def reconcile(
     types: Mapping[str, ObjectType[Any, Any]],
     *,
     findings: Sequence[Finding] = (),
+    spared: frozenset[Key] = frozenset(),
 ) -> Outcome[Plan]:
-    """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes."""
+    """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
+    live objects `spared` names are never removed, whoever declares them, such as the runner's
+    own account."""
     claims = claimed_twice(wanted)
     holds = held((*findings, *claims))
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
@@ -53,7 +57,7 @@ def reconcile(
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
-    removals = () if holds else _removals(followed, kept, types)
+    removals = () if holds else _removals(followed, kept | spared, types)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(plan, (*claims, *reported(holds)))
 
@@ -109,7 +113,9 @@ def _renames(planning: Sequence[Wanted[Any]], paired: Sequence[str | None]) -> R
 
 
 def _removals(
-    followed: Live, kept: set[tuple[str, str | None]], types: Mapping[str, ObjectType[Any, Any]]
+    followed: Live,
+    kept: AbstractSet[tuple[str, str | None]],
+    types: Mapping[str, ObjectType[Any, Any]],
 ) -> tuple[Planned, ...]:
     """What nobody wants, removed as it will be once the plan's changes have run, but for what's
     within something removed too, which GitHub removes with it."""

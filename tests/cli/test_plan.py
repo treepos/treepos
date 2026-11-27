@@ -114,6 +114,7 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
+    respx.get("https://api.github.com/user").mock(return_value=httpx.Response(200, json={"id": 1}))
     listed = respx.get("https://api.github.com/orgs/acme/teams").mock(
         return_value=httpx.Response(200, json=[])
     )
@@ -133,6 +134,7 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
+    respx.get("https://api.github.com/user").mock(return_value=httpx.Response(200, json={"id": 1}))
     respx.get("https://api.github.com/orgs/acme/teams").mock(
         return_value=httpx.Response(401, json={"message": "Bad credentials"})
     )
@@ -143,6 +145,22 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     assert [f["code"] for f in result["findings"]] == ["live_unreadable", "node_held"]
     assert result["operations"] == []
     assert "t0k" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
+
+
+@respx.mock
+def test_a_token_whose_account_cant_be_read_exits_2_never_naming_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
+    respx.get("https://api.github.com/user").mock(
+        return_value=httpx.Response(401, json={"message": "Bad credentials"})
+    )
+    arguments = repo(tmp_path)
+    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    assert main(arguments) == 2
+    log = capsys.readouterr().err
+    assert "the token's account can't be read: GitHub answered 401: Bad credentials" in log
+    assert "t0k-secret" not in log
 
 
 def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(

@@ -3,7 +3,8 @@
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, with the token the credential's form names; a raw token makes
 the result a preview. The adapter reads teams so far: a type it has no reader for is no part of
-the snapshot, so nothing is planned for it. A snapshot of live GitHub comes with its digest.
+the snapshot, so nothing is planned for it. Live GitHub is read as the token's account, whose ID
+comes with it. A snapshot of live GitHub comes with its digest.
 """
 
 from collections.abc import Mapping
@@ -11,11 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.teams import TeamsReader
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.pipeline import memory_github
 from treepos.pipeline.credential import read_token
+from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.preview import RAW_TOKEN
 from treepos.pipeline.runner_repo import RunnerRepo
 from treepos.ports.github import Reader
@@ -39,6 +42,7 @@ class Live:
     readers: Mapping[str, Reader[Any]]
     snapshot: str | None  # the live state's digest, where one is taken
     preview: tuple[str, ...]  # the reasons reading it makes a result a preview
+    identity: int | None = None  # the account it's read as, where it's read as one
 
 
 def open_live(source: LiveSource, *, repo: RunnerRepo) -> Live:
@@ -49,4 +53,8 @@ def open_live(source: LiveSource, *, repo: RunnerRepo) -> Live:
             return Live(memory_github.readers(state.github), state.snapshot, ())
         case LiveGitHub(credential=form):
             api = GithubkitApi(client(read_token(form, repo=repo.folder)))
-            return Live({TEAM: TeamsReader(api)}, None, (RAW_TOKEN,))
+            try:
+                identity = api.identity()
+            except ApiError as error:
+                raise BootstrapError(f"the token's account can't be read: {error}") from error
+            return Live({TEAM: TeamsReader(api)}, None, (RAW_TOKEN,), identity)

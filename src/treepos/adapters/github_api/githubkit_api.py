@@ -30,6 +30,12 @@ class GithubkitApi:
     def __init__(self, github: GitHub[Any]) -> None:
         self._github = github
 
+    def identity(self) -> int:
+        account = _id(self._call(lambda: self._github.rest.users.get_authenticated().json()))
+        if not isinstance(account, int):
+            raise ApiError("GitHub's answer for the signed-in account names no ID")
+        return account
+
     def teams(self, org: str) -> list[TeamData]:
         rest = self._github.rest.teams
         listed = self._call(
