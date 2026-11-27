@@ -36,8 +36,8 @@ def provides(operation: TeamOperation) -> tuple[Key, ...]:
             return ()
 
 
-def within(team: Team) -> Key | None:
-    return None if team.parent is None else (TYPE_NAME, team.parent)
+def within(team: Team) -> tuple[Key, ...]:
+    return () if team.parent is None else ((TYPE_NAME, team.parent),)
 
 
 def remove(live: Sequence[Team]) -> tuple[DeleteTeam, ...]:

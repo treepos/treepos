@@ -94,7 +94,7 @@ DIRS = ObjectType[Dir, Any](
     needs=needs,
     provides=provides,
     follow=follow,
-    within=lambda d: ("dir", d.parent) if d.parent else None,
+    within=lambda d: (("dir", d.parent),) if d.parent else (),
 )
 
 
@@ -253,7 +253,7 @@ FILES = ObjectType[File, Any](
     unmet=lambda op, live: None,
     needs=lambda op: (("dir", op.file.dir),) if isinstance(op, Put) else (),
     follow=lambda live, renames: replace(live, dir=renames.get("dir", {}).get(live.dir, live.dir)),
-    within=lambda f: ("dir", f.dir),
+    within=lambda f: (("dir", f.dir),),
 )
 
 

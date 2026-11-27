@@ -1,12 +1,13 @@
 """A live-state file: the in-memory GitHub's starting state, for tests and previews.
 
 Interim, and GitHub-shaped: each org by login, with its teams as GitHub keeps them, a parent
-written before its children, and its members and invitees by account ID. Each team is made
-through the in-memory GitHub's own writer, so a state GitHub couldn't hold is refused, and given
-GitHub's next ID, as GitHub would; an account listed twice is refused too. A state is
-written back in the same form, from the same models, each value as JSON that YAML reads as
-written, so applying a plan to the file it was made from leaves the file as GitHub would be. The
-form `import` writes, objects of the kinds, replaces it.
+written before its children and each with its members, and the org's members and invitees, each
+by account ID. Each team is made through the in-memory GitHub's own writer, so a state GitHub
+couldn't hold is refused, and given GitHub's next ID, as GitHub would; an account listed twice in
+the org or in a team, or in a team and not the org, is refused too. A state is written back in
+the same form, from the same models, each value as JSON that YAML reads as written, so applying a
+plan to the file it was made from leaves the file as GitHub would be. The form `import` writes,
+objects of the kinds, replaces it.
 """
 
 import json
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.adapters.renderer_none.parse import parse
 from treepos.core.paths import FieldPath
@@ -25,6 +27,9 @@ from treepos.framework.spec import STRICT
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
+from treepos.github.team.slug import slug
+from treepos.github.team_member.model import Role as TeamRole
+from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import WriteRefused
 from treepos.ports.renderer import RenderFailure
 
@@ -33,16 +38,26 @@ class LiveStateError(Exception):
     """A live-state file that can't be read, or holds a state GitHub couldn't."""
 
 
+type _AccountId = Annotated[int, Field(ge=1)]  # as GitHub numbers accounts
+
+
+class _TeamMember(BaseModel):
+    model_config = STRICT
+    id: _AccountId
+    role: TeamRole = "member"
+
+
 class _Team(BaseModel):
     model_config = STRICT
     name: str
     privacy: Privacy
     parent: str | None = None  # the parent's slug
+    members: Many[_TeamMember] = ()
 
 
 class _Member(BaseModel):
     model_config = STRICT
-    id: Annotated[int, Field(ge=1)]  # the account's, as GitHub numbers them
+    id: _AccountId
     role: Role = "member"
     pending: bool = False  # invited, not yet accepted
 
@@ -78,8 +93,14 @@ def load(text: str, *, file: str) -> MemoryGitHub:
             except WriteRefused as error:
                 raise LiveStateError(f"{file}: {org}: team {team.name}: {error}") from error
         members = [OrgMember(m.id, m.role, m.pending) for m in settings.members]
+        in_teams = [
+            TeamMember(slug(team.name), m.id, m.role)
+            for team in settings.teams
+            for m in team.members
+        ]
         try:
             github.seed_members(org, members)
+            github.seed_team_members(org, in_teams)
         except ValueError as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
@@ -101,26 +122,35 @@ def _at(file: str, line: int | None) -> str:
 
 def dump(github: MemoryGitHub) -> str:
     """`github`'s state as a live-state file: each org's teams, a parent before its children,
-    and its members and invitees.
+    each with its members, and the org's members and invitees.
 
     IDs aren't written: loading gives each team GitHub's next, in the order written.
     """
-    state = _State(
-        orgs={
-            org: _Org(
-                teams=tuple(
-                    _Team(name=team.name, privacy=team.privacy, parent=team.parent)
-                    for team in _parents_first(org, github.teams(org).values())
-                ),
-                members=tuple(
-                    _Member(id=m.account, role=m.role, pending=m.pending)
-                    for m in github.members(org).values()
-                ),
-            )
-            for org in github.orgs
-        }
-    )
+    state = _State(orgs={org: _org(github, org) for org in github.orgs})
     return "\n".join(_block(state.model_dump(exclude_defaults=True), "")) + "\n"
+
+
+def _org(github: MemoryGitHub, org: str) -> _Org:
+    in_teams = TeamMembersReader(github).read(org).values()
+    return _Org(
+        teams=tuple(
+            _Team(
+                name=team.name,
+                privacy=team.privacy,
+                parent=team.parent,
+                members=_members_of(team, in_teams),
+            )
+            for team in _parents_first(org, github.teams(org).values())
+        ),
+        members=tuple(
+            _Member(id=m.account, role=m.role, pending=m.pending)
+            for m in github.members(org).values()
+        ),
+    )
+
+
+def _members_of(team: Team, in_teams: Iterable[TeamMember]) -> tuple[_TeamMember, ...]:
+    return tuple(_TeamMember(id=m.account, role=m.role) for m in in_teams if m.team == team.slug)
 
 
 def _block(mapping: Mapping[str, object], indent: str) -> Iterator[str]:

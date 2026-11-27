@@ -1,0 +1,114 @@
+"""Reconciling teams, org members and team members together against the in-memory GitHub.
+
+Each plan is applied by the apply phase, which re-checks each operation's precondition first; it
+applies every operation, and a second reconcile plans nothing.
+"""
+
+from typing import Any
+
+import pytest
+
+from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.catalogue import OBJECT_TYPES
+from treepos.core.paths import NodePath
+from treepos.framework.tree import Wanted
+from treepos.github.org_member.model import OrgMember
+from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
+from treepos.github.org_member.operations import Remove as RemoveFromOrg
+from treepos.github.team.model import Team
+from treepos.github.team.object_type import TEAM_TYPE
+from treepos.github.team.operations import DeleteTeam, UpdateTeam
+from treepos.github.team_member.model import TeamMember
+from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
+from treepos.github.team_member.operations import Demote
+from treepos.phases.apply.runner import apply
+from treepos.phases.observe.runner import observe
+from treepos.phases.reconcile.plan import Plan
+from treepos.phases.reconcile.runner import reconcile
+from treepos.pipeline.memory_github import readers, writers
+
+ACME = NodePath(("acme",))
+DEVS = Team(name="devs", privacy="secret")
+ALICE, BOB = OrgMember(7, "member"), OrgMember(8, "member")
+
+
+def team(name: str, *, former: tuple[str, ...] = ()) -> Wanted[Any]:
+    return Wanted(TEAM_TYPE, Team(name=name, privacy="secret"), ACME, former)
+
+
+def member(account: int) -> Wanted[Any]:
+    return Wanted(ORG_MEMBER_TYPE, OrgMember(account, "member"), ACME)
+
+
+def in_team(slug: str, account: int) -> Wanted[Any]:
+    return Wanted(TEAM_MEMBER_TYPE, TeamMember(slug, account), ACME)
+
+
+def planned(github: MemoryGitHub, wanted: list[Wanted[Any]]) -> Plan:
+    snapshot = observe("acme", readers(github), root=ACME)
+    assert snapshot.findings == ()
+    outcome = reconcile(tuple(wanted), snapshot.value, OBJECT_TYPES)
+    assert outcome.findings == ()
+    return outcome.value
+
+
+def github_of(teams: tuple[Team, ...] = (), *in_teams: TeamMember) -> MemoryGitHub:
+    github = MemoryGitHub(orgs=["acme"])
+    github.seed_teams("acme", teams)
+    github.seed_members("acme", (ALICE, BOB))
+    github.seed_team_members("acme", in_teams)
+    return github
+
+
+def test_a_team_and_its_members_are_made_from_nothing_each_member_invited_first() -> None:
+    github = MemoryGitHub(orgs=["acme"])
+    wanted = [in_team("devs", 7), team("devs"), member(7)]
+    plan = planned(github, wanted)
+    assert [p.type for p in plan.operations] == ["team", "org_member", "team_member"]
+    assert apply_all(github, plan)
+    assert planned(github, wanted).operations == ()
+
+
+def test_a_team_nobody_declares_is_deleted_alone_as_github_deletes_its_members_with_it() -> None:
+    github = github_of((DEVS,), TeamMember("devs", 7), TeamMember("devs", 8))
+    plan = planned(github, [member(7), member(8)])
+    assert [p.operation for p in plan.operations] == [
+        DeleteTeam("devs", expect={"id": 1, "name": "devs", "privacy": "secret", "parent": None})
+    ]
+    assert apply_all(github, plan)
+
+
+def test_someone_nobody_declares_leaves_the_org_alone_as_github_takes_them_out_of_teams() -> None:
+    github = github_of((DEVS,), TeamMember("devs", 7), TeamMember("devs", 8))
+    wanted = [team("devs"), member(8), in_team("devs", 8)]
+    plan = planned(github, wanted)
+    expect = {"role": "member", "pending": False}
+    assert [p.operation for p in plan.operations] == [RemoveFromOrg(7, expect=expect)]
+    assert apply_all(github, plan)
+    assert planned(github, wanted).operations == ()
+
+
+def test_a_team_renamed_keeps_its_members_so_only_the_rename_is_planned() -> None:
+    github = github_of((DEVS,), TeamMember("devs", 7))
+    wanted = [team("developers", former=("devs",)), member(7), member(8), in_team("developers", 7)]
+    plan = planned(github, wanted)
+    assert [type(p.operation) for p in plan.operations] == [UpdateTeam]
+    assert apply_all(github, plan)
+    assert planned(github, wanted).operations == ()
+
+
+@pytest.mark.parametrize("renamed", [False, True], ids=["in place", "in a renamed team"])
+def test_a_maintainer_is_made_a_plain_member(renamed: bool) -> None:
+    github = github_of((DEVS,), TeamMember("devs", 7, "maintainer"))
+    slug = "developers" if renamed else "devs"
+    wanted = [team(slug, former=("devs",)), member(7), member(8), in_team(slug, 7)]
+    plan = planned(github, wanted)
+    assert plan.operations[-1].operation == Demote(slug, 7, expect={"role": "maintainer"})
+    assert apply_all(github, plan)
+    assert planned(github, wanted).operations == ()
+
+
+def apply_all(github: MemoryGitHub, plan: Plan) -> bool:
+    outcome = apply(plan, OBJECT_TYPES, readers(github), writers(github), root=ACME)
+    assert outcome.findings == ()
+    return outcome.value.complete

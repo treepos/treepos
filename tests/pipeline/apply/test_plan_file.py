@@ -11,6 +11,9 @@ from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.github.team.type_name import TYPE_NAME
+from treepos.github.team_member.operations import Add, Demote
+from treepos.github.team_member.operations import Remove as LeaveTeam
+from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.phases.reconcile.plan import Plan, Planned
 from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError
@@ -24,8 +27,13 @@ OPERATIONS = (  # one of each type's operations, so each is read back through th
     Planned(TYPE_NAME, CreateTeam(Team(name="devs", privacy="closed")), None),
     Planned(ORG_MEMBER, Invite(7, "member"), None),
     Planned(ORG_MEMBER, SetRole(8, "owner", expect=MEMBER), None),
-    Planned(TYPE_NAME, DeleteTeam("old", expect=SEEN), None, needs=(0, 1, 2)),
-    Planned(ORG_MEMBER, Remove(9, expect=MEMBER), None, needs=(0, 1, 2)),
+    Planned(TEAM_MEMBER, Add("devs", 7), None, needs=(0, 1)),
+    Planned(TEAM_MEMBER, Demote("ops", 8, expect={"role": "maintainer"}), None),
+    Planned(TYPE_NAME, DeleteTeam("old", expect=SEEN), None, needs=(0, 1, 2, 3, 4)),
+    Planned(ORG_MEMBER, Remove(9, expect=MEMBER), None, needs=(0, 1, 2, 3, 4)),
+    Planned(
+        TEAM_MEMBER, LeaveTeam("ops", 6, expect={"role": "member"}), None, needs=(0, 1, 2, 3, 4)
+    ),
 )
 
 

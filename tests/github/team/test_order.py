@@ -34,4 +34,4 @@ def test_a_team_nobody_declares_is_deleted_expecting_it_as_seen() -> None:
 
 
 def test_a_child_is_within_its_parent_so_is_deleted_with_it() -> None:
-    assert (within(DEVS), within(ENG)) == (("team", "engineering"), None)
+    assert (within(DEVS), within(ENG)) == ((("team", "engineering"),), ())

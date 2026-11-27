@@ -13,9 +13,11 @@ from typing import Any
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.type_name import TYPE_NAME as TEAM
+from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline.errors import BootstrapError
 from treepos.ports.github import Reader, Writer
 
@@ -56,9 +58,17 @@ def write_back(github: MemoryGitHub, path: Path) -> None:
 
 def readers(github: MemoryGitHub) -> Mapping[str, Reader[Any]]:
     """A reader for each object type the catalogue holds."""
-    return {TEAM: TeamsReader(github), ORG_MEMBER: OrgMembersReader(github)}
+    return {
+        TEAM: TeamsReader(github),
+        ORG_MEMBER: OrgMembersReader(github),
+        TEAM_MEMBER: TeamMembersReader(github),
+    }
 
 
 def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
     """A writer for each object type the catalogue holds; only apply is given them."""
-    return {TEAM: TeamsWriter(github), ORG_MEMBER: OrgMembersWriter(github)}
+    return {
+        TEAM: TeamsWriter(github),
+        ORG_MEMBER: OrgMembersWriter(github),
+        TEAM_MEMBER: TeamMembersWriter(github),
+    }

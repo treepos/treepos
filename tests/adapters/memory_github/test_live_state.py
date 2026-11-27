@@ -8,10 +8,13 @@ from hypothesis import strategies as st
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
+from treepos.github.team_member.model import ROLES as TEAM_ROLES
+from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import WriteRefused
 
 STATE = """orgs:
@@ -55,6 +58,19 @@ def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
         ),
         ("orgs: {acme: {members: [{id: 7, role: admin}]}}", "role"),
         ("orgs: {acme: {members: [{id: 0}]}}", "id"),
+        (
+            "orgs: {acme: {teams: [{name: a, privacy: secret, members: [{id: 7}]}]}}",
+            "acme: account 7 is in team a, not the org",
+        ),
+        (
+            "orgs: {acme: {members: [{id: 7}], teams: [{name: a, privacy: secret,"
+            " members: [{id: 7, role: maintainer}, {id: 7}]}]}}",
+            "acme: account 7 is in team a twice",
+        ),
+        (
+            "orgs: {acme: {teams: [{name: a, privacy: secret, members: [{id: 7, role: owner}]}]}}",
+            "role",
+        ),
         ("orgs: {acme: {members: [{id: 7}, {id: 7, role: owner}]}}", "acme: account 7 is seeded"),
     ],
     ids=[
@@ -66,6 +82,9 @@ def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
         "a slug twice",
         "a role GitHub has no",
         "an account ID GitHub never gives",
+        "a team member not in the org",
+        "a team member twice",
+        "a team role GitHub has no",
         "an account twice",
     ],
 )
@@ -98,7 +117,9 @@ def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | Non
 
 def held(github: MemoryGitHub) -> tuple[object, ...]:
     """Each org's teams and members, whatever order they're kept in."""
-    return team_names(github), {org: github.members(org) for org in github.orgs}
+    members = {org: github.members(org) for org in github.orgs}
+    reader = TeamMembersReader(github)
+    return team_names(github), members, {org: reader.read(org) for org in github.orgs}
 
 
 def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said() -> None:
@@ -115,6 +136,7 @@ def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said
 def test_a_state_written_back_reads_as_it_was() -> None:
     github = load(STATE, file="github.yaml")
     github.seed_members("acme", [OrgMember(7, "owner"), OrgMember(8, "member", pending=True)])
+    github.seed_team_members("acme", [TeamMember("devs", 7, "maintainer"), TeamMember("devs", 8)])
     assert held(load(dump(github), file="github.yaml")) == held(github)
 
 
@@ -176,6 +198,11 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
         accounts = draw(st.lists(st.integers(1, 2**40), max_size=5, unique=True))
         roles = st.sampled_from(ROLES)
         github.seed_members(org, [OrgMember(a, draw(roles), draw(st.booleans())) for a in accounts])
+        if accounts and (slugs := list(github.teams(org))):
+            pairs = st.tuples(st.sampled_from(slugs), st.sampled_from(accounts))
+            chosen = draw(st.lists(pairs, max_size=6, unique=True))
+            in_teams = [TeamMember(t, a, draw(st.sampled_from(TEAM_ROLES))) for t, a in chosen]
+            github.seed_team_members(org, in_teams)
     return github
 
 

@@ -6,6 +6,7 @@ import pytest
 
 from treepos.adapters.github_api.teams import TeamsReader as GitHubTeams
 from treepos.adapters.memory_github.org_members import OrgMembersReader as MemoryOrgMembers
+from treepos.adapters.memory_github.team_members import TeamMembersReader as MemoryTeamMembers
 from treepos.adapters.memory_github.teams import TeamsReader as MemoryTeams
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.files import Branch, FileAt
@@ -23,6 +24,7 @@ def test_a_live_state_file_is_read_by_the_in_memory_github_and_snapshotted(
     assert set(live.readers) == set(OBJECT_TYPES)
     assert isinstance(live.readers["team"], MemoryTeams)
     assert isinstance(live.readers["org_member"], MemoryOrgMembers)
+    assert isinstance(live.readers["team_member"], MemoryTeamMembers)
     assert live.snapshot is not None
     assert live.snapshot.startswith("sha256:")
     assert live.preview == ()

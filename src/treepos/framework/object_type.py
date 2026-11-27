@@ -18,9 +18,9 @@ team, so it's paired where it will be and no change is planned that GitHub makes
 objects never follow to one address. A type whose address follows another's, as a member's
 follows its team's, takes no former addresses: its objects are added and removed, never renamed.
 
-`within` is the object GitHub keeps one inside, and removes it with, such as a child team's
-parent or a member's team, by key; what nobody declares is removed only where what it's within
-isn't removed too.
+`within` is what GitHub keeps one inside, and removes it with, by key, such as a child team's
+parent, or a team member's team and their org membership; what nobody declares is removed only
+where nothing it's within is removed too.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -40,8 +40,8 @@ def _as_is[M](live: M, renames: Renames) -> M:
     return live
 
 
-def _nowhere(live: object) -> Key | None:
-    return None
+def _nowhere(live: object) -> tuple[Key, ...]:
+    return ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,4 +57,4 @@ class ObjectType[M, Op]:
     needs: Callable[[Op], tuple[Key, ...]] = _nothing
     provides: Callable[[Op], tuple[Key, ...]] = _nothing
     follow: Callable[[M, Renames], M] = _as_is
-    within: Callable[[M], Key | None] = _nowhere
+    within: Callable[[M], tuple[Key, ...]] = _nowhere

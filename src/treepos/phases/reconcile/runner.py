@@ -123,7 +123,9 @@ def _removals(
     for name in followed:
         type = types[name]
         alone = [
-            each for (of, _), each in gone.items() if of == name and type.within(each) not in gone
+            each
+            for (of, _), each in gone.items()
+            if of == name and not any(key in gone for key in type.within(each))
         ]
         if alone:
             removals += (Planned(name, op, None) for op in type.remove(alone))

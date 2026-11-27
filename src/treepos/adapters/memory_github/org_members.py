@@ -2,8 +2,9 @@
 
 The rules are the org members contract's (tests/contracts/org_members.py): someone is invited
 only if they're neither a member nor invited, an invitation stays pending until accepted, and
-removing someone only invited cancels the invitation. A role is set only on someone who's
-accepted, a rule the contract marks unverified.
+removing someone only invited cancels the invitation, as removing a member takes them out of
+every team too. A role is set only on someone who's accepted, a rule the contract marks
+unverified.
 """
 
 from collections.abc import Mapping
@@ -45,7 +46,7 @@ class OrgMembersWriter:
                 members[account] = replace(member, role=role)
             case Remove(account=account):
                 _existing(members, account)
-                del members[account]
+                self._github.remove_member(org, account)
             case _:
                 assert_never(operation)
 
