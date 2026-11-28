@@ -11,17 +11,14 @@ in the tree is held: a held node could want anything. A type GitHub couldn't be 
 nothing.
 """
 
-from collections import deque
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import replace
 from typing import Any
 
-from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
-from treepos.core.paths import NodePath
 from treepos.framework.object_type import Key, ObjectType, Renames
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
@@ -33,9 +30,6 @@ from treepos.phases.reconcile.plan import Plan, Planned
 type Live = Mapping[str, Mapping[str, Any]]  # the live objects of each type read, by address
 
 
-_TOP = NodePath()  # a finding's node where none is given
-
-
 def reconcile(
     wanted: Sequence[Wanted[Any]],
     snapshot: Snapshot,
@@ -43,11 +37,10 @@ def reconcile(
     *,
     findings: Sequence[Finding] = (),
     spared: frozenset[Key] = frozenset(),
-    root: NodePath = _TOP,
 ) -> Outcome[Plan]:
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
     live objects `spared` names are never removed, whoever declares them, such as the runner's
-    own account. A removal withheld is a finding about `root`."""
+    own account."""
     claims = claimed_twice(wanted)
     holds = held((*findings, *claims))
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
@@ -64,9 +57,9 @@ def reconcile(
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
-    removals, withheld = ((), ()) if holds else _removals(followed, kept | spared, types, root)
+    removals = () if holds else _removals(followed, kept | spared, types)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
-    return Outcome(plan, (*claims, *reported(holds), *withheld))
+    return Outcome(plan, (*claims, *reported(holds)))
 
 
 def _owned(known: Sequence[Wanted[Any]], live: Live) -> set[tuple[str, str]]:
@@ -123,33 +116,15 @@ def _removals(
     followed: Live,
     kept: AbstractSet[tuple[str, str | None]],
     types: Mapping[str, ObjectType[Any, Any]],
-    root: NodePath,
-) -> tuple[tuple[Planned, ...], tuple[Finding, ...]]:
+) -> tuple[Planned, ...]:
     """What nobody wants, removed as it will be once the plan's changes have run, but for what's
-    within something removed too, which GitHub removes with it, and for what holds something that
-    mustn't be removed, which is kept with a warning, as is what holds it."""
-    unwanted = {
+    within something removed too, which GitHub removes with it."""
+    gone = {
         (name, address): each
         for name, found in followed.items()
         for address, each in found.items()
         if (name, address) not in kept
     }
-    gone = {key: each for key, each in unwanted.items() if types[key[0]].removable(each)}
-    holding: dict[tuple[str, str], list[str]] = {}  # each container kept, and what it holds
-    staying = deque(key for key in unwanted if key not in gone)
-    while staying:
-        name, address = key = staying.popleft()
-        for container in types[name].within(unwanted[key]):
-            if container in gone:
-                del gone[container]
-                staying.append(container)
-                holding[container] = []
-            if container in holding:
-                holding[container].append(f"{name} {address}")
-    withheld = tuple(
-        Finding(Code.REMOVAL_WITHHELD, root, {"kind": kind, "address": at, "held": ", ".join(held)})
-        for (kind, at), held in holding.items()
-    )
     removals: list[Planned] = []
     for name in followed:
         type = types[name]
@@ -160,4 +135,4 @@ def _removals(
         ]
         if alone:
             removals += (Planned(name, op, None) for op in type.remove(alone))
-    return tuple(removals), withheld
+    return tuple(removals)

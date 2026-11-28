@@ -54,7 +54,6 @@ def run_plan(runner: Path, *, live: LiveSource) -> PlanRun:
         OBJECT_TYPES,
         findings=found,
         spared=spared(state.identity),
-        root=top.node,
     )
     findings = (*found, *reconciled.findings)
     return PlanRun(findings, reconciled.value, reasons, sources, state.snapshot)

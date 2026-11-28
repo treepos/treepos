@@ -18,10 +18,6 @@ team, so it's paired where it will be and no change is planned that GitHub makes
 objects never follow to one address. A type whose address follows another's, as a member's
 follows its team's, takes no former addresses: its objects are added and removed, never renamed.
 
-`removable` says whether a live object nobody declares is removed: one config doesn't manage, such
-as a repo no tree marks or another tree's, is left alone, whatever the plan, and so is what it's
-within, which GitHub would remove it with.
-
 `within` is what GitHub keeps one inside, and removes it with, by key, such as a child team's
 parent, or a team member's team and their org membership; what nobody declares is removed only
 where nothing it's within is removed too.
@@ -48,10 +44,6 @@ def _nowhere(live: object) -> tuple[Key, ...]:
     return ()
 
 
-def _always(live: object) -> bool:
-    return True
-
-
 @dataclass(frozen=True, kw_only=True)
 class ObjectType[M, Op]:
     name: str
@@ -66,4 +58,3 @@ class ObjectType[M, Op]:
     provides: Callable[[Op], tuple[Key, ...]] = _nothing
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
-    removable: Callable[[M], bool] = _always

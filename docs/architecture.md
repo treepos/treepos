@@ -100,10 +100,8 @@ a team's member, has a package in `github/` holding pure parts, each in a file o
 - **Its operations**: what a plan holds, such as `CreateTeam` or `UpdateTeam`, as data.
 - **Its order**: what each operation needs and provides, keys naming their type such as a parent
   team's `("team", slug)`, so the plan makes a parent before its children, or a team before its
-  members, and how the live objects nobody declares are removed, and whether each is
-  **removable**: one config doesn't manage is left alone. What it's **within**, such as a child
-  team's parent, is what GitHub removes it with, so the phase removes only the outermost, and
-  never one holding what isn't removable.
+  members, and how the live objects nobody declares are removed. What it's **within**, such as a
+  child team's parent, is what GitHub removes it with, so the phase removes only the outermost.
 - **How a plan writes each operation**: its `op`, its target as GitHub names it, what apply checks
   is still live first, and what it changes, so the plan format names no type.
 - **How apply reads each one back**, refusing one that isn't the type's, and **its precondition**:

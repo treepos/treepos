@@ -59,7 +59,6 @@ class Code(StrEnum):
     POLICY_VIOLATION = "policy_violation"
     POLICY_INVALID = "policy_invalid"
     REDUNDANT_RULES = "redundant_rules"
-    REMOVAL_WITHHELD = "removal_withheld"
     BREAK_GLASS_SUSPENDED = "break_glass_suspended"
 
     @property
@@ -130,11 +129,6 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.POLICY_VIOLATION: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.POLICY_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.REDUNDANT_RULES: CodeInfo("{problem}", Severity.WARNING, Effect.REPORT),
-    Code.REMOVAL_WITHHELD: CodeInfo(
-        "{kind} {address} isn't removed: it holds {held}, which stays",
-        Severity.WARNING,
-        Effect.REPORT,
-    ),
     Code.BREAK_GLASS_SUSPENDED: CodeInfo(
         "{handle} is break-glass, so treepos never removes them, and suspended, so it must: say"
         " which",
