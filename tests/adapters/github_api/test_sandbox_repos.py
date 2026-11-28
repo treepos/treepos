@@ -3,16 +3,18 @@ itself keeps them.
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its repos and custom properties. Each repos test starts by deleting every repo in the org, and
-waiting until GitHub lists none; each test, by deleting every custom property definition it doesn't
-want, treepos's or not. It's marked `sandbox`, and skipped wherever the sandbox is unset, CI
-included.
+waiting until GitHub lists none, and waits for each repo it makes to accept a change; each test,
+by deleting every custom property definition it doesn't want, treepos's or not. It's marked
+`sandbox`, and skipped wherever the sandbox is unset, CI included.
 """
 
 from collections.abc import Iterable
+from functools import partial
 from typing import Any
 
 import pytest
 from githubkit import GitHub
+from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
 from tests.contracts.repos import PLACING, ReposContract
 from tests.support.sandbox import (
@@ -20,6 +22,7 @@ from tests.support.sandbox import (
     ORG,
     SETTLES_WITHIN,
     eventually,
+    once_settled,
     refuse_unless_sandbox,
     sandbox,
 )
@@ -58,11 +61,22 @@ def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:
     refuse_unless_sandbox(org)
     for repo in api.repos(org):
         try:
-            github.rest.repos.delete(org, repo.name)
-        except Exception as error:  # githubkit's own, as this calls it directly
+            once_settled(partial(_delete, github, org, repo.name))
+        except ApiError as error:
             raise AssertionError(f"repo {repo.name} in {org} can't be deleted: {error}") from error
     if eventually(lambda: api.repos(org), lambda left: not left):
         raise AssertionError(f"{org}'s repos are still listed {SETTLES_WITHIN}s after deletion")
+
+
+def _delete(github: GitHub[Any], org: str, name: str) -> None:
+    """A repo deleted, githubkit's failure as the adapter's, its status kept."""
+    try:
+        github.rest.repos.delete(org, name)
+    except RequestFailed as failed:
+        status = failed.response.status_code
+        raise ApiError(
+            f"GitHub answered {status}: {failed.response.text}", status=status
+        ) from failed
 
 
 class TestSandboxRepos(ReposContract):
@@ -77,11 +91,12 @@ class TestSandboxRepos(ReposContract):
         writer = ReposWriter(api)
         for repo in repos:
             writer.run(self.org, CreateRepo(repo))
-            if repo.archived:
-                try:
-                    api.update_repo(self.org, repo.name, {"archived": True})
-                except ApiError as error:
-                    raise AssertionError(f"repo {repo.name} can't be archived: {error}") from error
+            # GitHub refuses a change to a repo made moments ago, so each is waited for.
+            settled = {"archived": True} if repo.archived else {"visibility": repo.visibility}
+            try:
+                once_settled(partial(api.update_repo, self.org, repo.name, settled))
+            except ApiError as error:
+                raise AssertionError(f"repo {repo.name} never settled: {error}") from error
         return ReposReader(api, PLACING), writer
 
     def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:

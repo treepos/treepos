@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from githubkit import GitHub
 
+from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
@@ -37,6 +38,24 @@ def refuse_unless_sandbox(org: str) -> None:
     """Stop before deleting anything in an org not named as a sandbox: each helper that deletes
     asks, whatever org it's given."""
     assert "sandbox" in org.lower(), f"{org} isn't named as a sandbox: refusing"
+
+
+BUSY = (409, 422)  # what GitHub answers a write to a repo another operation is still changing
+
+
+def once_settled(write: Callable[[], None]) -> None:
+    """`write`, tried again while GitHub answers that the repo is busy, as it does moments after
+    a repo is made ("A previous repository operation is still in progress"), or renamed or
+    archived before it's deleted, until `SETTLES_WITHIN` has passed."""
+    deadline = time.monotonic() + SETTLES_WITHIN
+    while True:
+        try:
+            write()
+            return
+        except ApiError as error:
+            if error.status not in BUSY or time.monotonic() > deadline:
+                raise
+        time.sleep(2)
 
 
 def eventually[T](read: Callable[[], T], holds: Callable[[T], bool]) -> T:
