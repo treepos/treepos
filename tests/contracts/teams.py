@@ -4,7 +4,7 @@ A test marked `unverified` states a rule research doesn't record from GitHub's d
 against a sandbox org; the rest are rules research records.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 import pytest
 
@@ -26,6 +26,12 @@ class TeamsContract:
 
     def teams(self, *teams: Team) -> tuple[Reader[Team], Writer[TeamOperation]]:
         return self.make(teams)
+
+    def eventually[T](self, read: Callable[[], T], holds: Callable[[T], bool]) -> T:
+        """What `read` gives once GitHub has finished what a write set off, such as deleting a
+        parent's children. The in-memory GitHub finishes before the write returns, so it's read
+        once; the sandbox reads again until it holds."""
+        return read()
 
     def test_an_orgs_teams_are_read_by_slug_each_with_its_id(self) -> None:
         reader, _ = self.teams(ENGINEERING, DEVS)
@@ -51,13 +57,11 @@ class TeamsContract:
         reader, _ = self.teams()
         assert reader.read(self.org) == {}
 
-    @pytest.mark.unverified
     def test_a_team_isnt_created_where_its_slug_is_taken(self) -> None:
         _, writer = self.teams(Team(name="Devs", privacy="secret"))
         with pytest.raises(WriteRefused, match="devs"):
             writer.run(self.org, CreateTeam(Team(name="devs", privacy="secret")))
 
-    @pytest.mark.unverified
     def test_a_team_is_created_only_under_a_parent_that_exists(self) -> None:
         _, writer = self.teams()
         with pytest.raises(WriteRefused, match="engineering"):
@@ -70,7 +74,6 @@ class TeamsContract:
                 self.org, CreateTeam(Team(name="devs", privacy="secret", parent="engineering"))
             )
 
-    @pytest.mark.unverified
     def test_a_rename_keeps_the_team_and_its_children_follow(self) -> None:
         reader, writer = self.teams(ENGINEERING, DEVS)
         before = reader.read(self.org)["engineering"].id
@@ -93,12 +96,13 @@ class TeamsContract:
     def test_an_owner_deleting_a_team_deletes_its_children_with_it(self) -> None:
         reader, writer = self.teams(ENGINEERING, DEVS)
         writer.run(self.org, DeleteTeam("engineering", expect={}))
-        assert reader.read(self.org) == {}
+        live = self.eventually(lambda: reader.read(self.org), lambda live: live == {})
+        assert live == {}, f"still listed after the parent's deletion: {live}"
 
     def test_following_parents_never_comes_back_to_the_team(self) -> None:
         _, writer = self.teams(ENGINEERING, DEVS)
         for parent in ("devs", "engineering"):
-            with pytest.raises(WriteRefused, match="back to"):
+            with pytest.raises(WriteRefused, match=r"(?i)parent team can't be"):
                 writer.run(
                     self.org, UpdateTeam("engineering", changes={"parent": parent}, expect={})
                 )

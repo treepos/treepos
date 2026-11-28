@@ -83,7 +83,7 @@ def _check_nesting(teams: Mapping[str, Team], team: Team, children: Sequence[Tea
     parent = team.parent
     while parent is not None:
         if parent == team.slug:
-            raise WriteRefused(f"following {team.name}'s parents comes back to it")
+            raise WriteRefused(f"the parent team can't be {team.name} or a child of it")
         parent = teams[parent].parent if parent in teams else None
     if team.privacy == "secret" and (team.parent is not None or children):
         raise WriteRefused(f"{team.name} has a parent or a child, so it can't be secret")

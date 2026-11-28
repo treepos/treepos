@@ -12,7 +12,7 @@ remove, and that accept their invitations, which the sandbox doesn't have yet.
 
 import os
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 import pytest
 from tests.contracts.teams import TeamsContract
@@ -66,6 +66,13 @@ def _depth(team: TeamData, names: dict[str, TeamData]) -> int:
 
 class TestSandboxTeams(TeamsContract):
     org = ORG or "unset"
+
+    def eventually[T](self, read: Callable[[], T], holds: Callable[[T], bool]) -> T:
+        """`read` again until what it gives holds, or `CLEARED_WITHIN` has passed."""
+        deadline = time.monotonic() + CLEARED_WITHIN
+        while not holds(found := read()) and time.monotonic() < deadline:
+            time.sleep(1)
+        return found
 
     def make(self, teams: Iterable[Team]) -> tuple[Reader[Team], Writer[TeamOperation]]:
         assert "sandbox" in self.org.lower(), f"{self.org} isn't named as a sandbox: refusing"
