@@ -314,3 +314,40 @@ def test_a_live_object_its_type_says_isnt_removable_is_left_alone() -> None:
     snapshot = Snapshot("acme", {"dir": {"untracked": Dir("untracked"), "gone": Dir("gone")}})
     outcome = reconcile((), snapshot, {"dir": keeping})
     assert [p.operation for p in outcome.value.operations] == [Drop("gone")]
+
+
+def test_what_holds_something_not_removable_is_kept_with_a_warning_as_is_what_holds_that() -> None:
+    keeping = replace(DIRS, removable=tracked)
+    dirs = {
+        "a": Dir("a"),
+        "b": Dir("b", parent="a"),
+        "untracked": Dir("untracked", parent="b"),
+        "c": Dir("c"),
+    }
+    outcome = reconcile((), Snapshot("acme", {"dir": dirs}), {"dir": keeping}, root=ACME)
+    assert [p.operation for p in outcome.value.operations] == [Drop("c")]
+    assert [(f.code, f.node, dict(f.params)) for f in outcome.findings] == [
+        (Code.REMOVAL_WITHHELD, ACME, {"kind": "dir", "address": "b", "held": "dir untracked"}),
+        (Code.REMOVAL_WITHHELD, ACME, {"kind": "dir", "address": "a", "held": "dir b"}),
+    ]
+
+
+def untracked_ones(live: Dir) -> bool:
+    return not live.name.startswith("untracked")
+
+
+def test_a_container_kept_for_several_objects_is_one_warning_naming_them_all() -> None:
+    keeping = replace(DIRS, removable=untracked_ones)
+    dirs = {
+        "a": Dir("a"),
+        "untracked-1": Dir("untracked-1", parent="a"),
+        "untracked-2": Dir("untracked-2", parent="a"),
+        "b": Dir("b", parent="a"),
+    }
+    outcome = reconcile((), Snapshot("acme", {"dir": dirs}), {"dir": keeping}, root=ACME)
+    assert [p.operation for p in outcome.value.operations] == [
+        Drop("b")
+    ]  # a stays, so b goes alone
+    assert [dict(f.params) for f in outcome.findings] == [
+        {"kind": "dir", "address": "a", "held": "dir untracked-1, dir untracked-2"}
+    ]

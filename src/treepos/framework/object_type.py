@@ -19,7 +19,8 @@ objects never follow to one address. A type whose address follows another's, as 
 follows its team's, takes no former addresses: its objects are added and removed, never renamed.
 
 `removable` says whether a live object nobody declares is removed: one config doesn't manage, such
-as a repo no tree marks or another tree's, is left alone, whatever the plan.
+as a repo no tree marks or another tree's, is left alone, whatever the plan, and so is what it's
+within, which GitHub would remove it with.
 
 `within` is what GitHub keeps one inside, and removes it with, by key, such as a child team's
 parent, or a team member's team and their org membership; what nobody declares is removed only
