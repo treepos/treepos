@@ -10,6 +10,8 @@ off a parent being removed, keeps anything from being removed. Nothing is remove
 in the tree is held: a held node could want anything. A type GitHub couldn't be read for plans
 nothing. A wanted object whose name its type says is taken, such as a repo's another repo has,
 holds its node; what a type says about a pairing, such as a claim, is a finding beside the plan.
+What GitHub makes by itself as the plan runs, as the account it's applied as, such as a team's
+creator, is live too, once the operation that makes it has run, and is changed or removed.
 """
 
 from collections.abc import Mapping, Sequence
@@ -39,10 +41,11 @@ def reconcile(
     *,
     findings: Sequence[Finding] = (),
     spared: frozenset[Key] = frozenset(),
+    account: int | None = None,
 ) -> Outcome[Plan]:
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
     live objects `spared` names are never removed, whoever declares them, such as the runner's
-    own account."""
+    own account; `account` is the one the plan is applied as, if it's one."""
     claims = claimed_twice(wanted)
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     known = [w for w in wanted if w.type.name in live]
@@ -57,15 +60,19 @@ def reconcile(
         if not found:
             break
         clashes += found
+    if account is not None:
+        made = _made(planning, _diffs(planning, paired, followed), account, followed, types)
+        if made is not followed:
+            followed = made
+            paired = _pair(planning, followed, _owned(known, followed))
     notices = [
         Finding(notice.code, w.node, notice.params)
         for w, at in zip(planning, paired, strict=True)
         for notice in w.type.notice(w.model, None if at is None else followed[w.type.name][at])
     ]
     chains = [
-        [step(w.type, Planned(w.type.name, op, w.node)) for op in w.type.diff(w.model, was)]
-        for w, at in zip(planning, paired, strict=True)
-        for was in [None if at is None else followed[w.type.name][at]]
+        [step(w.type, Planned(w.type.name, op, w.node)) for op in ops]
+        for w, ops in zip(planning, _diffs(planning, paired, followed), strict=True)
     ]
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
@@ -73,6 +80,40 @@ def reconcile(
     removals = () if holds else _removals(followed, kept | spared, types)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(plan, (*claims, *clashes, *notices, *reported(holds)))
+
+
+def _diffs(
+    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live
+) -> list[tuple[Any, ...]]:
+    """Each wanted object's operations, against the live one it's paired with, if any."""
+    return [
+        w.type.diff(w.model, None if at is None else live[w.type.name][at])
+        for w, at in zip(planning, paired, strict=True)
+    ]
+
+
+def _made(
+    planning: Sequence[Wanted[Any]],
+    diffs: Sequence[tuple[Any, ...]],
+    account: int,
+    live: Live,
+    types: Mapping[str, ObjectType[Any, Any]],
+) -> Live:
+    """`live`, with what GitHub makes by itself as `diffs` run as `account`, of each type read;
+    `live` itself where it makes nothing."""
+    made = [
+        (name, each)
+        for w, ops in zip(planning, diffs, strict=True)
+        for op in ops
+        for name, each in w.type.alongside(op, account, live)
+        if name in live
+    ]
+    if not made:
+        return live
+    grown = {name: dict(found) for name, found in live.items()}
+    for name, each in made:
+        grown[name][types[name].address(each)] = each
+    return grown
 
 
 def _clashes(

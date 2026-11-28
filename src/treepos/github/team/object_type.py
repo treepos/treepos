@@ -1,6 +1,7 @@
 """The GitHub team as an object type: addressed by slug, and diffed, ordered and removed."""
 
 from treepos.framework.object_type import ObjectType
+from treepos.github.team.alongside import alongside
 from treepos.github.team.describe import describe
 from treepos.github.team.diff import diff
 from treepos.github.team.follow import follow
@@ -23,4 +24,5 @@ TEAM_TYPE = ObjectType[Team, TeamOperation](
     provides=provides,
     follow=follow,
     within=within,
+    alongside=alongside,
 )

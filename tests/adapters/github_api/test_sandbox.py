@@ -22,9 +22,11 @@ from tests.support.sandbox import (
 
 from treepos.adapters.github_api.api import ApiError, TeamData
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
+from treepos.adapters.github_api.team_members import TeamMembersReader
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, TeamOperation
+from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import Reader, Writer
 
 pytestmark = MARKS
@@ -69,3 +71,12 @@ class TestSandboxTeams(TeamsContract):
         for team in teams:
             writer.run(self.org, CreateTeam(team))
         return reader, writer
+
+
+def test_github_makes_the_account_that_creates_a_team_its_maintainer() -> None:
+    api, _ = sandbox()
+    clear(api, ORG or "unset")
+    TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name="made-by", privacy="closed")))
+    creator = api.identity().id
+    found = eventually(lambda: TeamMembersReader(api).read(ORG or "unset"), lambda read: bool(read))
+    assert found == {f"made-by/{creator}": TeamMember("made-by", creator, "maintainer")}

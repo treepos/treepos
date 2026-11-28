@@ -111,6 +111,8 @@ a team's member, has a package in `github/` holding pure parts, each in a file o
 - **Its clash**: why a wanted object can't have the name it wants, such as a repo's another repo
   has, which holds the node that wants it; and **its notice**, what a pairing is worth telling
   whoever reads the plan, such as a claim.
+- **What GitHub makes alongside** an operation run as an account, such as a team's creator, made
+  its maintainer, which the plan then changes or removes like anything else live.
 
 **Every read and write goes through a reader and a writer for the object type**, two generic
 protocols in `ports/github.py` that each type fills in with its own models and operations:

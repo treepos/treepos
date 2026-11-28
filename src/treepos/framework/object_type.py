@@ -27,6 +27,10 @@ address, as it will be once the plan's renames have run, and the address it's pa
 if it can: such as a repo's name another repo
 has. It holds the node that wants it. `notice` is what a wanted object's pairing is worth telling
 whoever reads the plan, such as a claim.
+
+`alongside` is what GitHub makes by itself when an operation runs as an account, each with its
+type's name, given the live objects by type: such as a team's creator, made its maintainer. The
+reconciler takes it as live, so it's changed or removed like anything else GitHub has.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -59,6 +63,13 @@ def _nothing_to_say(desired: object, live: object) -> tuple[Notice, ...]:
     return ()
 
 
+type Seen = Mapping[str, Mapping[str, object]]  # the live objects of each type, by address
+
+
+def _nothing_made(operation: object, account: int, live: Seen) -> tuple[tuple[str, object], ...]:
+    return ()
+
+
 @dataclass(frozen=True, kw_only=True)
 class ObjectType[M, Op]:
     name: str
@@ -75,3 +86,4 @@ class ObjectType[M, Op]:
     within: Callable[[M], tuple[Key, ...]] = _nowhere
     clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
     notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say
+    alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made

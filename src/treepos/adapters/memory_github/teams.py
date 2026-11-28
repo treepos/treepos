@@ -2,7 +2,8 @@
 
 The rules are the teams contract's (tests/contracts/teams.py), which this keeps for tests and the
 dry run: a slug names one team, a parent exists and never leads back, a nested team is closed, a
-rename keeps the team, and deleting a team deletes its children.
+rename keeps the team, and deleting a team deletes its children. The account a team is created
+as is made its maintainer.
 """
 
 from collections.abc import Mapping, Sequence
@@ -13,6 +14,7 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.settings import SETTINGS
+from treepos.github.team_member.read_as import read_as
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -35,13 +37,25 @@ class TeamsWriter:
             raise WriteRefused(str(error)) from error
         match operation:
             case CreateTeam(team=team):
-                _create(teams, replace(team, id=self._github.new_id()))
+                made = replace(team, id=self._github.new_id())
+                _create(teams, made)
+                self._creator_joins(org, made)
             case UpdateTeam(slug=slug, changes=changes):
                 _update(teams, _existing(teams, slug), changes)
             case DeleteTeam(slug=slug):
                 _delete(teams, _existing(teams, slug))
             case _:
                 assert_never(operation)
+
+    def _creator_joins(self, org: str, team: Team) -> None:
+        """The account the team was created as made its maintainer, as GitHub does, kept as it's
+        read: an owner as a plain member."""
+        creator = self._github.creator
+        if creator is None or team.id is None:
+            return
+        member = self._github.members(org).get(creator)
+        owner = member is not None and member.role == "owner"
+        self._github.team_members(org)[(team.id, creator)] = read_as("maintainer", owner=owner)
 
 
 def _existing(teams: Mapping[str, Team], slug: str) -> Team:

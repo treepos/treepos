@@ -18,10 +18,11 @@ from treepos.github.org_member.operations import Remove as RemoveFromOrg
 from treepos.github.repository.model import Placing
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
-from treepos.github.team.operations import DeleteTeam, UpdateTeam
+from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
 from treepos.github.team_member.operations import Demote
+from treepos.github.team_member.operations import Remove as RemoveFromTeam
 from treepos.phases.apply.runner import apply
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
@@ -42,14 +43,18 @@ def member(account: int) -> Wanted[Any]:
     return Wanted(ORG_MEMBER_TYPE, OrgMember(account, "member"), ACME)
 
 
+def owner(account: int) -> Wanted[Any]:
+    return Wanted(ORG_MEMBER_TYPE, OrgMember(account, "owner"), ACME)
+
+
 def in_team(slug: str, account: int) -> Wanted[Any]:
     return Wanted(TEAM_MEMBER_TYPE, TeamMember(slug, account), ACME)
 
 
-def planned(github: MemoryGitHub, wanted: list[Wanted[Any]]) -> Plan:
+def planned(github: MemoryGitHub, wanted: list[Wanted[Any]], *, account: int | None = None) -> Plan:
     snapshot = observe("acme", readers(github, TREE), root=ACME)
     assert snapshot.findings == ()
-    outcome = reconcile(tuple(wanted), snapshot.value, OBJECT_TYPES)
+    outcome = reconcile(tuple(wanted), snapshot.value, OBJECT_TYPES, account=account)
     assert outcome.findings == ()
     return outcome.value
 
@@ -108,6 +113,40 @@ def test_a_maintainer_is_made_a_plain_member(renamed: bool) -> None:
     assert plan.operations[-1].operation == Demote(slug, 7, expect={"role": "maintainer"})
     assert apply_all(github, plan)
     assert planned(github, wanted).operations == ()
+
+
+def test_a_team_created_as_an_account_that_isnt_in_it_is_left_by_that_account() -> None:
+    github = MemoryGitHub(orgs=["acme"], creator=7)
+    github.seed_members("acme", (ALICE, BOB))
+    wanted = [team("devs"), member(7), member(8), in_team("devs", 8)]
+    plan = planned(github, wanted, account=7)
+    assert plan.operations[-1].operation == RemoveFromTeam("devs", 7, expect={"role": "maintainer"})
+    assert 0 in plan.operations[-1].needs  # after the team's create
+    assert apply_all(github, plan)
+    assert planned(github, wanted, account=7).operations == ()
+
+
+def test_a_team_created_as_an_account_in_it_makes_that_account_a_plain_member() -> None:
+    github = MemoryGitHub(orgs=["acme"], creator=7)
+    github.seed_members("acme", (ALICE, BOB))
+    wanted = [team("devs"), member(7), member(8), in_team("devs", 7)]
+    plan = planned(github, wanted, account=7)
+    assert [p.operation for p in plan.operations][1:] == [
+        Demote("devs", 7, expect={"role": "maintainer"})
+    ]
+    assert plan.operations[1].needs == (0,)
+    assert apply_all(github, plan)
+    assert planned(github, wanted, account=7).operations == ()
+
+
+def test_a_team_created_by_an_owner_in_it_needs_nothing_more_as_owners_read_as_plain() -> None:
+    github = MemoryGitHub(orgs=["acme"], creator=7)
+    github.seed_members("acme", (OrgMember(7, "owner"), BOB))
+    wanted = [team("devs"), owner(7), member(8), in_team("devs", 7)]
+    plan = planned(github, wanted, account=7)
+    assert [type(p.operation) for p in plan.operations] == [CreateTeam]
+    assert apply_all(github, plan)
+    assert planned(github, wanted, account=7).operations == ()
 
 
 def apply_all(github: MemoryGitHub, plan: Plan) -> bool:

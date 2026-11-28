@@ -1,6 +1,8 @@
 """The in-memory GitHub's store: each org's teams, members, team members, repos and custom
 property definitions, and the IDs GitHub would give. A team keeps its members by its ID, so a
 renamed team keeps them and a deleted one's are gone; someone who leaves the org leaves its teams.
+It's written to as `creator`, the account GitHub makes a maintainer of each team it creates, or
+as none, as by an App's installation, or when loading a live-state file.
 """
 
 from collections.abc import Iterable
@@ -16,7 +18,8 @@ from treepos.ports.github import ReadError
 
 
 class MemoryGitHub:
-    def __init__(self, orgs: Iterable[str]) -> None:
+    def __init__(self, orgs: Iterable[str], *, creator: int | None = None) -> None:
+        self.creator = creator
         self._teams: dict[str, dict[str, Team]] = {org: {} for org in orgs}
         self._members: dict[str, dict[int, OrgMember]] = {org: {} for org in self._teams}
         self._in_teams: dict[str, dict[tuple[int, int], TeamRole]] = {o: {} for o in self._teams}

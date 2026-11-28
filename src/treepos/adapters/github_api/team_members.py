@@ -3,12 +3,12 @@ operation written.
 
 GitHub lists a team's members with its child teams' too, each saying whether it's in the team only
 through a child, and in what role; a team whose list doesn't say isn't read, a `ReadError`, since
-treepos can't tell who's in it directly. An org owner is a maintainer of every team as GitHub lists
-them, so is read as the plain member treepos makes everyone, as no write could change it
-(unverified). Someone invited to the org with the team is in it, pending, as a plain member,
-unless they're listed already. Invitees are named by login, looked up for their IDs. The reader
-reads what its token may see, as the teams and org members readers do: an owner it can't see is
-read as a maintainer. Any call failing is a `ReadError`, never a team with no members.
+treepos can't tell who's in it directly. An org owner is read as the plain member treepos makes
+everyone, as `read_as` says. Someone invited to the org with the team is in it, pending, as a
+plain member, unless they're listed already. Invitees are named by login, looked up for their
+IDs. The reader reads what its token may see, as the teams and org members readers do: an owner
+it can't see is read as a maintainer. Any call failing is a `ReadError`, never a team with no
+members.
 
 Each team is known by the slug treepos derives from its name, and named to GitHub by the slug
 GitHub gave it, which a write reads first. GitHub names a member by login, so the login is looked
@@ -26,6 +26,7 @@ from treepos.adapters.github_api.team_names import TeamsClash, by_name
 from treepos.github.team_member.address import address
 from treepos.github.team_member.model import ROLES, TeamMember
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
+from treepos.github.team_member.read_as import read_as
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -52,7 +53,7 @@ class TeamMembersReader:
             if each.inherited is None or each.role not in ROLES:
                 raise ReadError(f"GitHub doesn't say who's in {org}'s team {at} directly")
             if not each.inherited:
-                role = "member" if each.account in owners or each.role == "member" else "maintainer"
+                role = read_as(each.role, owner=each.account in owners)
                 listed[each.account] = TeamMember(at, each.account, role)
         for invited in self._api.team_invitations(org, named):
             if invited.login is not None:

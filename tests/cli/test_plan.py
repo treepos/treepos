@@ -166,8 +166,10 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
     result = written(tmp_path)
     assert (result["preview"], result["applicable"]) == (["raw_token"], False)
-    # The mark properties defined, the team made; the token's account stays.
-    assert [op["op"] for op in result["operations"]] == ["define", "create"]
+    # The mark properties defined, the team made, and the token's account, which GitHub makes the
+    # team's maintainer, taken out of it; it stays in the org.
+    assert [op["op"] for op in result["operations"]] == ["define", "create", "remove"]
+    assert result["operations"][2]["target"]["kind"] == "team_member"
     assert "t0k-secret" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
     assert "t0k-secret" not in capsys.readouterr().err
 

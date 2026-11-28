@@ -72,6 +72,7 @@ def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = Non
         OBJECT_TYPES,
         findings=found,
         spared=spared(None if state.account is None else state.account.id) | kept.value,
+        account=None if state.account is None else state.account.id,
     )
     findings = (*found, *reconciled.findings)
     return PlanRun(
