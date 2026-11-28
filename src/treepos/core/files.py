@@ -14,7 +14,15 @@ class Commit:
     sha: str
 
 
-type Revision = Branch | Commit
+@dataclass(frozen=True)
+class Checkout:
+    """A working copy on disk, uncommitted changes included: no branch or commit, so no ref can
+    name it, and so nothing a ref writes reads it in place of a repo on GitHub."""
+
+    name: str = "local"  # how it's shown
+
+
+type Revision = Branch | Commit | Checkout
 
 
 class PathError(ValueError):
@@ -51,5 +59,5 @@ class FileAt:
         return FileAt(self.repo, self.revision, repo_path(joined))
 
     def __str__(self) -> str:
-        at = self.revision.name if isinstance(self.revision, Branch) else self.revision.sha[:7]
+        at = self.revision.sha[:7] if isinstance(self.revision, Commit) else self.revision.name
         return f"{self.repo}@{at}:{self.path}"

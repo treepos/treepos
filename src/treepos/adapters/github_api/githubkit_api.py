@@ -6,6 +6,8 @@ retries nothing: a write GitHub made but answered with a 5xx, sent again, would 
 run that fails is planned again by the next; the rate-limit budget brings retries that are safe.
 """
 
+import base64
+import binascii
 import json
 from collections.abc import Callable, Mapping
 from typing import Any, Literal, cast
@@ -20,6 +22,7 @@ from githubkit.utils import UNSET
 from treepos.adapters.github_api.api import (
     Account,
     ApiError,
+    FileData,
     InvitationData,
     RepoData,
     TeamData,
@@ -336,6 +339,25 @@ class GithubkitApi:
 
     def delete_team(self, org: str, slug: str) -> None:
         self._call(lambda: self._github.rest.teams.delete_in_org(org, slug))
+
+    def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
+        answer = self._call(
+            lambda: self._github.rest.repos.get_content(owner, repo, path, ref=ref).json()
+        )
+        if isinstance(answer, list):  # a folder's entries
+            return FileData("dir", None)
+        kind = _field(answer, "type")
+        if not isinstance(kind, str):
+            raise ApiError(f"GitHub's answer for {owner}/{repo}:{path} names no type")
+        if kind != "file":
+            return FileData(kind, None)
+        content, encoding = _field(answer, "content"), _field(answer, "encoding")
+        if encoding != "base64" or not isinstance(content, str):
+            return FileData(kind, None)  # over GitHub's 1 MB, which it sends no content for
+        try:
+            return FileData(kind, base64.b64decode(content))
+        except binascii.Error as error:
+            raise ApiError(f"GitHub's answer for {owner}/{repo}:{path} isn't base64") from error
 
     def _call[T](self, call: Callable[[], T]) -> T:
         try:

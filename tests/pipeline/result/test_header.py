@@ -3,14 +3,14 @@
 from importlib.metadata import version
 
 from treepos.core.codes import Code
-from treepos.core.files import Branch, Commit, FileAt
+from treepos.core.files import Checkout, Commit, FileAt
 from treepos.core.findings import Finding
 from treepos.core.json import JSON
 from treepos.core.paths import FieldPath, NodePath
 from treepos.pipeline.result.header import header
 
 ACME = NodePath(("acme",))
-ORG = FileAt("acme-runner", Branch("local"), ".treepos/org.yaml")
+ORG = FileAt("acme-runner", Checkout(), ".treepos/org.yaml")
 WRONG = Finding(
     Code.UNKNOWN_FIELD,
     ACME,

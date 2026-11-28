@@ -14,14 +14,12 @@ from typing import Any
 
 import pytest
 from githubkit import GitHub
-from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
 from tests.contracts.repos import PLACING, ReposContract
 from tests.support.sandbox import (
     MARKS,
     ORG,
-    SETTLES_WITHIN,
-    eventually,
+    clear_repos,
     once_settled,
     refuse_unless_sandbox,
     sandbox,
@@ -54,29 +52,6 @@ def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterabl
     definitions = tuple(ours.get(name, Definition(name, "string")) for name in sorted(wanted))
     if definitions:
         api.define_properties(org, definitions)
-
-
-def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:
-    """Every repo in `org` deleted, and waited for until none is listed."""
-    refuse_unless_sandbox(org)
-    for repo in api.repos(org):
-        try:
-            once_settled(partial(_delete, github, org, repo.name))
-        except ApiError as error:
-            raise AssertionError(f"repo {repo.name} in {org} can't be deleted: {error}") from error
-    if eventually(lambda: api.repos(org), lambda left: not left):
-        raise AssertionError(f"{org}'s repos are still listed {SETTLES_WITHIN}s after deletion")
-
-
-def _delete(github: GitHub[Any], org: str, name: str) -> None:
-    """A repo deleted, githubkit's failure as the adapter's, its status kept."""
-    try:
-        github.rest.repos.delete(org, name)
-    except RequestFailed as failed:
-        status = failed.response.status_code
-        raise ApiError(
-            f"GitHub answered {status}: {failed.response.text}", status=status
-        ) from failed
 
 
 class TestSandboxRepos(ReposContract):

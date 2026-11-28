@@ -5,6 +5,7 @@ until a sandbox org's run records real ones. Each test checks the requests the a
 how it reads what comes back.
 """
 
+import base64
 import json
 from typing import Any
 
@@ -18,6 +19,7 @@ from tests.support.github_answers import invitation, repository, user
 from treepos.adapters.github_api.api import (
     Account,
     ApiError,
+    FileData,
     InvitationData,
     RepoData,
     TeamData,
@@ -424,3 +426,64 @@ def test_property_definitions_are_read_and_defined(api: GithubkitApi) -> None:
             }
         ]
     }
+
+
+def contents(path: str, **fields: Any) -> dict[str, Any]:
+    """An entry as the contents endpoint gives it: the fields GitHub sends beside `fields`."""
+    url = f"{API}/repos/acme/org-tree/contents/{path}"
+    return {
+        "name": path.rsplit("/", 1)[-1],
+        "path": path,
+        "sha": "a" * 40,
+        "size": 9,
+        "url": url,
+        "git_url": None,
+        "html_url": None,
+        "download_url": None,
+        "_links": {"self": url, "git": None, "html": None},
+    } | fields
+
+
+@respx.mock
+def test_a_file_is_read_at_its_ref_and_decoded(api: GithubkitApi) -> None:
+    text = base64.b64encode(b"kind: team\n").decode()
+    route = respx.get(f"{API}/repos/acme/org-tree/contents/teams/devs.yaml").mock(
+        return_value=httpx.Response(
+            200, json=contents("teams/devs.yaml", type="file", encoding="base64", content=text)
+        )
+    )
+    assert api.file("acme", "org-tree", "teams/devs.yaml", ref="main") == FileData(
+        "file", b"kind: team\n"
+    )
+    assert route.calls.last.request.url.params["ref"] == "main"
+
+
+@respx.mock
+def test_a_file_too_big_for_the_contents_api_comes_with_no_content(api: GithubkitApi) -> None:
+    big = contents("big.yaml", type="file", encoding="none", content="")
+    respx.get(f"{API}/repos/acme/org-tree/contents/big.yaml").mock(
+        return_value=httpx.Response(200, json=big)
+    )
+    assert api.file("acme", "org-tree", "big.yaml", ref="main") == FileData("file", None)
+
+
+@respx.mock
+def test_a_folder_or_a_link_is_said_to_be_one_with_no_content(api: GithubkitApi) -> None:
+    respx.get(f"{API}/repos/acme/org-tree/contents/teams").mock(
+        return_value=httpx.Response(200, json=[contents("teams/devs.yaml", type="file")])
+    )
+    respx.get(f"{API}/repos/acme/org-tree/contents/link.yaml").mock(
+        return_value=httpx.Response(200, json=contents("link.yaml", type="symlink", target="x"))
+    )
+    assert api.file("acme", "org-tree", "teams", ref="main") == FileData("dir", None)
+    assert api.file("acme", "org-tree", "link.yaml", ref="main") == FileData("symlink", None)
+
+
+@respx.mock
+def test_a_file_that_isnt_there_is_an_api_error_with_githubs_404(api: GithubkitApi) -> None:
+    respx.get(f"{API}/repos/acme/org-tree/contents/gone.yaml").mock(
+        return_value=httpx.Response(404, json={"message": "Not Found"})
+    )
+    with pytest.raises(ApiError) as raised:
+        api.file("acme", "org-tree", "gone.yaml", ref="main")
+    assert raised.value.status == 404

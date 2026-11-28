@@ -5,8 +5,11 @@ so apply can tell it's applied to that file; or from live GitHub, signed in with
 credential or a raw token. A runner, or its credential, that couldn't be built has its findings
 for the result, when it's to sign in: there's nothing to sign in with. The runner file, and
 every file a ref reads from its folder, is read from disk, the checkout the runner runs in, so
-reading it makes no preview. The runner repo, which `--runner-repo-id` names, is never removed;
-a run that names none, of an org with repos, warns that none is spared.
+reading it makes no preview. Once the run has signed in to GitHub, the tree is compiled again,
+reading every other repo a ref points into from GitHub, which makes no preview of its own: the
+runner object, its credential among them, is read from the folder alone, so the second compile
+reads it the same. The runner repo, which `--runner-repo-id`
+names, is never removed; a run that names none, of an org with repos, warns that none is spared.
 """
 
 from dataclasses import dataclass, field
@@ -59,6 +62,9 @@ def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = Non
     if _unsigned(live, compiled):
         return PlanRun(compiled.findings, None, (), stamp=stamped)
     state = open_live(live, folder=folder, runner=compiled.tree)
+    if state.source is not None and top is not None:  # signed in: other repos can be read now
+        compiled = compile_runner(folder, state.source(login(top)))
+        top = compiled.top
     reasons = preview(state.preview)
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)

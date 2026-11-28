@@ -8,7 +8,9 @@ turn. A **runner** repo reads the tree from files in GitHub and makes GitHub mat
 > **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
 > org's teams, members and team members, its repos, and the custom properties that mark them,
 > against live GitHub or a live-state file, and applies a plan to either. Its files are read from
-> the runner file's folder; refs into other repos aren't read yet.
+> the runner file's folder, and refs into other repos from GitHub, once a run signs in to it. Who
+> can read and write what those refs bring in isn't checked yet, nor whether a pinned commit is on
+> a branch of the repo it names.
 
 ## Try it
 

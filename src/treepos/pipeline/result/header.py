@@ -14,7 +14,7 @@ from importlib.metadata import version
 
 from treepos.adapters.github_api.api import Account
 from treepos.core.codes import Severity
-from treepos.core.files import Branch, FileAt
+from treepos.core.files import Commit, FileAt
 from treepos.core.findings import Finding
 from treepos.core.json import JSON
 
@@ -70,5 +70,5 @@ def _finding(finding: Finding) -> JSON:
 
 
 def _location(file: FileAt, line: int | None) -> JSON:
-    revision = file.revision.name if isinstance(file.revision, Branch) else file.revision.sha
+    revision = file.revision.sha if isinstance(file.revision, Commit) else file.revision.name
     return {"repo": file.repo, "revision": revision, "file": file.path, "line": line}

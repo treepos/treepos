@@ -1,5 +1,6 @@
 """`treepos plan`: the result to `--out`, the log to stderr, and the exit code the run earned."""
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -229,3 +230,52 @@ def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
     log = capsys.readouterr().err
     assert "unknown_field" in log
     assert "can't be written" in log
+
+
+SHARED = "kind: team\nversion: 0.1.0\nhandle: ops\nspec: {github: {name: ops}}\n"
+
+
+@respx.mock
+def test_a_ref_into_another_repo_is_read_from_github_once_signed_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(1, "will")))
+    respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
+    members(admin=[user(1, "will")])
+    repos()
+    shared = respx.get(f"{API}/repos/acme/platform-config/contents/teams/ops.yaml").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "type": "file",
+                "encoding": "base64",
+                "content": base64.b64encode(SHARED.encode()).decode(),
+            },
+        )
+    )
+    ref = (
+        "{kind: ref/repo, version: 0.1.0, handle: ops, spec: {repo: platform-config,"
+        " path: teams/ops.yaml, at: {kind: revision/branch, version: 0.1.0, spec: {name: main}}}}"
+    )
+    org = ORG.replace("{github: {name: devs}}}", "{github: {name: devs}}}\n    - " + ref)
+    arguments = repo(tmp_path, org=org)
+    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    assert main(arguments) == 0
+    assert shared.calls.last.request.url.params["ref"] == "refs/heads/main"
+    created = [
+        op["target"]["name"] for op in written(tmp_path)["operations"] if op["op"] == "create"
+    ]
+    assert created == ["devs", "ops"]
+
+
+def test_a_ref_into_another_repo_is_unresolved_against_a_live_state_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ref = (
+        "{kind: ref/repo, version: 0.1.0, handle: ops, spec: {repo: platform-config,"
+        " path: teams/ops.yaml, at: {kind: revision/branch, version: 0.1.0, spec: {name: main}}}}"
+    )
+    org = ORG.replace("{github: {name: devs}}}", "{github: {name: devs}}}\n    - " + ref)
+    assert main(repo(tmp_path, org=org)) == 1
+    assert "live-state file doesn't sign in" in capsys.readouterr().err

@@ -5,7 +5,6 @@
 
 from dataclasses import dataclass
 
-from treepos.adapters.local_source import LocalSource
 from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.catalogue import CATALOGUE
 from treepos.core.codes import Code
@@ -18,6 +17,8 @@ from treepos.kinds.runner.spec import RunnerSpec
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.pipeline.runner_folder import RunnerFolder
+from treepos.pipeline.runner_source import RunnerSource
+from treepos.ports.source import Source
 
 
 @dataclass(frozen=True)
@@ -31,9 +32,10 @@ class RunnerTree:
         return None if self.tree is None else self.tree.child(FieldPath(("top",)))
 
 
-def compile_runner(folder: RunnerFolder) -> RunnerTree:
-    """The tree the runner file roots, if it holds a runner."""
-    source = LocalSource({(folder.file.repo, folder.file.revision): folder.path})
+def compile_runner(folder: RunnerFolder, github: Source | None = None) -> RunnerTree:
+    """The tree the runner file roots, if it holds a runner; `github` reads every repo but the
+    runner's folder, once the run has signed in."""
+    source = RunnerSource(folder, github)
     reading = Reading(CATALOGUE, source, {"renderer/none": NoneRenderer()})
     compiled = compile_tree(folder.file, reading, file_node=NodePath())
     tree = compiled.value

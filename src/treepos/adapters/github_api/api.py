@@ -169,3 +169,17 @@ class MarkPropertiesApi(Protocol):
     def property_definitions(self, org: str) -> list[Definition]: ...
 
     def define_properties(self, org: str, definitions: tuple[Definition, ...]) -> None: ...
+
+
+@dataclass(frozen=True)
+class FileData:
+    """What's at a path in a repo, as GitHub's contents API gives it."""
+
+    kind: str  # GitHub's `type`: `file`, `dir`, `symlink` or `submodule`
+    content: bytes | None  # a file's bytes; none for anything else, or a file too big to be sent
+
+
+class SourceApi(Protocol):
+    def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
+        """What's at `path` in `owner/repo` at `ref`, a branch or a commit's SHA."""
+        ...

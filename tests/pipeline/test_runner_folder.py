@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from treepos.core.files import Branch, FileAt
+from treepos.core.files import Checkout, FileAt
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.runner_folder import runner_folder
 
@@ -21,12 +21,12 @@ def test_the_runners_folder_is_the_one_holding_its_file_and_is_named_after_it(
 ) -> None:
     folder = runner_folder(runner_file(tmp_path))
     assert folder.path == (tmp_path / "acme-runner" / ".treepos").resolve()
-    assert folder.file == FileAt(".treepos", Branch("local"), "runner.yaml")
+    assert folder.file == FileAt(".treepos", Checkout(), "runner.yaml")
 
 
 def test_a_runner_file_may_have_any_name(tmp_path: Path) -> None:
     folder = runner_folder(runner_file(tmp_path, "sandbox.yaml"))
-    assert folder.file == FileAt(".treepos", Branch("local"), "sandbox.yaml")
+    assert folder.file == FileAt(".treepos", Checkout(), "sandbox.yaml")
 
 
 def test_a_runner_file_that_isnt_there_is_a_bootstrap_error(tmp_path: Path) -> None:

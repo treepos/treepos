@@ -4,11 +4,11 @@ import pytest
 
 from treepos.cli.log import line, log
 from treepos.core.codes import Code
-from treepos.core.files import Branch, FileAt
+from treepos.core.files import Checkout, FileAt
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 
-ORG = FileAt("acme-runner", Branch("local"), ".treepos/org.yaml")
+ORG = FileAt("acme-runner", Checkout(), ".treepos/org.yaml")
 
 
 def test_a_finding_in_a_file_says_where_and_which_field() -> None:

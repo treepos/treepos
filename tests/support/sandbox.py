@@ -1,6 +1,6 @@
 """What every sandbox test shares: the org and token it runs with, the marks that skip it where
 they're unset, a client that refuses an org not named as a sandbox, and waiting for GitHub to
-finish what a write set off.
+finish what a write set off, and clearing the org's repos.
 
 A sandbox test deletes what it finds in the org, so it refuses an org without `sandbox` in its
 name, which a mistyped name of a real org won't have.
@@ -9,10 +9,12 @@ name, which a mistyped name of a real org won't have.
 import os
 import time
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 import pytest
 from githubkit import GitHub
+from githubkit.exception import RequestFailed
 
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
@@ -64,3 +66,26 @@ def eventually[T](read: Callable[[], T], holds: Callable[[T], bool]) -> T:
     while not holds(found := read()) and time.monotonic() < deadline:
         time.sleep(1)
     return found
+
+
+def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:
+    """Every repo in `org` deleted, and waited for until none is listed."""
+    refuse_unless_sandbox(org)
+    for repo in api.repos(org):
+        try:
+            once_settled(partial(_delete, github, org, repo.name))
+        except ApiError as error:
+            raise AssertionError(f"repo {repo.name} in {org} can't be deleted: {error}") from error
+    if eventually(lambda: api.repos(org), lambda left: not left):
+        raise AssertionError(f"{org}'s repos are still listed {SETTLES_WITHIN}s after deletion")
+
+
+def _delete(github: GitHub[Any], org: str, name: str) -> None:
+    """A repo deleted, githubkit's failure as the adapter's, its status kept."""
+    try:
+        github.rest.repos.delete(org, name)
+    except RequestFailed as failed:
+        status = failed.response.status_code
+        raise ApiError(
+            f"GitHub answered {status}: {failed.response.text}", status=status
+        ) from failed

@@ -6,8 +6,9 @@ a `BootstrapError`, unless it may be applied to that state: by the tree it names
 it names. Whenever applying changed a live-state file, even partway through, it's written back
 over the file, so the next plan reads what's there; a refused plan, or one whose every operation
 was skipped, leaves the file as it was. The result reports apply's own findings: the tree's were
-the plan's.
-Repos are read for the tree the runner object declares.
+the plan's. The runner is read from its folder alone, never from other repos: apply needs only
+its top's org, its credential and its tree's ID, all of which the folder holds. Repos are read
+for the tree the runner object declares.
 """
 
 from dataclasses import dataclass

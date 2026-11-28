@@ -9,11 +9,11 @@ runner's folder at any other revision reads another revision, which the runner's
 from dataclasses import dataclass
 from pathlib import Path
 
-from treepos.core.files import Branch, FileAt
+from treepos.core.files import Checkout, FileAt
 from treepos.pipeline.errors import BootstrapError
 
 RUNNER_FILE = ".treepos/runner.yaml"  # the convention, which the action passes
-LOCAL = Branch("local")
+LOCAL = Checkout()
 
 
 @dataclass(frozen=True)
