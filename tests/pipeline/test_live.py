@@ -20,8 +20,6 @@ from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
 from treepos.pipeline.runner_repo import RunnerRepo
 from treepos.pipeline.runner_repo_ref import RunnerRepoId, RunnerRepoName
 
-# Read only from a live-state file, until the GitHub adapter reads them.
-FILE_ONLY = {"repository", "mark_properties"}
 REPO = RunnerRepo(Path("repo"), FileAt("repo", Branch("local"), ".treepos/runner.yaml"), "repo")
 
 
@@ -48,7 +46,7 @@ def test_live_github_is_read_through_the_api_with_a_raw_token_so_is_a_preview(
         return_value=httpx.Response(200, json={"id": 7, "login": "bot"})
     )
     live = open_live(LiveGitHub("env:TREEPOS_TEST_TOKEN"), repo=REPO)
-    assert set(live.read(None)) == set(OBJECT_TYPES) - FILE_ONLY
+    assert set(live.read(None)) == set(OBJECT_TYPES)
     assert isinstance(live.read(None)["team"], GitHubTeams)
     assert isinstance(live.read(None)["org_member"], GitHubOrgMembers)
     assert isinstance(live.read(None)["team_member"], GitHubTeamMembers)
@@ -70,7 +68,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
     )
     runner, _ = built(written("runner", "acme-runner", top=top, credential=pat))
     live = open_live(LiveGitHub("runner"), repo=REPO, runner=runner)
-    assert set(live.read(None)) == set(OBJECT_TYPES) - FILE_ONLY
+    assert set(live.read(None)) == set(OBJECT_TYPES)
     assert (live.snapshot, live.preview, live.account) == (None, (), 42)
 
 

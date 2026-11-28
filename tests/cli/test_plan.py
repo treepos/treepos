@@ -119,6 +119,14 @@ def members(*, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None 
     respx.get(f"{API}/orgs/acme/invitations").mock(return_value=httpx.Response(200, json=[]))
 
 
+def repos(*, status: int = 200) -> None:
+    """The org's repos, their custom property values and definitions: none, or each answering
+    `status`."""
+    answer: Any = [] if status == 200 else {"message": "Bad credentials"}
+    for path in ("repos", "properties/values", "properties/schema"):
+        respx.get(f"{API}/orgs/acme/{path}").mock(return_value=httpx.Response(status, json=answer))
+
+
 @respx.mock
 def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -128,13 +136,16 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(bot, "treepos-bot")))
     listed = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
     members(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
+    repos()
     arguments = repo(tmp_path)
     arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    arguments += ["--runner-repo-id", "812044"]
     assert main(arguments) == 0
     assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
     result = written(tmp_path)
     assert (result["preview"], result["applicable"]) == (["raw_token", "sources"], False)
-    assert [op["op"] for op in result["operations"]] == ["create"]  # the token's account stays
+    # The mark properties defined, the team made; the token's account stays.
+    assert [op["op"] for op in result["operations"]] == ["define", "create"]
     assert "t0k-secret" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
     assert "t0k-secret" not in capsys.readouterr().err
 
@@ -149,12 +160,19 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
         return_value=httpx.Response(401, json={"message": "Bad credentials"})
     )
     members(admin=[user(1, "will")])
+    repos(status=401)
     arguments = repo(tmp_path)
     arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    arguments += ["--runner-repo-id", "812044"]
     assert main(arguments) == 1
     result = written(tmp_path)
     unreadable = [(f["code"], f["params"]["type"]) for f in result["findings"][:-1]]
-    assert unreadable == [("live_unreadable", "team"), ("live_unreadable", "team_member")]
+    assert unreadable == [
+        ("live_unreadable", "mark_properties"),
+        ("live_unreadable", "repository"),
+        ("live_unreadable", "team"),
+        ("live_unreadable", "team_member"),
+    ]
     assert result["findings"][-1]["code"] == "node_held"
     assert result["operations"] == []
     assert "t0k" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
@@ -187,3 +205,16 @@ def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
     log = capsys.readouterr().err
     assert "unknown_field" in log
     assert "can't be written" in log
+
+
+@respx.mock
+def test_a_plan_against_github_needs_its_runner_repo_and_stops_without_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(1, "will")))
+    arguments = repo(tmp_path)
+    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    assert main(arguments) == 2
+    assert "needs its runner repo: pass --runner-repo-id" in capsys.readouterr().err
+    assert not (tmp_path / "plan.json").exists()

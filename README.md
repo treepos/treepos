@@ -6,9 +6,9 @@ branch of the tree can be handed to the team that owns it, who can hand part of 
 turn. A **runner** repo reads the tree from files in GitHub and makes GitHub match it.
 
 > **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
-> org's teams, members and team members against live GitHub or a live-state file, and its repos,
-> and the custom properties that mark them, against a live-state file only. It applies a plan only
-> to a live-state file, so it changes nothing on GitHub.
+> org's teams, members and team members, its repos, and the custom properties that mark them,
+> against live GitHub or a live-state file. It applies a plan only to a live-state file, so it
+> changes nothing on GitHub.
 
 ## Try it
 
@@ -26,8 +26,8 @@ uv run treepos plan --live-state github.yaml --out -    # checks there's nothing
 leaves; any comments in it are lost. Results go to `--out`, and findings to stderr. Config is the
 whole org: a repo the tree doesn't declare is archived and marked removed, never deleted, but for
 the runner repo, which the file names as `runner_repo: owner/name`. Its ID is the tree's identity,
-which the marks carry; against live GitHub, `--runner-repo-id` or `--runner-repo owner/name`
-gives it.
+which the marks carry; against live GitHub, every plan needs it, from `--runner-repo-id` or
+`--runner-repo owner/name`, or it stops.
 
 To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
 object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, whose

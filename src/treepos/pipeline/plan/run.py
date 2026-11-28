@@ -4,9 +4,9 @@ Live state is read from a live-state file, the in-memory GitHub's, whose snapsho
 so apply can tell it's applied to that file; or from live GitHub, signed in with the runner's
 credential or a raw token. A runner, or its credential, that couldn't be built has its findings
 for the result, when it's to sign in: there's nothing to sign in with. With the runner
-repo read from its folder, every result is a preview, applied only to a live-state file. A tree
-that declares repos needs its runner repo named, whose ID marks them; the runner repo is never
-removed.
+repo read from its folder, every result is a preview, applied only to a live-state file. A run
+that reads repos, any against live GitHub, and one whose tree or live-state file has any, needs
+its runner repo named, whose ID marks them, or it stops; the runner repo is never removed.
 """
 
 from dataclasses import dataclass
@@ -59,9 +59,10 @@ def run_plan(
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, sources, state.snapshot)
     identity = None if state.runner_repo is None else Identity.of(state.runner_repo, top.node)
-    if identity is None and next(TreeContext(compiled.tree).of_kind(REPOSITORY), None):
+    declares = next(TreeContext(compiled.tree).of_kind(REPOSITORY), None) is not None
+    if identity is None and (declares or state.has_repos(login(top))):
         raise BootstrapError(
-            "the tree declares repos, so the run needs its runner repo: pass --runner-repo-id"
+            "the run reads the org's repos, so it needs its runner repo: pass --runner-repo-id"
             " or --runner-repo, or name runner_repo in the live-state file"
         )
     placed = None if identity is None else placing(identity)

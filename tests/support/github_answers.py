@@ -43,3 +43,64 @@ def invitation(id: int, login: str | None, role: str) -> dict[str, Any]:
         "node_id": f"OI_{id}",
         "invitation_teams_url": f"{API}/organizations/1/invitations/{id}/teams",
     }
+
+
+_REPO_URLS = (
+    "archive",
+    "assignees",
+    "blobs",
+    "branches",
+    "collaborators",
+    "comments",
+    "commits",
+    "compare",
+    "contents",
+    "contributors",
+    "deployments",
+    "downloads",
+    "events",
+    "forks",
+    "git_commits",
+    "git_refs",
+    "git_tags",
+    "issue_comment",
+    "issue_events",
+    "issues",
+    "keys",
+    "labels",
+    "languages",
+    "merges",
+    "milestones",
+    "notifications",
+    "pulls",
+    "releases",
+    "stargazers",
+    "statuses",
+    "subscribers",
+    "subscription",
+    "tags",
+    "teams",
+    "trees",
+    "hooks",
+)
+
+
+def repository(id: int, name: str, **fields: Any) -> dict[str, Any]:
+    """A repo as an org's list of repos gives it, private and unarchived unless `fields` say."""
+    url = f"{API}/repos/acme/{name}"
+    owner = user(1, "acme") | {"type": "Organization"}
+    return {
+        "id": id,
+        "node_id": f"R_{id}",
+        "name": name,
+        "full_name": f"acme/{name}",
+        "owner": owner,
+        "private": True,
+        "html_url": f"https://github.com/acme/{name}",
+        "description": None,
+        "fork": False,
+        "url": url,
+        **{f"{each}_url": f"{url}/{each}" for each in _REPO_URLS},
+        "visibility": "private",
+        "archived": False,
+    } | fields

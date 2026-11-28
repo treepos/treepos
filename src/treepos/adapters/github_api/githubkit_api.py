@@ -21,9 +21,11 @@ from treepos.adapters.github_api.api import (
     Account,
     ApiError,
     InvitationData,
+    RepoData,
     TeamData,
     TeamMemberData,
 )
+from treepos.github.mark_properties.definitions import Definition
 from treepos.github.team.model import PRIVACIES, Privacy
 
 PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
@@ -211,6 +213,100 @@ class GithubkitApi:
             raise ApiError(f"GitHub's answer for repo {owner}/{name} names no ID")
         return repo
 
+    def repos(self, org: str) -> list[RepoData]:
+        rest = self._github.rest
+        listed = self._call(
+            lambda: list(
+                rest.paginate(rest.repos.list_for_org, org=org, type="all", per_page=PER_PAGE)
+            )
+        )
+        found: list[RepoData] = []
+        for repo in listed:
+            visibility, topics, archived = repo.visibility, repo.topics, repo.archived
+            if not (isinstance(visibility, str) and isinstance(archived, bool)):
+                raise ApiError(f"GitHub's listing of repo {repo.name} in {org} lacks a setting")
+            if not isinstance(topics, list):
+                raise ApiError(f"GitHub's listing of repo {repo.name} in {org} lacks its topics")
+            found.append(RepoData(repo.id, repo.name, visibility, tuple(topics), archived))
+        return found
+
+    def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
+        rest = self._github.rest
+        values = rest.orgs.custom_properties_for_repos_get_organization_values
+        listed = self._call(lambda: list(rest.paginate(values, org=org, per_page=PER_PAGE)))
+        return {
+            repo.repository_id: {
+                each.property_name: each.value if isinstance(each.value, str) else tuple(each.value)
+                for each in repo.properties
+                if each.value is not None
+            }
+            for repo in listed
+        }
+
+    def create_repo(
+        self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
+    ) -> None:
+        body: dict[str, Any] = {"name": name, "visibility": visibility}
+        if properties:
+            body["custom_properties"] = dict(properties)
+        self._call(lambda: self._github.rest.repos.create_in_org(org, data=cast(Any, body)))
+
+    def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
+        body = dict(changes)
+        self._call(lambda: self._github.rest.repos.update(org, name, data=cast(Any, body)))
+
+    def set_topics(self, org: str, name: str, topics: tuple[str, ...]) -> None:
+        repos = self._github.rest.repos
+        self._call(lambda: repos.replace_all_topics(org, name, names=list(topics)))
+
+    def set_properties(self, org: str, name: str, values: Mapping[str, str]) -> None:
+        repos = self._github.rest.repos
+        properties: list[Any] = [{"property_name": k, "value": v} for k, v in values.items()]
+        self._call(
+            lambda: repos.custom_properties_for_repos_create_or_update_repository_values(
+                org, name, properties=properties
+            )
+        )
+
+    def property_definitions(self, org: str) -> list[Definition]:
+        orgs = self._github.rest.orgs
+        listed = self._call(
+            lambda: orgs.custom_properties_for_repos_get_organization_definitions(org).parsed_data
+        )
+        return [
+            Definition(
+                name=each.property_name,
+                value_type=each.value_type,
+                allowed_values=_strings(each.allowed_values),
+                values_editable_by=_given(each.values_editable_by, str),
+                required=_given(each.required, bool),
+                default_value=_given(each.default_value, str),
+            )
+            for each in listed
+        ]
+
+    def define_properties(self, org: str, definitions: tuple[Definition, ...]) -> None:
+        orgs = self._github.rest.orgs
+        properties: list[Any] = [
+            {
+                "property_name": d.name,
+                "value_type": d.value_type,
+                **({} if d.required is None else {"required": d.required}),
+                **(
+                    {}
+                    if d.values_editable_by is None
+                    else {"values_editable_by": d.values_editable_by}
+                ),
+                **({"allowed_values": list(d.allowed_values)} if d.allowed_values else {}),
+            }
+            for d in definitions
+        ]
+        self._call(
+            lambda: orgs.custom_properties_for_repos_create_or_update_organization_definitions(
+                org, properties=properties
+            )
+        )
+
     def teams(self, org: str) -> list[TeamData]:
         rest = self._github.rest.teams
         listed = self._call(
@@ -276,6 +372,17 @@ def _id(answer: object) -> object:
 def _field(answer: object, name: str) -> object:
     """A field of a JSON object GitHub answered with, whatever it holds."""
     return cast(dict[str, object], answer).get(name) if isinstance(answer, dict) else None
+
+
+def _strings(values: object) -> tuple[str, ...] | None:
+    if not isinstance(values, list):
+        return None
+    return tuple(str(each) for each in cast(list[object], values))
+
+
+def _given[T](value: object, kind: type[T]) -> T | None:
+    """`value` where GitHub gave one of `kind`, or none: never a default in its place."""
+    return value if isinstance(value, kind) else None
 
 
 def _privacy(privacy: str) -> Privacy:

@@ -27,7 +27,7 @@ from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline.errors import BootstrapError
-from treepos.ports.github import Reader, Writer
+from treepos.ports.github import Reader, ReadError, Writer
 
 
 @dataclass(frozen=True)
@@ -74,6 +74,14 @@ def readers(github: MemoryGitHub, placing: Placing | None) -> Mapping[str, Reade
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),
     }
+
+
+def has_repos(github: MemoryGitHub, org: str) -> bool:
+    """Whether the live-state file holds any repo of `org`: an org it lacks has none to read."""
+    try:
+        return bool(github.repos(org))
+    except ReadError:
+        return False
 
 
 def runner_repo_id(github: MemoryGitHub) -> int | None:

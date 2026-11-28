@@ -1,1 +1,1 @@
-treepos plan: the tree declares repos, so the run needs its runner repo: pass --runner-repo-id or --runner-repo, or name runner_repo in the live-state file
+treepos plan: the run reads the org's repos, so it needs its runner repo: pass --runner-repo-id or --runner-repo, or name runner_repo in the live-state file

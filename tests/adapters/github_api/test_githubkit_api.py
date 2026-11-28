@@ -13,16 +13,18 @@ import pytest
 import respx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from tests.support.github_answers import invitation, user
+from tests.support.github_answers import invitation, repository, user
 
 from treepos.adapters.github_api.api import (
     Account,
     ApiError,
     InvitationData,
+    RepoData,
     TeamData,
     TeamMemberData,
 )
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client, signs
+from treepos.github.mark_properties.definitions import Definition
 
 API = "https://api.github.com"
 
@@ -340,3 +342,98 @@ def test_a_repos_id_is_read_by_its_name_and_none_where_there_is_no_such_repo(
         return_value=httpx.Response(404, json={"message": "Not Found"})
     )
     assert (api.repo_id("acme", "acme-runner"), api.repo_id("acme", "web")) == (812044, None)
+
+
+@respx.mock
+def test_an_orgs_repos_are_read_with_their_settings_and_property_values(api: GithubkitApi) -> None:
+    respx.get(f"{API}/orgs/acme/repos").mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                repository(9, "api", visibility="public", topics=["config"]),
+                repository(10, "web", topics=[]),
+            ],
+        )
+    )
+    values = [
+        {
+            "repository_id": 9,
+            "repository_name": "api",
+            "repository_full_name": "acme/api",
+            "properties": [
+                {"property_name": "treepos_handle", "value": "api"},
+                {"property_name": "unset", "value": None},
+                {"property_name": "areas", "value": ["web", "api"]},
+            ],
+        }
+    ]
+    respx.get(f"{API}/orgs/acme/properties/values").mock(
+        return_value=httpx.Response(200, json=values)
+    )
+    assert api.repos("acme") == [
+        RepoData(9, "api", "public", ("config",), False),
+        RepoData(10, "web", "private", (), False),
+    ]
+    assert api.property_values("acme") == {9: {"treepos_handle": "api", "areas": ("web", "api")}}
+
+
+@respx.mock
+def test_a_repo_is_made_with_its_custom_properties_and_changed_by_name(api: GithubkitApi) -> None:
+    made = respx.post(f"{API}/orgs/acme/repos").mock(return_value=httpx.Response(201, json={}))
+    changed = respx.patch(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json={}))
+    topics = respx.put(f"{API}/repos/acme/api/topics").mock(
+        return_value=httpx.Response(200, json={"names": ["a"]})
+    )
+    marked = respx.patch(f"{API}/repos/acme/api/properties/values").mock(
+        return_value=httpx.Response(204)
+    )
+    api.create_repo("acme", name="api", visibility="private", properties={"treepos_handle": "api"})
+    api.update_repo("acme", "api", {"archived": True})
+    api.set_topics("acme", "api", ("a",))
+    api.set_properties("acme", "api", {"treepos_handle": "api"})
+    assert json.loads(made.calls.last.request.content) == {
+        "name": "api",
+        "visibility": "private",
+        "custom_properties": {"treepos_handle": "api"},
+    }
+    assert json.loads(changed.calls.last.request.content) == {"archived": True}
+    assert json.loads(topics.calls.last.request.content) == {"names": ["a"]}
+    assert json.loads(marked.calls.last.request.content) == {
+        "properties": [{"property_name": "treepos_handle", "value": "api"}]
+    }
+
+
+@respx.mock
+def test_property_definitions_are_read_and_defined(api: GithubkitApi) -> None:
+    listed = [
+        {
+            "property_name": "treepos_status",
+            "value_type": "single_select",
+            "required": False,
+            "allowed_values": ["managed", "removed"],
+            "values_editable_by": "org_actors",
+        },
+        {"property_name": "team", "value_type": "string"},
+    ]
+    respx.get(f"{API}/orgs/acme/properties/schema").mock(
+        return_value=httpx.Response(200, json=listed)
+    )
+    defined = respx.patch(f"{API}/orgs/acme/properties/schema").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    assert api.property_definitions("acme") == [
+        Definition("treepos_status", "single_select", ("managed", "removed")),
+        Definition("team", "string", values_editable_by=None, required=None),  # GitHub didn't say
+    ]
+    api.define_properties("acme", (Definition("treepos_marks", "single_select", ("1",)),))
+    assert json.loads(defined.calls.last.request.content) == {
+        "properties": [
+            {
+                "property_name": "treepos_marks",
+                "value_type": "single_select",
+                "required": False,
+                "values_editable_by": "org_actors",
+                "allowed_values": ["1"],
+            }
+        ]
+    }

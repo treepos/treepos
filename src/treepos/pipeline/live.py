@@ -4,13 +4,12 @@ A live-state file is the in-memory GitHub's, and its snapshot is the file's dige
 read through the GitHub adapter, signed in with the runner object's credential, or with the token
 a raw token's form names, which makes the result a preview. The adapter reads each type the
 catalogue holds: a type it had no reader for would be no part of the snapshot, so nothing would be
-planned for it; the repos and the mark properties are read only from a live-state file until the
-adapter reads them from GitHub. Live GitHub is read as the account signed in as, whose ID comes
-with it. A snapshot of live GitHub comes with its digest.
+planned for it. Live GitHub is read as the account signed in as, whose ID comes with it. A
+snapshot of live GitHub comes with its digest.
 
-The runner repo's ID is the tree's identity: a live-state file names its runner repo itself, and
-live GitHub is told it by ID, or by owner and name, looked up once. A name GitHub doesn't find,
-or one given with a live-state file, stops the run.
+The runner repo's ID is the tree's identity, which every read of repos needs: a live-state file
+names its runner repo itself, and live GitHub is told it by ID, or by owner and name, looked up
+once. A name GitHub doesn't find, or one given with a live-state file, stops the run.
 """
 
 from collections.abc import Callable, Mapping
@@ -20,12 +19,16 @@ from typing import Any
 
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.adapters.github_api.mark_properties import MarkPropertiesReader
 from treepos.adapters.github_api.org_members import OrgMembersReader
+from treepos.adapters.github_api.repos import ReposReader
 from treepos.adapters.github_api.team_members import TeamMembersReader
 from treepos.adapters.github_api.teams import TeamsReader
 from treepos.framework.built import Built
+from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.repository.model import Placing
+from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline import credential, memory_github
@@ -51,6 +54,10 @@ class LiveGitHub:
 type LiveSource = LiveStateFile | LiveGitHub
 
 
+def _always(org: str) -> bool:
+    return True
+
+
 @dataclass(frozen=True)
 class Live:
     read: Callable[[Placing | None], Mapping[str, Reader[Any]]]  # its readers, for a tree
@@ -58,6 +65,9 @@ class Live:
     preview: tuple[str, ...]  # the reasons reading it makes a result a preview
     account: int | None = None  # the account it's read as, where it's read as one
     runner_repo: int | None = None  # the runner repo's ID, where it's named
+    # Whether an org's repos are there to read, which needs the runner repo: live GitHub's always
+    # are, as its runner repo is one.
+    has_repos: Callable[[str], bool] = _always
 
 
 def open_live(
@@ -83,12 +93,13 @@ def open_live(
                 state.snapshot,
                 (),
                 runner_repo=memory_github.runner_repo_id(github),
+                has_repos=lambda org: memory_github.has_repos(github, org),
             )
         case LiveGitHub(credential=credential.RUNNER):
             signed = signed_in(runner)
             api = signed.api
             found = _runner_repo_id(api, runner_repo)
-            return Live(lambda _: _readers(api), None, (), signed.identity, found)
+            return Live(lambda placing: _readers(api, placing), None, (), signed.identity, found)
         case LiveGitHub(credential=form):
             api = GithubkitApi(client(read_token(form, repo=repo.folder)))
             try:
@@ -96,7 +107,7 @@ def open_live(
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             found = _runner_repo_id(api, runner_repo)
-            return Live(lambda _: _readers(api), None, (RAW_TOKEN,), account, found)
+            return Live(lambda placing: _readers(api, placing), None, (RAW_TOKEN,), account, found)
 
 
 def _runner_repo_id(api: GithubkitApi, ref: RunnerRepoRef | None) -> int | None:
@@ -115,8 +126,10 @@ def _runner_repo_id(api: GithubkitApi, ref: RunnerRepoRef | None) -> int | None:
             return found
 
 
-def _readers(api: GithubkitApi) -> Mapping[str, Reader[Any]]:
+def _readers(api: GithubkitApi, placing: Placing | None) -> Mapping[str, Reader[Any]]:
     return {
+        MARK_PROPERTIES: MarkPropertiesReader(api),
+        REPOSITORY: ReposReader(api, placing),
         TEAM: TeamsReader(api),
         ORG_MEMBER: OrgMembersReader(api),
         TEAM_MEMBER: TeamMembersReader(api),
