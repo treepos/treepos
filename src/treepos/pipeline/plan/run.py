@@ -10,7 +10,7 @@ a repo on GitHub. The runner repo, which `--runner-repo-id` names, is never remo
 that names none, of an org with repos, warns that none is spared.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from treepos.adapters.github_api.api import Account
@@ -23,6 +23,8 @@ from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.live import LiveGitHub, LiveSource, open_live
+from treepos.pipeline.plan import stamp as plan_stamp
+from treepos.pipeline.plan.stamp import Stamp
 from treepos.pipeline.preview import SOURCES, preview
 from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_identity import spared
@@ -46,22 +48,25 @@ class PlanRun:
     snapshot: str | None = None  # the live state's digest, which the plan was made against
     tree_id: str | None = None  # the tree's ID, which the runner object declares
     identity: Account | None = None  # the account it was read as, which it's applied as
+    stamp: Stamp = field(default_factory=plan_stamp.new)  # the plan's ID, and when it was planned
 
 
 def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = None) -> PlanRun:
     """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start.
     `runner_repo_id` is the runner repo's ID, which is never removed."""
+    stamped = plan_stamp.new()  # looked up as it's called, so a test case can fix it
     folder = runner_folder(runner)
     compiled = compile_runner(folder)
     top = compiled.top
     local = top is None or read_from_folders(top, folder.file)
     sources = (folder.source,) if local else ()
     if _unsigned(live, compiled):
-        return PlanRun(compiled.findings, None, preview((SOURCES,) if local else ()), sources)
+        reasons = preview((SOURCES,) if local else ())
+        return PlanRun(compiled.findings, None, reasons, sources, stamp=stamped)
     state = open_live(live, folder=folder, runner=compiled.tree)
     reasons = preview(((SOURCES,) if local else ()) + state.preview)
     if compiled.tree is None or top is None:
-        return PlanRun(compiled.findings, None, reasons, sources, state.snapshot)
+        return PlanRun(compiled.findings, None, reasons, sources, state.snapshot, stamp=stamped)
     tree = identity(compiled.tree, top)
     observed = observe(login(top), state.read(placing(tree)), root=top.node)
     kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node)
@@ -75,7 +80,14 @@ def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = Non
     )
     findings = (*found, *reconciled.findings)
     return PlanRun(
-        findings, reconciled.value, reasons, sources, state.snapshot, tree.tree, state.account
+        findings,
+        reconciled.value,
+        reasons,
+        sources,
+        state.snapshot,
+        tree.tree,
+        state.account,
+        stamped,
     )
 
 

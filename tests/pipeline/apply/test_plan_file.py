@@ -21,6 +21,7 @@ from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun
 
 SNAPSHOT = "sha256:abc"
+ID = "0f8e2b7c-5d1a-4c3e-9b6f-2a7d4e8c1b90"
 SEEN = {"id": 2, "name": "old", "privacy": "secret", "parent": None}
 MEMBER = {"role": "member", "pending": False}
 OPERATIONS = (  # one of each type's operations, so each is read back through the plan file
@@ -46,8 +47,32 @@ def written(tmp_path: Path, **changed: Any) -> Path:
 
 
 def test_a_preview_reads_back_against_the_live_state_it_was_planned_from(tmp_path: Path) -> None:
-    plan = read_plan(written(tmp_path), org="acme", snapshot=SNAPSHOT)
-    assert plan == Plan("acme", OPERATIONS)
+    read = read_plan(written(tmp_path), org="acme", snapshot=SNAPSHOT)
+    assert read.plan == Plan("acme", OPERATIONS)
+
+
+def test_a_plan_is_read_back_with_its_id(tmp_path: Path) -> None:
+    read = read_plan(written(tmp_path, plan_id=ID), org="acme", snapshot=SNAPSHOT)
+    assert read.plan_id == ID
+
+
+@pytest.mark.parametrize(
+    "plan_id",
+    [
+        None,
+        "",
+        "2026-11-11T07-37Z",
+        7,
+        ID.upper(),
+        f"{{{ID}}}",
+        f"urn:uuid:{ID}",
+        ID.replace("-", ""),
+    ],
+    ids=repr,
+)
+def test_a_plan_not_named_by_a_uuid_is_refused(tmp_path: Path, plan_id: object) -> None:
+    with pytest.raises(BootstrapError, match="isn't named by a plan_id"):
+        read_plan(written(tmp_path, plan_id=plan_id), org="acme", snapshot=SNAPSHOT)
 
 
 def test_a_preview_is_refused_against_any_other_live_state(tmp_path: Path) -> None:
@@ -153,8 +178,8 @@ def test_a_need_written_as_true_isnt_an_id(tmp_path: Path) -> None:
 def test_a_plan_planned_against_github_with_no_preview_reads_back_for_github(
     tmp_path: Path,
 ) -> None:
-    plan = read_plan(written(tmp_path, preview=[], snapshot=None), org="acme", snapshot=None)
-    assert plan == Plan("acme", OPERATIONS)
+    read = read_plan(written(tmp_path, preview=[], snapshot=None), org="acme", snapshot=None)
+    assert read.plan == Plan("acme", OPERATIONS)
 
 
 def test_a_plan_read_from_local_folders_is_never_applied_to_github(tmp_path: Path) -> None:

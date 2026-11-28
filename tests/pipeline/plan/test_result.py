@@ -15,6 +15,7 @@ from treepos.github.team.type_name import TYPE_NAME
 from treepos.phases.reconcile.plan import Plan, Planned
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun
+from treepos.pipeline.plan.stamp import Stamp
 
 ACME = NodePath(("acme",))
 CREATE = Planned(TYPE_NAME, CreateTeam(Team(name="devs", privacy="closed")), ACME)
@@ -24,6 +25,12 @@ DELETE = Planned(
     None,
     needs=(0,),
 )
+
+
+def test_the_plan_is_named_by_its_runs_id_and_says_when_it_was_planned() -> None:
+    stamp = Stamp("0f8e2b7c-5d1a-4c3e-9b6f-2a7d4e8c1b90", "2026-11-11T07:37:12Z")
+    result = plan_result(PlanRun((), Plan("acme", ()), (), stamp=stamp))
+    assert (result["plan_id"], result["planned_at"]) == (stamp.plan_id, stamp.planned_at)
 
 
 def test_each_operation_is_described_with_its_id_and_the_ids_it_needs() -> None:

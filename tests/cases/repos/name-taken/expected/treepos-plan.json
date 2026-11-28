@@ -42,6 +42,8 @@
       }
     }
   ],
+  "plan_id": "00000000-0000-4000-8000-000000000001",
+  "planned_at": "2026-11-28T00:00:00Z",
   "snapshot": "sha256:c8c02288338b07f0d41e762e3e20555cf3da3adacac4fff8570163075b513387",
   "applicable": false,
   "held": [

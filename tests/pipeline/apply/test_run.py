@@ -81,6 +81,7 @@ def test_the_result_says_each_operations_status_and_whether_all_applied(tmp_path
     plan(runner, live, out)
     result = apply_result(run_apply(out, runner=runner, live=LiveStateFile(live)))
     assert (result["command"], result["ok"], result["complete"]) == ("apply", True, True)
+    assert result["plan_id"] == json.loads(out.read_text(encoding="utf-8"))["plan_id"]
     assert result["operations"] == [
         {"id": 1, "status": "applied", "reason": None},
         {"id": 2, "status": "applied", "reason": None},

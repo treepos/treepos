@@ -9,6 +9,9 @@ writes or changes, and its stderr as `stderr.txt`, must match the case's `expect
 byte, and it deletes none; `pytest --update-golden` rewrites them instead, for the diff to be
 reviewed.
 
+A plan's ID and the time it was planned are fixed, so a case gives the same bytes every run; by
+hand, each plan draws its own.
+
 Every plan case whose run writes a plan is held to an invariant too: the plan, applied to the live
 state it was made from, leaves nothing to plan.
 """
@@ -22,11 +25,18 @@ import pytest
 
 from treepos.adapters.renderer_none.parse import parse
 from treepos.cli.main import main
+from treepos.pipeline.plan import stamp
 
 CASES = Path(__file__).parent / "cases"
 ALL = sorted(path.parent for path in CASES.rglob("case.yaml"))
 NOT_INPUTS = ("case.yaml", "expected")
 STDERR = "stderr.txt"
+STAMP = stamp.Stamp("00000000-0000-4000-8000-000000000001", "2026-11-28T00:00:00Z")
+
+
+@pytest.fixture(autouse=True)
+def fixed_stamp(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stamp, "new", lambda: STAMP)
 
 
 def spec(case: Path) -> dict[str, Any]:

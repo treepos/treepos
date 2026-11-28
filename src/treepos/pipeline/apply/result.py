@@ -1,6 +1,7 @@
 """Apply's result: the result header, whether every operation applied, and each one's status.
 
-Each operation is listed by its ID in the plan, as applied, skipped or failed, with the reason.
+It names the plan it applied by its ID. Each operation is listed by its ID in the plan, as
+applied, skipped or failed, with the reason.
 """
 
 from treepos.core.json import JSON
@@ -18,6 +19,7 @@ def apply_result(run: ApplyRun) -> dict[str, JSON]:
         tree_id=run.tree_id,
         identity=run.identity,
     )
+    result["plan_id"] = run.plan_id
     result["complete"] = run.applied.complete
     result["operations"] = [
         {"id": operation_id(position), "status": step.status.value, "reason": step.reason}

@@ -49,11 +49,12 @@ class ApplyRun:
     applied: Applied
     preview: tuple[str, ...]
     sources: tuple[tuple[str, str], ...]
+    plan_id: str  # the plan's, which the result names it by
     tree_id: str | None = None
     identity: Account | None = None
 
 
-type Applying = tuple[Outcome[Applied], str | None, Account | None]  # and the tree, and as whom
+type Applying = tuple[Outcome[Applied], str, str | None, Account | None]  # the plan, tree, as whom
 
 
 def run_apply(plan: Path, *, runner: Path, live: LiveSource) -> ApplyRun:
@@ -69,19 +70,19 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource) -> ApplyRun:
     reasons = (SOURCES,) if local else ()
     match live:
         case LiveStateFile(path=path):
-            applied, tree, account = _to_file(plan, path, compiled, top)
+            applied, plan_id, tree, account = _to_file(plan, path, compiled, top)
         case LiveGitHub(credential=credential.RUNNER):
             if local:
                 raise BootstrapError(
                     "the tree is read through refs from local folders, so it's a preview, which"
                     " is never applied to GitHub"
                 )
-            applied, tree, account = _to_github(plan, folder, compiled, top)
+            applied, plan_id, tree, account = _to_github(plan, folder, compiled, top)
         case LiveGitHub():
             raise BootstrapError(
                 "apply signs in with the runner object's credential, never a token"
             )
-    return ApplyRun(applied.findings, applied.value, reasons, sources, tree, account)
+    return ApplyRun(applied.findings, applied.value, reasons, sources, plan_id, tree, account)
 
 
 def _to_github(plan: Path, folder: RunnerFolder, compiled: RunnerTree, top: Built) -> Applying:
@@ -102,7 +103,8 @@ def _to_github(plan: Path, folder: RunnerFolder, compiled: RunnerTree, top: Buil
         identity=None if account is None else account.id,
     )
     reading = state.read(placing(tree))
-    return apply(applying, OBJECT_TYPES, reading, state.write(), root=top.node), tree.tree, account
+    applied = apply(applying.plan, OBJECT_TYPES, reading, state.write(), root=top.node)
+    return applied, applying.plan_id, tree.tree, account
 
 
 def _to_file(plan: Path, live_state: Path, compiled: RunnerTree, top: Built) -> Applying:
@@ -114,8 +116,8 @@ def _to_file(plan: Path, live_state: Path, compiled: RunnerTree, top: Built) -> 
     before = dump(github)
     try:
         reading = readers(github, placing(tree))
-        applied = apply(applying, OBJECT_TYPES, reading, writers(github), root=top.node)
-        return applied, tree.tree, None
+        applied = apply(applying.plan, OBJECT_TYPES, reading, writers(github), root=top.node)
+        return applied, applying.plan_id, tree.tree, None
     finally:
         if dump(github) != before:
             write_back(github, live_state)
