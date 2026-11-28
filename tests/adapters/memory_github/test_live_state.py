@@ -263,3 +263,17 @@ def test_two_repos_with_one_name_or_one_id_are_refused() -> None:
     ):
         with pytest.raises(LiveStateError, match=says):
             load(f"orgs: {{acme: {{repos: {repos}}}}}", file="github.yaml")
+
+
+def test_the_file_names_its_runner_repo_which_is_kept_through_a_round_trip() -> None:
+    github = load("runner_repo: acme/API\n" + REPOS, file="github.yaml")
+    assert github.runner_repo == ("acme", "API")
+    assert load(dump(github), file="github.yaml").runner_repo == ("acme", "API")
+
+
+@pytest.mark.parametrize("runner", ["acme/nope", "nope/api", "acme", "acme/api/x"])
+def test_a_runner_repo_the_file_doesnt_hold_or_doesnt_name_as_owner_and_name_is_refused(
+    runner: str,
+) -> None:
+    with pytest.raises(LiveStateError, match="runner_repo"):
+        load(f"runner_repo: {runner}\n" + REPOS, file="github.yaml")

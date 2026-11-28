@@ -9,7 +9,7 @@ from collections.abc import Iterable
 import pytest
 
 from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Repo
+from treepos.github.repository.model import Placing, Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -21,6 +21,7 @@ from treepos.github.repository.operations import (
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
+PLACING = Placing(tree="1", org_node="1")  # the tree a contract's reader reads for
 MARKS = Marks(tree="1", node="1", handle="api")
 REMOVED = Marks(tree="1", node="1", handle="api", status="removed")
 
@@ -31,8 +32,8 @@ class ReposContract:
     def make(
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
-        """A reader and a writer over org `self.org`, holding exactly these repos, and defining
-        treepos's custom properties if `marked`."""
+        """A reader for the tree `PLACING` names and a writer, over org `self.org`, holding
+        exactly these repos, and defining treepos's custom properties if `marked`."""
         raise NotImplementedError
 
     def by_name(self, reader: Reader[Repo]) -> dict[str, Repo]:
@@ -49,6 +50,23 @@ class ReposContract:
             False,
         )
         assert made.id is not None
+
+    def test_each_repo_is_read_placed_by_the_trees_marks_or_else_by_its_name(self) -> None:
+        other = Marks(tree="2", node="2", handle="web")
+        reader, _ = self.make([Repo("api", marks=MARKS), Repo("web", marks=other), Repo("Docs")])
+        live = reader.read(self.org)
+        assert set(live) == {"1/api", "name:web", "name:docs"}
+        assert all(repo.placing == PLACING for repo in live.values())
+
+    def test_two_repos_the_tree_marks_as_one_are_a_read_error_never_one_of_them(self) -> None:
+        reader, _ = self.make([Repo("api", marks=MARKS), Repo("api-2", marks=MARKS)])
+        with pytest.raises(ReadError):
+            reader.read(self.org)
+
+    def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
+        reader, _ = self.make([Repo("api", marks=MARKS)], marked=False)
+        with pytest.raises(ReadError):
+            reader.read(self.org)
 
     def test_an_org_that_cant_be_read_is_a_read_error_never_an_org_with_no_repos(self) -> None:
         reader, _ = self.make([])

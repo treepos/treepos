@@ -13,8 +13,9 @@ from dataclasses import replace
 from typing import Any, assert_never
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.github.repository.address import address
 from treepos.github.repository.marks import PROPERTIES, Marks
-from treepos.github.repository.model import Repo
+from treepos.github.repository.model import Placing, Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -28,13 +29,34 @@ from treepos.ports.github import ReadError, WriteRefused
 
 
 class ReposReader:
-    """Every repo of the org, by ID: what the repository type reads its addresses from."""
+    """Every repo of the org, placed for the tree `placing` names, by address.
 
-    def __init__(self, github: MemoryGitHub) -> None:
-        self._github = github
+    The marks are input, and input that can't be read is never read as empty (I6): repos marked
+    where the org doesn't define every mark property, or two the tree marks managed under one node
+    and handle, are a read failure. So are repos read for no tree, which can't be placed.
+    """
+
+    def __init__(self, github: MemoryGitHub, placing: Placing | None) -> None:
+        self._github, self._placing = github, placing
 
     def read(self, org: str) -> Mapping[str, Repo]:
-        return {str(id): repo for id, repo in self._github.repos(org).items()}
+        repos, defined = self._github.repos(org).values(), self._github.properties(org)
+        if any(repo.marks is not None for repo in repos) and not set(PROPERTIES) <= defined:
+            raise ReadError("repos are marked, but the org doesn't define every mark property")
+        if self._placing is None:
+            if repos:
+                raise ReadError(
+                    "the runner repo isn't named, so the org's repos can't be placed: name it"
+                    " as runner_repo in the live-state file"
+                )
+            return {}
+        placed: dict[str, Repo] = {}
+        for repo in repos:
+            seen = replace(repo, placing=self._placing)
+            if (at := address(seen)) in placed:
+                raise ReadError(f"repos {placed[at].name} and {repo.name} are both marked {at}")
+            placed[at] = seen
+        return placed
 
 
 class ReposWriter:

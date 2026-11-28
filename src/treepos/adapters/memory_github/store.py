@@ -24,6 +24,9 @@ class MemoryGitHub:
         self._properties: dict[str, set[str]] = {org: set() for org in self._teams}
         self._ids = count(1)
         self._repo_ids = count(1)  # GitHub numbers repos apart from teams
+        self.runner_repo: tuple[str, str] | None = (
+            None  # the owner and name a live-state file gives
+        )
 
     @property
     def orgs(self) -> tuple[str, ...]:
@@ -109,6 +112,13 @@ class MemoryGitHub:
 
     def new_id(self) -> int:
         return next(self._ids)
+
+    def repo_id(self, owner: str, name: str) -> int | None:
+        """The ID of `owner`'s repo `name`, compared as GitHub compares names, or none."""
+        if owner not in self._repos:
+            return None
+        found = (r.id for r in self._repos[owner].values() if r.name.lower() == name.lower())
+        return next(found, None)
 
     def new_repo_id(self) -> int:
         return next(self._repo_ids)
