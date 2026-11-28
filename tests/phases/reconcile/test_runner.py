@@ -11,6 +11,7 @@ from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.paths import NodePath
 from treepos.framework.described import Described
+from treepos.framework.notice import Notice
 from treepos.framework.object_type import ObjectType
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
@@ -303,3 +304,37 @@ def test_what_is_spared_is_never_removed_though_nobody_wants_it() -> None:
     snapshot = Snapshot("acme", {"dir": {"runner": Dir("runner"), "gone": Dir("gone")}})
     outcome = reconcile((), snapshot, {"dir": DIRS}, spared=frozenset({("dir", "runner")}))
     assert [p.operation for p in outcome.value.operations] == [Drop("gone")]
+
+
+def taken(desired: Dir, live: Mapping[str, Dir], paired: str | None) -> str | None:
+    """A toy clash: a dir can't be sized 9 while a dir named `taken` is live."""
+    return "is taken" if desired.size == 9 and "taken" in live else None
+
+
+def told(desired: Dir, live: Dir | None) -> tuple[Notice, ...]:
+    return () if live is None else (Notice(Code.REPO_CLAIMED, {"name": live.name}),)
+
+
+def test_a_clash_holds_the_node_that_wants_it_so_nothing_is_removed() -> None:
+    checking = replace(DIRS, clash=taken)
+    live = {"taken": Dir("taken"), "gone": Dir("gone")}
+    wanted = [Wanted(checking, Dir("big", size=9), SUB), Wanted(checking, Dir("fine"), ACME)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}), {"dir": checking})
+    assert [p.operation for p in outcome.value.operations] == [Make(Dir("fine"))]
+    assert [(f.code, f.node) for f in outcome.findings] == [
+        (Code.NAME_TAKEN_LIVE, SUB),
+        (Code.NODE_HELD, SUB),
+    ]
+    assert outcome.findings[0].params == {"type": "dir", "problem": "is taken"}
+
+
+def test_what_a_type_says_of_a_pairing_is_a_finding_beside_the_plan() -> None:
+    telling = replace(DIRS, notice=told)
+    live = {"a": Dir("a")}
+    outcome = reconcile(
+        [Wanted(telling, Dir("a"), ACME)], Snapshot("acme", {"dir": live}), {"dir": telling}
+    )
+    assert outcome.value.operations == ()
+    assert [(f.code, f.node, dict(f.params)) for f in outcome.findings] == [
+        (Code.REPO_CLAIMED, ACME, {"name": "a"})
+    ]

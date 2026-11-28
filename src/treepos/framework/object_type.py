@@ -21,12 +21,19 @@ follows its team's, takes no former addresses: its objects are added and removed
 `within` is what GitHub keeps one inside, and removes it with, by key, such as a child team's
 parent, or a team member's team and their org membership; what nobody declares is removed only
 where nothing it's within is removed too.
+
+`clash` says why a wanted object can't have the GitHub name it wants, given every live object by
+address, as it will be once the plan's renames have run, and the address it's paired with, or none
+if it can: such as a repo's name another repo
+has. It holds the node that wants it. `notice` is what a wanted object's pairing is worth telling
+whoever reads the plan, such as a claim.
 """
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from treepos.framework.described import Described
+from treepos.framework.notice import Notice
 
 type Key = tuple[str, str]  # an object type's name, and a key within it
 type Renames = Mapping[str, Mapping[str, str]]  # by object type, each old address to its new
@@ -44,6 +51,14 @@ def _nowhere(live: object) -> tuple[Key, ...]:
     return ()
 
 
+def _no_clash(desired: object, live: Mapping[str, object], paired: str | None) -> str | None:
+    return None
+
+
+def _nothing_to_say(desired: object, live: object) -> tuple[Notice, ...]:
+    return ()
+
+
 @dataclass(frozen=True, kw_only=True)
 class ObjectType[M, Op]:
     name: str
@@ -58,3 +73,5 @@ class ObjectType[M, Op]:
     provides: Callable[[Op], tuple[Key, ...]] = _nothing
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
+    clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
+    notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say

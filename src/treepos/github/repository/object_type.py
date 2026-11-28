@@ -3,9 +3,11 @@ removed by archiving."""
 
 from treepos.framework.object_type import ObjectType
 from treepos.github.repository.address import address
+from treepos.github.repository.clash import clash
 from treepos.github.repository.describe import describe
 from treepos.github.repository.diff import diff
 from treepos.github.repository.model import Repo
+from treepos.github.repository.notice import notice
 from treepos.github.repository.operations import RepoOperation
 from treepos.github.repository.order import needs
 from treepos.github.repository.precondition import unmet
@@ -22,4 +24,6 @@ REPOSITORY_TYPE = ObjectType[Repo, RepoOperation](
     read_back=read_back,
     unmet=unmet,
     needs=needs,
+    clash=clash,
+    notice=notice,
 )

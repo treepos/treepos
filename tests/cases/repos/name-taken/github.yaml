@@ -1,0 +1,10 @@
+runner_repo: acme/acme-runner
+orgs:
+  acme:
+    members:
+      - {id: 1, role: owner}
+    custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]
+    repos:
+      - {id: 812044, name: acme-runner}
+      - {id: 40, name: web, marks: {tree: "812044", node: "812044/old", handle: web}}
+      - {id: 41, name: stray}

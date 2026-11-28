@@ -5,7 +5,7 @@
   "ok": true,
   "counts": {
     "error": 0,
-    "warning": 0,
+    "warning": 1,
     "info": 0
   },
   "sources": [
@@ -17,7 +17,18 @@
   "preview": [
     "sources"
   ],
-  "findings": [],
+  "findings": [
+    {
+      "code": "repo_claimed",
+      "level": "warning",
+      "node": "acme",
+      "summary": "repo web, which this tree didn't mark, is claimed: the plan sets every setting",
+      "location": null,
+      "params": {
+        "name": "web"
+      }
+    }
+  ],
   "snapshot": "sha256:f148478869ad37beffb85b645e058d627c7df391aa6a45a819d9ff7114044908",
   "applicable": false,
   "held": [],

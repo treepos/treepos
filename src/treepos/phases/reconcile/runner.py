@@ -8,7 +8,8 @@ rename. What differs is changed; what's missing is made. A live object nobody wa
 after every other operation and waiting for each, so a change that fails, such as moving a team
 off a parent being removed, keeps anything from being removed. Nothing is removed while anything
 in the tree is held: a held node could want anything. A type GitHub couldn't be read for plans
-nothing.
+nothing. A wanted object whose name its type says is taken, such as a repo's another repo has,
+holds its node; what a type says about a pairing, such as a claim, is a finding beside the plan.
 """
 
 from collections.abc import Mapping, Sequence
@@ -16,6 +17,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import replace
 from typing import Any
 
+from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
@@ -42,13 +44,24 @@ def reconcile(
     live objects `spared` names are never removed, whoever declares them, such as the runner's
     own account."""
     claims = claimed_twice(wanted)
-    holds = held((*findings, *claims))
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     known = [w for w in wanted if w.type.name in live]
-    planning = [w for w in known if not is_held(w.node, holds)]
-    renames = _renames(planning, _pair(planning, live, _owned(known, live)))
-    followed = _followed(live, types, renames)
-    paired = _pair(planning, followed, _owned(known, followed))
+    clashes: list[Finding] = []
+    while True:  # a clash holds its node, which pairs nothing, so the rest are paired again
+        holds = held((*findings, *claims, *clashes))
+        planning = [w for w in known if not is_held(w.node, holds)]
+        renames = _renames(planning, _pair(planning, live, _owned(known, live)))
+        followed = _followed(live, types, renames)
+        paired = _pair(planning, followed, _owned(known, followed))
+        found = _clashes(planning, paired, followed)
+        if not found:
+            break
+        clashes += found
+    notices = [
+        Finding(notice.code, w.node, notice.params)
+        for w, at in zip(planning, paired, strict=True)
+        for notice in w.type.notice(w.model, None if at is None else followed[w.type.name][at])
+    ]
     chains = [
         [step(w.type, Planned(w.type.name, op, w.node)) for op in w.type.diff(w.model, was)]
         for w, at in zip(planning, paired, strict=True)
@@ -59,7 +72,20 @@ def reconcile(
     everything = tuple(range(len(changes)))
     removals = () if holds else _removals(followed, kept | spared, types)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
-    return Outcome(plan, (*claims, *reported(holds)))
+    return Outcome(plan, (*claims, *clashes, *notices, *reported(holds)))
+
+
+def _clashes(
+    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live
+) -> list[Finding]:
+    """Each wanted object whose GitHub name its type says it can't have, as a finding that holds
+    the node that wants it."""
+    found: list[Finding] = []
+    for w, at in zip(planning, paired, strict=True):
+        if (problem := w.type.clash(w.model, live[w.type.name], at)) is not None:
+            params = {"type": w.type.name, "problem": problem}
+            found.append(Finding(Code.NAME_TAKEN_LIVE, w.node, params))
+    return found
 
 
 def _owned(known: Sequence[Wanted[Any]], live: Live) -> set[tuple[str, str]]:

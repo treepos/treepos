@@ -46,6 +46,9 @@ class Code(StrEnum):
     RENDERER_NOT_ALLOWED = "renderer_not_allowed"
     LIVE_UNREADABLE = "live_unreadable"
     NAME_CLAIMED_TWICE = "name_claimed_twice"
+    NAME_TAKEN_LIVE = "name_taken_live"
+    REPO_CLAIMED = "repo_claimed"
+    REPO_REPLACED = "repo_replaced"
     NODE_HELD = "node_held"
     RUNNER_OBJECT_INVALID = "runner_object_invalid"
     PRECONDITION_FAILED = "precondition_failed"
@@ -96,6 +99,18 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     ),
     Code.NAME_CLAIMED_TWICE: CodeInfo(
         "{type} {address} is claimed here and by {other}: one must go", Severity.ERROR, Effect.NODE
+    ),
+    Code.NAME_TAKEN_LIVE: CodeInfo("{type} {problem}", Severity.ERROR, Effect.NODE),
+    Code.REPO_CLAIMED: CodeInfo(
+        "repo {name}, which this tree didn't mark, is claimed: the plan sets every setting",
+        Severity.WARNING,
+        Effect.REPORT,
+    ),
+    Code.REPO_REPLACED: CodeInfo(
+        "repo {old} is archived and {new} made in its place: list {old} in previously to rename"
+        " it instead",
+        Severity.WARNING,
+        Effect.REPORT,
     ),
     Code.NODE_HELD: CodeInfo(
         "held with everything below it: nothing is planned for them, and nothing is removed, "

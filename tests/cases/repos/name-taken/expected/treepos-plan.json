@@ -1,0 +1,54 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [
+    {
+      "code": "name_taken_live",
+      "level": "error",
+      "node": "acme",
+      "summary": "repository web is taken: GitHub has the repo web, which this tree marks for node 812044/old, as web",
+      "location": null,
+      "params": {
+        "type": "repository",
+        "problem": "web is taken: GitHub has the repo web, which this tree marks for node 812044/old, as web"
+      }
+    },
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: name_taken_live",
+      "location": null,
+      "params": {
+        "codes": "name_taken_live"
+      }
+    }
+  ],
+  "snapshot": "sha256:fba99211afca1535f1a3467159e5a0de43f2f8b9968e58cf013c50c312031e82",
+  "applicable": false,
+  "held": [
+    {
+      "node": "acme",
+      "codes": [
+        "name_taken_live"
+      ]
+    }
+  ],
+  "operations": []
+}
