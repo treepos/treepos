@@ -1,0 +1,13 @@
+"""The mark properties' diff: defined where they aren't, and nothing where they are."""
+
+from treepos.github.mark_properties.model import MarkProperties
+from treepos.github.mark_properties.operations import DefineMarkProperties
+
+
+def diff(desired: MarkProperties, live: MarkProperties | None) -> tuple[DefineMarkProperties, ...]:
+    return (DefineMarkProperties(),) if live is None else ()
+
+
+def remove(live: object) -> tuple[DefineMarkProperties, ...]:
+    """Never: undefining them would clear every repo's marks, so they stay once defined."""
+    return ()
