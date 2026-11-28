@@ -123,7 +123,8 @@ phase names only the generic protocols, never a team, as the layers require.
 - **Each type's reader and writer have two implementations**, in `adapters/`: the real one, over
   GitHub's API, and an in-memory GitHub that keeps GitHub's rules (an owner deleting a team
   deletes its children too, say). Tests use it; `plan --live-state` reads it from a file in place
-  of live GitHub, and `apply` writes it back; and the dry run rehearses a plan on it. Both
+  of live GitHub, and `apply --live-state` writes it back, where `apply` otherwise writes live
+  GitHub through the real ones; and the dry run rehearses a plan on it. Both
   run the type's contract suite, the real one against a sandbox org where one is set, so the
   in-memory GitHub can't drift from GitHub.
 

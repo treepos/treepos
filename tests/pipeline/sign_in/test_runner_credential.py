@@ -7,6 +7,7 @@ from tests.support.github_answers import API, user
 from tests.support.private_key import private_key
 from tests.support.walk import built, written
 
+from treepos.adapters.github_api.api import Account
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.runner_credential import signed_in
@@ -28,7 +29,7 @@ def test_a_fine_grained_pat_signs_in_as_its_account() -> None:
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(42, "bot")))
     key = {"from": written("runner_secret/environment_secret", secret="KEY")}
     pat = written("credential/fine_grained_pat", keys=[key], account="bot")
-    assert signed_in(runner(credential=pat), {"KEY": "k-secret"}).identity == 42
+    assert signed_in(runner(credential=pat), {"KEY": "k-secret"}).identity == Account(42, "bot")
 
 
 @pytest.mark.parametrize("tree", [None, "no credential"], ids=["no runner", "no credential"])

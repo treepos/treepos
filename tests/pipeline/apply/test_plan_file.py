@@ -148,3 +148,20 @@ def test_a_need_written_as_true_isnt_an_id(tmp_path: Path) -> None:
     path.write_text(json.dumps(result), encoding="utf-8")
     with pytest.raises(BootstrapError, match="needs only"):
         read_plan(path, org="acme", snapshot=SNAPSHOT)
+
+
+def test_a_plan_planned_against_github_with_no_preview_reads_back_for_github(
+    tmp_path: Path,
+) -> None:
+    plan = read_plan(written(tmp_path, preview=[], snapshot=None), org="acme", snapshot=None)
+    assert plan == Plan("acme", OPERATIONS)
+
+
+def test_a_plan_read_from_local_folders_is_never_applied_to_github(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match="preview, so it can't be applied to GitHub"):
+        read_plan(written(tmp_path, snapshot=None), org="acme", snapshot=None)
+
+
+def test_a_plan_made_against_a_live_state_file_isnt_applied_to_github(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match="planned against another live state"):
+        read_plan(written(tmp_path, preview=[]), org="acme", snapshot=None)

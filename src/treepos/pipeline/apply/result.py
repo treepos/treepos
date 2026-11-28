@@ -10,7 +10,14 @@ from treepos.pipeline.result.header import header
 
 
 def apply_result(run: ApplyRun) -> dict[str, JSON]:
-    result = header("apply", run.findings, sources=run.sources, preview=run.preview)
+    result = header(
+        "apply",
+        run.findings,
+        sources=run.sources,
+        preview=run.preview,
+        tree_id=run.tree_id,
+        identity=run.identity,
+    )
     result["complete"] = run.applied.complete
     result["operations"] = [
         {"id": operation_id(position), "status": step.status.value, "reason": step.reason}

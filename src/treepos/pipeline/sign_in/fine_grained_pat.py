@@ -40,5 +40,5 @@ def sign_in(
                 f"key {number} signs in as {account.login}, not the credential's account,"
                 f" {spec.account}"
             )
-        return SignedIn(api, account.id)
+        return SignedIn(api, account)
     raise BootstrapError(f"no key of the credential signs in as {spec.account}")

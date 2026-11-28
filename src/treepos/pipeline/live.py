@@ -4,8 +4,9 @@ A live-state file is the in-memory GitHub's, and its snapshot is the file's dige
 read through the GitHub adapter, signed in with the runner object's credential, or with the token
 a raw token's form names, which makes the result a preview. The adapter reads each type the
 catalogue holds: a type it had no reader for would be no part of the snapshot, so nothing would be
-planned for it. Live GitHub is read as the account signed in as, whose ID comes with it. A
-snapshot of live GitHub comes with its digest.
+planned for it. Live GitHub is read as the account signed in as, which comes with it, and written,
+by apply only, through the same adapter, signed in with the runner object's credential, never a
+raw token. A snapshot of live GitHub comes with its digest.
 
 The runner repo's ID is the tree's identity, which every read of repos needs: a live-state file
 names its runner repo itself, and live GitHub is told it by ID, or by owner and name, looked up
@@ -17,13 +18,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api import Account, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
-from treepos.adapters.github_api.mark_properties import MarkPropertiesReader
-from treepos.adapters.github_api.org_members import OrgMembersReader
-from treepos.adapters.github_api.repos import ReposReader
-from treepos.adapters.github_api.team_members import TeamMembersReader
-from treepos.adapters.github_api.teams import TeamsReader
+from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
+from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
+from treepos.adapters.github_api.repos import ReposReader, ReposWriter
+from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMembersWriter
+from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
 from treepos.framework.built import Built
 from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
@@ -38,7 +39,7 @@ from treepos.pipeline.preview import RAW_TOKEN
 from treepos.pipeline.runner_repo import RunnerRepo
 from treepos.pipeline.runner_repo_ref import RunnerRepoId, RunnerRepoName, RunnerRepoRef
 from treepos.pipeline.sign_in.runner_credential import signed_in
-from treepos.ports.github import Reader
+from treepos.ports.github import Reader, Writer
 
 
 @dataclass(frozen=True)
@@ -54,8 +55,15 @@ class LiveGitHub:
 type LiveSource = LiveStateFile | LiveGitHub
 
 
+NAMED_IN_FILE = "a live-state file names its runner repo, so it isn't given apart"
+
+
 def _always(org: str) -> bool:
     return True
+
+
+def _none_to_write() -> Mapping[str, Writer[Any]]:
+    raise BootstrapError("live state read with a raw token is never written to")
 
 
 @dataclass(frozen=True)
@@ -63,11 +71,13 @@ class Live:
     read: Callable[[Placing | None], Mapping[str, Reader[Any]]]  # its readers, for a tree
     snapshot: str | None  # the live state's digest, where one is taken
     preview: tuple[str, ...]  # the reasons reading it makes a result a preview
-    account: int | None = None  # the account it's read as, where it's read as one
+    account: Account | None = None  # the account it's read as, where it's read as one
     runner_repo: int | None = None  # the runner repo's ID, where it's named
     # Whether an org's repos are there to read, which needs the runner repo: live GitHub's always
     # are, as its runner repo is one.
     has_repos: Callable[[str], bool] = _always
+    # Its writers, which only apply asks for, and only with the runner object's credential.
+    write: Callable[[], Mapping[str, Writer[Any]]] = _none_to_write
 
 
 def open_live(
@@ -83,9 +93,7 @@ def open_live(
     match source:
         case LiveStateFile(path=path):
             if runner_repo is not None:
-                raise BootstrapError(
-                    "a live-state file names its runner repo, so it isn't given apart"
-                )
+                raise BootstrapError(NAMED_IN_FILE)
             state = memory_github.from_live_state(path)
             github = state.github
             return Live(
@@ -99,11 +107,18 @@ def open_live(
             signed = signed_in(runner)
             api = signed.api
             found = _runner_repo_id(api, runner_repo)
-            return Live(lambda placing: _readers(api, placing), None, (), signed.identity, found)
+            return Live(
+                lambda placing: _readers(api, placing),
+                None,
+                (),
+                signed.identity,
+                found,
+                write=lambda: _writers(api),
+            )
         case LiveGitHub(credential=form):
             api = GithubkitApi(client(read_token(form, repo=repo.folder)))
             try:
-                account = api.identity().id
+                account = api.identity()
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             found = _runner_repo_id(api, runner_repo)
@@ -124,6 +139,16 @@ def _runner_repo_id(api: GithubkitApi, ref: RunnerRepoRef | None) -> int | None:
             if found is None:
                 raise BootstrapError(f"there's no repo {ref}, which names the runner repo")
             return found
+
+
+def _writers(api: GithubkitApi) -> Mapping[str, Writer[Any]]:
+    return {
+        MARK_PROPERTIES: MarkPropertiesWriter(api),
+        REPOSITORY: ReposWriter(api),
+        TEAM: TeamsWriter(api),
+        ORG_MEMBER: OrgMembersWriter(api),
+        TEAM_MEMBER: TeamMembersWriter(api),
+    }
 
 
 def _readers(api: GithubkitApi, placing: Placing | None) -> Mapping[str, Reader[Any]]:

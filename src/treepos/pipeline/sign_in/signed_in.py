@@ -2,10 +2,11 @@
 
 from dataclasses import dataclass
 
+from treepos.adapters.github_api.api import Account
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 
 
 @dataclass(frozen=True)
 class SignedIn:
     api: GithubkitApi
-    identity: int | None  # the account's ID, where it signs in as an account
+    identity: Account | None  # the account it signs in as, where it signs in as one

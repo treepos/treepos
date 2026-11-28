@@ -21,7 +21,14 @@ from treepos.pipeline.result.header import header
 
 def plan_result(run: PlanRun) -> dict[str, JSON]:
     plan = run.plan
-    result = header("plan", run.findings, sources=run.sources, preview=run.preview)
+    result = header(
+        "plan",
+        run.findings,
+        sources=run.sources,
+        preview=run.preview,
+        tree_id=run.tree_id,
+        identity=run.identity,
+    )
     result["snapshot"] = run.snapshot
     result["applicable"] = plan is not None and not run.preview and not stopped(run)
     result["held"] = _held(held(run.findings) if plan is None else plan.held)

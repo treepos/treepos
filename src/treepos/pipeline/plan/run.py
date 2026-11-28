@@ -14,6 +14,7 @@ its runner repo named, whose ID marks them, or it stops; the runner repo is neve
 from dataclasses import dataclass
 from pathlib import Path
 
+from treepos.adapters.github_api.api import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.framework.identity import Identity
@@ -29,7 +30,7 @@ from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveSource, open_live
 from treepos.pipeline.preview import SOURCES, preview
 from treepos.pipeline.runner_identity import spared
-from treepos.pipeline.runner_repo import runner_repo
+from treepos.pipeline.runner_repo import RunnerRepo, runner_repo
 from treepos.pipeline.runner_repo_kept import runner_repo_kept
 from treepos.pipeline.runner_repo_ref import RunnerRepoRef
 from treepos.pipeline.runner_tree import RunnerTree, compile_runner, login, read_from_folders
@@ -43,6 +44,8 @@ class PlanRun:
     preview: tuple[str, ...]  # every reason it's a preview, as the result format names them
     sources: tuple[tuple[str, str], ...] = ()  # each repo read from a local folder, and the folder
     snapshot: str | None = None  # the live state's digest, which the plan was made against
+    tree_id: str | None = None  # the runner repo's ID and the runner file's path, where known
+    identity: Account | None = None  # the account it was read as, which it's applied as
 
 
 def run_plan(
@@ -76,10 +79,19 @@ def run_plan(
         observed.value,
         OBJECT_TYPES,
         findings=found,
-        spared=spared(state.account) | runner_repo_kept(observed.value, identity),
+        spared=spared(None if state.account is None else state.account.id)
+        | runner_repo_kept(observed.value, identity),
     )
     findings = (*found, *reconciled.findings)
-    return PlanRun(findings, reconciled.value, reasons, sources, state.snapshot)
+    tree = None if identity is None else tree_id(identity, repo)
+    return PlanRun(
+        findings, reconciled.value, reasons, sources, state.snapshot, tree, state.account
+    )
+
+
+def tree_id(identity: Identity, repo: RunnerRepo) -> str:
+    """The tree's ID: its runner repo's, and the runner file's path in it."""
+    return f"{identity.tree}:{repo.file.path}"
 
 
 def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:

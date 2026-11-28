@@ -8,6 +8,7 @@ import respx
 from tests.support.github_answers import API, user
 from tests.support.walk import built, written
 
+from treepos.adapters.github_api.api import Account
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
@@ -49,14 +50,14 @@ UNAUTHENTICATED = httpx.Response(401, json={"message": "Bad credentials"})
 @respx.mock
 def test_the_first_key_signs_in_as_the_account_whose_id_comes_with_it() -> None:
     route = answers({"k1-secret": ME})
-    assert sign_in(credential(), ENVIRON).identity == 42
+    assert sign_in(credential(), ENVIRON).identity == Account(42, "acme-treepos")
     assert route.call_count == 1
 
 
 @respx.mock
 def test_the_next_key_is_tried_once_github_says_one_doesnt_authenticate() -> None:
     answers({"k1-secret": UNAUTHENTICATED, "k2-secret": ME})
-    assert sign_in(credential(), ENVIRON).identity == 42
+    assert sign_in(credential(), ENVIRON).identity == Account(42, "acme-treepos")
 
 
 @respx.mock
@@ -78,7 +79,9 @@ def test_a_key_signing_in_as_anyone_else_stops_the_run_never_naming_the_key() ->
 @respx.mock
 def test_the_account_is_compared_as_github_compares_logins_ignoring_case() -> None:
     answers({"k1-secret": ME})
-    assert sign_in(credential(account="Acme-Treepos"), ENVIRON).identity == 42
+    assert sign_in(credential(account="Acme-Treepos"), ENVIRON).identity == Account(
+        42, "acme-treepos"
+    )
 
 
 @respx.mock

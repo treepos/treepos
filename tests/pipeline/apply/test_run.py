@@ -8,7 +8,7 @@ import pytest
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.live import LiveStateFile
+from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 
@@ -70,7 +70,7 @@ def plan(runner: Path, live: Path, out: Path) -> list[str]:
 def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(tmp_path: Path) -> None:
     runner, live, out = repo(tmp_path)
     assert plan(runner, live, out) == ["define", "update", "create", "delete"]
-    run = run_apply(out, runner=runner, live_state=live)
+    run = run_apply(out, runner=runner, live=LiveStateFile(live))
     assert (run.findings, run.applied.complete) == ((), True)
     assert plan(runner, live, out) == []
 
@@ -78,7 +78,7 @@ def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(tmp_path: Path)
 def test_the_result_says_each_operations_status_and_whether_all_applied(tmp_path: Path) -> None:
     runner, live, out = repo(tmp_path)
     plan(runner, live, out)
-    result = apply_result(run_apply(out, runner=runner, live_state=live))
+    result = apply_result(run_apply(out, runner=runner, live=LiveStateFile(live)))
     assert (result["command"], result["ok"], result["complete"]) == ("apply", True, True)
     assert result["operations"] == [
         {"id": 1, "status": "applied", "reason": None},
@@ -93,9 +93,9 @@ def test_a_plan_applied_twice_is_refused_the_second_time_as_its_state_has_moved_
 ) -> None:
     runner, live, out = repo(tmp_path)
     plan(runner, live, out)
-    run_apply(out, runner=runner, live_state=live)
+    run_apply(out, runner=runner, live=LiveStateFile(live))
     with pytest.raises(BootstrapError, match="another live state"):
-        run_apply(out, runner=runner, live_state=live)
+        run_apply(out, runner=runner, live=LiveStateFile(live))
 
 
 def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path) -> None:
@@ -104,7 +104,7 @@ def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path)
     result = json.loads(out.read_text(encoding="utf-8"))
     result["operations"][3]["preconditions"]["privacy"] = "closed"  # as if legacy changed since
     out.write_text(json.dumps(result), encoding="utf-8")
-    run = run_apply(out, runner=runner, live_state=live)
+    run = run_apply(out, runner=runner, live=LiveStateFile(live))
     assert [step.status.value for step in run.applied.steps] == [
         "applied",
         "applied",
@@ -120,7 +120,7 @@ def test_a_refused_plan_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
     live.write_text(LIVE + "# edited since\n", encoding="utf-8")
     before = live.read_bytes()
     with pytest.raises(BootstrapError):
-        run_apply(out, runner=runner, live_state=live)
+        run_apply(out, runner=runner, live=LiveStateFile(live))
     assert live.read_bytes() == before
 
 
@@ -131,7 +131,7 @@ def test_a_plan_that_changes_nothing_leaves_the_live_state_as_it_was(tmp_path: P
     result["operations"] = []
     out.write_text(json.dumps(result), encoding="utf-8")
     before = live.read_bytes()
-    assert run_apply(out, runner=runner, live_state=live).applied.complete
+    assert run_apply(out, runner=runner, live=LiveStateFile(live)).applied.complete
     assert live.read_bytes() == before
 
 
@@ -140,4 +140,40 @@ def test_a_runner_with_no_org_is_a_bootstrap_error_saying_why(tmp_path: Path) ->
     plan(runner, live, out)
     (runner.parent / "org.yaml").write_text("kind: organization\nversion: [", encoding="utf-8")
     with pytest.raises(BootstrapError, match="runner object can't be read"):
-        run_apply(out, runner=runner, live_state=live)
+        run_apply(out, runner=runner, live=LiveStateFile(live))
+
+
+INLINE = (
+    "kind: runner\nversion: 0.1.0\nhandle: acme-runner\nspec:\n%s  top: {kind: organization,"
+    " version: 0.1.0, handle: acme, spec: {github: {login: acme, owners: [will], members: [will]},"
+    " break_glass: [will], people: {kind: people, version: 0.1.0, handle: acme-people, spec:"
+    " {accounts: [{kind: account, version: 0.1.0, handle: will,"
+    " spec: {host: github.com, id: 1}}]}}}}\n"
+)
+PAT = (
+    "  credential: {kind: credential/fine_grained_pat, version: 0.1.0, spec: {account: bot, keys:"
+    " [{from: {kind: runner_secret/environment_secret, version: 0.1.0, spec: {secret: KEY}}}]}}\n"
+)
+
+
+def inline(tmp_path: Path, credential: str = "") -> Path:
+    runner = tmp_path / "acme-runner" / ".treepos" / "runner.yaml"
+    runner.parent.mkdir(parents=True)
+    runner.write_text(INLINE % credential, encoding="utf-8")
+    return runner
+
+
+@pytest.mark.parametrize(
+    ("live", "credential", "says"),
+    [
+        (LiveGitHub("env:KEY"), PAT, "never a token"),
+        (LiveGitHub("runner"), "", "credential, which it doesn't declare"),
+        (LiveGitHub("runner"), PAT, "needs the runner repo"),
+    ],
+    ids=["a raw token", "no credential", "no runner repo named"],
+)
+def test_applying_to_github_is_refused_before_signing_in_without_what_it_needs(
+    tmp_path: Path, live: LiveGitHub, credential: str, says: str
+) -> None:
+    with pytest.raises(BootstrapError, match=says):
+        run_apply(tmp_path / "plan.json", runner=inline(tmp_path, credential), live=live)

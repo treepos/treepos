@@ -2,9 +2,13 @@
 
 Applying to a live-state file touches nothing on GitHub, so a plan may be applied to one when it's
 a preview only because it read local sources, and always only to the file whose snapshot it names:
-that's how a test case plans, applies and plans again. One an error stopped never applies. Each
-operation is read back by its object type, and needs only ones before it. Whatever isn't in the
-plan format's shape is refused, saying why, never applied in part.
+that's how a test case plans, applies and plans again. A plan applied to live GitHub is no preview
+at all, and was planned against live GitHub, which a snapshot doesn't name. Either way it names
+the tree applying it, and the account it's applied as, as the plan format's rules say: none, for
+a GitHub App, which signs in as no account. One an
+error stopped never applies. Each operation is read back by its object type, and needs only ones
+before it. Whatever isn't in the plan format's shape is refused, saying why, never applied in
+part.
 """
 
 import json
@@ -22,10 +26,29 @@ from treepos.pipeline.preview import SOURCES
 from treepos.pipeline.result.header import RESULT
 
 
-def read_plan(path: Path, *, org: str, snapshot: str) -> Plan:
-    """The plan at `path`, to apply to `org` whose live state has `snapshot`."""
+def read_plan(
+    path: Path,
+    *,
+    org: str,
+    snapshot: str | None,
+    tree_id: str | None = None,
+    identity: int | None = None,
+) -> Plan:
+    """The plan at `path`, to apply to `org` whose live state has `snapshot`: a live-state file's
+    digest, or none for live GitHub; by the tree `tree_id` names, as the account `identity`."""
     result = _object(_json(path), "the plan", path)
     _check(result, path, snapshot)
+    if result.get("tree_id") != tree_id:
+        raise BootstrapError(
+            f"{path} was planned for tree {result.get('tree_id')}, not this one, {tree_id}"
+        )
+    planned_as = result.get("identity")
+    as_id = planned_as.get("id") if isinstance(planned_as, dict) else None
+    if as_id != identity:
+        raise BootstrapError(
+            f"{path} was planned as {_account(as_id)}, but the runner signs in as"
+            f" {_account(identity)}"
+        )
     operations = _list(result, "operations", path)
     return Plan(
         org,
@@ -45,7 +68,7 @@ def _json(path: Path) -> JSON:
         raise BootstrapError(f"the plan {path} isn't JSON: {error}") from error
 
 
-def _check(result: dict[str, JSON], path: Path, snapshot: str) -> None:
+def _check(result: dict[str, JSON], path: Path, snapshot: str | None) -> None:
     if result.get("command") != "plan" or result.get("result") != RESULT:
         raise BootstrapError(f"{path} isn't a plan in result format {RESULT}")
     findings = [_object(each, "a finding", path) for each in _list(result, "findings", path)]
@@ -53,16 +76,19 @@ def _check(result: dict[str, JSON], path: Path, snapshot: str) -> None:
     if stopping:
         raise BootstrapError(f"{path} can't be applied: an error stopped its run: {stopping[0]}")
     preview = result.get("preview")
-    if not isinstance(preview, list) or not set(cast(list[JSON], preview)) <= {SOURCES}:
+    allowed = {SOURCES} if snapshot is not None else set[JSON]()
+    if not isinstance(preview, list) or not set(cast(list[JSON], preview)) <= allowed:
         reasons = preview if isinstance(preview, list) else "none listed"
-        raise BootstrapError(
-            f"{path} is a preview for a reason other than local sources, "
-            f"so it can't be applied: {reasons}"
-        )
+        where = "a live-state file" if snapshot is not None else "GitHub"
+        raise BootstrapError(f"{path} is a preview, so it can't be applied to {where}: {reasons}")
     if result.get("snapshot") != snapshot:
         raise BootstrapError(
             f"{path} was planned against another live state, so it can't be applied to this one"
         )
+
+
+def _account(account: object) -> str:
+    return "no account" if account is None else f"account {account}"
 
 
 def _stops(finding: dict[str, JSON]) -> bool:

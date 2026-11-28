@@ -7,6 +7,8 @@ import pytest
 import respx
 from tests.support.walk import built, written
 
+from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.org_members import OrgMembersReader as GitHubOrgMembers
 from treepos.adapters.github_api.team_members import TeamMembersReader as GitHubTeamMembers
 from treepos.adapters.github_api.teams import TeamsReader as GitHubTeams
@@ -16,7 +18,7 @@ from treepos.adapters.memory_github.teams import TeamsReader as MemoryTeams
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.files import Branch, FileAt
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
+from treepos.pipeline.live import Live, LiveGitHub, LiveStateFile, open_live
 from treepos.pipeline.runner_repo import RunnerRepo
 from treepos.pipeline.runner_repo_ref import RunnerRepoId, RunnerRepoName
 
@@ -50,7 +52,7 @@ def test_live_github_is_read_through_the_api_with_a_raw_token_so_is_a_preview(
     assert isinstance(live.read(None)["team"], GitHubTeams)
     assert isinstance(live.read(None)["org_member"], GitHubOrgMembers)
     assert isinstance(live.read(None)["team_member"], GitHubTeamMembers)
-    assert (live.snapshot, live.preview, live.account) == (None, ("raw_token",), 7)
+    assert (live.snapshot, live.preview, live.account) == (None, ("raw_token",), Account(7, "bot"))
 
 
 @respx.mock
@@ -69,7 +71,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
     runner, _ = built(written("runner", "acme-runner", top=top, credential=pat))
     live = open_live(LiveGitHub("runner"), repo=REPO, runner=runner)
     assert set(live.read(None)) == set(OBJECT_TYPES)
-    assert (live.snapshot, live.preview, live.account) == (None, (), 42)
+    assert (live.snapshot, live.preview, live.account) == (None, (), Account(42, "acme-treepos"))
 
 
 def test_a_live_state_file_names_its_runner_repo_and_no_other_may_be_given(
@@ -106,3 +108,13 @@ def test_live_github_is_told_the_runner_repo_by_id_or_by_a_name_it_looks_up_once
     assert open_live(source, repo=REPO).runner_repo is None
     with pytest.raises(BootstrapError, match="there's no repo acme/nope"):
         open_live(source, repo=REPO, runner_repo=RunnerRepoName("acme", "nope"))
+
+
+def test_live_github_is_written_with_a_writer_for_each_type_but_never_read_with_a_raw_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from treepos.pipeline.live import _writers  # pyright: ignore[reportPrivateUsage]
+
+    assert set(_writers(GithubkitApi(client("t0k")))) == set(OBJECT_TYPES)
+    with pytest.raises(BootstrapError, match="never written to"):
+        Live(lambda _: {}, None, ()).write()

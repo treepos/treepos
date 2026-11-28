@@ -99,13 +99,13 @@ def test_a_plan_applied_again_is_refused_exiting_2_and_writing_nothing(
     assert not paths["applied"].exists()
 
 
-def test_without_a_live_state_file_apply_exits_2(
+def test_without_a_live_state_file_a_tree_read_through_local_refs_isnt_applied_to_github(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     paths = repo(tmp_path)
     plan(paths)
     assert main(["apply", "--plan", str(paths["plan"]), "--runner", str(paths["runner"])]) == 2
-    assert "--live-state" in capsys.readouterr().err
+    assert "a preview, which is never applied to GitHub" in capsys.readouterr().err
 
 
 def test_a_write_github_refuses_exits_1_and_is_logged(
