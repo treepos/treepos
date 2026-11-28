@@ -2,6 +2,8 @@
 
 Live state is read from GitHub, signed in with what `--credential` names, the runner object's
 credential unless it names a raw token, or from the in-memory GitHub a `--live-state` file holds.
+The runner repo is named to GitHub by `--runner-repo-id` or `--runner-repo`; a live-state file
+names its own.
 Findings are logged, then the result is written, even with error findings, so they can be read. A
 run that can't start writes nothing, and says why.
 """
@@ -26,6 +28,7 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     options.runner(parser)
     options.credential(parser)
     options.live_state(parser)
+    options.runner_repo_ref(parser)
     options.out(parser, "plan")
     parser.set_defaults(run=run)
 
@@ -37,7 +40,8 @@ def run(arguments: argparse.Namespace) -> int:
         else LiveStateFile(arguments.live_state)
     )
     try:
-        planned = run_plan(arguments.runner, live=live)
+        named = options.runner_repo_of(arguments)
+        planned = run_plan(arguments.runner, live=live, runner_repo_ref=named)
     except BootstrapError as error:
         print(f"treepos plan: {error}", file=sys.stderr)
         return 2

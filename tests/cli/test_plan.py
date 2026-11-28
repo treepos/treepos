@@ -63,7 +63,7 @@ def test_a_clean_plan_is_written_to_out_and_exits_0(tmp_path: Path) -> None:
     assert main(repo(tmp_path)) == 0
     result = written(tmp_path)
     assert (result["command"], result["ok"]) == ("plan", True)
-    assert [op["op"] for op in result["operations"]] == ["create"]
+    assert [op["op"] for op in result["operations"]] == ["define", "create"]
 
 
 def test_out_dash_writes_the_result_to_stdout(

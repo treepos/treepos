@@ -24,6 +24,19 @@
   "operations": [
     {
       "id": 1,
+      "op": "define",
+      "target": {
+        "kind": "mark_properties",
+        "org": "acme"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {},
+      "needs": []
+    },
+    {
+      "id": 2,
       "op": "create",
       "target": {
         "kind": "team",
@@ -40,7 +53,7 @@
       "needs": []
     },
     {
-      "id": 2,
+      "id": 3,
       "op": "create",
       "target": {
         "kind": "team",
@@ -55,11 +68,11 @@
         "parent": "engineering"
       },
       "needs": [
-        1
+        2
       ]
     },
     {
-      "id": 3,
+      "id": 4,
       "op": "create",
       "target": {
         "kind": "team",
@@ -74,7 +87,7 @@
         "parent": "devs"
       },
       "needs": [
-        2
+        3
       ]
     }
   ]

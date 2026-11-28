@@ -1,0 +1,49 @@
+{
+  "result": "0.1.0",
+  "command": "apply",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [],
+  "complete": true,
+  "operations": [
+    {
+      "id": 1,
+      "status": "applied",
+      "reason": null
+    },
+    {
+      "id": 2,
+      "status": "applied",
+      "reason": null
+    },
+    {
+      "id": 3,
+      "status": "applied",
+      "reason": null
+    },
+    {
+      "id": 4,
+      "status": "applied",
+      "reason": null
+    },
+    {
+      "id": 5,
+      "status": "applied",
+      "reason": null
+    }
+  ]
+}

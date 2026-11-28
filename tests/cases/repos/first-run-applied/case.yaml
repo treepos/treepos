@@ -1,0 +1,4 @@
+# The first run's plan, applied: every repo is marked, and stray archived.
+after: repos/first-run
+run: [apply, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0

@@ -11,11 +11,19 @@ from pathlib import Path
 from typing import Any
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
+from treepos.adapters.memory_github.mark_properties import (
+    MarkPropertiesReader,
+    MarkPropertiesWriter,
+)
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
+from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
+from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
+from treepos.github.repository.model import Placing
+from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline.errors import BootstrapError
@@ -56,18 +64,29 @@ def write_back(github: MemoryGitHub, path: Path) -> None:
         raise BootstrapError(f"the live state {path} can't be written: {error}") from error
 
 
-def readers(github: MemoryGitHub) -> Mapping[str, Reader[Any]]:
-    """A reader for each object type the catalogue holds."""
+def readers(github: MemoryGitHub, placing: Placing | None) -> Mapping[str, Reader[Any]]:
+    """A reader for each object type the catalogue holds, its repos placed for the tree
+    `placing` names."""
     return {
+        MARK_PROPERTIES: MarkPropertiesReader(github),
+        REPOSITORY: ReposReader(github, placing),
         TEAM: TeamsReader(github),
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),
     }
 
 
+def runner_repo_id(github: MemoryGitHub) -> int | None:
+    """The ID of the runner repo the live-state file names, if it names one."""
+    named = github.runner_repo
+    return None if named is None else github.repo_id(*named)
+
+
 def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
     """A writer for each object type the catalogue holds; only apply is given them."""
     return {
+        MARK_PROPERTIES: MarkPropertiesWriter(github),
+        REPOSITORY: ReposWriter(github),
         TEAM: TeamsWriter(github),
         ORG_MEMBER: OrgMembersWriter(github),
         TEAM_MEMBER: TeamMembersWriter(github),

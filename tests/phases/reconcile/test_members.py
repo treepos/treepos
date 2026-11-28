@@ -45,7 +45,7 @@ def in_team(slug: str, account: int) -> Wanted[Any]:
 
 
 def planned(github: MemoryGitHub, wanted: list[Wanted[Any]]) -> Plan:
-    snapshot = observe("acme", readers(github), root=ACME)
+    snapshot = observe("acme", readers(github, None), root=ACME)
     assert snapshot.findings == ()
     outcome = reconcile(tuple(wanted), snapshot.value, OBJECT_TYPES)
     assert outcome.findings == ()
@@ -109,6 +109,6 @@ def test_a_maintainer_is_made_a_plain_member(renamed: bool) -> None:
 
 
 def apply_all(github: MemoryGitHub, plan: Plan) -> bool:
-    outcome = apply(plan, OBJECT_TYPES, readers(github), writers(github), root=ACME)
+    outcome = apply(plan, OBJECT_TYPES, readers(github, None), writers(github), root=ACME)
     assert outcome.findings == ()
     return outcome.value.complete

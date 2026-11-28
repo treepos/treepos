@@ -1,7 +1,8 @@
-"""What an org wants of GitHub: its members, each an owner or a plain member.
+"""What an org wants of GitHub: treepos's mark properties, defined on its first apply, and its
+members, each an owner or a plain member.
 
 Its members are those `members` names, by account, but for those it excludes or suspends, in the
-order first named; an owner among them is an owner. With no registry built, nothing is read, and
+order first named; an owner among them is an owner. With no registry built, no member is read, and
 the registry's errors hold the org.
 """
 
@@ -10,6 +11,8 @@ from typing import Any
 
 from treepos.framework.built import Built
 from treepos.framework.tree import TreeContext, Wanted
+from treepos.github.mark_properties.model import MarkProperties
+from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.kinds.organization.people import member_accounts, org_registry
@@ -19,6 +22,7 @@ from treepos.kinds.people.resolve import accounts, in_order
 
 def desired(org: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     spec: OrganizationSpec = org.placed.spec
+    yield Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), org.node)
     names = org_registry(org)
     if names is None:
         return

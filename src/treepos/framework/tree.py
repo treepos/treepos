@@ -6,6 +6,7 @@ from typing import Any
 
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
+from treepos.framework.identity import Identity
 from treepos.framework.object_type import ObjectType
 
 
@@ -19,9 +20,11 @@ class Wanted[M]:
 
 @dataclass(frozen=True)
 class TreeContext:
-    """What a part may read beyond its own object: the tree it's in."""
+    """What a part may read beyond its own object: the tree it's in, and its identity on GitHub
+    where a run knows it."""
 
     tree: Built
+    identity: Identity | None = None
 
     def of_kind(self, kind: str) -> Iterator[Built]:
         """Every object of `kind` in the tree, in tree order: each pass-through before the

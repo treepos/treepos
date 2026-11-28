@@ -24,6 +24,11 @@
       "id": 1,
       "status": "applied",
       "reason": null
+    },
+    {
+      "id": 2,
+      "status": "applied",
+      "reason": null
     }
   ]
 }

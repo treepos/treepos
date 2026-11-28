@@ -315,3 +315,16 @@ def test_only_an_unencrypted_pem_rsa_private_key_signs_as_an_apps_does() -> None
         False,
         False,
     ]
+
+
+@respx.mock
+def test_a_repos_id_is_read_by_its_name_and_none_where_there_is_no_such_repo(
+    api: GithubkitApi,
+) -> None:
+    respx.get(f"{API}/repos/acme/acme-runner").mock(
+        return_value=httpx.Response(200, json={"id": 812044})
+    )
+    respx.get(f"{API}/repos/acme/web").mock(
+        return_value=httpx.Response(404, json={"message": "Not Found"})
+    )
+    assert (api.repo_id("acme", "acme-runner"), api.repo_id("acme", "web")) == (812044, None)

@@ -38,5 +38,19 @@
   "snapshot": "sha256:165de6d8c557ecc1fad550e35955465e467dc1dee1e1ec264a5790b936878cb6",
   "applicable": false,
   "held": [],
-  "operations": []
+  "operations": [
+    {
+      "id": 1,
+      "op": "define",
+      "target": {
+        "kind": "mark_properties",
+        "org": "acme"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {},
+      "needs": []
+    }
+  ]
 }

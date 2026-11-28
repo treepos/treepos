@@ -73,11 +73,16 @@ def read(path: Path) -> Any:
 def test_a_plan_applied_leaves_nothing_to_plan(tmp_path: Path) -> None:
     paths = repo(tmp_path)
     assert plan(paths) == 0
-    assert [op["op"] for op in read(paths["plan"])["operations"]] == ["create", "create", "delete"]
+    assert [op["op"] for op in read(paths["plan"])["operations"]] == [
+        "define",
+        "create",
+        "create",
+        "delete",
+    ]
     assert apply(paths) == 0
     applied = read(paths["applied"])
     assert applied["complete"] is True
-    assert [op["status"] for op in applied["operations"]] == ["applied"] * 3
+    assert [op["status"] for op in applied["operations"]] == ["applied"] * 4
     assert plan(paths) == 0
     assert read(paths["plan"])["operations"] == []
 
@@ -109,7 +114,7 @@ def test_a_write_github_refuses_exits_1_and_is_logged(
     paths = repo(tmp_path)
     plan(paths)
     result = read(paths["plan"])
-    result["operations"][1]["changes"]["privacy"] = "secret"  # devs is nested, so can't be secret
+    result["operations"][2]["changes"]["privacy"] = "secret"  # devs is nested, so can't be secret
     paths["plan"].write_text(json.dumps(result), encoding="utf-8")
     capsys.readouterr()
     assert apply(paths) == 1
@@ -137,10 +142,11 @@ def test_an_operation_skipped_as_its_precondition_changed_exits_0(tmp_path: Path
     paths = repo(tmp_path)
     plan(paths)
     result = read(paths["plan"])
-    result["operations"][2]["preconditions"]["privacy"] = "closed"  # as if old changed since
+    result["operations"][3]["preconditions"]["privacy"] = "closed"  # as if old changed since
     paths["plan"].write_text(json.dumps(result), encoding="utf-8")
     assert apply(paths) == 0
     assert [op["status"] for op in read(paths["applied"])["operations"]] == [
+        "applied",
         "applied",
         "applied",
         "skipped",

@@ -69,7 +69,7 @@ def plan(runner: Path, live: Path, out: Path) -> list[str]:
 
 def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(tmp_path: Path) -> None:
     runner, live, out = repo(tmp_path)
-    assert plan(runner, live, out) == ["update", "create", "delete"]
+    assert plan(runner, live, out) == ["define", "update", "create", "delete"]
     run = run_apply(out, runner=runner, live_state=live)
     assert (run.findings, run.applied.complete) == ((), True)
     assert plan(runner, live, out) == []
@@ -84,6 +84,7 @@ def test_the_result_says_each_operations_status_and_whether_all_applied(tmp_path
         {"id": 1, "status": "applied", "reason": None},
         {"id": 2, "status": "applied", "reason": None},
         {"id": 3, "status": "applied", "reason": None},
+        {"id": 4, "status": "applied", "reason": None},
     ]
 
 
@@ -101,10 +102,15 @@ def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path)
     runner, live, out = repo(tmp_path)
     plan(runner, live, out)
     result = json.loads(out.read_text(encoding="utf-8"))
-    result["operations"][2]["preconditions"]["privacy"] = "closed"  # as if legacy changed since
+    result["operations"][3]["preconditions"]["privacy"] = "closed"  # as if legacy changed since
     out.write_text(json.dumps(result), encoding="utf-8")
     run = run_apply(out, runner=runner, live_state=live)
-    assert [step.status.value for step in run.applied.steps] == ["applied", "applied", "skipped"]
+    assert [step.status.value for step in run.applied.steps] == [
+        "applied",
+        "applied",
+        "applied",
+        "skipped",
+    ]
     assert [f.code.value for f in run.findings] == ["precondition_failed"]
 
 

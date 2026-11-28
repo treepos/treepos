@@ -1,0 +1,9 @@
+runner_repo: acme/acme-runner
+orgs:
+  acme:
+    members:
+      - {id: 1, role: owner}
+    repos:
+      - {id: 812044, name: acme-runner}
+      - {id: 20, name: web, visibility: public}
+      - {id: 21, name: stray}

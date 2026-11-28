@@ -7,6 +7,7 @@ import pytest
 
 from treepos.core.codes import Code
 from treepos.core.paths import NodePath
+from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
@@ -66,7 +67,8 @@ def test_the_tree_is_planned_against_the_live_state_and_the_result_is_a_preview(
     assert run.preview == ("sources",)
     assert run.plan is not None
     assert run.plan.org == "acme"
-    [create, delete] = run.plan.operations
+    [define, create, delete] = run.plan.operations
+    assert define.operation == DefineMarkProperties()
     assert isinstance(create.operation, CreateTeam)
     assert (create.operation.team.name, create.operation.team.parent) == ("devs", "engineering")
     assert delete.operation == DeleteTeam(
@@ -102,6 +104,8 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
         repo(tmp_path, live="orgs: {other: {}}\n"), live=LiveStateFile(tmp_path / "github.yaml")
     )
     assert [(f.code, f.node, f.params.get("type")) for f in run.findings] == [
+        (Code.LIVE_UNREADABLE, ACME, "mark_properties"),
+        (Code.LIVE_UNREADABLE, ACME, "repository"),
         (Code.LIVE_UNREADABLE, ACME, "team"),
         (Code.LIVE_UNREADABLE, ACME, "org_member"),
         (Code.LIVE_UNREADABLE, ACME, "team_member"),
@@ -114,7 +118,7 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
 def test_the_whole_result_is_json(tmp_path: Path) -> None:
     run = run_plan(repo(tmp_path), live=LiveStateFile(tmp_path / "github.yaml"))
     result = json.loads(json.dumps(plan_result(run)))
-    assert [op["op"] for op in result["operations"]] == ["create", "delete"]
+    assert [op["op"] for op in result["operations"]] == ["define", "create", "delete"]
     assert result["sources"] == [
         {"key": "acme-runner", "path": (tmp_path / "acme-runner").as_posix()}
     ]

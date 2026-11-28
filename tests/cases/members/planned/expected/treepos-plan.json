@@ -41,6 +41,19 @@
   "operations": [
     {
       "id": 1,
+      "op": "define",
+      "target": {
+        "kind": "mark_properties",
+        "org": "acme"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {},
+      "needs": []
+    },
+    {
+      "id": 2,
       "op": "invite",
       "target": {
         "kind": "org_member",
@@ -56,7 +69,7 @@
       "needs": []
     },
     {
-      "id": 2,
+      "id": 3,
       "op": "add",
       "target": {
         "kind": "team_member",
@@ -69,11 +82,11 @@
       },
       "changes": {},
       "needs": [
-        1
+        2
       ]
     },
     {
-      "id": 3,
+      "id": 4,
       "op": "update",
       "target": {
         "kind": "team_member",
@@ -90,7 +103,7 @@
       "needs": []
     },
     {
-      "id": 4,
+      "id": 5,
       "op": "remove",
       "target": {
         "kind": "org_member",
@@ -105,11 +118,12 @@
       "needs": [
         1,
         2,
-        3
+        3,
+        4
       ]
     },
     {
-      "id": 5,
+      "id": 6,
       "op": "remove",
       "target": {
         "kind": "org_member",
@@ -124,7 +138,8 @@
       "needs": [
         1,
         2,
-        3
+        3,
+        4
       ]
     }
   ]

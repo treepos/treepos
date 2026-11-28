@@ -1,0 +1,99 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [],
+  "snapshot": "sha256:81a37614935cc452e154ccfb18ff989c44d237be9fec6a28f624c586ac9b7d54",
+  "applicable": false,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "update",
+      "target": {
+        "kind": "repository",
+        "repo_id": 30,
+        "name": "old-docs"
+      },
+      "preconditions": {
+        "name": "old-docs",
+        "visibility": "private",
+        "topics": []
+      },
+      "changes": {
+        "name": "docs"
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "archive",
+      "target": {
+        "kind": "repository",
+        "repo_id": 31,
+        "name": "elsewhere"
+      },
+      "preconditions": {
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "api",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        },
+        "archived": false
+      },
+      "changes": {
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "api",
+          "treepos_status": "removed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 3,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "api"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "api",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        2
+      ]
+    }
+  ]
+}

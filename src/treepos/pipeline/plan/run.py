@@ -4,7 +4,9 @@ Live state is read from a live-state file, the in-memory GitHub's, whose snapsho
 so apply can tell it's applied to that file; or from live GitHub, signed in with the runner's
 credential or a raw token. A runner, or its credential, that couldn't be built has its findings
 for the result, when it's to sign in: there's nothing to sign in with. With the runner
-repo read from its folder, every result is a preview, applied only to a live-state file.
+repo read from its folder, every result is a preview, applied only to a live-state file. A tree
+that declares repos needs its runner repo named, whose ID marks them; the runner repo is never
+removed.
 """
 
 from dataclasses import dataclass
@@ -12,15 +14,22 @@ from pathlib import Path
 
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
+from treepos.framework.identity import Identity
+from treepos.framework.tree import TreeContext
+from treepos.github.repository.placing import placing
+from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.credential import RUNNER
+from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveSource, open_live
 from treepos.pipeline.preview import SOURCES, preview
 from treepos.pipeline.runner_identity import spared
 from treepos.pipeline.runner_repo import runner_repo
+from treepos.pipeline.runner_repo_kept import runner_repo_kept
+from treepos.pipeline.runner_repo_ref import RunnerRepoRef
 from treepos.pipeline.runner_tree import RunnerTree, compile_runner, login
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
@@ -34,26 +43,36 @@ class PlanRun:
     snapshot: str | None = None  # the live state's digest, which the plan was made against
 
 
-def run_plan(runner: Path, *, live: LiveSource) -> PlanRun:
-    """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start."""
+def run_plan(
+    runner: Path, *, live: LiveSource, runner_repo_ref: RunnerRepoRef | None = None
+) -> PlanRun:
+    """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start.
+    `runner_repo_ref` names the runner repo to live GitHub."""
     repo = runner_repo(runner)
     compiled = compile_runner(repo)
     sources = (repo.source,)
     if _unsigned(live, compiled):
         return PlanRun(compiled.findings, None, preview((SOURCES,)), sources)
-    state = open_live(live, repo=repo, runner=compiled.tree)
+    state = open_live(live, repo=repo, runner=compiled.tree, runner_repo=runner_repo_ref)
     reasons = preview((SOURCES, *state.preview))
     top = compiled.top
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, sources, state.snapshot)
-    observed = observe(login(top), state.readers, root=top.node)
+    identity = None if state.runner_repo is None else Identity.of(state.runner_repo, top.node)
+    if identity is None and next(TreeContext(compiled.tree).of_kind(REPOSITORY), None):
+        raise BootstrapError(
+            "the tree declares repos, so the run needs its runner repo: pass --runner-repo-id"
+            " or --runner-repo, or name runner_repo in the live-state file"
+        )
+    placed = None if identity is None else placing(identity)
+    observed = observe(login(top), state.read(placed), root=top.node)
     found = (*compiled.findings, *observed.findings)
     reconciled = reconcile(
-        desired(compiled.tree),
+        desired(compiled.tree, identity),
         observed.value,
         OBJECT_TYPES,
         findings=found,
-        spared=spared(state.identity),
+        spared=spared(state.account) | runner_repo_kept(observed.value, identity),
     )
     findings = (*found, *reconciled.findings)
     return PlanRun(findings, reconciled.value, reasons, sources, state.snapshot)

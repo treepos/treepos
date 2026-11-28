@@ -1,0 +1,5 @@
+# A first run: the mark properties are defined, api is made, web is claimed and its settings set,
+# and stray, which nothing declares, is archived and marked removed. The runner repo, undeclared,
+# is never removed.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0

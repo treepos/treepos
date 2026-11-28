@@ -6,6 +6,8 @@ from tests.support.walk import built, written
 
 from treepos.core.paths import NodePath
 from treepos.framework.tree import TreeContext, Wanted
+from treepos.github.mark_properties.model import MarkProperties
+from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.kinds.organization.desired import desired
@@ -31,7 +33,7 @@ def wanted(people: dict[str, Any] | None = PEOPLE, **fields: Any) -> list[Wanted
     tree, findings = built(written("organization", "acme", **org))
     assert findings == []
     assert tree is not None
-    return list(desired(tree, TreeContext(tree=tree)))
+    return [w for w in desired(tree, TreeContext(tree=tree)) if w.type is ORG_MEMBER_TYPE]
 
 
 def members(**fields: Any) -> list[tuple[int, str]]:
@@ -60,3 +62,18 @@ def test_the_excluded_the_suspended_and_the_retired_arent_members() -> None:
 
 def test_with_no_registry_nothing_is_wanted_as_its_errors_hold_the_org() -> None:
     assert wanted(people=None) == []
+
+
+def test_the_org_wants_treeposs_mark_properties_defined_once_in_its_node() -> None:
+    tree, _ = built(
+        written(
+            "organization",
+            "acme",
+            github={"login": "acme", "owners": ["will"]},
+            break_glass=["will"],
+            people=PEOPLE,
+        )
+    )
+    assert tree is not None
+    wanted = [w for w in desired(tree, TreeContext(tree=tree)) if w.type is MARK_PROPERTIES_TYPE]
+    assert wanted == [Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), NodePath(("acme",)))]

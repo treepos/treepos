@@ -1,0 +1,141 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "sources": [
+    {
+      "key": "acme-runner",
+      "path": "repos/acme/acme-runner"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [],
+  "snapshot": "sha256:f148478869ad37beffb85b645e058d627c7df391aa6a45a819d9ff7114044908",
+  "applicable": false,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "define",
+      "target": {
+        "kind": "mark_properties",
+        "org": "acme"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {},
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "api"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [
+          "config",
+          "service"
+        ],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "api",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        1
+      ]
+    },
+    {
+      "id": 3,
+      "op": "mark",
+      "target": {
+        "kind": "repository",
+        "repo_id": 20,
+        "name": "web"
+      },
+      "preconditions": {
+        "marks": null
+      },
+      "changes": {
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "web",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        1
+      ]
+    },
+    {
+      "id": 4,
+      "op": "update",
+      "target": {
+        "kind": "repository",
+        "repo_id": 20,
+        "name": "web"
+      },
+      "preconditions": {
+        "name": "web",
+        "visibility": "public",
+        "topics": []
+      },
+      "changes": {
+        "name": "Web",
+        "visibility": "private"
+      },
+      "needs": [
+        3
+      ]
+    },
+    {
+      "id": 5,
+      "op": "archive",
+      "target": {
+        "kind": "repository",
+        "repo_id": 21,
+        "name": "stray"
+      },
+      "preconditions": {
+        "marks": null,
+        "archived": false
+      },
+      "changes": {
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "repo-21",
+          "treepos_status": "removed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ]
+}
