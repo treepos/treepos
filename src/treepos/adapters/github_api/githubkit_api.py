@@ -285,11 +285,31 @@ def _privacy(privacy: str) -> Privacy:
 
 
 def _message(text: str) -> str:
-    """GitHub's own message from an error's body, or the body itself."""
+    """GitHub's own message from an error's body, with each reason its `errors` gives, such as a
+    422's, or the body itself."""
     try:
         body = json.loads(text)
     except ValueError:
         return text
-    if isinstance(body, dict):
-        return str(cast(dict[str, object], body).get("message", text))
-    return text
+    if not isinstance(body, dict):
+        return text
+    answer = cast(dict[str, object], body)
+    reasons = [_reason(each) for each in _listed(answer.get("errors"))]
+    message = str(answer.get("message", text))
+    return f"{message}: {'; '.join(reasons)}" if reasons else message
+
+
+def _listed(errors: object) -> list[object]:
+    return list(cast(list[object], errors)) if isinstance(errors, list) else []
+
+
+def _reason(error: object) -> str:
+    """One of GitHub's reasons: its message, or else its field and code."""
+    if isinstance(error, str):
+        return error
+    if not isinstance(error, dict):
+        return str(error)
+    detail = cast(dict[str, object], error)
+    if isinstance(message := detail.get("message"), str):
+        return message
+    return " ".join(str(detail[key]) for key in ("field", "code") if key in detail) or str(detail)

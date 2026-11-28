@@ -84,6 +84,24 @@ def test_an_error_github_answers_is_an_api_error_with_its_status_and_message(
 
 
 @respx.mock
+def test_an_error_says_each_reason_github_gives_beside_its_message(api: GithubkitApi) -> None:
+    errors = [
+        {"resource": "Team", "code": "custom", "message": "a nested team can't be secret"},
+        {"resource": "Team", "field": "name", "code": "already_exists"},
+        "something else",
+    ]
+    respx.get(f"{API}/orgs/acme/teams").mock(
+        return_value=httpx.Response(422, json={"message": "Validation Failed", "errors": errors})
+    )
+    with pytest.raises(ApiError) as raised:
+        api.teams("acme")
+    assert str(raised.value) == (
+        "GitHub answered 422: Validation Failed: a nested team can't be secret;"
+        " name already_exists; something else"
+    )
+
+
+@respx.mock
 def test_a_call_that_never_got_an_answer_is_an_api_error_with_no_status(api: GithubkitApi) -> None:
     respx.get(f"{API}/orgs/acme/teams").mock(side_effect=httpx.ConnectError("refused"))
     with pytest.raises(ApiError, match="answer never came") as raised:
