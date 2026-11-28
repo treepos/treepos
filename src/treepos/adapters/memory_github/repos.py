@@ -13,7 +13,6 @@ from dataclasses import replace
 from typing import Any, assert_never
 
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.github.repository.address import address
 from treepos.github.repository.marks import PROPERTIES, Marks
 from treepos.github.repository.model import Placing, Repo
 from treepos.github.repository.operations import (
@@ -24,6 +23,7 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
+from treepos.github.repository.placed import Unplaceable, placed
 from treepos.github.repository.settings import SETTINGS
 from treepos.ports.github import ReadError, WriteRefused
 
@@ -43,20 +43,11 @@ class ReposReader:
         repos, defined = self._github.repos(org).values(), self._github.properties(org)
         if any(repo.marks is not None for repo in repos) and not set(PROPERTIES) <= defined:
             raise ReadError("repos are marked, but the org doesn't define every mark property")
-        if self._placing is None:
-            if repos:
-                raise ReadError(
-                    "the runner repo isn't named, so the org's repos can't be placed: name it"
-                    " as runner_repo in the live-state file"
-                )
-            return {}
-        placed: dict[str, Repo] = {}
-        for repo in repos:
-            seen = replace(repo, placing=self._placing)
-            if (at := address(seen)) in placed:
-                raise ReadError(f"repos {placed[at].name} and {repo.name} are both marked {at}")
-            placed[at] = seen
-        return placed
+        try:
+            return placed(repos, self._placing)
+        except Unplaceable as error:
+            hint = "" if self._placing else ": name it as runner_repo in the live-state file"
+            raise ReadError(f"{error}{hint}") from error
 
 
 class ReposWriter:
