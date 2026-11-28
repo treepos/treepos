@@ -60,12 +60,12 @@ def repo(tmp_path: Path, *, runner: str = RUNNER, org: str = ORG, live: str = LI
     return tmp_path / "acme-runner" / ".treepos" / "runner.yaml"
 
 
-def test_the_tree_is_planned_against_the_live_state_and_the_result_is_a_preview(
+def test_the_tree_is_planned_against_the_live_state_and_its_refs_beside_the_runner_make_no_preview(
     tmp_path: Path,
 ) -> None:
     run = run_plan(repo(tmp_path), live=LiveStateFile(tmp_path / "github.yaml"))
     assert run.findings == ()
-    assert run.preview == ("sources",)
+    assert run.preview == ()
     assert run.plan is not None
     assert run.plan.org == "acme"
     [define, create, delete] = run.plan.operations
@@ -120,9 +120,7 @@ def test_the_whole_result_is_json(tmp_path: Path) -> None:
     run = run_plan(repo(tmp_path), live=LiveStateFile(tmp_path / "github.yaml"))
     result = json.loads(json.dumps(plan_result(run)))
     assert [op["op"] for op in result["operations"]] == ["define", "create", "delete"]
-    assert result["sources"] == [
-        {"key": ".treepos", "path": (tmp_path / "acme-runner" / ".treepos").as_posix()}
-    ]
+    assert (result["sources"], result["applicable"]) == ([], True)
 
 
 def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(
@@ -142,7 +140,7 @@ def test_a_runner_whose_credential_couldnt_be_built_has_its_findings_never_a_sig
     run = run_plan(repo(tmp_path, runner=broken), live=LiveGitHub("runner"))
     assert run.plan is None
     assert any(f.code is Code.SCHEMA_INVALID for f in run.findings)
-    assert run.preview == ("sources",)
+    assert run.preview == ()
 
 
 def test_a_runner_that_declares_no_credential_cant_sign_in_and_says_what_to_do(

@@ -165,7 +165,7 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     assert main(arguments) == 0
     assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
     result = written(tmp_path)
-    assert (result["preview"], result["applicable"]) == (["raw_token", "sources"], False)
+    assert (result["preview"], result["applicable"]) == (["raw_token"], False)
     # The mark properties defined, the team made; the token's account stays.
     assert [op["op"] for op in result["operations"]] == ["define", "create"]
     assert "t0k-secret" not in (tmp_path / "plan.json").read_text(encoding="utf-8")

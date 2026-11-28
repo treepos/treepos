@@ -7,8 +7,8 @@ turn. A **runner** repo reads the tree from files in GitHub and makes GitHub mat
 
 > **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
 > org's teams, members and team members, its repos, and the custom properties that mark them,
-> against live GitHub or a live-state file, and applies a plan to either. A tree read through refs
-> from local folders is a preview, never applied to GitHub, until refs are read from GitHub.
+> against live GitHub or a live-state file, and applies a plan to either. Its files are read from
+> the runner file's folder; refs into other repos aren't read yet.
 
 ## Try it
 
@@ -37,8 +37,7 @@ can read the org is, never the token itself: `--credential env:GITHUB_TOKEN`, `f
 
 To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner
 object's `credential`, never a raw token. It applies only a plan that isn't a preview: one planned
-with the runner's credential, from a tree written in the runner file, as its top read through no
-ref from a local folder.
+with the runner's credential. The runner file and the files beside it are read from disk.
 
 ## Why
 

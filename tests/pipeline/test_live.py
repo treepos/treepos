@@ -23,7 +23,7 @@ from treepos.pipeline.live import Live, LiveGitHub, LiveStateFile, open_live
 from treepos.pipeline.runner_folder import RunnerFolder
 
 TREE = Placing("1", "1")
-FOLDER = RunnerFolder(Path("repo"), FileAt("repo", Branch("local"), ".treepos/runner.yaml"), "repo")
+FOLDER = RunnerFolder(Path("repo"), FileAt("repo", Branch("local"), ".treepos/runner.yaml"))
 
 
 def test_a_live_state_file_is_read_by_the_in_memory_github_and_snapshotted(

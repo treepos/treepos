@@ -29,19 +29,6 @@ def test_a_runner_file_may_have_any_name(tmp_path: Path) -> None:
     assert folder.file == FileAt(".treepos", Branch("local"), "sandbox.yaml")
 
 
-def test_the_folder_is_reported_as_it_was_named_so_a_result_reads_the_same_anywhere(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    runner_file(tmp_path)
-    monkeypatch.chdir(tmp_path)
-    assert runner_folder(Path("acme-runner/.treepos/runner.yaml")).source == (
-        ".treepos",
-        "acme-runner/.treepos",
-    )
-    monkeypatch.chdir(tmp_path / "acme-runner" / ".treepos")
-    assert runner_folder(Path("runner.yaml")).source == (".treepos", ".")
-
-
 def test_a_runner_file_that_isnt_there_is_a_bootstrap_error(tmp_path: Path) -> None:
     path = runner_file(tmp_path)
     path.unlink()

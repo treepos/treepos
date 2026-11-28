@@ -1,4 +1,4 @@
-# The runner's top written in place in the runner file: read with it, through no ref, so the plan
-# reads nothing from a folder standing in for a repo, and isn't a preview.
+# The runner's top written in place in the runner file: read with it, through no ref, and planned
+# like a top read through one.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 0

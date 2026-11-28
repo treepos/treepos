@@ -5,8 +5,8 @@ The runner is read for the org the plan applies to, as the runner says, and the 
 a `BootstrapError`, unless it may be applied to that state: by the tree it names, as the account
 it names. Whenever applying changed a live-state file, even partway through, it's written back
 over the file, so the next plan reads what's there; a refused plan, or one whose every operation
-was skipped, leaves the file as it was. A tree read through refs from local folders is a preview,
-never applied to GitHub. The result reports apply's own findings: the tree's were the plan's.
+was skipped, leaves the file as it was. The result reports apply's own findings: the tree's were
+the plan's.
 Repos are read for the tree the runner object declares.
 """
 
@@ -31,14 +31,12 @@ from treepos.pipeline.memory_github import (
     write_back,
     writers,
 )
-from treepos.pipeline.preview import SOURCES
 from treepos.pipeline.runner_folder import RunnerFolder, runner_folder
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
     identity,
     login,
-    read_from_folders,
 )
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
@@ -65,24 +63,16 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource) -> ApplyRun:
     if top is None:
         why = "; ".join(finding.summary for finding in compiled.findings) or "it has no top"
         raise BootstrapError(f"the runner object can't be read, so nor can its org: {why}")
-    local = read_from_folders(top, folder.file)
-    sources = (folder.source,) if local else ()
-    reasons = (SOURCES,) if local else ()
     match live:
         case LiveStateFile(path=path):
             applied, plan_id, tree, account = _to_file(plan, path, compiled, top)
         case LiveGitHub(credential=credential.RUNNER):
-            if local:
-                raise BootstrapError(
-                    "the tree is read through refs from local folders, so it's a preview, which"
-                    " is never applied to GitHub"
-                )
             applied, plan_id, tree, account = _to_github(plan, folder, compiled, top)
         case LiveGitHub():
             raise BootstrapError(
                 "apply signs in with the runner object's credential, never a token"
             )
-    return ApplyRun(applied.findings, applied.value, reasons, sources, plan_id, tree, account)
+    return ApplyRun(applied.findings, applied.value, (), (), plan_id, tree, account)
 
 
 def _to_github(plan: Path, folder: RunnerFolder, compiled: RunnerTree, top: Built) -> Applying:

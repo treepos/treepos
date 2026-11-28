@@ -10,15 +10,8 @@
   },
   "tree_id": "812044",
   "identity": null,
-  "sources": [
-    {
-      "key": ".treepos",
-      "path": "repos/acme/acme-runner/.treepos"
-    }
-  ],
-  "preview": [
-    "sources"
-  ],
+  "sources": [],
+  "preview": [],
   "findings": [
     {
       "code": "runner_repo_unnamed",
@@ -32,7 +25,7 @@
   "plan_id": "00000000-0000-4000-8000-000000000001",
   "planned_at": "2026-11-28T00:00:00Z",
   "snapshot": "sha256:834524428c3755b890a61fab09a113e0453424bb9879489a66c6ba22a5c07ac4",
-  "applicable": false,
+  "applicable": true,
   "held": [],
   "operations": [
     {

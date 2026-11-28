@@ -3,11 +3,10 @@
 Live state is read from a live-state file, the in-memory GitHub's, whose snapshot the plan records
 so apply can tell it's applied to that file; or from live GitHub, signed in with the runner's
 credential or a raw token. A runner, or its credential, that couldn't be built has its findings
-for the result, when it's to sign in: there's nothing to sign in with. The runner file is read
-from its folder, as the runner reads its checkout; a result is a preview, applied only to a
-live-state file, when anything below it was read through a ref from the folder, standing in for
-a repo on GitHub. The runner repo, which `--runner-repo-id` names, is never removed; a run
-that names none, of an org with repos, warns that none is spared.
+for the result, when it's to sign in: there's nothing to sign in with. The runner file, and
+every file a ref reads from its folder, is read from disk, the checkout the runner runs in, so
+reading it makes no preview. The runner repo, which `--runner-repo-id` names, is never removed;
+a run that names none, of an org with repos, warns that none is spared.
 """
 
 from dataclasses import dataclass, field
@@ -25,7 +24,7 @@ from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.live import LiveGitHub, LiveSource, open_live
 from treepos.pipeline.plan import stamp as plan_stamp
 from treepos.pipeline.plan.stamp import Stamp
-from treepos.pipeline.preview import SOURCES, preview
+from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_identity import spared
 from treepos.pipeline.runner_repo_kept import runner_repo_kept
@@ -34,7 +33,6 @@ from treepos.pipeline.runner_tree import (
     compile_runner,
     identity,
     login,
-    read_from_folders,
 )
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
@@ -44,7 +42,7 @@ class PlanRun:
     findings: tuple[Finding, ...]
     plan: Plan | None  # none when the tree couldn't be read as far as its org
     preview: tuple[str, ...]  # every reason it's a preview, as the result format names them
-    sources: tuple[tuple[str, str], ...] = ()  # each repo read from a local folder, and the folder
+    sources: tuple[tuple[str, str], ...] = ()  # each source override read: a repo, and its folder
     snapshot: str | None = None  # the live state's digest, which the plan was made against
     tree_id: str | None = None  # the tree's ID, which the runner object declares
     identity: Account | None = None  # the account it was read as, which it's applied as
@@ -58,15 +56,12 @@ def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = Non
     folder = runner_folder(runner)
     compiled = compile_runner(folder)
     top = compiled.top
-    local = top is None or read_from_folders(top, folder.file)
-    sources = (folder.source,) if local else ()
     if _unsigned(live, compiled):
-        reasons = preview((SOURCES,) if local else ())
-        return PlanRun(compiled.findings, None, reasons, sources, stamp=stamped)
+        return PlanRun(compiled.findings, None, (), stamp=stamped)
     state = open_live(live, folder=folder, runner=compiled.tree)
-    reasons = preview(((SOURCES,) if local else ()) + state.preview)
+    reasons = preview(state.preview)
     if compiled.tree is None or top is None:
-        return PlanRun(compiled.findings, None, reasons, sources, state.snapshot, stamp=stamped)
+        return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
     tree = identity(compiled.tree, top)
     observed = observe(login(top), state.read(placing(tree)), root=top.node)
     kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node)
@@ -83,11 +78,10 @@ def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = Non
         findings,
         reconciled.value,
         reasons,
-        sources,
-        state.snapshot,
-        tree.tree,
-        state.account,
-        stamped,
+        snapshot=state.snapshot,
+        tree_id=tree.tree,
+        identity=state.account,
+        stamp=stamped,
     )
 
 

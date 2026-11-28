@@ -7,7 +7,7 @@ preview only because it read local sources, applied to the live-state file it wa
 from collections.abc import Iterable
 
 RAW_TOKEN = "raw_token"  # read with a raw token, whose identity nothing declares
-SOURCES = "sources"  # read through a source override, such as the runner file's folder
+SOURCES = "sources"  # read through a source override, which none reads yet
 REASONS = (RAW_TOKEN, "below_root", SOURCES, "checks_not_made", "runner_object_not_read")
 
 

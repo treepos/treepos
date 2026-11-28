@@ -10,15 +10,8 @@
   },
   "tree_id": "812044",
   "identity": null,
-  "sources": [
-    {
-      "key": ".treepos",
-      "path": "repos/acme/acme-runner/.treepos"
-    }
-  ],
-  "preview": [
-    "sources"
-  ],
+  "sources": [],
+  "preview": [],
   "findings": [
     {
       "code": "member_suspended",
@@ -40,7 +33,7 @@
   "plan_id": "00000000-0000-4000-8000-000000000001",
   "planned_at": "2026-11-28T00:00:00Z",
   "snapshot": "sha256:398666ecc8020b379a46a114649b566aa913884f418787358c7fed05062d72be",
-  "applicable": false,
+  "applicable": true,
   "held": [],
   "operations": [
     {

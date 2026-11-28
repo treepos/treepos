@@ -1,5 +1,4 @@
-"""The tree the runner file roots, compiled from the runner file's folder, and its top org, and
-whether any of it below the runner file was read through a ref, from the folder.
+"""The tree the runner file roots, compiled from the runner file's folder, and its top org.
 
 `plan` builds it to plan; `apply` builds it to learn the org it applies to, as the runner says.
 """
@@ -10,7 +9,6 @@ from treepos.adapters.local_source import LocalSource
 from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.catalogue import CATALOGUE
 from treepos.core.codes import Code
-from treepos.core.files import FileAt
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
@@ -50,15 +48,6 @@ def compile_runner(folder: RunnerFolder) -> RunnerTree:
     problem = f"the runner file holds {tree.placed.definition.name}, not runner"
     wrong = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=folder.file)
     return RunnerTree(None, (*compiled.findings, wrong))
-
-
-def read_from_folders(top: Built, runner: FileAt) -> bool:
-    """Whether anything at or below `top` was read through a ref from a local folder standing in
-    for a repo, rather than from the runner file: what makes a result a preview."""
-    if top.file is not None and top.file != runner:
-        return True
-    pieces = (*top.wrapped_by, *(child.built for child in top.children))
-    return any(read_from_folders(piece, runner) for piece in pieces)
 
 
 def identity(runner: Built, top: Built) -> Identity:
