@@ -5,7 +5,7 @@ from collections.abc import Mapping
 import pytest
 
 from treepos.adapters.github_api.api import ApiError, RepoData
-from treepos.adapters.github_api.repos import ReposReader, ReposWriter
+from treepos.adapters.github_api.repos import BUSY_FOR, ReposReader, ReposWriter
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Placing, Repo
 from treepos.github.repository.operations import (
@@ -156,3 +156,63 @@ def test_an_archive_marks_the_repo_first_and_a_restore_unarchives_it() -> None:
 def test_a_write_github_refuses_is_refused_naming_the_repo() -> None:
     with pytest.raises(WriteRefused, match="repo api in acme: GitHub answered 502"):
         ReposWriter(Recorded(fails=True)).run("acme", RestoreRepo("api", expect={}))
+
+
+class Busy(Recorded):
+    """A client protocol whose repo is busy for its first `busy` writes, answering `status`."""
+
+    def __init__(self, busy: int, status: int, message: str) -> None:
+        super().__init__()
+        self.busy, self.status, self.message = busy, status, message
+
+    def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
+        if self.busy:
+            self.busy -= 1
+            raise ApiError(f"GitHub answered {self.status}: {self.message}", status=self.status)
+        super().update_repo(org, name, changes)
+
+
+class Clock:
+    """Time that passes only when the writer waits."""
+
+    def __init__(self) -> None:
+        self.now, self.waits = 0.0, list[float]()
+
+    def wait(self, seconds: float) -> None:
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+STILL_CHANGING = (
+    "Failed to update visibility. A previous repository operation is still in progress."
+)
+
+
+@pytest.mark.parametrize(
+    ("status", "message"), [(422, STILL_CHANGING), (409, "Conflict")], ids=["in progress", "409"]
+)
+def test_a_write_to_a_repo_github_is_still_changing_is_tried_again(
+    status: int, message: str
+) -> None:
+    api, clock = Busy(2, status, message), Clock()
+    ReposWriter(api, wait=clock.wait, clock=lambda: clock.now).run(
+        "acme", RestoreRepo("api", expect={})
+    )
+    assert api.calls == [("update", "api", {"archived": False})]
+    assert clock.waits == [2, 2]
+
+
+def test_a_repo_still_busy_after_the_wait_is_refused() -> None:
+    api, clock = Busy(100, 409, "Conflict"), Clock()
+    writer = ReposWriter(api, wait=clock.wait, clock=lambda: clock.now)
+    with pytest.raises(WriteRefused, match="409"):
+        writer.run("acme", RestoreRepo("api", expect={}))
+    assert clock.now == BUSY_FOR
+
+
+def test_any_other_refusal_is_refused_at_once() -> None:
+    api, clock = Busy(1, 422, "Validation Failed: name already exists"), Clock()
+    writer = ReposWriter(api, wait=clock.wait, clock=lambda: clock.now)
+    with pytest.raises(WriteRefused, match="already exists"):
+        writer.run("acme", RestoreRepo("api", expect={}))
+    assert clock.waits == []

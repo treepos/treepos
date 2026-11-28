@@ -7,10 +7,15 @@ no tree are a `ReadError`, as is a listing that doesn't finish: never fewer repo
 
 A new repo is made with its marks in the call that makes it, and its topics set after; an update
 renames or changes visibility, then sets topics; an archive writes its marks, then archives, since
-an archived repo is read-only; a restore unarchives. A write GitHub refuses, or whose answer never
-came, is a `WriteRefused` naming the repo; the next plan reads what's there.
+an archived repo is read-only; a restore unarchives. A repo is briefly busy after a change, and
+GitHub refuses a write to it meanwhile (research's 04, "A repo just changed"): a write it answers
+so, 409 or a 422 saying an operation is still in progress, is tried again for up to
+`BUSY_FOR` seconds. A bare 422, as GitHub gives an archive moments after a create, isn't: no plan
+archives a repo it made. A write GitHub refuses otherwise, or whose answer never came, is a
+`WriteRefused` naming the repo at once; the next plan reads what's there.
 """
 
+import time
 from collections.abc import Callable, Mapping
 from typing import assert_never, cast, get_args
 
@@ -65,9 +70,19 @@ def _repo(org: str, data: RepoData, values: Mapping[str, str | tuple[str, ...]])
     return Repo(data.name, visibility, data.topics, data.archived, data.id, marks)
 
 
+BUSY_FOR = 30  # seconds a busy repo is waited for, which the sandbox saw clear within
+_RETRY_AFTER = 2  # seconds between tries
+
+
 class ReposWriter:
-    def __init__(self, api: ReposApi) -> None:
-        self._api = api
+    def __init__(
+        self,
+        api: ReposApi,
+        *,
+        wait: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._api, self._wait, self._clock = api, wait, clock
 
     def run(self, org: str, operation: RepoOperation) -> None:
         api = self._api
@@ -105,10 +120,20 @@ class ReposWriter:
         self._write(org, name, lambda: self._api.set_properties(org, name, marks.values()))
 
     def _write(self, org: str, name: str, write: Callable[[], None]) -> None:
-        try:
-            write()
-        except ApiError as error:
-            raise WriteRefused(f"repo {name} in {org}: {error}") from error
+        deadline = self._clock() + BUSY_FOR
+        while True:
+            try:
+                write()
+                return
+            except ApiError as error:
+                if not _busy(error) or self._clock() >= deadline:
+                    raise WriteRefused(f"repo {name} in {org}: {error}") from error
+            self._wait(_RETRY_AFTER)
+
+
+def _busy(error: ApiError) -> bool:
+    """Whether GitHub refused a write only because the repo is still changing."""
+    return error.status == 409 or (error.status == 422 and "still in progress" in str(error))
 
 
 def _topics(value: object) -> tuple[object, ...]:
