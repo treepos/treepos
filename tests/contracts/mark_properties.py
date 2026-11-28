@@ -12,7 +12,7 @@ from treepos.github.mark_properties.operations import (
     MarkPropertiesOperation,
 )
 from treepos.github.repository.marks import PROPERTIES
-from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
+from treepos.ports.github import Reader, ReadError, Writer
 
 ORG = "acme"
 
@@ -49,8 +49,7 @@ class MarkPropertiesContract:
         writer.run(self.org, DefineMarkProperties())
         assert reader.read(self.org) == {ADDRESS: MarkProperties()}
 
-    @pytest.mark.unverified
-    def test_defining_them_where_one_is_defined_is_refused(self) -> None:
-        _, writer = self.make(frozenset(PROPERTIES[:1]))
-        with pytest.raises(WriteRefused):
-            writer.run(self.org, DefineMarkProperties())
+    def test_defining_them_where_one_is_defined_defines_every_one(self) -> None:
+        reader, writer = self.make(frozenset(PROPERTIES[:1]))
+        writer.run(self.org, DefineMarkProperties())  # GitHub's call creates or updates
+        assert reader.read(self.org) == {ADDRESS: MarkProperties()}

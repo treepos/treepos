@@ -2,7 +2,8 @@
 
 The rules are the mark properties contract's (tests/contracts/mark_properties.py): the org defines
 all of treepos's mark properties or none, and one defined without the others is a read failure,
-never none; defining them where some are defined is refused.
+never none; defining them defines every one, whichever are defined already, as GitHub's call
+creates or updates.
 """
 
 from collections.abc import Mapping
@@ -36,6 +37,4 @@ class MarkPropertiesWriter:
             defined = self._github.properties(org)
         except ReadError as error:
             raise WriteRefused(str(error)) from error
-        if defined & set(PROPERTIES):
-            raise WriteRefused("the org defines treepos's mark properties already")
         defined.update(PROPERTIES)

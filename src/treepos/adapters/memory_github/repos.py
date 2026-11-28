@@ -1,11 +1,10 @@
 """An org's repos in the in-memory GitHub, with GitHub's rules for them.
 
-The rules are the repos contract's (tests/contracts/repos.py): a name names one repo, compared
-ignoring case; a rename keeps the repo and its ID; an archived repo is read-only, so changing one is
-refused, though it's still marked anew (both unverified); and a repo is marked only with properties
-the org defines. Archiving marks
-the repo with the marks it's given, as treepos's removal does both; an archived repo may still be
-marked anew, and restoring one unarchives it.
+The rules are the repos contract's (tests/contracts/repos.py), which a sandbox run confirmed
+against GitHub: a name names one repo, compared ignoring case; a rename keeps the repo and its ID;
+an archived repo is read-only, so changing one is refused, though it's still marked anew; and a
+repo is marked only with properties the org defines. Archiving marks the repo with the marks it's
+given, as treepos's removal does both, and restoring one unarchives it.
 """
 
 from collections.abc import Mapping

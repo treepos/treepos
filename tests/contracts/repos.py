@@ -104,7 +104,6 @@ class ReposContract:
         repo = self.by_name(reader)["api"]
         assert (repo.archived, repo.marks) == (True, REMOVED)
 
-    @pytest.mark.unverified
     def test_an_archived_repo_is_still_marked_anew(self) -> None:
         reader, writer = self.make([Repo("api", archived=True)])
         writer.run(self.org, SetMarks("api", REMOVED, expect={}))
@@ -117,7 +116,6 @@ class ReposContract:
         repo = self.by_name(reader)["api"]
         assert (repo.archived, repo.visibility) == (False, "public")
 
-    @pytest.mark.unverified
     def test_an_archived_repo_is_read_only(self) -> None:
         _, writer = self.make([Repo("api", archived=True)])
         with pytest.raises(WriteRefused):
