@@ -1,7 +1,8 @@
-"""The runner's rule that needs its top read: `top` is a ref to a file in the runner repo itself.
+"""The runner's rule that needs its top read: `top` is in the runner repo itself, written in place
+in the runner file or through a ref to a file there, as any held object may be.
 
-Written in the runner file, or in another repo, the top is `runner_object_invalid`, which stops
-the run, since everything below is resolved from it.
+In another repo, or another revision of the runner repo, the top is `runner_object_invalid`, which
+stops the run, since everything below is resolved from it.
 """
 
 from collections.abc import Iterator
@@ -20,10 +21,7 @@ def tree_check(runner: Built, ctx: TreeContext) -> Iterator[Problem]:
     if top is None or top.file is None or runner.file is None:
         return  # not built, which its own finding says
     at = FieldPath(("spec", "top"))
-    if top.file == runner.file:
-        problem = "top is a ref to a file in the runner repo, not written in the runner file"
-        yield Problem(Code.RUNNER_OBJECT_INVALID, {"problem": problem}, at)
-    elif top.file.repo != runner.file.repo:
+    if top.file.repo != runner.file.repo:
         problem = f"top's file is in the runner repo itself, not {top.file.repo}"
         yield Problem(Code.RUNNER_OBJECT_INVALID, {"problem": problem}, at)
     elif top.file.revision != runner.file.revision:

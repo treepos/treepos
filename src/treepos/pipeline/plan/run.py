@@ -3,8 +3,10 @@
 Live state is read from a live-state file, the in-memory GitHub's, whose snapshot the plan records
 so apply can tell it's applied to that file; or from live GitHub, signed in with the runner's
 credential or a raw token. A runner, or its credential, that couldn't be built has its findings
-for the result, when it's to sign in: there's nothing to sign in with. With the runner
-repo read from its folder, every result is a preview, applied only to a live-state file. A run
+for the result, when it's to sign in: there's nothing to sign in with. The runner file is read
+from its folder, as the runner reads its checkout; a result is a preview, applied only to a
+live-state file, when anything below it was read through a ref from the folder, standing in for
+a repo on GitHub. A run
 that reads repos, any against live GitHub, and one whose tree or live-state file has any, needs
 its runner repo named, whose ID marks them, or it stops; the runner repo is never removed.
 """
@@ -30,7 +32,7 @@ from treepos.pipeline.runner_identity import spared
 from treepos.pipeline.runner_repo import runner_repo
 from treepos.pipeline.runner_repo_kept import runner_repo_kept
 from treepos.pipeline.runner_repo_ref import RunnerRepoRef
-from treepos.pipeline.runner_tree import RunnerTree, compile_runner, login
+from treepos.pipeline.runner_tree import RunnerTree, compile_runner, login, read_from_folders
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
 
@@ -50,12 +52,13 @@ def run_plan(
     `runner_repo_ref` names the runner repo to live GitHub."""
     repo = runner_repo(runner)
     compiled = compile_runner(repo)
-    sources = (repo.source,)
-    if _unsigned(live, compiled):
-        return PlanRun(compiled.findings, None, preview((SOURCES,)), sources)
-    state = open_live(live, repo=repo, runner=compiled.tree, runner_repo=runner_repo_ref)
-    reasons = preview((SOURCES, *state.preview))
     top = compiled.top
+    local = top is None or read_from_folders(top, repo.file)
+    sources = (repo.source,) if local else ()
+    if _unsigned(live, compiled):
+        return PlanRun(compiled.findings, None, preview((SOURCES,) if local else ()), sources)
+    state = open_live(live, repo=repo, runner=compiled.tree, runner_repo=runner_repo_ref)
+    reasons = preview(((SOURCES,) if local else ()) + state.preview)
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, sources, state.snapshot)
     identity = None if state.runner_repo is None else Identity.of(state.runner_repo, top.node)

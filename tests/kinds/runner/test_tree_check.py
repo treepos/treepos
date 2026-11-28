@@ -1,4 +1,4 @@
-"""The runner's tree check: `top` is a ref to a file in the runner repo itself."""
+"""The runner's tree check: `top` is in the runner repo itself, in place or through a ref."""
 
 from treepos.adapters.memory_source import MemorySource
 from treepos.adapters.renderer_none.renderer import NoneRenderer
@@ -80,9 +80,15 @@ def test_top_is_read_through_a_ref_to_a_file_in_the_runner_repo_and_is_the_trees
     )
 
 
-def test_top_written_in_the_runner_file_itself_is_refused() -> None:
-    _, findings = compiled(INLINE)
-    assert findings == [(Code.RUNNER_OBJECT_INVALID, "spec.top", ROOT)]
+def test_top_written_in_place_in_the_runner_file_is_the_trees_first_node_too() -> None:
+    tree, findings = compiled(INLINE)
+    assert findings == []
+    assert tree is not None
+    [org] = tree.children
+    assert (org.built.placed.definition.name, org.built.node) == (
+        "organization",
+        NodePath(("acme",)),
+    )
 
 
 def test_top_in_another_repo_is_refused() -> None:

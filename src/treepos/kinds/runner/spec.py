@@ -1,4 +1,4 @@
-"""`runner` 0.1: the top object, read through a ref to its file in the runner repo, and the
+"""`runner` 0.1: the top object, in place or through a ref to its file in the runner repo, and the
 credential the runner signs in with, optional for now where the design requires it.
 
 The runner is no node: its top object is the tree's first, and an `organization` until the

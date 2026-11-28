@@ -2,41 +2,17 @@
   "result": "0.1.0",
   "command": "plan",
   "engine": "0.1.0",
-  "ok": false,
+  "ok": true,
   "counts": {
-    "error": 1,
+    "error": 0,
     "warning": 0,
     "info": 0
   },
-  "sources": [
-    {
-      "key": "acme-runner",
-      "path": "repos/acme/acme-runner"
-    }
-  ],
-  "preview": [
-    "sources"
-  ],
-  "findings": [
-    {
-      "code": "runner_object_invalid",
-      "level": "error",
-      "node": "",
-      "summary": "top is a ref to a file in the runner repo, not written in the runner file",
-      "location": {
-        "repo": "acme-runner",
-        "revision": "local",
-        "file": ".treepos/runner.yaml",
-        "line": 5
-      },
-      "params": {
-        "path": "spec.top",
-        "problem": "top is a ref to a file in the runner repo, not written in the runner file"
-      }
-    }
-  ],
+  "sources": [],
+  "preview": [],
+  "findings": [],
   "snapshot": "sha256:165de6d8c557ecc1fad550e35955465e467dc1dee1e1ec264a5790b936878cb6",
-  "applicable": false,
+  "applicable": true,
   "held": [],
   "operations": [
     {

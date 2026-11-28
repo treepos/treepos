@@ -1,4 +1,5 @@
-"""`runner`: the root of resolution, holding the top object's ref and the runner's settings."""
+"""`runner`: the root of resolution, holding the top object, in place or by a ref, and the
+runner's settings."""
 
 from treepos.framework.kind import Kind, Role, Version
 from treepos.kinds.runner.spec import RunnerSpec

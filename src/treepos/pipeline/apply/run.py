@@ -29,7 +29,7 @@ from treepos.pipeline.memory_github import (
 )
 from treepos.pipeline.preview import SOURCES
 from treepos.pipeline.runner_repo import runner_repo
-from treepos.pipeline.runner_tree import compile_runner, login
+from treepos.pipeline.runner_tree import compile_runner, login, read_from_folders
 
 
 @dataclass(frozen=True)
@@ -60,5 +60,6 @@ def run_apply(plan: Path, *, runner: Path, live_state: Path) -> ApplyRun:
     finally:
         if dump(github) != before:
             write_back(github, live_state)
-    sources = (repo.source,)
-    return ApplyRun(outcome.findings, outcome.value, (SOURCES,), sources)
+    local = read_from_folders(top, repo.file)
+    sources = (repo.source,) if local else ()
+    return ApplyRun(outcome.findings, outcome.value, (SOURCES,) if local else (), sources)
