@@ -6,9 +6,8 @@ credential or a raw token. A runner, or its credential, that couldn't be built h
 for the result, when it's to sign in: there's nothing to sign in with. The runner file is read
 from its folder, as the runner reads its checkout; a result is a preview, applied only to a
 live-state file, when anything below it was read through a ref from the folder, standing in for
-a repo on GitHub. A run
-that reads repos, any against live GitHub, and one whose tree or live-state file has any, needs
-its runner repo named, whose ID marks them, or it stops; the runner repo is never removed.
+a repo on GitHub. The runner repo, which `--runner-repo-id` names, is never removed; a run
+that names none, of an org with repos, warns that none is spared.
 """
 
 from dataclasses import dataclass
@@ -17,23 +16,24 @@ from pathlib import Path
 from treepos.adapters.github_api.api import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
-from treepos.framework.identity import Identity
-from treepos.framework.tree import TreeContext
 from treepos.github.repository.placing import placing
-from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.credential import RUNNER
-from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveSource, open_live
 from treepos.pipeline.preview import SOURCES, preview
+from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_identity import spared
-from treepos.pipeline.runner_repo import RunnerRepo, runner_repo
 from treepos.pipeline.runner_repo_kept import runner_repo_kept
-from treepos.pipeline.runner_repo_ref import RunnerRepoRef
-from treepos.pipeline.runner_tree import RunnerTree, compile_runner, login, read_from_folders
+from treepos.pipeline.runner_tree import (
+    RunnerTree,
+    compile_runner,
+    identity,
+    login,
+    read_from_folders,
+)
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
 
@@ -44,54 +44,39 @@ class PlanRun:
     preview: tuple[str, ...]  # every reason it's a preview, as the result format names them
     sources: tuple[tuple[str, str], ...] = ()  # each repo read from a local folder, and the folder
     snapshot: str | None = None  # the live state's digest, which the plan was made against
-    tree_id: str | None = None  # the runner repo's ID and the runner file's path, where known
+    tree_id: str | None = None  # the tree's ID, which the runner object declares
     identity: Account | None = None  # the account it was read as, which it's applied as
 
 
-def run_plan(
-    runner: Path, *, live: LiveSource, runner_repo_ref: RunnerRepoRef | None = None
-) -> PlanRun:
+def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = None) -> PlanRun:
     """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start.
-    `runner_repo_ref` names the runner repo to live GitHub."""
-    repo = runner_repo(runner)
-    compiled = compile_runner(repo)
+    `runner_repo_id` is the runner repo's ID, which is never removed."""
+    folder = runner_folder(runner)
+    compiled = compile_runner(folder)
     top = compiled.top
-    local = top is None or read_from_folders(top, repo.file)
-    sources = (repo.source,) if local else ()
+    local = top is None or read_from_folders(top, folder.file)
+    sources = (folder.source,) if local else ()
     if _unsigned(live, compiled):
         return PlanRun(compiled.findings, None, preview((SOURCES,) if local else ()), sources)
-    state = open_live(live, repo=repo, runner=compiled.tree, runner_repo=runner_repo_ref)
+    state = open_live(live, folder=folder, runner=compiled.tree)
     reasons = preview(((SOURCES,) if local else ()) + state.preview)
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, sources, state.snapshot)
-    identity = None if state.runner_repo is None else Identity.of(state.runner_repo, top.node)
-    declares = next(TreeContext(compiled.tree).of_kind(REPOSITORY), None) is not None
-    if identity is None and (declares or state.has_repos(login(top))):
-        raise BootstrapError(
-            "the run reads the org's repos, so it needs its runner repo: pass --runner-repo-id"
-            " or --runner-repo, or name runner_repo in the live-state file"
-        )
-    placed = None if identity is None else placing(identity)
-    observed = observe(login(top), state.read(placed), root=top.node)
-    found = (*compiled.findings, *observed.findings)
+    tree = identity(compiled.tree, top)
+    observed = observe(login(top), state.read(placing(tree)), root=top.node)
+    kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node)
+    found = (*compiled.findings, *observed.findings, *kept.findings)
     reconciled = reconcile(
-        desired(compiled.tree, identity),
+        desired(compiled.tree, tree),
         observed.value,
         OBJECT_TYPES,
         findings=found,
-        spared=spared(None if state.account is None else state.account.id)
-        | runner_repo_kept(observed.value, identity),
+        spared=spared(None if state.account is None else state.account.id) | kept.value,
     )
     findings = (*found, *reconciled.findings)
-    tree = None if identity is None else tree_id(identity, repo)
     return PlanRun(
-        findings, reconciled.value, reasons, sources, state.snapshot, tree, state.account
+        findings, reconciled.value, reasons, sources, state.snapshot, tree.tree, state.account
     )
-
-
-def tree_id(identity: Identity, repo: RunnerRepo) -> str:
-    """The tree's ID: its runner repo's, and the runner file's path in it."""
-    return f"{identity.tree}:{repo.file.path}"
 
 
 def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:

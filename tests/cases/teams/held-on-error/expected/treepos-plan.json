@@ -8,12 +8,12 @@
     "warning": 1,
     "info": 0
   },
-  "tree_id": null,
+  "tree_id": "812044",
   "identity": null,
   "sources": [
     {
-      "key": "acme-runner",
-      "path": "repos/acme/acme-runner"
+      "key": ".treepos",
+      "path": "repos/acme/acme-runner/.treepos"
     }
   ],
   "preview": [
@@ -36,9 +36,9 @@
       "node": "acme",
       "summary": "isn't a field of team 0.1",
       "location": {
-        "repo": "acme-runner",
+        "repo": ".treepos",
         "revision": "local",
-        "file": ".treepos/org.yaml",
+        "file": "org.yaml",
         "line": 15
       },
       "params": {

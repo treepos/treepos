@@ -49,6 +49,7 @@ class Code(StrEnum):
     NAME_TAKEN_LIVE = "name_taken_live"
     REPO_CLAIMED = "repo_claimed"
     REPO_REPLACED = "repo_replaced"
+    RUNNER_REPO_UNNAMED = "runner_repo_unnamed"
     NODE_HELD = "node_held"
     RUNNER_OBJECT_INVALID = "runner_object_invalid"
     PRECONDITION_FAILED = "precondition_failed"
@@ -109,6 +110,12 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.REPO_REPLACED: CodeInfo(
         "repo {old} is archived and {new} made in its place: list {old} in previously to rename"
         " it instead",
+        Severity.WARNING,
+        Effect.REPORT,
+    ),
+    Code.RUNNER_REPO_UNNAMED: CodeInfo(
+        "no runner repo was named with --runner-repo-id, so none of the org's repos is spared as"
+        " the runner's",
         Severity.WARNING,
         Effect.REPORT,
     ),

@@ -36,7 +36,7 @@ def read_token(
     stdin: TextIO = sys.stdin,
     run: Run = subprocess.run,
 ) -> str:
-    """The token `form` names; `repo` is the runner repo's folder, which a file may not be in."""
+    """The token `form` names; `repo` is the runner file's folder, which a file may not be in."""
     if form.startswith("env:") and form != "env:":
         return token(environ.get(form[4:], ""), "the environment variable --credential names")
     if form.startswith("file:") and form != "file:":

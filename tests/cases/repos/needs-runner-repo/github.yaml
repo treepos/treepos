@@ -1,4 +1,0 @@
-orgs:
-  acme:
-    members:
-      - {id: 1, role: owner}

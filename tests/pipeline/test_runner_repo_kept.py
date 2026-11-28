@@ -1,22 +1,31 @@
-"""The runner repo, found by its ID among the repos read, is never removed."""
+"""The runner repo, found by the ID it's named by among the repos read, is never removed; with
+none named, a warning says none is spared."""
 
+from treepos.core.codes import Code
 from treepos.core.live import Unknown
 from treepos.core.paths import NodePath
-from treepos.framework.identity import Identity
 from treepos.github.repository.model import Repo
 from treepos.phases.observe.runner import Snapshot
 from treepos.pipeline.runner_repo_kept import runner_repo_kept
 
-IDENTITY = Identity("812044", NodePath(("acme",)))
+ACME = NodePath(("acme",))
 REPOS = {"name:acme-runner": Repo("acme-runner", id=812044), "name:web": Repo("web", id=9)}
 
 
 def test_the_runner_repo_is_kept_by_its_id_whatever_its_name() -> None:
-    snapshot = Snapshot("acme", {"repository": REPOS})
-    assert runner_repo_kept(snapshot, IDENTITY) == {("repository", "name:acme-runner")}
+    kept = runner_repo_kept(Snapshot("acme", {"repository": REPOS}), 812044, root=ACME)
+    assert (kept.value, kept.findings) == (frozenset({("repository", "name:acme-runner")}), ())
 
 
-def test_nothing_is_kept_with_no_identity_or_no_repos_read() -> None:
-    assert runner_repo_kept(Snapshot("acme", {"repository": REPOS}), None) == frozenset()
-    assert runner_repo_kept(Snapshot("acme", {"repository": Unknown("x")}), IDENTITY) == set()
-    assert runner_repo_kept(Snapshot("acme", {}), IDENTITY) == frozenset()
+def test_with_none_named_a_warning_says_no_repo_is_spared_where_there_are_repos() -> None:
+    kept = runner_repo_kept(Snapshot("acme", {"repository": REPOS}), None, root=ACME)
+    assert kept.value == frozenset()
+    assert [(f.code, f.node) for f in kept.findings] == [(Code.RUNNER_REPO_UNNAMED, ACME)]
+    assert runner_repo_kept(Snapshot("acme", {"repository": {}}), None, root=ACME).findings == ()
+
+
+def test_nothing_is_kept_where_no_repos_were_read() -> None:
+    unread = Snapshot("acme", {"repository": Unknown("x")})
+    assert runner_repo_kept(unread, 812044, root=ACME) == runner_repo_kept(
+        Snapshot("acme", {}), None, root=ACME
+    )

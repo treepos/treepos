@@ -3,14 +3,13 @@
 Interim, and GitHub-shaped: each org by login, with its teams as GitHub keeps them, a parent
 written before its children and each with its members, the org's members and invitees, each by
 account ID, its repos, each with its ID, settings and marks, and the custom properties it
-defines; and the tree's runner repo, by owner and name, which must be among them. A repo's ID is
-written, since marks name a node by its repo's ID; a team's isn't. Each team is made through the
-in-memory GitHub's own writer, so a state GitHub couldn't hold is refused, and given GitHub's next
-ID, as GitHub would; an account listed twice in the org or in a team, or in a team and not the
-org, is refused too, and so are two repos with one name or ID. A state is written back in the same
-form, from the same models, each value as JSON that YAML reads as written, so applying a plan to
-the file it was made from leaves the file as GitHub would be. The form `import` writes, objects of
-the kinds, replaces it.
+defines. A repo's ID is written, since marks name a node by its repo's ID; a team's isn't. Each
+team is made through the in-memory GitHub's own writer, so a state GitHub couldn't hold is
+refused, and given GitHub's next ID, as GitHub would; an account listed twice in the org or in a
+team, or in a team and not the org, is refused too, and so are two repos with one name or ID. A
+state is written back in the same form, from the same models, each value as JSON that YAML reads
+as written, so applying a plan to the file it was made from leaves the file as GitHub would be.
+The form `import` writes, objects of the kinds, replaces it.
 """
 
 import json
@@ -95,12 +94,8 @@ class _Org(BaseModel):
     custom_properties: Set[str] = ()  # the names the org defines, treepos's marks among them
 
 
-type _RepoName = Annotated[str, Field(pattern=r"^[^/\s]+/[^/\s]+$")]  # owner/name
-
-
 class _State(BaseModel):
     model_config = STRICT
-    runner_repo: _RepoName | None = None  # the tree's runner repo, owner/name, among the repos
     orgs: Mapping[str, _Org]
 
 
@@ -147,11 +142,6 @@ def load(text: str, *, file: str) -> MemoryGitHub:
             github.properties(org).update(settings.custom_properties)
         except ValueError as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
-    if state.runner_repo is not None:
-        owner, name = state.runner_repo.split("/")
-        if github.repo_id(owner, name) is None:
-            raise LiveStateError(f"{file}: runner_repo: there's no repo {state.runner_repo}")
-        github.runner_repo = (owner, name)
     return github
 
 
@@ -172,13 +162,12 @@ def _at(file: str, line: int | None) -> str:
 def dump(github: MemoryGitHub) -> str:
     """`github`'s state as a live-state file: each org's teams, a parent before its children,
     each with its members, the org's members and invitees, its repos and the custom properties
-    it defines, and the runner repo.
+    it defines.
 
     A team's ID isn't written: loading gives each GitHub's next, in the order written. A repo's
     is, since marks name a node by its repo's ID.
     """
-    runner = None if github.runner_repo is None else "/".join(github.runner_repo)
-    state = _State(runner_repo=runner, orgs={org: _org(github, org) for org in github.orgs})
+    state = _State(orgs={org: _org(github, org) for org in github.orgs})
     return "\n".join(_block(state.model_dump(exclude_defaults=True), "")) + "\n"
 
 

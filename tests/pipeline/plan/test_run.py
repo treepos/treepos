@@ -20,6 +20,7 @@ RUNNER = """kind: runner
 version: 0.1.0
 handle: acme-runner
 spec:
+  tree: "812044"
   top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
 """
 
@@ -120,7 +121,7 @@ def test_the_whole_result_is_json(tmp_path: Path) -> None:
     result = json.loads(json.dumps(plan_result(run)))
     assert [op["op"] for op in result["operations"]] == ["define", "create", "delete"]
     assert result["sources"] == [
-        {"key": "acme-runner", "path": (tmp_path / "acme-runner").as_posix()}
+        {"key": ".treepos", "path": (tmp_path / "acme-runner" / ".treepos").as_posix()}
     ]
 
 

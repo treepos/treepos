@@ -1,9 +1,8 @@
 """`treepos apply`: a plan applied, the result to `--out`: to the `--live-state` file it was made
-from, or else to live GitHub, signed in with the runner object's credential, never a raw token,
-the runner repo named by `--runner-repo-id` or `--runner-repo`. A plan that can't be applied is
-refused, writing nothing: exit 2. Otherwise each operation's status is the
-result; a write GitHub refused exits 1, and one skipped because its precondition changed doesn't,
-since the next plan plans it again.
+from, or else to live GitHub, signed in with the runner object's credential, never a raw token.
+A plan that can't be applied is refused, writing nothing: exit 2. Otherwise each operation's status
+is the result; a write GitHub refused exits 1, and one skipped because its precondition changed
+doesn't, since the next plan plans it again.
 """
 
 import argparse
@@ -30,7 +29,6 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     )
     options.runner(parser)
     options.live_state(parser)
-    options.runner_repo_ref(parser)
     options.out(parser, "apply")
     parser.set_defaults(run=run)
 
@@ -44,7 +42,6 @@ def run(arguments: argparse.Namespace) -> int:
             arguments.plan,
             runner=arguments.runner,
             live=live,
-            runner_repo_ref=options.runner_repo_of(arguments),
         )
     except BootstrapError as error:
         print(f"treepos apply: {error}", file=sys.stderr)

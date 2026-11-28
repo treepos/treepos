@@ -15,6 +15,7 @@ RUNNER = """kind: runner
 version: 0.1.0
 handle: acme-runner
 spec:
+  tree: "812044"
   top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
 """
 
@@ -66,6 +67,27 @@ def test_a_clean_plan_is_written_to_out_and_exits_0(tmp_path: Path) -> None:
     assert [op["op"] for op in result["operations"]] == ["define", "create"]
 
 
+def test_a_runner_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: Path) -> None:
+    arguments = repo(tmp_path)
+    runner = Path(arguments[2])
+    work = tmp_path / "work"
+    work.mkdir()
+    runner.replace(work / "acme.yaml")
+    (runner.parent / "org.yaml").replace(work / "org.yaml")
+    arguments[2] = str(work / "acme.yaml")
+    assert main(arguments) == 0
+    result = written(tmp_path)
+    assert result["tree_id"] == "812044"
+    assert [op["op"] for op in result["operations"]] == ["define", "create"]
+
+
+def test_the_runner_file_must_be_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    arguments = repo(tmp_path)
+    del arguments[1:3]
+    assert main(arguments) == 2
+    assert "--runner" in capsys.readouterr().err
+
+
 def test_out_dash_writes_the_result_to_stdout(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -82,7 +104,7 @@ def test_error_findings_are_logged_written_and_exit_1(
     assert main(repo(tmp_path, org=broken)) == 1
     log = capsys.readouterr().err
     assert "error unknown_field acme: isn't a field of team 0.1" in log
-    assert "acme-runner@local:.treepos/org.yaml:" in log
+    assert ".treepos@local:org.yaml:" in log
     assert written(tmp_path)["ok"] is False
 
 
@@ -205,16 +227,3 @@ def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
     log = capsys.readouterr().err
     assert "unknown_field" in log
     assert "can't be written" in log
-
-
-@respx.mock
-def test_a_plan_against_github_needs_its_runner_repo_and_stops_without_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
-    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(1, "will")))
-    arguments = repo(tmp_path)
-    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
-    assert main(arguments) == 2
-    assert "needs its runner repo: pass --runner-repo-id" in capsys.readouterr().err
-    assert not (tmp_path / "plan.json").exists()

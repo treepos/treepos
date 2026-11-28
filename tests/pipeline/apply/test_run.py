@@ -16,6 +16,7 @@ RUNNER = """kind: runner
 version: 0.1.0
 handle: acme-runner
 spec:
+  tree: "812044"
   top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
 """
 
@@ -144,7 +145,8 @@ def test_a_runner_with_no_org_is_a_bootstrap_error_saying_why(tmp_path: Path) ->
 
 
 INLINE = (
-    "kind: runner\nversion: 0.1.0\nhandle: acme-runner\nspec:\n%s  top: {kind: organization,"
+    "kind: runner\nversion: 0.1.0\nhandle: acme-runner\nspec:\n  tree: '812044'\n%s  top:"
+    " {kind: organization,"
     " version: 0.1.0, handle: acme, spec: {github: {login: acme, owners: [will], members: [will]},"
     " break_glass: [will], people: {kind: people, version: 0.1.0, handle: acme-people, spec:"
     " {accounts: [{kind: account, version: 0.1.0, handle: will,"
@@ -168,9 +170,8 @@ def inline(tmp_path: Path, credential: str = "") -> Path:
     [
         (LiveGitHub("env:KEY"), PAT, "never a token"),
         (LiveGitHub("runner"), "", "credential, which it doesn't declare"),
-        (LiveGitHub("runner"), PAT, "needs the runner repo"),
     ],
-    ids=["a raw token", "no credential", "no runner repo named"],
+    ids=["a raw token", "no credential"],
 )
 def test_applying_to_github_is_refused_before_signing_in_without_what_it_needs(
     tmp_path: Path, live: LiveGitHub, credential: str, says: str

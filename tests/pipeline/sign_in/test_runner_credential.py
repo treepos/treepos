@@ -18,7 +18,7 @@ TOP = written(
 
 
 def runner(**fields: object) -> Built:
-    tree, findings = built(written("runner", "acme-runner", top=TOP, **fields))
+    tree, findings = built(written("runner", "acme-runner", tree="812044", top=TOP, **fields))
     assert findings == []
     assert tree is not None
     return tree

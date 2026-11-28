@@ -1,0 +1,4 @@
+# No runner repo named with --runner-repo-id, in an org with repos: a warning says none is spared
+# as the runner's, so acme-runner, which the tree doesn't declare, is archived like any other.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0

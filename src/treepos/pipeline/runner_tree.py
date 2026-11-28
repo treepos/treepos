@@ -1,4 +1,4 @@
-"""The tree the runner file roots, compiled from the runner repo's folder, and its top org, and
+"""The tree the runner file roots, compiled from the runner file's folder, and its top org, and
 whether any of it below the runner file was read through a ref, from the folder.
 
 `plan` builds it to plan; `apply` builds it to learn the org it applies to, as the runner says.
@@ -14,10 +14,12 @@ from treepos.core.files import FileAt
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
+from treepos.framework.identity import Identity
 from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.runner.spec import RunnerSpec
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
-from treepos.pipeline.runner_repo import RunnerRepo
+from treepos.pipeline.runner_folder import RunnerFolder
 
 
 @dataclass(frozen=True)
@@ -31,22 +33,22 @@ class RunnerTree:
         return None if self.tree is None else self.tree.child(FieldPath(("top",)))
 
 
-def compile_runner(repo: RunnerRepo) -> RunnerTree:
+def compile_runner(folder: RunnerFolder) -> RunnerTree:
     """The tree the runner file roots, if it holds a runner."""
-    source = LocalSource({(repo.file.repo, repo.file.revision): repo.folder})
+    source = LocalSource({(folder.file.repo, folder.file.revision): folder.path})
     reading = Reading(CATALOGUE, source, {"renderer/none": NoneRenderer()})
-    compiled = compile_tree(repo.file, reading, file_node=NodePath())
+    compiled = compile_tree(folder.file, reading, file_node=NodePath())
     tree = compiled.value
     if tree is not None and tree.wrapped_by:
         problem = "the runner file holds the runner, never a policy around it: wrap its top instead"
         wrong = Finding(
-            Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=repo.file
+            Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=folder.file
         )
         return RunnerTree(None, (*compiled.findings, wrong))
     if tree is None or tree.placed.definition.name == "runner":
         return RunnerTree(tree, compiled.findings)
     problem = f"the runner file holds {tree.placed.definition.name}, not runner"
-    wrong = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=repo.file)
+    wrong = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=folder.file)
     return RunnerTree(None, (*compiled.findings, wrong))
 
 
@@ -57,6 +59,12 @@ def read_from_folders(top: Built, runner: FileAt) -> bool:
         return True
     pieces = (*top.wrapped_by, *(child.built for child in top.children))
     return any(read_from_folders(piece, runner) for piece in pieces)
+
+
+def identity(runner: Built, top: Built) -> Identity:
+    """The tree's identity: the ID the runner object declares, its top node's too."""
+    spec: RunnerSpec = runner.placed.spec
+    return Identity(spec.tree, top.node)
 
 
 def login(top: Built) -> str:

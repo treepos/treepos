@@ -1,8 +1,7 @@
 """An org's repos placed for the tree that reads them, by address.
 
-Two the tree marks managed under one node and handle can't both be that object's repo, and repos
-read for no tree can't be placed: both are `Unplaceable`, which a reader reports as a read
-failure, never as one of them or none (I6).
+Two the tree marks managed under one node and handle can't both be that object's repo: they're
+`Unplaceable`, which a reader reports as a read failure, never as one of them or none (I6).
 """
 
 from collections.abc import Iterable
@@ -16,14 +15,9 @@ class Unplaceable(ValueError):
     """Repos a reader can't give by address."""
 
 
-def placed(repos: Iterable[Repo], placing: Placing | None) -> dict[str, Repo]:
-    listed = list(repos)
-    if placing is None:
-        if listed:
-            raise Unplaceable("the runner repo isn't named, so the org's repos can't be placed")
-        return {}
+def placed(repos: Iterable[Repo], placing: Placing) -> dict[str, Repo]:
     found: dict[str, Repo] = {}
-    for repo in listed:
+    for repo in repos:
         seen = replace(repo, placing=placing)
         if (at := address(seen)) in found:
             raise Unplaceable(f"repos {found[at].name} and {repo.name} are both marked {at}")

@@ -199,20 +199,6 @@ class GithubkitApi:
         teams = self._github.rest.teams
         self._call(lambda: teams.remove_membership_for_user_in_org(org, slug, login))
 
-    def repo_id(self, owner: str, name: str) -> int | None:
-        """The ID of `owner`'s repo `name`, or none where there's no such repo."""
-        repos = self._github.rest.repos
-        try:
-            answer = self._call(lambda: repos.get(owner, name).json())
-        except ApiError as error:
-            if error.status == 404:
-                return None
-            raise
-        repo = _id(answer)
-        if not isinstance(repo, int):
-            raise ApiError(f"GitHub's answer for repo {owner}/{name} names no ID")
-        return repo
-
     def repos(self, org: str) -> list[RepoData]:
         rest = self._github.rest
         listed = self._call(

@@ -15,6 +15,7 @@ from treepos.framework.tree import Wanted
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.org_member.operations import Remove as RemoveFromOrg
+from treepos.github.repository.model import Placing
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team.operations import DeleteTeam, UpdateTeam
@@ -28,6 +29,7 @@ from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.memory_github import readers, writers
 
 ACME = NodePath(("acme",))
+TREE = Placing("812044", "812044")
 DEVS = Team(name="devs", privacy="secret")
 ALICE, BOB = OrgMember(7, "member"), OrgMember(8, "member")
 
@@ -45,7 +47,7 @@ def in_team(slug: str, account: int) -> Wanted[Any]:
 
 
 def planned(github: MemoryGitHub, wanted: list[Wanted[Any]]) -> Plan:
-    snapshot = observe("acme", readers(github, None), root=ACME)
+    snapshot = observe("acme", readers(github, TREE), root=ACME)
     assert snapshot.findings == ()
     outcome = reconcile(tuple(wanted), snapshot.value, OBJECT_TYPES)
     assert outcome.findings == ()
@@ -109,6 +111,6 @@ def test_a_maintainer_is_made_a_plain_member(renamed: bool) -> None:
 
 
 def apply_all(github: MemoryGitHub, plan: Plan) -> bool:
-    outcome = apply(plan, OBJECT_TYPES, readers(github, None), writers(github), root=ACME)
+    outcome = apply(plan, OBJECT_TYPES, readers(github, TREE), writers(github), root=ACME)
     assert outcome.findings == ()
     return outcome.value.complete

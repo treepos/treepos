@@ -25,7 +25,9 @@ def credential(
         "organization", "acme", github={"login": "acme", "owners": ["will"]}, break_glass=["will"]
     )
     pat = written("credential/fine_grained_pat", keys=keys, account=account)
-    runner, findings = built(written("runner", "acme-runner", top=top, credential=pat))
+    runner, findings = built(
+        written("runner", "acme-runner", tree="812044", top=top, credential=pat)
+    )
     assert findings == []
     assert runner is not None
     held = runner.child(FieldPath(("credential",)))

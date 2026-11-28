@@ -1,4 +1,5 @@
-"""`runner` 0.1: the top object, in place or through a ref to its file in the runner repo, and the
+"""`runner` 0.1: the tree's ID, its identity, which every mark names; the top object, in place or
+through a ref to its file in the runner repo; and the
 credential the runner signs in with, optional for now where the design requires it.
 
 The runner is no node: its top object is the tree's first, and an `organization` until the
@@ -13,9 +14,11 @@ from typing import Annotated
 
 from treepos.framework.holds import Held, Holds
 from treepos.framework.spec import Spec
+from treepos.framework.tree_id import TreeId
 
 
 class RunnerSpec(Spec):
+    tree: TreeId  # the tree's identity, which every mark names: written once
     top: Annotated[Held, Holds("organization")]
     # The tree's one credential, which does every read and makes every change. Optional until a
     # run signs in only through it: a raw token or a live-state file reads without it.

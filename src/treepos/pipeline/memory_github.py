@@ -27,7 +27,7 @@ from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline.errors import BootstrapError
-from treepos.ports.github import Reader, ReadError, Writer
+from treepos.ports.github import Reader, Writer
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ def write_back(github: MemoryGitHub, path: Path) -> None:
         raise BootstrapError(f"the live state {path} can't be written: {error}") from error
 
 
-def readers(github: MemoryGitHub, placing: Placing | None) -> Mapping[str, Reader[Any]]:
+def readers(github: MemoryGitHub, placing: Placing) -> Mapping[str, Reader[Any]]:
     """A reader for each object type the catalogue holds, its repos placed for the tree
     `placing` names."""
     return {
@@ -74,20 +74,6 @@ def readers(github: MemoryGitHub, placing: Placing | None) -> Mapping[str, Reade
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),
     }
-
-
-def has_repos(github: MemoryGitHub, org: str) -> bool:
-    """Whether the live-state file holds any repo of `org`: an org it lacks has none to read."""
-    try:
-        return bool(github.repos(org))
-    except ReadError:
-        return False
-
-
-def runner_repo_id(github: MemoryGitHub) -> int | None:
-    """The ID of the runner repo the live-state file names, if it names one."""
-    named = github.runner_repo
-    return None if named is None else github.repo_id(*named)
 
 
 def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:

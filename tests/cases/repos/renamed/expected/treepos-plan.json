@@ -8,12 +8,12 @@
     "warning": 1,
     "info": 0
   },
-  "tree_id": "812044:.treepos/runner.yaml",
+  "tree_id": "812044",
   "identity": null,
   "sources": [
     {
-      "key": "acme-runner",
-      "path": "repos/acme/acme-runner"
+      "key": ".treepos",
+      "path": "repos/acme/acme-runner/.treepos"
     }
   ],
   "preview": [
@@ -32,7 +32,7 @@
       }
     }
   ],
-  "snapshot": "sha256:81a37614935cc452e154ccfb18ff989c44d237be9fec6a28f624c586ac9b7d54",
+  "snapshot": "sha256:d60d6b9dc73b5e08c407ece2a77031f7fd31fa3b3207dc54c852e05f69c03a2d",
   "applicable": false,
   "held": [],
   "operations": [

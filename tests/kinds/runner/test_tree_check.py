@@ -33,6 +33,7 @@ RUNNER_TEXT = """kind: runner
 version: 0.1.0
 handle: acme-runner
 spec:
+  tree: "812044"
   top: %s
 """
 

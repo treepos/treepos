@@ -35,7 +35,7 @@ class ReposReader:
     and handle, are a read failure. So are repos read for no tree, which can't be placed.
     """
 
-    def __init__(self, github: MemoryGitHub, placing: Placing | None) -> None:
+    def __init__(self, github: MemoryGitHub, placing: Placing) -> None:
         self._github, self._placing = github, placing
 
     def read(self, org: str) -> Mapping[str, Repo]:
@@ -45,8 +45,7 @@ class ReposReader:
         try:
             return placed(repos, self._placing)
         except Unplaceable as error:
-            hint = "" if self._placing else ": name it as runner_repo in the live-state file"
-            raise ReadError(f"{error}{hint}") from error
+            raise ReadError(str(error)) from error
 
 
 class ReposWriter:

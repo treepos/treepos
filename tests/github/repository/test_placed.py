@@ -19,9 +19,3 @@ def test_each_repo_is_placed_by_its_address_for_the_tree() -> None:
 def test_two_repos_the_tree_marks_as_one_cant_be_placed() -> None:
     with pytest.raises(Unplaceable, match="both marked 1/api"):
         placed([Repo("api", marks=MARKS), Repo("api-2", marks=MARKS)], TREE)
-
-
-def test_repos_read_for_no_tree_cant_be_placed_but_none_are_none() -> None:
-    assert placed([], None) == {}
-    with pytest.raises(Unplaceable, match="runner repo isn't named"):
-        placed([Repo("api")], None)

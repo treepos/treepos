@@ -37,7 +37,7 @@ _VISIBILITIES: dict[str, Visibility] = {v: v for v in get_args(Visibility.__valu
 
 
 class ReposReader:
-    def __init__(self, api: ReposApi, placing: Placing | None) -> None:
+    def __init__(self, api: ReposApi, placing: Placing) -> None:
         self._api, self._placing = api, placing
 
     def read(self, org: str) -> Mapping[str, Repo]:
@@ -49,10 +49,7 @@ class ReposReader:
         try:
             return placed(repos, self._placing)
         except Unplaceable as error:
-            hint = (
-                "" if self._placing else ": pass --runner-repo-id or --runner-repo"
-            )  # as a run does
-            raise ReadError(f"{error}{hint}") from error
+            raise ReadError(str(error)) from error
 
 
 def _repo(org: str, data: RepoData, values: Mapping[str, str | tuple[str, ...]]) -> Repo:

@@ -27,7 +27,9 @@ def credential(**spec: Any) -> Built:
     top = written(
         "organization", "acme", github={"login": "acme", "owners": ["will"]}, break_glass=["will"]
     )
-    runner, findings = built(written("runner", "acme-runner", top=top, credential=app))
+    runner, findings = built(
+        written("runner", "acme-runner", tree="812044", top=top, credential=app)
+    )
     assert findings == []
     assert runner is not None
     held = runner.child(FieldPath(("credential",)))

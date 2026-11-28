@@ -1,11 +1,11 @@
 """A repo's marks: the custom properties treepos sets on each repo it manages, naming the tree, the
 node and the object that own it, and whether it's managed or removed.
 
-`treepos_tree` is the runner repo's ID, `treepos_node` the owning node's ID, `treepos_handle` the
-object's handle, `treepos_status` `managed` or `removed`, and `treepos_marks` the format, `1`. A
-repo with none of them is marked by no tree; one with some, or values that don't parse at the
-format `treepos_marks` names, is unreadable, never unmarked: input that can't be read is never
-read as empty (I6).
+`treepos_tree` is the tree's ID, as its runner object declares it, `treepos_node` the owning
+node's ID, `treepos_handle` the object's handle, `treepos_status` `managed` or `removed`, and
+`treepos_marks` the format, `1`. A repo with none of them is marked by no tree; one with some, or
+values that don't parse at the format `treepos_marks` names, is unreadable, never unmarked: input
+that can't be read is never read as empty (I6).
 """
 
 from collections.abc import Mapping

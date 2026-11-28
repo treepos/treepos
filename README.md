@@ -12,12 +12,13 @@ turn. A **runner** repo reads the tree from files in GitHub and makes GitHub mat
 
 ## Try it
 
-From a runner repo, whose `.treepos/runner.yaml` refs the org's file:
+From a runner repo, whose runner file, `.treepos/runner.yaml` by convention, declares the tree's
+ID, `tree`, and holds the org or refs its file:
 
 ```sh
-uv run treepos plan --live-state github.yaml
-uv run treepos apply --live-state github.yaml
-uv run treepos plan --live-state github.yaml --out -    # checks there's nothing left to plan
+uv run treepos plan --runner .treepos/runner.yaml --live-state github.yaml
+uv run treepos apply --runner .treepos/runner.yaml --live-state github.yaml
+uv run treepos plan --runner .treepos/runner.yaml --live-state github.yaml --out -  # nothing left
 ```
 
 `github.yaml` is the state of an in-memory GitHub, in the form
@@ -25,9 +26,8 @@ uv run treepos plan --live-state github.yaml --out -    # checks there's nothing
 `treepos-plan.json`, and `apply` applies it to the same file, rewriting it to the state it
 leaves; any comments in it are lost. Results go to `--out`, and findings to stderr. Config is the
 whole org: a repo the tree doesn't declare is archived and marked removed, never deleted, but for
-the runner repo, which the file names as `runner_repo: owner/name`. Its ID is the tree's identity,
-which the marks carry; against live GitHub, every plan needs it, from `--runner-repo-id` or
-`--runner-repo owner/name`, or it stops.
+the runner repo, whose ID `--runner-repo-id` gives; without it, a warning says no repo is spared.
+The marks name the tree by its declared `tree`.
 
 To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
 object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, whose
@@ -36,9 +36,9 @@ can read the org is, never the token itself: `--credential env:GITHUB_TOKEN`, `f
 `stdin` or `gh`, for `gh auth token`. A plan read with a raw token is a preview, so it's never applied.
 
 To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner
-object's `credential`, never a raw token, and needs `--runner-repo-id` or `--runner-repo`. It
-applies only a plan that isn't a preview: one planned with the runner's credential, from a tree
-written in the runner file, as its top read through no ref from a local folder.
+object's `credential`, never a raw token. It applies only a plan that isn't a preview: one planned
+with the runner's credential, from a tree written in the runner file, as its top read through no
+ref from a local folder.
 
 ## Why
 

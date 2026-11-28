@@ -1,0 +1,111 @@
+{
+  "result": "0.1.0",
+  "command": "plan",
+  "engine": "0.1.0",
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 1,
+    "info": 0
+  },
+  "tree_id": "812044",
+  "identity": null,
+  "sources": [
+    {
+      "key": ".treepos",
+      "path": "repos/acme/acme-runner/.treepos"
+    }
+  ],
+  "preview": [
+    "sources"
+  ],
+  "findings": [
+    {
+      "code": "runner_repo_unnamed",
+      "level": "warning",
+      "node": "acme",
+      "summary": "no runner repo was named with --runner-repo-id, so none of the org's repos is spared as the runner's",
+      "location": null,
+      "params": {}
+    }
+  ],
+  "snapshot": "sha256:834524428c3755b890a61fab09a113e0453424bb9879489a66c6ba22a5c07ac4",
+  "applicable": false,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "docs"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "docs",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "api"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "api",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 3,
+      "op": "archive",
+      "target": {
+        "kind": "repository",
+        "repo_id": 812044,
+        "name": "acme-runner"
+      },
+      "preconditions": {
+        "marks": null,
+        "archived": false
+      },
+      "changes": {
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "repo-812044",
+          "treepos_status": "removed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        1,
+        2
+      ]
+    }
+  ]
+}

@@ -7,4 +7,4 @@ from treepos.github.repository.placing import placing
 
 
 def test_a_trees_repos_are_placed_by_its_id_in_its_top_orgs_node() -> None:
-    assert placing(Identity.of(812044, NodePath(("acme",)))) == Placing("812044", "812044")
+    assert placing(Identity("812044", NodePath(("acme",)))) == Placing("812044", "812044")

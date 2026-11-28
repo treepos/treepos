@@ -1,9 +1,9 @@
 """The runner's tree, and whether any of it below the runner file was read through a ref from the
-runner repo's folder, which makes a result a preview."""
+runner file's folder, which makes a result a preview."""
 
 from pathlib import Path
 
-from treepos.pipeline.runner_repo import runner_repo
+from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_tree import compile_runner, read_from_folders
 
 CASES = Path(__file__).parent.parent / "cases"
@@ -13,14 +13,14 @@ ORG = (
     " version: 0.1.0, handle: acme-people, spec: {accounts: [{kind: account, version: 0.1.0,"
     " handle: will, spec: {host: github.com, id: 1}}]}}%s}}"
 )
-RUNNER = "kind: runner\nversion: 0.1.0\nhandle: acme-runner\nspec:\n  top: %s\n"
+RUNNER = "kind: runner\nversion: 0.1.0\nhandle: acme-runner\nspec:\n  tree: '812044'\n  top: %s\n"
 
 
 def read_locally(runner: Path) -> bool:
-    repo = runner_repo(runner)
-    top = compile_runner(repo).top
+    folder = runner_folder(runner)
+    top = compile_runner(folder).top
     assert top is not None
-    return read_from_folders(top, repo.file)
+    return read_from_folders(top, folder.file)
 
 
 def written(tmp: Path, top: str, **files: str) -> Path:

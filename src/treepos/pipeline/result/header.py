@@ -3,8 +3,8 @@
 Findings are ordered by node, file and line. Each keeps its code's default level until the
 runner's `checks` can change it, and says where it was written once a file was read: its repo,
 revision, file and line, with the field's path among its params. The tree is named by its
-`tree_id`, the runner repo's ID and the runner file's path, where the run knows it, and the account
-it read or applied as is its `identity`, or none. The format's `scope`, `overrides` and
+`tree_id`, the ID its runner object declares, where the run read it, and the account it read or
+applied as is its `identity`, or none. The format's `scope`, `overrides` and
 `not_checked`, and a finding's link, column, commit, `via`, `related` and `lowered_by`, come with
 what makes them.
 """

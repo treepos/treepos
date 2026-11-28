@@ -100,7 +100,7 @@ def test_other_properties_are_no_marks() -> None:
     assert ReposReader(api, TREE).read("acme")["name:api"].marks is None
 
 
-def test_a_listing_that_fails_two_marked_as_one_or_no_tree_is_a_read_error() -> None:
+def test_a_listing_that_fails_or_two_marked_as_one_is_a_read_error() -> None:
     with pytest.raises(ReadError, match="502"):
         ReposReader(Recorded(fails=True), TREE).read("acme")
     twice = Recorded(
@@ -110,8 +110,6 @@ def test_a_listing_that_fails_two_marked_as_one_or_no_tree_is_a_read_error() -> 
     )
     with pytest.raises(ReadError, match="both marked"):
         ReposReader(twice, TREE).read("acme")
-    with pytest.raises(ReadError, match="--runner-repo"):
-        ReposReader(Recorded(API), None).read("acme")
 
 
 def test_a_visibility_treepos_doesnt_know_is_a_read_error() -> None:
