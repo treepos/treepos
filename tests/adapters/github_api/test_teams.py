@@ -25,13 +25,6 @@ class Recorded:
         self._answer()
         return self.listed
 
-    def team_id(self, org: str, slug: str) -> int:
-        self._answer()
-        found = [team.id for team in self.listed if team.slug == slug]
-        if not found:
-            raise ApiError("GitHub answered 404: Not Found", status=404)
-        return found[0]
-
     def create_team(self, org: str, *, name: str, privacy: str, parent_id: int | None) -> None:
         self._answer()
         self.calls.append(("create", org, name, privacy, parent_id))
@@ -49,7 +42,7 @@ ENG = TeamData(1, "Eng", "eng", "closed", None)
 
 
 def test_teams_are_read_by_slug_as_the_model_holds_them() -> None:
-    reader = TeamsReader(Recorded(ENG, TeamData(2, "devs", "devs", "secret", "eng")))
+    reader = TeamsReader(Recorded(ENG, TeamData(2, "devs", "devs", "secret", "Eng")))
     assert reader.read("acme") == {
         "eng": Team("Eng", "closed", None, 1),
         "devs": Team("devs", "secret", "eng", 2),
@@ -73,7 +66,7 @@ def test_a_team_is_created_under_its_parent_by_the_parents_id() -> None:
 
 
 def test_a_move_names_the_new_parent_by_id_and_a_move_to_the_top_clears_it() -> None:
-    api = Recorded(ENG)
+    api = Recorded(ENG, TeamData(2, "devs", "devs", "closed", None))
     writer = TeamsWriter(api)
     writer.run("acme", UpdateTeam("devs", changes={"parent": "eng", "name": "Devs"}, expect={}))
     writer.run("acme", UpdateTeam("devs", changes={"parent": None}, expect={}))
@@ -106,3 +99,48 @@ def test_a_change_to_anything_but_a_setting_is_refused_before_github_is_asked() 
     with pytest.raises(WriteRefused, match="team eng's id can't be changed"):
         TeamsWriter(api).run("acme", UpdateTeam("eng", changes={"id": 9}, expect={}))
     assert api.calls == []
+
+
+ENGINEERING = TeamData(1, "Engineering", "engineering-1", "closed", None)
+
+
+def test_a_team_is_known_by_its_names_slug_whatever_slug_github_gave_it() -> None:
+    reader = TeamsReader(
+        Recorded(ENGINEERING, TeamData(2, "devs", "devs", "closed", "Engineering"))
+    )
+    live = reader.read("acme")
+    assert set(live) == {"engineering", "devs"}
+    assert live["devs"].parent == "engineering"
+
+
+def test_a_write_names_the_team_and_its_parent_as_github_does() -> None:
+    api = Recorded(ENGINEERING)
+    writer = TeamsWriter(api)
+    writer.run("acme", CreateTeam(Team("devs", "closed", "engineering")))
+    writer.run("acme", UpdateTeam("engineering", changes={"privacy": "secret"}, expect={}))
+    writer.run("acme", DeleteTeam("engineering", expect={}))
+    assert api.calls == [
+        ("create", "acme", "devs", "closed", 1),
+        ("update", "acme", "engineering-1", {"privacy": "secret"}),
+        ("delete", "acme", "engineering-1"),
+    ]
+
+
+def test_a_write_to_a_team_github_doesnt_have_is_refused_before_it_is_asked() -> None:
+    api = Recorded(ENG)
+    with pytest.raises(WriteRefused, match="there's no such team"):
+        TeamsWriter(api).run("acme", DeleteTeam("devs", expect={}))
+    assert api.calls == []
+
+
+def test_two_teams_whose_names_give_one_slug_are_a_read_error_never_one_of_them() -> None:
+    clash = Recorded(ENGINEERING, TeamData(2, "engineering!", "engineering", "closed", None))
+    with pytest.raises(ReadError, match="both engineering"):
+        TeamsReader(clash).read("acme")
+
+
+def test_a_write_where_two_teams_give_one_slug_is_refused_before_it_is_made() -> None:
+    clash = Recorded(ENGINEERING, TeamData(2, "engineering!", "engineering", "closed", None))
+    with pytest.raises(WriteRefused, match="both engineering"):
+        TeamsWriter(clash).run("acme", DeleteTeam("engineering", expect={}))
+    assert clash.calls == []

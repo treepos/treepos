@@ -18,7 +18,7 @@ from tests.contracts.teams import TeamsContract
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
 from treepos.github.team.model import Team
-from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation
+from treepos.github.team.operations import CreateTeam, TeamOperation
 from treepos.ports.github import Reader, Writer
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
@@ -37,9 +37,11 @@ class TestSandboxTeams(TeamsContract):
         assert "sandbox" in self.org.lower(), f"{self.org} isn't named as a sandbox: refusing"
         api = GithubkitApi(client(TOKEN or ""))
         reader, writer = TeamsReader(api), TeamsWriter(api)
-        for team in reader.read(self.org).values():
+        # Cleared as GitHub lists them, so an org the reader refuses, such as two teams treepos
+        # would know as one, is cleared too.
+        for team in api.teams(self.org):
             if team.parent is None:  # GitHub deletes a parent's children with it
-                writer.run(self.org, DeleteTeam(team.slug, expect={}))
+                api.delete_team(self.org, team.slug)
         for team in teams:
             writer.run(self.org, CreateTeam(team))
         return reader, writer

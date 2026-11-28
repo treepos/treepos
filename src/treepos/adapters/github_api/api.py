@@ -36,15 +36,13 @@ class TeamData:
     name: str
     slug: str
     privacy: str
-    parent: str | None  # the parent's slug
+    parent: str | None  # the parent's name
 
 
 class TeamsApi(Protocol):
     def teams(self, org: str) -> list[TeamData]:
         """Every team in `org`, every page of them."""
         ...
-
-    def team_id(self, org: str, slug: str) -> int: ...
 
     def create_team(self, org: str, *, name: str, privacy: str, parent_id: int | None) -> None: ...
 

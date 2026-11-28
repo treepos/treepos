@@ -2,19 +2,23 @@
 
 The reader reads what its token may see: a token that isn't an owner's sees no secret team, so the
 credential is what ensures a read is the org's whole; its checks come with the credential's kind.
-A failed read is a `ReadError`, never an org with no teams. GitHub names a parent by its ID, so a
-create or a move looks the parent's up by slug first. A write GitHub refuses, or whose answer
-never came, so that it may or may not have been made, is a `WriteRefused` naming the team; the
-next plan reads what's there.
+A failed read is a `ReadError`, never an org with no teams. Each team is known by the slug treepos
+derives from its name, a parent too, and named to GitHub by the slug GitHub gave it, so a write
+reads the teams first, each write afresh, since an earlier one may have made or renamed a team;
+GitHub names a parent by its ID, which the same read gives. A write GitHub refuses, or whose
+answer never came, so that it may or may not have been made, is a `WriteRefused` naming the team;
+the next plan reads what's there.
 """
 
 from collections.abc import Callable, Mapping
 from typing import assert_never
 
-from treepos.adapters.github_api.api import ApiError, TeamsApi
+from treepos.adapters.github_api.api import ApiError, TeamData, TeamsApi
+from treepos.adapters.github_api.team_names import TeamsClash, by_name
 from treepos.github.team.model import PRIVACIES, Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.settings import SETTINGS
+from treepos.github.team.slug import slug
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -24,14 +28,17 @@ class TeamsReader:
 
     def read(self, org: str) -> Mapping[str, Team]:
         try:
-            listed = self._api.teams(org)
+            listed = by_name(self._api.teams(org))
         except ApiError as error:
             raise ReadError(f"{org}'s teams can't be read: {error}") from error
+        except TeamsClash as clash:
+            raise ReadError(f"{org}'s teams can't be read: {clash}") from clash
         teams: dict[str, Team] = {}
-        for each in listed:
+        for at, each in listed.items():
             if each.privacy not in PRIVACIES:
                 raise ReadError(f"{org}'s team {each.slug} has a privacy treepos doesn't know")
-            teams[each.slug] = Team(each.name, each.privacy, each.parent, each.id)
+            parent = None if each.parent is None else slug(each.parent)
+            teams[at] = Team(each.name, each.privacy, parent, each.id)
         return teams
 
 
@@ -50,11 +57,13 @@ class TeamsWriter:
                         org, name=team.name, privacy=team.privacy, parent_id=parent
                     ),
                 )
-            case UpdateTeam(slug=slug, changes=changes):
-                body = self._body(org, slug, changes)
-                self._write(org, slug, lambda: self._api.update_team(org, slug, body))
-            case DeleteTeam(slug=slug):
-                self._write(org, slug, lambda: self._api.delete_team(org, slug))
+            case UpdateTeam(slug=at, changes=changes):
+                body = self._body(org, at, changes)
+                named = self._named(org, at)
+                self._write(org, at, lambda: self._api.update_team(org, named, body))
+            case DeleteTeam(slug=at):
+                named = self._named(org, at)
+                self._write(org, at, lambda: self._api.delete_team(org, named))
             case _:
                 assert_never(operation)
 
@@ -64,11 +73,24 @@ class TeamsWriter:
         except ApiError as error:
             raise WriteRefused(f"team {slug} in {org}: {error}") from error
 
-    def _parent(self, org: str, slug: str) -> int:
+    def _parent(self, org: str, at: str) -> int:
+        found = self._teams(org, f"there's no parent team {at} in {org}").get(at)
+        if found is None:
+            raise WriteRefused(f"there's no parent team {at} in {org}")
+        return found.id
+
+    def _named(self, org: str, at: str) -> str:
+        """The slug GitHub gave the team treepos knows as `at`."""
+        found = self._teams(org, f"team {at} in {org}").get(at)
+        if found is None:
+            raise WriteRefused(f"team {at} in {org}: there's no such team")
+        return found.slug
+
+    def _teams(self, org: str, what: str) -> dict[str, TeamData]:
         try:
-            return self._api.team_id(org, slug)
-        except ApiError as error:
-            raise WriteRefused(f"there's no parent team {slug} in {org}: {error}") from error
+            return by_name(self._api.teams(org))
+        except (ApiError, TeamsClash) as error:
+            raise WriteRefused(f"{what}: {error}") from error
 
     def _body(self, org: str, slug: str, changes: Mapping[str, object]) -> dict[str, object]:
         """An update's changes as GitHub's API takes them: a parent by its ID."""

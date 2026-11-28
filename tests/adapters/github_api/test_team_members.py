@@ -27,7 +27,9 @@ class Recorded:
         *,
         fails: bool = False,
         refuses: bool = False,
+        named: dict[str, str] | None = None,  # the slug GitHub gave a team, where not its name's
     ) -> None:
+        self.named = named or {}
         self.listed, self.invited = listed or {}, invited or {}
         self.owners, self.fails, self.refuses = owners or [], fails, refuses
         self.in_teams = {m.account for listed in self.listed.values() for m in listed}
@@ -39,15 +41,22 @@ class Recorded:
 
     def teams(self, org: str) -> list[TeamData]:
         self._answer()
-        return [TeamData(10 + i, slug, slug, "closed", None) for i, slug in enumerate(self.listed)]
+        return [
+            TeamData(10 + i, slug, self.named.get(slug, slug), "closed", None)
+            for i, slug in enumerate(self.listed)
+        ]
 
     def team_members(self, org: str, slug: str) -> list[TeamMemberData]:
         self._answer()
-        return self.listed[slug]
+        return self.listed[self._known(slug)]
 
     def team_invitations(self, org: str, slug: str) -> list[InvitationData]:
         self._answer()
-        return self.invited.get(slug, [])
+        return self.invited.get(self._known(slug), [])
+
+    def _known(self, named: str) -> str:
+        """The team GitHub names `named`, as treepos knows it."""
+        return next((at for at, n in self.named.items() if n == named), named)
 
     def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
         self._answer()
@@ -160,3 +169,19 @@ def test_a_write_github_refuses_is_refused_naming_the_membership() -> None:
     api = Recorded({"devs": [direct(2)]}, refuses=True)
     with pytest.raises(WriteRefused, match="account 2 in acme's team devs: GitHub answered 422"):
         TeamMembersWriter(api).run("acme", Remove("devs", 2, expect={}))
+
+
+def test_a_team_github_gave_another_slug_is_read_and_written_as_treepos_knows_it() -> None:
+    api = Recorded({"engineering": [direct(2)]}, named={"engineering": "engineering-1"})
+    assert set(TeamMembersReader(api).read("acme")) == {"engineering/2"}
+    TeamMembersWriter(api).run("acme", Add("engineering", 3))
+    assert api.calls == [("set", "acme", "engineering-1", "bob")]
+
+
+def test_two_teams_that_give_one_slug_are_neither_read_nor_written() -> None:
+    api = Recorded({"engineering": [], "Engineering!": []})
+    with pytest.raises(ReadError, match="both engineering"):
+        TeamMembersReader(api).read("acme")
+    with pytest.raises(WriteRefused, match="both engineering"):
+        TeamMembersWriter(api).run("acme", Add("engineering", 3))
+    assert api.calls == []

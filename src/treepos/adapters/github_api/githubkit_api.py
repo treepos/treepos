@@ -222,16 +222,10 @@ class GithubkitApi:
                 name=team.name,
                 slug=team.slug,
                 privacy=team.privacy if isinstance(team.privacy, str) else "",
-                parent=None if team.parent is None else team.parent.slug,
+                parent=None if team.parent is None else team.parent.name,
             )
             for team in listed
         ]
-
-    def team_id(self, org: str, slug: str) -> int:
-        team_id = _id(self._call(lambda: self._github.rest.teams.get_by_name(org, slug).json()))
-        if not isinstance(team_id, int):
-            raise ApiError(f"GitHub's answer for team {slug} in {org} names no ID")
-        return team_id
 
     def create_team(self, org: str, *, name: str, privacy: str, parent_id: int | None) -> None:
         teams = self._github.rest.teams

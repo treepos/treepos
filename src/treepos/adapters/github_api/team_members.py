@@ -10,17 +10,19 @@ unless they're listed already. Invitees are named by login, looked up for their 
 reads what its token may see, as the teams and org members readers do: an owner it can't see is
 read as a maintainer. Any call failing is a `ReadError`, never a team with no members.
 
-GitHub names a member by login, so the login is looked up from the ID first. Adding someone and
-making a maintainer a plain member are one call, which sets them a plain member, and adds anyone
-not in the team: so a maintainer is made plain, or a member removed, only where GitHub has them
-in the team, as the contract says. A write GitHub refuses, or whose answer never came, is a
-`WriteRefused` naming the membership.
+Each team is known by the slug treepos derives from its name, and named to GitHub by the slug
+GitHub gave it, which a write reads first. GitHub names a member by login, so the login is looked
+up from the ID first. Adding someone and making a maintainer a plain member are one call, which
+sets them a plain member, and adds anyone not in the team: so a maintainer is made plain, or a
+member removed, only where GitHub has them in the team, as the contract says. A write GitHub
+refuses, or whose answer never came, is a `WriteRefused` naming the membership.
 """
 
 from collections.abc import Callable, Mapping
 from typing import assert_never
 
 from treepos.adapters.github_api.api import ApiError, TeamMembersApi
+from treepos.adapters.github_api.team_names import TeamsClash, by_name
 from treepos.github.team_member.address import address
 from treepos.github.team_member.model import ROLES, TeamMember
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
@@ -36,25 +38,26 @@ class TeamMembersReader:
             owners = frozenset(self._api.members(org, role="admin"))
             members = [
                 member
-                for team in self._api.teams(org)
-                for member in self._team(org, team.slug, owners)
+                for at, team in by_name(self._api.teams(org)).items()
+                for member in self._team(org, at, team.slug, owners)
             ]
-        except ApiError as error:
+        except (ApiError, TeamsClash) as error:
             raise ReadError(f"{org}'s team members can't be read: {error}") from error
         return {address(member): member for member in members}
 
-    def _team(self, org: str, slug: str, owners: frozenset[int]) -> list[TeamMember]:
+    def _team(self, org: str, at: str, named: str, owners: frozenset[int]) -> list[TeamMember]:
+        """The members of the team treepos knows as `at`, which GitHub names `named`."""
         listed: dict[int, TeamMember] = {}
-        for each in self._api.team_members(org, slug):
+        for each in self._api.team_members(org, named):
             if each.inherited is None or each.role not in ROLES:
-                raise ReadError(f"GitHub doesn't say who's in {org}'s team {slug} directly")
+                raise ReadError(f"GitHub doesn't say who's in {org}'s team {at} directly")
             if not each.inherited:
                 role = "member" if each.account in owners or each.role == "member" else "maintainer"
-                listed[each.account] = TeamMember(slug, each.account, role)
-        for invited in self._api.team_invitations(org, slug):
+                listed[each.account] = TeamMember(at, each.account, role)
+        for invited in self._api.team_invitations(org, named):
             if invited.login is not None:
                 account = self._api.account_id(invited.login)
-                listed.setdefault(account, TeamMember(slug, account))
+                listed.setdefault(account, TeamMember(at, account))
         return list(listed.values())
 
 
@@ -63,7 +66,8 @@ class TeamMembersWriter:
         self._api = api
 
     def run(self, org: str, operation: TeamMemberOperation) -> None:
-        team, login = operation.team, self._login(org, operation)
+        login = self._login(org, operation)
+        team = self._named(org, operation)
         if not isinstance(operation, Add):
             state = self._read(
                 org, operation, lambda: self._api.team_membership_state(org, team, login)
@@ -80,6 +84,13 @@ class TeamMembersWriter:
             case _:
                 assert_never(operation)
 
+    def _named(self, org: str, operation: TeamMemberOperation) -> str:
+        """The slug GitHub gave the team treepos knows as the operation's."""
+        teams = self._read(org, operation, lambda: by_name(self._api.teams(org)))
+        if (found := teams.get(operation.team)) is None:
+            raise WriteRefused(f"there's no team {operation.team} in {org}")
+        return found.slug
+
     def _login(self, org: str, operation: TeamMemberOperation) -> str:
         try:
             return self._api.login(operation.account)
@@ -91,7 +102,7 @@ class TeamMembersWriter:
     def _read[T](self, org: str, operation: TeamMemberOperation, read: Callable[[], T]) -> T:
         try:
             return read()
-        except ApiError as error:
+        except (ApiError, TeamsClash) as error:
             raise WriteRefused(
                 f"account {operation.account} in {org}'s team {operation.team}: {error}"
             ) from error

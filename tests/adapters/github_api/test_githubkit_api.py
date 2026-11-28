@@ -53,7 +53,7 @@ def api() -> GithubkitApi:
 
 
 @respx.mock
-def test_every_page_of_an_orgs_teams_is_read_each_parent_by_slug(api: GithubkitApi) -> None:
+def test_every_page_of_an_orgs_teams_is_read_each_parent_by_name(api: GithubkitApi) -> None:
     eng = team(1, "eng")
     respx.get(f"{API}/orgs/acme/teams", params={"per_page": "100"}).mock(
         side_effect=[
@@ -67,7 +67,7 @@ def test_every_page_of_an_orgs_teams_is_read_each_parent_by_slug(api: GithubkitA
     )
     assert api.teams("acme") == [
         TeamData(1, "Eng", "eng", "closed", None),
-        TeamData(2, "Devs", "devs", "closed", "eng"),
+        TeamData(2, "Devs", "devs", "closed", "Eng"),
     ]
 
 
@@ -121,12 +121,6 @@ def test_a_team_is_deleted_by_slug(api: GithubkitApi) -> None:
     deleted = respx.delete(f"{API}/orgs/acme/teams/devs").mock(return_value=httpx.Response(204))
     api.delete_team("acme", "devs")
     assert deleted.called
-
-
-@respx.mock
-def test_a_teams_id_is_read_by_its_slug(api: GithubkitApi) -> None:
-    respx.get(f"{API}/orgs/acme/teams/eng").mock(return_value=httpx.Response(200, json={"id": 7}))
-    assert api.team_id("acme", "eng") == 7
 
 
 def test_the_client_keeps_no_http_cache_so_each_read_asks_github_afresh() -> None:
