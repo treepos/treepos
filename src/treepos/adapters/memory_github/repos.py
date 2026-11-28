@@ -2,9 +2,10 @@
 
 The rules are the repos contract's (tests/contracts/repos.py): a name names one repo, compared
 ignoring case; a rename keeps the repo and its ID; an archived repo is read-only, so changing one is
-refused (unverified); and a repo is marked only with properties the org defines. Archiving marks
-the repo removed, as treepos's removal does both; an archived repo may still be marked anew.
-Restoring one, a declared repo marked removed, comes with claims.
+refused, though it's still marked anew (both unverified); and a repo is marked only with properties
+the org defines. Archiving marks
+the repo with the marks it's given, as treepos's removal does both; an archived repo may still be
+marked anew, and restoring one unarchives it.
 """
 
 from collections.abc import Mapping
@@ -18,6 +19,7 @@ from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
     RepoOperation,
+    RestoreRepo,
     SetMarks,
     UpdateRepo,
 )
@@ -57,10 +59,13 @@ class ReposWriter:
                 repo = _existing(repos, name)
                 _markable(properties, marks)
                 repos[repo.id or 0] = replace(repo, marks=marks)
-            case ArchiveRepo(name=name):
+            case ArchiveRepo(name=name, marks=marks):
                 repo = _existing(repos, name)
-                removed = None if repo.marks is None else replace(repo.marks, status="removed")
-                repos[repo.id or 0] = replace(repo, archived=True, marks=removed)
+                _markable(properties, marks)
+                repos[repo.id or 0] = replace(repo, archived=True, marks=marks)
+            case RestoreRepo(name=name):
+                repo = _existing(repos, name)
+                repos[repo.id or 0] = replace(repo, archived=False)
             case _:
                 assert_never(operation)
 

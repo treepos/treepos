@@ -1,0 +1,155 @@
+"""A repo's operation read back from the plan format, exactly as `describe` writes it.
+
+A create names its org and repo, sets its visibility, topics and marks if any, and expects it
+absent. Every other operation names the repo by ID and name: an update changes at least one
+setting and expects every setting as its plan saw it; a mark expects the marks it read, an archive
+those and the repo unarchived, and a restore the repo archived; a mark or an archive sets marks
+that parse, and a restore sets nothing. Each value is checked against the `Repo` model. Whatever
+else is written, or another org named, is a `PlanError`, so apply never runs an operation it can't
+account for.
+"""
+
+from collections.abc import Mapping, Set
+from typing import cast, get_args
+
+from treepos.core.json import JSON
+from treepos.framework.described import Described
+from treepos.framework.plan_error import PlanError
+from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
+from treepos.github.repository.model import Repo, Visibility
+from treepos.github.repository.operations import (
+    ArchiveRepo,
+    CreateRepo,
+    RepoOperation,
+    RestoreRepo,
+    SetMarks,
+    UpdateRepo,
+)
+from treepos.github.repository.settings import SETTINGS
+from treepos.github.repository.type_name import TYPE_NAME
+
+_BY_ID = {"kind", "repo_id", "name"}
+# What each operation on a live repo but an update expects, beside its ID.
+_EXPECTS = {"mark": {"marks"}, "archive": {"archived", "marks"}, "restore": {"archived"}}
+
+
+def read_back(described: Described, org: str) -> RepoOperation:
+    if described.target.get("kind") != TYPE_NAME:
+        raise PlanError(f"a repo's operation targets a {described.target.get('kind')}, not a repo")
+    match described.op:
+        case "create":
+            return _create(described, org)
+        case "update":
+            name, expect = _by_id(described, set(SETTINGS))
+            if not described.changes:
+                raise PlanError(f"an update to repo {name} changes nothing")
+            return UpdateRepo(name, changes=_settings(described.changes), expect=expect)
+        case "mark" | "archive" as op:
+            name, expect = _by_id(described, _EXPECTS[op])
+            _keys(f"a repo's {op} sets", described.changes, {"marks"})
+            marks = _marks(described.changes["marks"])
+            if op == "mark":
+                return SetMarks(name, marks, expect=expect)
+            return ArchiveRepo(name, marks, expect=expect)
+        case "restore":
+            name, expect = _by_id(described, _EXPECTS["restore"])
+            if described.changes:
+                raise PlanError(f"restoring repo {name} changes nothing it lists")
+            return RestoreRepo(name, expect=expect)
+        case op:
+            raise PlanError(
+                f"{op} isn't an operation on a repo: create, update, mark, archive or restore"
+            )
+
+
+def _create(described: Described, org: str) -> CreateRepo:
+    target = described.target
+    _keys("a repo's create targets", target, {"kind", "org", "name"})
+    if target["org"] != org:
+        raise PlanError(f"a repo's create names the org {target['org']}, not {org}")
+    if dict(described.preconditions) != {"absent": True}:
+        raise PlanError("a repo's create expects it absent, and only that")
+    changes = described.changes
+    _keys("a repo's create sets", changes, {"visibility", "topics"} | ({"marks"} & set(changes)))
+    settings = _settings(
+        {"name": target["name"], **{k: changes[k] for k in ("visibility", "topics")}}
+    )
+    marks = _marks(changes["marks"]) if "marks" in changes else None
+    return CreateRepo(
+        Repo(
+            name=str(settings["name"]),
+            visibility=_visibility(settings["visibility"]),
+            topics=tuple(str(t) for t in _topics(settings["topics"])),
+            marks=marks,
+        )
+    )
+
+
+def _by_id(described: Described, expected: Set[str]) -> tuple[str, dict[str, object]]:
+    _keys(f"a repo's {described.op} targets", described.target, _BY_ID)
+    name, repo_id = described.target["name"], described.target["repo_id"]
+    if not isinstance(name, str) or isinstance(repo_id, bool) or not isinstance(repo_id, int):
+        raise PlanError("a change to a live repo targets it by repo_id, a number, and name")
+    pre = described.preconditions
+    _keys(f"a repo's {described.op} expects", pre, set(expected))
+    expect: dict[str, object] = {"id": repo_id}
+    if "marks" in pre:
+        expect["marks"] = None if pre["marks"] is None else _marks(pre["marks"])
+    if "archived" in pre:
+        if not isinstance(pre["archived"], bool):
+            raise PlanError(f"a repo's archived is true or false, not {pre['archived']!r}")
+        expect["archived"] = pre["archived"]
+    return name, expect | _settings({k: v for k, v in pre.items() if k in SETTINGS})
+
+
+def _settings(values: Mapping[str, JSON]) -> dict[str, object]:
+    """`values`, each a setting with a value a repo can hold, topics as a tuple."""
+    if unknown := sorted(set(values) - set(SETTINGS)):
+        raise PlanError(f"{', '.join(unknown)} isn't a setting of a repo")
+    settings: dict[str, object] = {}
+    for name, value in values.items():
+        if name == "name":
+            if not isinstance(value, str) or not value:
+                raise PlanError(f"a repo's name can't be {value!r}")
+            settings[name] = value
+        elif name == "visibility":
+            settings[name] = _visibility(value)
+        else:
+            settings[name] = _topics(value)
+    return settings
+
+
+def _visibility(value: object) -> Visibility:
+    for each in get_args(Visibility.__value__):
+        if value == each:
+            return each
+    raise PlanError(f"a repo's visibility can't be {value!r}")
+
+
+def _topics(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list | tuple):
+        raise PlanError(f"a repo's topics are a list of strings, not {value!r}")
+    topics: list[str] = []
+    for topic in cast("list[object] | tuple[object, ...]", value):
+        if not isinstance(topic, str):
+            raise PlanError(f"a repo's topics are a list of strings, not {value!r}")
+        topics.append(topic)
+    return tuple(topics)
+
+
+def _marks(value: JSON) -> Marks:
+    if not isinstance(value, dict) or set(value) != set(PROPERTIES):
+        raise PlanError(f"a repo's marks are its {', '.join(PROPERTIES)}, not {value!r}")
+    if not all(isinstance(v, str) for v in value.values()):
+        raise PlanError(f"a repo's marks are strings, not {value!r}")
+    try:
+        marks = marks_of({k: str(v) for k, v in value.items()})
+    except UnreadableMarks as error:
+        raise PlanError(f"a repo's marks can't be read: {error}") from error
+    assert marks is not None  # every property is there
+    return marks
+
+
+def _keys(what: str, values: Mapping[str, JSON], expected: Set[str]) -> None:
+    if set(values) != expected:
+        raise PlanError(f"{what} {', '.join(sorted(expected))}, not {', '.join(sorted(values))}")

@@ -28,7 +28,8 @@ class UpdateRepo:
 
 @dataclass(frozen=True)
 class SetMarks:
-    """A claim, or a handle or node changed: the repo marked anew."""
+    """A claim, a restore or a handle or node changed, or an archived repo nobody declares: the
+    repo marked anew."""
 
     name: str
     marks: Marks
@@ -37,10 +38,20 @@ class SetMarks:
 
 @dataclass(frozen=True)
 class ArchiveRepo:
-    """A repo nobody declares: archived and marked removed, never deleted."""
+    """A repo nobody declares, or one a replacement leaves: archived and marked removed with
+    `marks`, never deleted."""
+
+    name: str
+    marks: Marks
+    expect: Mapping[str, object]
+
+
+@dataclass(frozen=True)
+class RestoreRepo:
+    """An archived repo declared again: unarchived, before anything else is written to it."""
 
     name: str
     expect: Mapping[str, object]
 
 
-type RepoOperation = CreateRepo | UpdateRepo | SetMarks | ArchiveRepo
+type RepoOperation = CreateRepo | UpdateRepo | SetMarks | ArchiveRepo | RestoreRepo

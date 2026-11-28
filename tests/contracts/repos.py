@@ -14,6 +14,7 @@ from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
     RepoOperation,
+    RestoreRepo,
     SetMarks,
     UpdateRepo,
 )
@@ -21,6 +22,7 @@ from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
 MARKS = Marks(tree="1", node="1", handle="api")
+REMOVED = Marks(tree="1", node="1", handle="api", status="removed")
 
 
 class ReposContract:
@@ -78,11 +80,24 @@ class ReposContract:
         writer.run(self.org, SetMarks("api", MARKS, expect={}))
         assert self.by_name(reader)["api"].marks == MARKS
 
-    def test_an_archived_repo_is_marked_removed_and_kept(self) -> None:
+    def test_an_archived_repo_is_marked_as_its_archive_says_and_kept(self) -> None:
         reader, writer = self.make([Repo("api", marks=MARKS)])
-        writer.run(self.org, ArchiveRepo("api", expect={}))
+        writer.run(self.org, ArchiveRepo("api", REMOVED, expect={}))
         repo = self.by_name(reader)["api"]
-        assert (repo.archived, repo.marks) == (True, Marks("1", "1", "api", "removed"))
+        assert (repo.archived, repo.marks) == (True, REMOVED)
+
+    @pytest.mark.unverified
+    def test_an_archived_repo_is_still_marked_anew(self) -> None:
+        reader, writer = self.make([Repo("api", archived=True)])
+        writer.run(self.org, SetMarks("api", REMOVED, expect={}))
+        assert self.by_name(reader)["api"].marks == REMOVED
+
+    def test_a_restored_repo_is_unarchived_and_writable_again(self) -> None:
+        reader, writer = self.make([Repo("api", archived=True, marks=REMOVED)])
+        writer.run(self.org, RestoreRepo("api", expect={}))
+        writer.run(self.org, UpdateRepo("api", changes={"visibility": "public"}, expect={}))
+        repo = self.by_name(reader)["api"]
+        assert (repo.archived, repo.visibility) == (False, "public")
 
     @pytest.mark.unverified
     def test_an_archived_repo_is_read_only(self) -> None:
@@ -95,7 +110,8 @@ class ReposContract:
         for operation in (
             UpdateRepo("api", changes={"visibility": "public"}, expect={}),
             SetMarks("api", MARKS, expect={}),
-            ArchiveRepo("api", expect={}),
+            ArchiveRepo("api", REMOVED, expect={}),
+            RestoreRepo("api", expect={}),
         ):
             with pytest.raises(WriteRefused):
                 writer.run(self.org, operation)
