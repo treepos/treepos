@@ -184,6 +184,10 @@ class SourceApi(Protocol):
         """What's at `path` in `owner/repo` at `ref`, a branch or a commit's SHA."""
         ...
 
+    def default_branch(self, owner: str, repo: str) -> str:
+        """The name of `owner/repo`'s default branch."""
+        ...
+
     def branches(self, owner: str, repo: str) -> list[str]:
         """Every branch of `owner/repo`, by name, every page of them."""
         ...

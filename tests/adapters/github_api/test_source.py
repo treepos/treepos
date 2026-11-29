@@ -14,8 +14,8 @@ from treepos.ports.source import Source, SourceError
 
 class Recorded:
     """A client protocol answering each file it holds, by owner, repo, ref and path, and 404 for
-    anything else, as GitHub does; each repo with branches `main` and `dev`, the commits in
-    `on_main` behind `main` and every other diverged from both; recording each call."""
+    anything else, as GitHub does; each repo with branches `main`, its default, and `dev`, the
+    commits in `on_main` and `on_dev` behind those and every other diverged; recording each call."""
 
     def __init__(
         self,
@@ -26,12 +26,20 @@ class Recorded:
         self.files, self.calls = dict(files), list[tuple[str, str, str, str]]()
         self.on_main, self.compared = on_main, list[tuple[str, str]]()
 
+        self.on_dev: frozenset[str] = frozenset()
+        self.listed = 0
+
+    def default_branch(self, owner: str, repo: str) -> str:
+        return "main"
+
     def branches(self, owner: str, repo: str) -> list[str]:
+        self.listed += 1
         return ["dev", "main"]
 
     def compare(self, owner: str, repo: str, base: str, head: str) -> str:
         self.compared.append((base, head))
-        return "behind" if base == "main" and head in self.on_main else "diverged"
+        on = self.on_main if base == "main" else self.on_dev
+        return "behind" if head in on else "diverged"
 
     def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
         self.calls.append((owner, repo, ref, path))
@@ -81,7 +89,22 @@ def test_a_commit_on_no_branch_of_its_repo_is_refused_before_its_file_is_read() 
     with pytest.raises(SourceError, match="on no branch of acme/org-tree, only in its fork"):
         GitHubSource(api, "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
     assert api.calls == []
-    assert sorted(api.compared) == [("dev", SHA), ("main", SHA)]
+    assert api.compared == [("main", SHA), ("dev", SHA)]  # the default branch first
+
+
+def test_a_commit_on_the_default_branch_needs_no_other_listed() -> None:
+    files = {("acme", MAIN.repo, SHA, MAIN.path): FileData("file", TEXT)}
+    api = Recorded(files, on_main=frozenset({SHA}))
+    assert GitHubSource(api, "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
+    assert (api.compared, api.listed) == ([("main", SHA)], 0)
+
+
+def test_a_commit_on_another_branch_is_found_there() -> None:
+    files = {("acme", MAIN.repo, SHA, MAIN.path): FileData("file", TEXT)}
+    api = Recorded(files)
+    api.on_dev = frozenset({SHA})
+    assert GitHubSource(api, "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
+    assert api.compared == [("main", SHA), ("dev", SHA)]
 
 
 def test_a_commit_is_checked_once_for_its_repo_however_many_files_are_read_at_it() -> None:
@@ -92,20 +115,21 @@ def test_a_commit_is_checked_once_for_its_repo_however_many_files_are_read_at_it
     source = GitHubSource(api, "acme")
     for path in ("a.yaml", "b.yaml"):
         assert source.read(FileAt(MAIN.repo, Commit(SHA), path)) == TEXT.decode()
-    assert len(api.compared) <= 2  # its branches, once
+    assert len(api.compared) == 1  # checked once, on the default branch
 
 
 @pytest.mark.parametrize("status", [404, 422], ids=["unknown commit", "no history in common"])
 def test_a_branch_github_cant_compare_with_isnt_one_the_commit_is_on(status: int) -> None:
-    class Orphaned(Recorded):  # `dev` an orphan branch, as `gh-pages` often is
+    class Orphaned(Recorded):  # `main` with no history in common with the commit
         def compare(self, owner: str, repo: str, base: str, head: str) -> str:
-            if base == "dev":
+            if base == "main":
                 raise ApiError(f"GitHub answered {status}", status=status)
             return super().compare(owner, repo, base, head)
 
     files = {("acme", MAIN.repo, SHA, MAIN.path): FileData("file", TEXT)}
-    source = GitHubSource(Orphaned(files, on_main=frozenset({SHA})), "acme")
-    assert source.read(FileAt(MAIN.repo, Commit(SHA), MAIN.path)) == TEXT.decode()
+    on_dev = Orphaned(files)
+    on_dev.on_dev = frozenset({SHA})
+    assert GitHubSource(on_dev, "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
     with pytest.raises(SourceError, match="on no branch"):
         GitHubSource(Orphaned(files), "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
 

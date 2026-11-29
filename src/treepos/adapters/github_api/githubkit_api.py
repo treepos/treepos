@@ -360,6 +360,13 @@ class GithubkitApi:
         except binascii.Error as error:
             raise ApiError(f"GitHub's answer for {owner}/{repo}:{path} isn't base64") from error
 
+    def default_branch(self, owner: str, repo: str) -> str:
+        answer = self._call(lambda: self._github.rest.repos.get(owner, repo).json())
+        branch = _field(answer, "default_branch")
+        if not isinstance(branch, str):
+            raise ApiError(f"GitHub's answer for {owner}/{repo} names no default branch")
+        return branch
+
     def branches(self, owner: str, repo: str) -> list[str]:
         rest = self._github.rest
         listed = self._call(

@@ -8,8 +8,10 @@ neither a tag nor a commit of the same name is read in its place, as the content
 (seen in a sandbox run); a working copy is never on GitHub. A pinned commit is read only where
 it's on a branch of the repo it names, its ancestor or its head, as the compare API says: a fork
 shares its network's commits, so one pushed only to a fork would otherwise be read as the repo's
-own (T34). Each repo and commit is checked once. A path is sent as written, and GitHub's
-case-sensitive on it (unverified). Any call failing is a `SourceError`, never an empty file.
+own (T34). The default branch is tried first, which a pin is nearly always on, and the others
+only if it isn't there. Each repo and commit is checked once. A path is sent as written, and
+GitHub's case-sensitive on it (unverified). Any call failing is a `SourceError`, never an empty
+file.
 """
 
 from treepos.adapters.github_api.api import ApiError, SourceApi
@@ -65,8 +67,11 @@ class GitHubSource:
         key = (owner, repo, sha)
         if key not in self._on_a_branch:
             try:
-                self._on_a_branch[key] = any(
-                    self._on(owner, repo, branch, sha) for branch in self._api.branches(owner, repo)
+                default = self._api.default_branch(owner, repo)
+                self._on_a_branch[key] = self._on(owner, repo, default, sha) or any(
+                    self._on(owner, repo, branch, sha)
+                    for branch in self._api.branches(owner, repo)
+                    if branch != default
                 )
             except ApiError as error:
                 raise SourceError(f"{at} can't be checked to be on a branch: {error}") from error
