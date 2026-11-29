@@ -4,10 +4,10 @@ A repo is named as a ref writes it: by its name, in the tree's org, or as `owner
 read as a repo path, its case exact, as GitHub has it. Only a file is read: a folder, a symlink or
 a submodule is refused, as the local source refuses a link, and so is a file over GitHub's 1 MB,
 which the API sends no content for. A branch is named to GitHub in full, `refs/heads/<name>`, so
-neither a tag nor a commit of the same name is read in its place, which the contents API takes
-(unverified); a working copy is never on GitHub. A pinned commit isn't yet checked to be reachable
-from a branch of the repo it names. A path is sent as written, and GitHub's case-sensitive on it
-(unverified). Any call failing is a `SourceError`, never an empty file.
+neither a tag nor a commit of the same name is read in its place, as the contents API takes it
+(seen in a sandbox run); a working copy is never on GitHub. A pinned commit isn't yet checked to
+be reachable from a branch of the repo it names. A path is sent as written, and GitHub's
+case-sensitive on it (unverified). Any call failing is a `SourceError`, never an empty file.
 """
 
 from treepos.adapters.github_api.api import ApiError, SourceApi
