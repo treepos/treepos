@@ -183,3 +183,12 @@ class SourceApi(Protocol):
     def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
         """What's at `path` in `owner/repo` at `ref`, a branch or a commit's SHA."""
         ...
+
+    def branches(self, owner: str, repo: str) -> list[str]:
+        """Every branch of `owner/repo`, by name, every page of them."""
+        ...
+
+    def compare(self, owner: str, repo: str, base: str, head: str) -> str:
+        """How `head` stands to `base` in `owner/repo`, as GitHub's compare API says: `ahead`,
+        `behind`, `identical` or `diverged`."""
+        ...

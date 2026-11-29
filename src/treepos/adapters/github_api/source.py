@@ -5,8 +5,10 @@ read as a repo path, its case exact, as GitHub has it. Only a file is read: a fo
 a submodule is refused, as the local source refuses a link, and so is a file over GitHub's 1 MB,
 which the API sends no content for. A branch is named to GitHub in full, `refs/heads/<name>`, so
 neither a tag nor a commit of the same name is read in its place, as the contents API takes it
-(seen in a sandbox run); a working copy is never on GitHub. A pinned commit isn't yet checked to
-be reachable from a branch of the repo it names. A path is sent as written, and GitHub's
+(seen in a sandbox run); a working copy is never on GitHub. A pinned commit is read only where
+it's on a branch of the repo it names, its ancestor or its head, as the compare API says: a fork
+shares its network's commits, so one pushed only to a fork would otherwise be read as the repo's
+own (T34). Each repo and commit is checked once. A path is sent as written, and GitHub's
 case-sensitive on it (unverified). Any call failing is a `SourceError`, never an empty file.
 """
 
@@ -15,11 +17,14 @@ from treepos.core.files import Branch, Checkout, Commit, FileAt, PathError, repo
 from treepos.ports.source import SourceError
 
 NOT_FOUND = 404
+NO_COMPARISON = (404, 422)  # a commit GitHub doesn't know, or a branch with no history in common
+ON_THE_BRANCH = ("behind", "identical")  # a commit at or before a branch's head, by compare
 
 
 class GitHubSource:
     def __init__(self, api: SourceApi, owner: str) -> None:
         self._api, self._owner = api, owner  # `owner` is the tree's org, for a repo named alone
+        self._on_a_branch: dict[tuple[str, str, str], bool] = {}
 
     def read(self, at: FileAt) -> str:
         try:
@@ -31,6 +36,7 @@ class GitHubSource:
             case Branch(name=branch):
                 ref = f"refs/heads/{branch}"
             case Commit(sha=sha):
+                self._check_on_a_branch(at, owner or self._owner, name, sha)
                 ref = sha
             case Checkout():
                 raise SourceError(
@@ -53,3 +59,28 @@ class GitHubSource:
             return found.content.decode("utf-8")
         except UnicodeDecodeError as error:
             raise SourceError(f"{at} isn't UTF-8: {error}") from error
+
+    def _check_on_a_branch(self, at: FileAt, owner: str, repo: str, sha: str) -> None:
+        """A `SourceError` unless `sha` is on some branch of `owner/repo`."""
+        key = (owner, repo, sha)
+        if key not in self._on_a_branch:
+            try:
+                self._on_a_branch[key] = any(
+                    self._on(owner, repo, branch, sha) for branch in self._api.branches(owner, repo)
+                )
+            except ApiError as error:
+                raise SourceError(f"{at} can't be checked to be on a branch: {error}") from error
+        if not self._on_a_branch[key]:
+            raise SourceError(
+                f"{at}: commit {sha} is on no branch of {owner}/{repo}, only in its fork network"
+            )
+
+    def _on(self, owner: str, repo: str, branch: str, sha: str) -> bool:
+        """Whether `sha` is `branch`'s head or before it. One GitHub can't compare, such as an
+        orphan branch, `gh-pages` often, or a commit only a fork has, isn't on it."""
+        try:
+            return self._api.compare(owner, repo, branch, sha) in ON_THE_BRANCH
+        except ApiError as error:
+            if error.status in NO_COMPARISON:
+                return False
+            raise

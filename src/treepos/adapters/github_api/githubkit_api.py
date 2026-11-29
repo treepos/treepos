@@ -11,6 +11,7 @@ import binascii
 import json
 from collections.abc import Callable, Mapping
 from typing import Any, Literal, cast
+from urllib.parse import quote
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
@@ -358,6 +359,31 @@ class GithubkitApi:
             return FileData(kind, base64.b64decode(content))
         except binascii.Error as error:
             raise ApiError(f"GitHub's answer for {owner}/{repo}:{path} isn't base64") from error
+
+    def branches(self, owner: str, repo: str) -> list[str]:
+        rest = self._github.rest
+        listed = self._call(
+            lambda: list(
+                rest.paginate(rest.repos.list_branches, owner=owner, repo=repo, per_page=PER_PAGE)
+            )
+        )
+        return [branch.name for branch in listed]
+
+    def compare(self, owner: str, repo: str, base: str, head: str) -> str:
+        # githubkit puts the path in as given, so a branch's `#`, `?` or `%` is escaped here; its
+        # `/` stays, as GitHub reads it. One commit a page keeps the answer small.
+        basehead = f"{quote(base, safe='/')}...{quote(head, safe='/')}"
+        answer = self._call(
+            lambda: self._github.rest.repos.compare_commits(
+                owner, repo, basehead, per_page=1
+            ).json()
+        )
+        status = _field(answer, "status")
+        if not isinstance(status, str):
+            raise ApiError(
+                f"GitHub's comparison of {base} and {head} in {owner}/{repo} has no status"
+            )
+        return status
 
     def _call[T](self, call: Callable[[], T]) -> T:
         try:

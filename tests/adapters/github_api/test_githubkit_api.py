@@ -487,3 +487,48 @@ def test_a_file_that_isnt_there_is_an_api_error_with_githubs_404(api: GithubkitA
     with pytest.raises(ApiError) as raised:
         api.file("acme", "org-tree", "gone.yaml", ref="main")
     assert raised.value.status == 404
+
+
+def branch(name: str) -> dict[str, Any]:
+    """A branch as the list endpoint gives it, with every field its schema requires."""
+    return {"name": name, "commit": {"sha": "a" * 40, "url": f"{API}/commits"}, "protected": False}
+
+
+@respx.mock
+def test_every_page_of_a_repos_branches_is_read_by_name(api: GithubkitApi) -> None:
+    second = f"{API}/repositories/2/branches?per_page=100&page=2"
+    respx.get(f"{API}/repos/acme/org-tree/branches", params={"page": "2"}).mock(
+        return_value=httpx.Response(200, json=[branch("main")])
+    )
+    respx.get(f"{API}/repos/acme/org-tree/branches").mock(
+        return_value=httpx.Response(
+            200, json=[branch("dev")], headers={"link": f'<{second}>; rel="next"'}
+        )
+    )
+    respx.get(second).mock(return_value=httpx.Response(200, json=[branch("main")]))
+    assert api.branches("acme", "org-tree") == ["dev", "main"]
+
+
+@respx.mock
+def test_a_comparison_is_read_for_its_status(api: GithubkitApi) -> None:
+    sha = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
+    route = respx.get(f"{API}/repos/acme/org-tree/compare/main...{sha}").mock(
+        return_value=httpx.Response(200, json={"status": "behind", "ahead_by": 0, "behind_by": 3})
+    )
+    assert api.compare("acme", "org-tree", "main", sha) == "behind"
+    assert route.called
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("name", "sent"), [("feat/x", "feat/x"), ("a#b", "a%23b"), ("c?d", "c%3Fd"), ("e%f", "e%25f")]
+)
+def test_a_branch_is_compared_by_its_name_escaped_but_for_its_slashes(
+    api: GithubkitApi, name: str, sent: str
+) -> None:
+    route = respx.get(url__regex=r".*/compare/.*").mock(
+        return_value=httpx.Response(200, json={"status": "behind"})
+    )
+    api.compare("acme", "org-tree", name, "abc")
+    path = route.calls.last.request.url.raw_path.decode()
+    assert path == f"/repos/acme/org-tree/compare/{sent}...abc?per_page=1"

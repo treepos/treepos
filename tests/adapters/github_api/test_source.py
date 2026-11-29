@@ -14,10 +14,24 @@ from treepos.ports.source import Source, SourceError
 
 class Recorded:
     """A client protocol answering each file it holds, by owner, repo, ref and path, and 404 for
-    anything else, as GitHub does; recording each call."""
+    anything else, as GitHub does; each repo with branches `main` and `dev`, the commits in
+    `on_main` behind `main` and every other diverged from both; recording each call."""
 
-    def __init__(self, files: Mapping[tuple[str, str, str, str], FileData]) -> None:
+    def __init__(
+        self,
+        files: Mapping[tuple[str, str, str, str], FileData],
+        *,
+        on_main: frozenset[str] = frozenset(),
+    ) -> None:
         self.files, self.calls = dict(files), list[tuple[str, str, str, str]]()
+        self.on_main, self.compared = on_main, list[tuple[str, str]]()
+
+    def branches(self, owner: str, repo: str) -> list[str]:
+        return ["dev", "main"]
+
+    def compare(self, owner: str, repo: str, base: str, head: str) -> str:
+        self.compared.append((base, head))
+        return "behind" if base == "main" and head in self.on_main else "diverged"
 
     def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
         self.calls.append((owner, repo, ref, path))
@@ -36,7 +50,8 @@ class TestGitHubSource(SourceContract):
             ("acme", at.repo, _ref(at), at.path): FileData("file", text.encode("utf-8"))
             for at, text in files.items()
         }
-        return GitHubSource(Recorded(held), "acme")
+        pinned = frozenset(at.revision.sha for at in files if isinstance(at.revision, Commit))
+        return GitHubSource(Recorded(held, on_main=pinned), "acme")
 
 
 def test_a_repo_named_alone_is_the_trees_orgs_and_one_named_with_its_owner_is_that_owners() -> None:
@@ -48,14 +63,69 @@ def test_a_repo_named_alone_is_the_trees_orgs_and_one_named_with_its_owner_is_th
     assert [call[:2] for call in api.calls] == [("acme", "org-tree"), ("shared", "org-tree")]
 
 
+SHA = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
+TEXT = b"a: 1\n"
+
+
 def test_a_branch_is_read_by_its_full_name_and_a_commit_by_its_sha() -> None:
-    api = Recorded({})
+    api = Recorded({}, on_main=frozenset({SHA}))
     source = GitHubSource(api, "acme")
-    sha = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
-    for revision in (Branch("main"), Commit(sha)):
+    for revision in (Branch("main"), Commit(SHA)):
         with pytest.raises(SourceError):
             source.read(FileAt("org-tree", revision, MAIN.path))
-    assert [call[2] for call in api.calls] == ["refs/heads/main", sha]
+    assert [call[2] for call in api.calls] == ["refs/heads/main", SHA]
+
+
+def test_a_commit_on_no_branch_of_its_repo_is_refused_before_its_file_is_read() -> None:
+    api = Recorded({("acme", MAIN.repo, SHA, MAIN.path): FileData("file", TEXT)})
+    with pytest.raises(SourceError, match="on no branch of acme/org-tree, only in its fork"):
+        GitHubSource(api, "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
+    assert api.calls == []
+    assert sorted(api.compared) == [("dev", SHA), ("main", SHA)]
+
+
+def test_a_commit_is_checked_once_for_its_repo_however_many_files_are_read_at_it() -> None:
+    files = {
+        ("acme", MAIN.repo, SHA, path): FileData("file", TEXT) for path in ("a.yaml", "b.yaml")
+    }
+    api = Recorded(files, on_main=frozenset({SHA}))
+    source = GitHubSource(api, "acme")
+    for path in ("a.yaml", "b.yaml"):
+        assert source.read(FileAt(MAIN.repo, Commit(SHA), path)) == TEXT.decode()
+    assert len(api.compared) <= 2  # its branches, once
+
+
+@pytest.mark.parametrize("status", [404, 422], ids=["unknown commit", "no history in common"])
+def test_a_branch_github_cant_compare_with_isnt_one_the_commit_is_on(status: int) -> None:
+    class Orphaned(Recorded):  # `dev` an orphan branch, as `gh-pages` often is
+        def compare(self, owner: str, repo: str, base: str, head: str) -> str:
+            if base == "dev":
+                raise ApiError(f"GitHub answered {status}", status=status)
+            return super().compare(owner, repo, base, head)
+
+    files = {("acme", MAIN.repo, SHA, MAIN.path): FileData("file", TEXT)}
+    source = GitHubSource(Orphaned(files, on_main=frozenset({SHA})), "acme")
+    assert source.read(FileAt(MAIN.repo, Commit(SHA), MAIN.path)) == TEXT.decode()
+    with pytest.raises(SourceError, match="on no branch"):
+        GitHubSource(Orphaned(files), "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
+
+
+def test_a_repo_with_no_branches_has_no_commit_on_one() -> None:
+    class Bare(Recorded):
+        def branches(self, owner: str, repo: str) -> list[str]:
+            return []
+
+    with pytest.raises(SourceError, match="on no branch"):
+        GitHubSource(Bare({}), "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
+
+
+def test_a_commit_that_cant_be_checked_is_a_source_error_saying_why() -> None:
+    class Failing(Recorded):
+        def branches(self, owner: str, repo: str) -> list[str]:
+            raise ApiError("GitHub answered 502: Bad Gateway", status=502)
+
+    with pytest.raises(SourceError, match=r"can't be checked to be on a branch: .*502"):
+        GitHubSource(Failing({}), "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
 
 
 def test_a_working_copy_is_never_read_from_github() -> None:
@@ -85,9 +155,9 @@ def test_only_a_file_github_sends_as_utf8_is_read(found: FileData, says: str) ->
 
 
 def test_a_call_that_fails_otherwise_is_a_source_error_saying_why() -> None:
-    class Failing:
+    class Failing(Recorded):
         def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
             raise ApiError("GitHub answered 502: Bad Gateway", status=502)
 
     with pytest.raises(SourceError, match="502"):
-        GitHubSource(Failing(), "acme").read(MAIN)
+        GitHubSource(Failing({}), "acme").read(MAIN)
