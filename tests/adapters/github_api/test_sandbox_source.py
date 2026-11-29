@@ -31,8 +31,9 @@ def committed(github: GitHub[Any], org: str) -> tuple[str, str]:
     """`TEXT` committed to `teams/ops.yaml` in a new repo: its branch, and the commit's SHA."""
     made = github.rest.repos.create_in_org(org, name=REPO, private=True, auto_init=True).json()
     branch = made["default_branch"]
-    if not eventually(partial(_has_branch, github, org, branch), bool):  # auto_init's commit
-        raise AssertionError(f"{REPO}'s {branch} never appeared")
+    answer = eventually(partial(_branch, github, org, branch), lambda said: said is None)
+    if answer is not None:  # auto_init's commit never showed: say what GitHub last answered
+        raise AssertionError(f"{REPO}'s {branch} never appeared: {answer}")
     content = base64.b64encode(TEXT.encode()).decode()
     answers: list[Any] = []
 
@@ -65,12 +66,14 @@ def test_a_committed_file_is_read_at_its_branch_and_its_commit() -> None:
         source.read(FileAt(REPO, Branch(branch), "teams/gone.yaml"))
 
 
-def _has_branch(github: GitHub[Any], org: str, branch: str) -> bool:
+def _branch(github: GitHub[Any], org: str, branch: str) -> str | None:
+    """None once the branch is there; GitHub's answer until then, such as a 404 for a token
+    without Contents: read."""
     try:
         github.rest.repos.get_branch(org, REPO, branch)
-    except RequestFailed:
-        return False
-    return True
+    except RequestFailed as failed:
+        return f"GitHub answered {failed.response.status_code}: {failed.response.text}"
+    return None
 
 
 def _read(source: GitHubSource, at: FileAt) -> str | None:
