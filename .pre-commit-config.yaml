@@ -57,8 +57,9 @@ repos:
         always_run: true
       - id: pytest
         name: pytest
-        entry: uv run --frozen pytest -q
+        entry: uv run --frozen pytest -q --cov
         language: system
         stages: [pre-push]
         pass_filenames: false
         always_run: true
+        verbose: true  # so the coverage report shows when the tests pass

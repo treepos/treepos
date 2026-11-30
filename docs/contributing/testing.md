@@ -9,7 +9,12 @@ uv run pytest                                   # everything
 uv run pytest tests/framework -q                # one part
 uv run pytest -k "branch_name" -q               # tests whose name matches
 HYPOTHESIS_PROFILE=explore uv run pytest -q     # property tests, searching harder
+uv run pytest -q --cov                          # with line and branch coverage, as a push runs
 ```
+
+The pytest hook reports coverage, each file's missed lines and branches, with no minimum: it says
+where a test is missing, never that one is enough. A missed line that matters gets a test of its
+own, not a test written to reach it.
 
 ## Where a test goes
 

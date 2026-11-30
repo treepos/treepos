@@ -30,6 +30,7 @@ dev = [
     "pre-commit>=4.0",
     "pyright[nodejs]>=1.1.390",  # bundles Node, so a stale system Node can't break it
     "pytest>=8.3",
+    "pytest-cov>=6",
     "respx>=0.22",
     "ruff>=0.8",
 ]
@@ -80,6 +81,19 @@ markers = [
     "unverified: states a GitHub rule GitHub's docs don't, until a sandbox org run confirms it",
     "sandbox: runs against the sandbox org TREEPOS_SANDBOX_ORG names, and only when it's set",
 ]
+
+# --- coverage: what the pytest hook reports (docs/contributing/testing.md) ---------
+[tool.coverage.run]
+source = ["treepos"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+skip_empty = true
+# Not lines a test can run: a protocol's `...`, an abstract method, and the `assert_never` arm
+# that pyright proves unreachable.
+exclude_also = ['^\s*\.\.\.$', '^\s*raise NotImplementedError', '^\s*assert_never\(']
 
 # --- import-linter: the layers in docs/architecture.md -------------------------
 [tool.importlinter]
