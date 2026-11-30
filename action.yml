@@ -1,8 +1,9 @@
 # The treepos action: runs `treepos plan` or `treepos apply` with this commit's code, so the SHA a
 # workflow pins it by pins the code too. Each input is the flag of the same name; it adds only
-# the runner's own flags: the workflow's repo and run, and where step outputs go
-# (docs/actions.md). The job's secrets reach treepos alone, as TREEPOS_SECRETS: no other step
-# sees them. treepos's exit code is the action's, once its outputs are set.
+# what the workflow's context gives: its repo, its run, the action's own ref, and where step
+# outputs go (docs/actions.md). It says which treepos runs, in the log and the job summary. The
+# job's secrets reach treepos alone, as TREEPOS_SECRETS: no other step sees them. treepos's exit
+# code is the action's, once its outputs are set.
 name: treepos
 description: Plan or apply a GitHub org's tree with treepos.
 inputs:
@@ -39,8 +40,14 @@ runs:
         TREEPOS_ACTION_PATH: ${{ github.action_path }}
         TREEPOS_REPO_ID: ${{ github.repository_id }}
         TREEPOS_RUN_ID: ${{ github.run_id }}
+        TREEPOS_ACTION_REPO: ${{ github.action_repository }}
+        TREEPOS_ACTION_REF: ${{ github.action_ref }}
       run: |
         set -euo pipefail
+        treepos() { uv run --project "$TREEPOS_ACTION_PATH" --frozen --no-dev treepos "$@"; }
+        running="$(treepos --version || echo treepos), from $TREEPOS_ACTION_REPO@${TREEPOS_ACTION_REF:-?}"
+        echo "Running $running"  # which code this is, as the pointer's pin can't show
+        echo "Ran $running" >> "$GITHUB_STEP_SUMMARY"
         case "$TREEPOS_RUN" in
           plan)
             command=(plan --runner "$TREEPOS_RUNNER" --out "$TREEPOS_PLAN"
@@ -52,8 +59,8 @@ runs:
             exit 2 ;;
         esac
         code=0
-        uv run --project "$TREEPOS_ACTION_PATH" --frozen --no-dev \
-          treepos "${command[@]}" --github-output "$GITHUB_OUTPUT" || code=$?
+        treepos "${command[@]}" --engine-ref "$TREEPOS_ACTION_REF" \
+          --github-output "$GITHUB_OUTPUT" || code=$?
         echo "code=$code" >> "$GITHUB_OUTPUT"  # so this step never fails, and its outputs hold
     - shell: bash
       if: ${{ steps.run.outputs.code != '0' }}
