@@ -46,6 +46,8 @@ The commit types are also the branch prefixes:
   `feat/none-renderer`, `fix/ref-cycle-message`, `docs/bounds-format`. One more `/` is allowed
   to group work, as in `feat/m1/teams`.
 - `release/<version>` branches are allowed for a release that needs one.
+- Dependabot's branches, `dependabot/...`, are exempt, as its pull requests are
+  ([below](#pull-requests)).
 - Keep a branch to one change, and keep it short-lived. Bring it up to date with `main` by
   rebasing or with GitHub's *Update branch* button: it's squashed either way.
 
@@ -85,6 +87,9 @@ Refs: #42
   [ci.yml](../../.github/workflows/ci.yml) lists, and checks the branch name,
   the PR title and every commit message. Its `ci` job passes only when all of them do, and it's
   the check `main` requires: [github-setup.md](github-setup.md) sets that up.
+- **A pull request Dependabot opens skips those three checks**, known by its author, which no one
+  else can be, never by its branch's name; every hook still runs. Whoever merges it gives it a
+  title in the form above ([github-setup](github-setup.md#merging-a-pull-request)).
 - [The PR template](../../.github/pull_request_template.md) holds the short checklist.
 
 ## Changing the conventions

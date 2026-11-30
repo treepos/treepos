@@ -41,8 +41,10 @@ jobs:
       - name: push-stage hooks (pyright, import-linter, pytest)
         run: uv run --frozen pre-commit run --all-files --hook-stage pre-push
 
+  # Skipped for a pull request Dependabot opens, known by its author, which no one else can be,
+  # never by its branch's name: its branches and messages are its own, and `checks` still runs.
   conventions:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,7 +67,7 @@ jobs:
 
   # The single required check, so the ruleset never repeats the matrix above. It fails when any
   # job failed or was cancelled, and passes when each passed or was skipped, as `conventions` is
-  # on a push.
+  # on a push or a Dependabot pull request.
   ci:
     if: always()
     needs: [checks, conventions]

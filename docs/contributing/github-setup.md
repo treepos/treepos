@@ -64,7 +64,24 @@ In **Settings → Actions → General → Workflow permissions**, choose *Read r
 and packages permissions*. The workflow asks for `contents: read` itself, and this makes it the
 default for any workflow that forgets to.
 
+## 4. Turn on Dependabot's security updates
+
+Dependabot alerts on a dependency with a known vulnerability, and opens a pull request that fixes
+it. Its weekly version updates are set in [`.github/dependabot.yml`](../../.github/dependabot.yml),
+which GitHub reads itself.
+
+```sh
+gh api -X PUT 'repos/{owner}/{repo}/vulnerability-alerts'
+gh api -X PUT 'repos/{owner}/{repo}/automated-security-fixes'
+```
+
+In the browser it's the repo's security settings, under *Dependabot*.
+
 ## Merging a pull request
 
 Once `ci` passes, choose **Squash and merge**, and keep the title GitHub offers: it's the pull
-request's title, which CI has checked.
+request's title, which CI has checked. A pull request Dependabot opens is the exception, as
+[git.md](git.md#pull-requests) says: change its title to the commit message form first, such as
+`build(deps): bump pydantic to 2.13`. Read what it changes before merging: this repo merges
+nothing Dependabot opens by itself, so the dependency code that reaches the runner's credential
+has a person's review.
