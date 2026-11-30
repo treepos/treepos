@@ -33,6 +33,7 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     options.runner_repo_id(parser)
     options.run_id(parser)
     options.github_output(parser)
+    options.engine_ref(parser)
     options.out(parser, "plan")
     parser.set_defaults(run=run)
 
@@ -54,7 +55,7 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
     except BootstrapError as error:
         print(f"treepos plan: {error}", file=sys.stderr)
         return 2
-    result = plan_result(planned)
+    result = plan_result(planned, engine_ref=arguments.engine_ref)
     log(planned.findings)
     try:
         write(result, arguments.out)

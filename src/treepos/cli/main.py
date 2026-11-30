@@ -7,6 +7,7 @@ couldn't run, a usage error included. Nothing prompts.
 import argparse
 import sys
 from collections.abc import Sequence
+from importlib.metadata import version
 from typing import NoReturn
 
 from treepos.cli import apply, plan
@@ -18,6 +19,7 @@ def main(argv: Sequence[str] | None = None, *, services: Services = REAL) -> int
     parser = argparse.ArgumentParser(
         prog="treepos", description="Plan and apply a GitHub org from a tree."
     )
+    parser.add_argument("--version", action="version", version=f"treepos {version('treepos')}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
     plan.add(commands)
     apply.add(commands)

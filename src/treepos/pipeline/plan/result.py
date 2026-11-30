@@ -20,7 +20,7 @@ from treepos.pipeline.plan.run import PlanRun
 from treepos.pipeline.result.header import header
 
 
-def plan_result(run: PlanRun) -> dict[str, JSON]:
+def plan_result(run: PlanRun, *, engine_ref: str | None = None) -> dict[str, JSON]:
     plan = run.plan
     result = header(
         "plan",
@@ -29,6 +29,7 @@ def plan_result(run: PlanRun) -> dict[str, JSON]:
         preview=run.preview,
         tree_id=run.tree_id,
         identity=run.identity,
+        engine_ref=engine_ref,
     )
     result["plan_id"] = run.stamp.plan_id
     result["planned_at"] = run.stamp.planned_at

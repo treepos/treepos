@@ -299,3 +299,8 @@ def test_a_plan_that_cant_be_applied_has_no_change_to_apply_whatever_it_plans() 
 def test_the_workflow_run_planning_is_recorded_in_the_plan(tmp_path: Path) -> None:
     assert main([*repo(tmp_path), "--run-id", "11872345678"]) == 0
     assert written(tmp_path)["run_id"] == "11872345678"
+
+
+def test_the_result_names_the_ref_of_the_action_that_ran_it(tmp_path: Path) -> None:
+    assert main([*repo(tmp_path), "--engine-ref", "aae42ddd878d"]) == 0
+    assert written(tmp_path)["engine"]["ref"] == "aae42ddd878d"

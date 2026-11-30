@@ -66,3 +66,11 @@ def run_id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--run-id", help="the workflow run planning, recorded in the plan; the action passes it"
     )
+
+
+def engine_ref(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--engine-ref",
+        type=lambda ref: ref or None,  # an action GitHub gives no ref ran as none
+        help="the ref of the action running treepos, which the result names",
+    )
