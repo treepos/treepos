@@ -11,6 +11,7 @@ import respx
 from tests.support.github_answers import API, user
 
 from treepos.cli.main import main
+from treepos.cli.plan import changes
 
 RUNNER = """kind: runner
 version: 0.1.0
@@ -279,3 +280,22 @@ def test_a_ref_into_another_repo_is_unresolved_against_a_live_state_file(
     org = ORG.replace("{github: {name: devs}}}", "{github: {name: devs}}}\n    - " + ref)
     assert main(repo(tmp_path, org=org)) == 1
     assert "live-state file doesn't sign in" in capsys.readouterr().err
+
+
+def test_the_workflow_is_told_whether_theres_a_change_to_apply(tmp_path: Path) -> None:
+    arguments = repo(tmp_path)
+    outputs = tmp_path / "github-output"
+    outputs.write_text("earlier=kept\n", encoding="utf-8")
+    assert main([*arguments, "--github-output", str(outputs)]) == 0
+    assert outputs.read_text(encoding="utf-8") == "earlier=kept\nchanges=true\n"
+
+
+def test_a_plan_that_cant_be_applied_has_no_change_to_apply_whatever_it_plans() -> None:
+    result = {"applicable": False, "operations": [{"op": "create"}]}
+    assert changes(result) is False
+    assert changes({"applicable": True, "operations": []}) is False
+
+
+def test_the_workflow_run_planning_is_recorded_in_the_plan(tmp_path: Path) -> None:
+    assert main([*repo(tmp_path), "--run-id", "11872345678"]) == 0
+    assert written(tmp_path)["run_id"] == "11872345678"

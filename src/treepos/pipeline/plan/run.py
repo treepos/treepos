@@ -12,7 +12,7 @@ reads it the same. The runner repo, which `--runner-repo-id`
 names, is never removed; a run that names none, of an org with repos, warns that none is spared.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from treepos.adapters.github_api.api import Account
@@ -57,12 +57,13 @@ def run_plan(
     *,
     live: LiveSource,
     runner_repo_id: int | None = None,
+    run_id: str | None = None,
     services: Services = REAL,
 ) -> PlanRun:
     """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start.
-    `runner_repo_id` is the runner repo's ID, which is never removed; `services` are how it opens
-    live state and stamps the plan."""
-    stamped = services.stamp()
+    `runner_repo_id` is the runner repo's ID, which is never removed; `run_id` the workflow run
+    planning, which the plan records; `services` are how it opens live state and stamps the plan."""
+    stamped = replace(services.stamp(), run_id=run_id)
     folder = runner_folder(runner)
     compiled = compile_runner(folder)
     top = compiled.top

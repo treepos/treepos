@@ -162,3 +162,13 @@ def test_a_result_that_cant_be_written_exits_2_after_logging(
     paths["applied"] = tmp_path / "missing" / "applied.json"
     assert apply(paths) == 2
     assert "can't be written" in capsys.readouterr().err
+
+
+def test_the_workflow_is_told_whether_every_operation_was_applied(tmp_path: Path) -> None:
+    paths = repo(tmp_path)
+    plan(paths)
+    outputs = tmp_path / "github-output"
+    arguments = ["apply", "--plan", str(paths["plan"]), "--runner", str(paths["runner"])]
+    arguments += ["--live-state", str(paths["live"]), "--out", str(paths["applied"])]
+    assert main([*arguments, "--github-output", str(outputs)]) == 0
+    assert outputs.read_text(encoding="utf-8") == "complete=true\n"

@@ -52,3 +52,17 @@ def _repo_id(text: str) -> int:
     if not text.isdigit() or int(text) < 1:
         raise argparse.ArgumentTypeError(f"{text!r} isn't a repo's ID")
     return int(text)
+
+
+def github_output(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--github-output",
+        type=Path,
+        help="the file the workflow reads step outputs from; the action passes $GITHUB_OUTPUT",
+    )
+
+
+def run_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--run-id", help="the workflow run planning, recorded in the plan; the action passes it"
+    )

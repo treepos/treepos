@@ -3,8 +3,9 @@
 Each operation is described by its object type, its target's kind the type's name, with an id,
 its place in the order applied, and the ids it needs. The held nodes are listed with the codes
 that hold them, even where no plan could be made, and so is the live state's snapshot it was made
-against. It's named by its run's ID, and says when it was planned. The format's lock digest,
-`generation`, `unmanaged`, `waiting` and provenance come with what makes them.
+against. It's named by its run's ID, and says when it was planned and in which workflow run. The
+format's lock digest, `generation`, `unmanaged`, `waiting` and provenance come with what makes
+them.
 """
 
 from collections.abc import Mapping
@@ -31,6 +32,7 @@ def plan_result(run: PlanRun) -> dict[str, JSON]:
     )
     result["plan_id"] = run.stamp.plan_id
     result["planned_at"] = run.stamp.planned_at
+    result["run_id"] = run.stamp.run_id
     result["snapshot"] = run.snapshot
     result["applicable"] = plan is not None and not run.preview and not stopped(run)
     result["held"] = _held(held(run.findings) if plan is None else plan.held)

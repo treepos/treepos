@@ -15,6 +15,7 @@
   "findings": [],
   "plan_id": "00000000-0000-4000-8000-000000000001",
   "planned_at": "2026-11-28T00:00:00Z",
+  "run_id": null,
   "snapshot": "sha256:e5d09c1a43149d88a40068ebcee8eb3fb0be0e9b18b42ec6e1ddb58aaf4502ad",
   "applicable": true,
   "held": [],

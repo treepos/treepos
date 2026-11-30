@@ -3,8 +3,9 @@
 Live state is read from GitHub, signed in with what `--credential` names, the runner object's
 credential unless it names a raw token, or from the in-memory GitHub a `--live-state` file holds.
 The runner repo, named by `--runner-repo-id`, is never removed.
-Findings are logged, then the result is written, even with error findings, so they can be read. A
-run that can't start writes nothing, and says why.
+Findings are logged, then the result is written, even with error findings, so they can be read,
+with `changes` in `--github-output`: whether there's an operation to apply. A run that can't start
+writes nothing, and says why.
 """
 
 import argparse
@@ -12,6 +13,7 @@ import sys
 from typing import Any
 
 from treepos.cli import options
+from treepos.cli.github_output import flag, write_outputs
 from treepos.cli.log import log
 from treepos.cli.out import OutError, write
 from treepos.pipeline.errors import BootstrapError
@@ -29,6 +31,8 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     options.credential(parser)
     options.live_state(parser)
     options.runner_repo_id(parser)
+    options.run_id(parser)
+    options.github_output(parser)
     options.out(parser, "plan")
     parser.set_defaults(run=run)
 
@@ -44,6 +48,7 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
             arguments.runner,
             live=live,
             runner_repo_id=arguments.runner_repo_id,
+            run_id=arguments.run_id,
             services=services,
         )
     except BootstrapError as error:
@@ -53,9 +58,15 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
     log(planned.findings)
     try:
         write(result, arguments.out)
+        write_outputs(arguments.github_output, {"changes": flag(changes(result))})
     except OutError as error:
         print(f"treepos plan: {error}", file=sys.stderr)
         return 2
     if stopped(planned):
         return 2
     return 0 if result["ok"] else 1
+
+
+def changes(result: dict[str, Any]) -> bool:
+    """Whether the plan has an operation to apply: none for a plan that can't be applied."""
+    return bool(result["applicable"]) and bool(result["operations"])
