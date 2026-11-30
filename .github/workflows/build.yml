@@ -40,7 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - id: plan
-        uses: treepos/treepos@aae42ddd878dc58e35d7ad37b962fa84bc030319 # the action, aae42dd; a release updates it
+        uses: treepos/treepos@77df90a866875e1717157c11e06f19d3db792547 # the action, 77df90a; a release updates it
         with:
           run: plan
           runner: ${{ inputs.runner }}
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: treepos-plan
-      - uses: treepos/treepos@aae42ddd878dc58e35d7ad37b962fa84bc030319 # the action, aae42dd; a release updates it
+      - uses: treepos/treepos@77df90a866875e1717157c11e06f19d3db792547 # the action, 77df90a; a release updates it
         with:
           run: apply
           runner: ${{ inputs.runner }}

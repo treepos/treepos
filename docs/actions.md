@@ -31,6 +31,12 @@ jobs:
 `build.yml` takes `environment`, `apply` and `runner`, the runner file, which is
 `.treepos/runner.yaml` unless you say otherwise.
 
+## Which treepos runs
+
+The pointer pins `build.yml`, and `build.yml` pins the action, whose commit is the code that runs.
+So a run says which that is: the first line of the action's log, the job summary, and the
+result's `engine`, which names the action's ref.
+
 ## The environment
 
 Every job runs in the environment the pointer names, which holds the credential's keys as
