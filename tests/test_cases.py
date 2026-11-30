@@ -25,18 +25,15 @@ import pytest
 
 from treepos.adapters.renderer_none.parse import parse
 from treepos.cli.main import main
-from treepos.pipeline.plan import stamp
+from treepos.pipeline.plan.stamp import Stamp
+from treepos.pipeline.services import Services
 
 CASES = Path(__file__).parent / "cases"
 ALL = sorted(path.parent for path in CASES.rglob("case.yaml"))
 NOT_INPUTS = ("case.yaml", "expected")
 STDERR = "stderr.txt"
-STAMP = stamp.Stamp("00000000-0000-4000-8000-000000000001", "2026-11-28T00:00:00Z")
-
-
-@pytest.fixture(autouse=True)
-def fixed_stamp(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(stamp, "new", lambda: STAMP)
+STAMP = Stamp("00000000-0000-4000-8000-000000000001", "2026-11-28T00:00:00Z")
+FIXED = Services(stamp=lambda: STAMP)
 
 
 def spec(case: Path) -> dict[str, Any]:
@@ -78,7 +75,7 @@ def test_a_case_gives_its_exit_code_and_writes_its_golden_files(
     inputs(case, tmp_path)
     before = files(tmp_path)
     monkeypatch.chdir(tmp_path)
-    code = main(spec(case)["run"])
+    code = main(spec(case)["run"], services=FIXED)
     after = files(tmp_path)
     written = {path: data for path, data in after.items() if before.get(path) != data}
     written[STDERR] = capsys.readouterr().err.encode("utf-8")
@@ -102,11 +99,12 @@ def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(
     inputs(case, tmp_path)
     monkeypatch.chdir(tmp_path)
     run = [*spec(case)["run"], "--out", "plan.json"]
-    assert main(run) == spec(case)["exit"]
+    assert main(run, services=FIXED) == spec(case)["exit"]
     runner_and_live = [arg for pair in _options(run, "--runner", "--live-state") for arg in pair]
-    assert main(["apply", "--plan", "plan.json", *runner_and_live, "--out", "applied.json"]) == 0
+    applying = ["apply", "--plan", "plan.json", *runner_and_live, "--out", "applied.json"]
+    assert main(applying, services=FIXED) == 0
     Path("plan.json").unlink()
-    assert main(run) == spec(case)["exit"]
+    assert main(run, services=FIXED) == spec(case)["exit"]
     assert json.loads(Path("plan.json").read_text(encoding="utf-8"))["operations"] == []
 
 

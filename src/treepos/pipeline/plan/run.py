@@ -24,9 +24,8 @@ from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.credential import RUNNER
-from treepos.pipeline.live import LiveGitHub, LiveSource, open_live
-from treepos.pipeline.plan import stamp as plan_stamp
-from treepos.pipeline.plan.stamp import Stamp
+from treepos.pipeline.live import LiveGitHub, LiveSource
+from treepos.pipeline.plan.stamp import Stamp, new
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_identity import spared
@@ -37,6 +36,7 @@ from treepos.pipeline.runner_tree import (
     identity,
     login,
 )
+from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
 
@@ -49,19 +49,26 @@ class PlanRun:
     snapshot: str | None = None  # the live state's digest, which the plan was made against
     tree_id: str | None = None  # the tree's ID, which the runner object declares
     identity: Account | None = None  # the account it was read as, which it's applied as
-    stamp: Stamp = field(default_factory=plan_stamp.new)  # the plan's ID, and when it was planned
+    stamp: Stamp = field(default_factory=new)  # the plan's ID, and when it was planned
 
 
-def run_plan(runner: Path, *, live: LiveSource, runner_repo_id: int | None = None) -> PlanRun:
+def run_plan(
+    runner: Path,
+    *,
+    live: LiveSource,
+    runner_repo_id: int | None = None,
+    services: Services = REAL,
+) -> PlanRun:
     """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start.
-    `runner_repo_id` is the runner repo's ID, which is never removed."""
-    stamped = plan_stamp.new()  # looked up as it's called, so a test case can fix it
+    `runner_repo_id` is the runner repo's ID, which is never removed; `services` are how it opens
+    live state and stamps the plan."""
+    stamped = services.stamp()
     folder = runner_folder(runner)
     compiled = compile_runner(folder)
     top = compiled.top
     if _unsigned(live, compiled):
         return PlanRun(compiled.findings, None, (), stamp=stamped)
-    state = open_live(live, folder=folder, runner=compiled.tree)
+    state = services.open_live(live, folder=folder, runner=compiled.tree)
     if state.source is not None and top is not None:  # signed in: other repos can be read now
         compiled = compile_runner(folder, state.source(login(top)))
         top = compiled.top

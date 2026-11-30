@@ -18,6 +18,7 @@ from treepos.pipeline.apply.run import run_apply
 from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
+from treepos.pipeline.services import Services
 
 
 def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn't export
@@ -33,16 +34,12 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.set_defaults(run=run)
 
 
-def run(arguments: argparse.Namespace) -> int:
+def run(arguments: argparse.Namespace, services: Services) -> int:
     live: LiveSource = (
         LiveGitHub(RUNNER) if arguments.live_state is None else LiveStateFile(arguments.live_state)
     )
     try:
-        applied = run_apply(
-            arguments.plan,
-            runner=arguments.runner,
-            live=live,
-        )
+        applied = run_apply(arguments.plan, runner=arguments.runner, live=live, services=services)
     except BootstrapError as error:
         print(f"treepos apply: {error}", file=sys.stderr)
         return 2

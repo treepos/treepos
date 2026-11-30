@@ -4,10 +4,16 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.support.memory_live import signed_in_as
 
+from treepos.adapters.github_api.api import Account
+from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_source import MemorySource
 from treepos.core.codes import Code
+from treepos.core.files import Branch
 from treepos.core.paths import NodePath
 from treepos.github.mark_properties.operations import DefineMarkProperties
+from treepos.github.org_member.model import OrgMember
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
@@ -157,3 +163,45 @@ def test_a_runner_file_holding_a_policy_around_the_runner_is_refused(tmp_path: P
     assert run.plan is None
     *denied, refused = (f.code for f in run.findings)  # a policy with no rules denies everything
     assert (set(denied), refused) == ({Code.POLICY_VIOLATION}, Code.RUNNER_OBJECT_INVALID)
+
+
+def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(
+    tmp_path: Path,
+) -> None:
+    github = MemoryGitHub(orgs=["acme"])
+    github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(99, "member")])
+    services = signed_in_as(github, Account(99, "treepos-bot"))
+    run = run_plan(repo(tmp_path), live=LiveGitHub("runner"), services=services)
+    assert run.plan is not None
+    left = [p.operation for p in run.plan.operations if p.type == "team_member"]
+    assert {(op.team, op.account) for op in left} == {("devs", 99), ("engineering", 99)}
+    assert run.identity == Account(99, "treepos-bot")
+
+
+def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Path) -> None:
+    ref = (
+        "{kind: ref/repo, version: 0.1.0, handle: ops, spec: {repo: platform-config,"
+        " path: teams/ops.yaml, at: {kind: revision/branch, version: 0.1.0, spec: {name: main}}}}"
+    )
+    org = ORG.replace(
+        "handle: eng, spec: {github: {name: Engineering}}}",
+        "handle: eng, spec: {github: {name: Engineering}}}\n    - " + ref,
+    )
+    shared = "kind: team\nversion: 0.1.0\nhandle: ops\nspec: {github: {name: ops}}\n"
+    elsewhere = MemorySource({"platform-config": {Branch("main"): {"teams/ops.yaml": shared}}})
+    github = MemoryGitHub(orgs=["acme"])
+    github.seed_members("acme", [OrgMember(1, "owner")])
+    services = signed_in_as(github, Account(1, "will"), elsewhere=elsewhere)
+    pat = (
+        "  credential: {kind: credential/fine_grained_pat, version: 0.1.0, spec: {account: will,"
+        " keys: [{from: {kind: runner_secret/environment_secret, version: 0.1.0,"
+        " spec: {secret: KEY}}}]}}\n"
+    )
+    runner = repo(tmp_path, runner=RUNNER + pat, org=org)
+    run = run_plan(runner, live=LiveGitHub("runner"), services=services)
+    assert run.findings == ()
+    assert run.plan is not None
+    made = {
+        p.operation.team.name for p in run.plan.operations if isinstance(p.operation, CreateTeam)
+    }
+    assert made == {"devs", "Engineering", "ops"}

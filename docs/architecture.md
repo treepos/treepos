@@ -146,7 +146,7 @@ authority; this table says what each layer holds.
 | Layer | Holds |
 |---|---|
 | `cli` | The command line: arguments, running the pipeline, reporting. It reaches phases and adapters only through the pipeline |
-| `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order |
+| `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order, reaching the world through the `Services` it's given |
 | `catalogue` | The list of every kind and object type the engine ships |
 | `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
 | `kinds` | One package per kind: its versions' specs, its model, its logic. It may import the object types it produces |

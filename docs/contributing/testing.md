@@ -54,6 +54,11 @@ so a test passes it plain values and checks what comes back.
 in `src/treepos/adapters/memory_source/`. Fakes live with the adapters, not in the tests, since
 previews use them too.
 
+**A run reaches the world only through the `Services` it's given**, which
+`src/treepos/pipeline/services.py` lists. The command line gives the real ones; a pipeline test
+gives its own, such as `tests/support/memory_live.py`'s, so a run against GitHub is tested with no
+HTTP.
+
 **Every implementation of a port, fake or real, runs the port's contract suite.** The suite is a
 class of tests in `tests/contracts/`, never collected itself; an adapter's test file subclasses it
 and says how to make one:

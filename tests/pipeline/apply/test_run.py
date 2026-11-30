@@ -4,13 +4,18 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.support.memory_live import signed_in_as
 
+from treepos.adapters.github_api.api import Account
+from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.github.org_member.model import OrgMember
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
+from treepos.pipeline.services import Services
 
 RUNNER = """kind: runner
 version: 0.1.0
@@ -179,3 +184,41 @@ def test_applying_to_github_is_refused_before_signing_in_without_what_it_needs(
 ) -> None:
     with pytest.raises(BootstrapError, match=says):
         run_apply(tmp_path / "plan.json", runner=inline(tmp_path, credential), live=live)
+
+
+BOT = Account(99, "treepos-bot")
+
+
+def github_with_bot() -> MemoryGitHub:
+    github = MemoryGitHub(orgs=["acme"])
+    github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(BOT.id, "member")])
+    return github
+
+
+def planned_against(runner: Path, services: Services, out: Path) -> list[str]:
+    result = plan_result(run_plan(runner, live=LiveGitHub("runner"), services=services))
+    out.write_text(json.dumps(result), encoding="utf-8")
+    return [op["op"] for op in result["operations"]]  # type: ignore[index, union-attr]
+
+
+def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
+    tmp_path: Path,
+) -> None:
+    runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
+    services = signed_in_as(github_with_bot(), BOT)
+    assert planned_against(runner, services, out) == ["define"]
+    run = run_apply(out, runner=runner, live=LiveGitHub("runner"), services=services)
+    assert (run.findings, run.applied.complete, run.identity) == ((), True, BOT)
+    assert planned_against(runner, services, out) == []
+
+
+def test_a_plan_made_as_another_account_is_refused_before_anything_is_written(
+    tmp_path: Path,
+) -> None:
+    runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
+    github = github_with_bot()
+    planned_against(runner, signed_in_as(github, BOT), out)
+    other = signed_in_as(github, Account(98, "someone-else"))
+    with pytest.raises(BootstrapError, match="planned as account 99"):
+        run_apply(out, runner=runner, live=LiveGitHub("runner"), services=other)
+    assert not github.properties("acme")

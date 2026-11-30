@@ -15,7 +15,7 @@ Repos are read for the tree the runner object names, its declared ID.
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from treepos.adapters.github_api.api import Account, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
@@ -69,6 +69,14 @@ class Live:
     write: Callable[[], Mapping[str, Writer[Any]]] = _none_to_write
     # Where other repos' files are read, for the tree's org, where it's signed in to GitHub.
     source: Callable[[str], Source] | None = None
+
+
+class Opener(Protocol):
+    """How a run opens live state: `open_live`, or a test's stand-in."""
+
+    def __call__(
+        self, source: LiveSource, *, folder: RunnerFolder, runner: Built | None = None
+    ) -> Live: ...
 
 
 def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None = None) -> Live:
