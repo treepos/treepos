@@ -42,6 +42,8 @@ To apply to live GitHub, leave out `--live-state` there too: `apply` signs in wi
 object's `credential`, never a raw token. It applies only a plan that isn't a preview: one planned
 with the runner's credential. The runner file and the files beside it are read from disk.
 
+To run it as a runner, in a runner repo's GitHub Actions: [docs/actions.md](docs/actions.md).
+
 ## Why
 
 GitHub can't limit a permission to a name prefix, and creating a repo needs a permission that
