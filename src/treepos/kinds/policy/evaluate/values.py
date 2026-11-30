@@ -55,10 +55,10 @@ def default_at(spec_type: type[BaseModel], path: Concrete) -> object:
                     model, value = nested, MISSING
                     continue
                 return MISSING
-            value = (
+            value = (  # as JSON, so a step into a list default finds its item
                 default.model_dump(by_alias=True, mode="json")
                 if isinstance(default, BaseModel)
-                else default
+                else _json(default)
             )
             model = None
         else:

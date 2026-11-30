@@ -53,3 +53,9 @@ def test_values_are_found_at_a_path_each_element_where_it_steps_into_a_list() ->
     assert at(values, field_path("b")) == [3]
     assert at(values, field_path("c")) is None
     assert at(values, field_path("b[]")) is None
+
+
+def test_a_default_is_found_inside_a_default_list_by_index_and_none_past_its_end() -> None:
+    assert default_at(Thing, ("github", "tags", 0)) == "a"
+    assert default_at(Thing, ("github", "tags", 1)) is MISSING
+    assert default_at(Thing, ("size", "inside")) is MISSING  # a scalar has nothing inside
