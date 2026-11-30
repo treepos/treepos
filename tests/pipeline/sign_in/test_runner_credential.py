@@ -55,3 +55,12 @@ def test_an_app_signs_in_as_its_installation_on_the_top_org() -> None:
     app = written("credential/app_installation", keys=[key], app_id=123)
     signed = signed_in(runner(credential=app), {"APP_KEY": private_key()})
     assert (found.called, signed.identity) == (True, None)
+
+
+def test_a_runner_whose_top_couldnt_be_read_stops_the_run_with_no_org_to_sign_in_to() -> None:
+    key = {"from": written("runner_secret/environment_secret", secret="KEY")}
+    pat = written("credential/fine_grained_pat", keys=[key], account="bot")
+    tree, _ = built(written("runner", "acme-runner", tree="812044", top={}, credential=pat))
+    assert tree is not None
+    with pytest.raises(BootstrapError, match="top org couldn't be read"):
+        signed_in(tree, {"KEY": "k-secret"})

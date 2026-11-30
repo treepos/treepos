@@ -37,6 +37,9 @@ def check(path: str, **keywords: Any) -> Check:
         (check("people[].role", const="read"), False),
         (check("missing", const=1), False),
         (check("visibility", min=1), False),
+        (check("visibility", max=1), False),  # a bound holds only on a number
+        (check("approvals", max=1), False),
+        (check("visibility", includes=["internal"]), False),  # includes holds only on a list
     ],
 )
 def test_every_keyword_must_hold_on_the_value_as_it_ends_up(written: Check, passes: bool) -> None:

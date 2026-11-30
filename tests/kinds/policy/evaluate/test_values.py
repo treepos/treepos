@@ -59,3 +59,12 @@ def test_a_default_is_found_inside_a_default_list_by_index_and_none_past_its_end
     assert default_at(Thing, ("github", "tags", 0)) == "a"
     assert default_at(Thing, ("github", "tags", 1)) is MISSING
     assert default_at(Thing, ("size", "inside")) is MISSING  # a scalar has nothing inside
+
+
+def test_a_refused_path_with_nothing_there_leaves_the_values_as_they_are() -> None:
+    assert effective(thing(), [("github", "missing", "deeper")]) == effective(thing(), [])
+
+
+def test_a_refused_path_to_a_list_item_leaves_the_list_as_written() -> None:
+    values = effective(thing(github={"name": "x", "tags": ["b", "c"]}), [("github", "tags", 0)])
+    assert values["github"]["tags"] == ["b", "c"]  # only a field is reset to its default
