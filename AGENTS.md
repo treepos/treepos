@@ -15,11 +15,11 @@ particular to working as an agent, and never repeats those rules.
   first ([below](#review-before-every-commit)). A doc the change makes false is fixed in the same
   commit.
 - **Push, open a pull request or change anything on GitHub only when the user asks**, and never
-  merge a pull request. For now, while the project moves fast, the user has asked that each
-  finished branch be squash-merged into `main` locally, as a pull request would be (its title
-  the commit's header, the branch's commit messages its body), and `main` pushed:
-  `git checkout main && git merge --squash <branch> && git commit`, then `git push origin main`.
-  Feature branches aren't pushed, and no pull request is opened, unless the user asks.
+  merge a pull request, with one standing exception: once a branch's work is committed and
+  reviewed and its checks pass, push it and open a pull request, titled as
+  [git.md](docs/contributing/git.md#pull-requests) says. Watch its `ci` check
+  (`gh pr checks --watch`), fix and push again if it fails, and tell the user once it passes:
+  they merge it.
 - **Read only what you need.** Start a doc at its lead paragraph, and stop once you have what you
   came for.
 - **Before you finish a turn that changed files, run the checks**
@@ -57,4 +57,5 @@ When unsure, ask, and don't guess. Put several decisions to the user together, e
 options and your recommendation first. These are always the user's call:
 
 - A change to the conventions, the checks, CI or the GitHub setup.
-- Anything that reaches outside this clone: a push, a pull request, a GitHub setting.
+- Anything that reaches outside this clone: a push, a pull request, a GitHub setting, but for
+  the finished branch's push and pull request ([above](#how-to-work)).
