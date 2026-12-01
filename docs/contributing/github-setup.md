@@ -1,8 +1,9 @@
 # Setting up the repo on GitHub
 
 What to configure on GitHub so that `main` changes only through a pull request whose checks
-pass, as [git.md](git.md) says. A repo admin does it once. Setting up a clone is in
-[CONTRIBUTING.md](../../CONTRIBUTING.md#set-up).
+pass, as [git.md](git.md) says, and a release publishes only from a version tag a maintainer
+pushed and approved, as [releasing.md](releasing.md) says. A repo admin does it once. Setting up
+a clone is in [CONTRIBUTING.md](../../CONTRIBUTING.md#set-up).
 
 The ruleset is a file, [`.github/rulesets/main.json`](../../.github/rulesets/main.json), so a
 change to it is reviewed like code. GitHub doesn't read that file itself: after a change lands,
@@ -76,6 +77,51 @@ gh api -X PUT 'repos/{owner}/{repo}/automated-security-fixes'
 ```
 
 In the browser it's the repo's security settings, under *Dependabot*.
+
+## 5. Make the release environments
+
+[release.yml](../../.github/workflows/release.yml) publishes from two environments, `testpypi`
+and `pypi`, the names PyPI's trusted publishers hold it to. Each deploys only from a `v*` tag,
+and `pypi` waits for its reviewer's approval: these commands make whoever runs them the
+reviewer, and more can be added in the settings. Self-review is allowed while one maintainer
+approves their own release; turn on `prevent_self_review` once there are two. On GitHub Free,
+environments need a public repo.
+
+```sh
+me=$(gh api user --jq .id)
+gh api -X PUT 'repos/{owner}/{repo}/environments/pypi' --input - <<EOF
+{"prevent_self_review": false, "reviewers": [{"type": "User", "id": $me}],
+ "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+gh api -X PUT 'repos/{owner}/{repo}/environments/testpypi' --input - <<'EOF'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+EOF
+for env in pypi testpypi; do
+  gh api -X POST "repos/{owner}/{repo}/environments/$env/deployment-branch-policies" \
+    -f name='v*' -f type=tag
+done
+```
+
+In the browser it's **Settings → Environments**: *Required reviewers* on `pypi`, and on each,
+*Deployment branches and tags* set to the tag pattern `v*`.
+
+## 6. Protect release tags
+
+A version tag starts a release, so only organization owners may create, move or delete a `v*`
+tag, as [`.github/rulesets/release-tags.json`](../../.github/rulesets/release-tags.json) says. It
+covers every `v*` tag, more than the workflow's version patterns, so no tag that might start a
+release is left open. Unlike `main`'s ruleset, owners bypass this one: that's how they release.
+
+```sh
+gh api -X POST 'repos/{owner}/{repo}/rulesets' --input .github/rulesets/release-tags.json
+```
+
+To apply a change to the file later, replace the ruleset with it:
+
+```sh
+id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "release-tags") | .id')
+gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/release-tags.json
+```
 
 ## Merging a pull request
 

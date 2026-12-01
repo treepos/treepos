@@ -5,8 +5,9 @@ Thanks for helping build treepos. This page is the short version. Each link has 
 ## Set up
 
 You need [uv](https://docs.astral.sh/uv/) and Git. uv installs the right Python for you. Agents
-also follow [AGENTS.md](AGENTS.md), and setting up the repo on GitHub is
-[docs/contributing/github-setup.md](docs/contributing/github-setup.md).
+also follow [AGENTS.md](AGENTS.md), setting up the repo on GitHub is
+[docs/contributing/github-setup.md](docs/contributing/github-setup.md), and making a release is
+[docs/contributing/releasing.md](docs/contributing/releasing.md).
 
 ```sh
 uv sync                      # create .venv from uv.lock
