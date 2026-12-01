@@ -1,6 +1,6 @@
 [project]
 name = "treepos"
-version = "0.1.0"
+version = "0.0.1"
 description = "Declarative, delegated management of GitHub organizations as a tree of repos."
 readme = "README.md"
 license = "Apache-2.0"
@@ -22,6 +22,11 @@ dependencies = [
 
 [project.scripts]
 treepos = "treepos.cli.main:run"
+
+[project.urls]
+Repository = "https://github.com/treepos/treepos"
+Documentation = "https://github.com/treepos/treepos#readme"
+Issues = "https://github.com/treepos/treepos/issues"
 
 [dependency-groups]
 dev = [

@@ -12,24 +12,36 @@ turn. A **runner** repo reads the tree from files in GitHub and makes GitHub mat
 > pinned commit only where it's on a branch of its repo. Who can read and write what those refs
 > bring in isn't checked yet.
 
+> **Warning: config is the whole org.** A plan archives every repo the tree doesn't declare and
+> marks it removed, never deleting it. The one repo it spares is the runner repo, and only when
+> `--runner-repo-id` gives its ID, as the action always does. Try it on a live-state file or a
+> test org before a real one.
+
+## Install
+
+```sh
+uv tool install treepos  # or: pipx install treepos
+```
+
+It needs Python 3.14 or later, which `uv` fetches if it's missing.
+
 ## Try it
 
 From a runner repo, whose runner file, `.treepos/runner.yaml` by convention, declares the tree's
 ID, `tree`, and holds the org or refs its file:
 
 ```sh
-uv run treepos plan --runner .treepos/runner.yaml --live-state github.yaml
-uv run treepos apply --runner .treepos/runner.yaml --live-state github.yaml
-uv run treepos plan --runner .treepos/runner.yaml --live-state github.yaml --out -  # nothing left
+treepos plan --runner .treepos/runner.yaml --live-state github.yaml
+treepos apply --runner .treepos/runner.yaml --live-state github.yaml
+treepos plan --runner .treepos/runner.yaml --live-state github.yaml --out -  # nothing left
 ```
 
 `github.yaml` is the state of an in-memory GitHub, in the form
-[live_state.py](src/treepos/adapters/memory_github/live_state.py) reads. `plan` writes the plan to
-`treepos-plan.json`, and `apply` applies it to the same file, rewriting it to the state it
-leaves; any comments in it are lost. Results go to `--out`, and findings to stderr. Config is the
-whole org: a repo the tree doesn't declare is archived and marked removed, never deleted, but for
-the runner repo, whose ID `--runner-repo-id` gives; without it, a warning says no repo is spared.
-The marks name the tree by its declared `tree`.
+[live_state.py](https://github.com/treepos/treepos/blob/main/src/treepos/adapters/memory_github/live_state.py)
+reads. `plan` writes the plan to `treepos-plan.json`, and `apply` applies it to the same file,
+rewriting it to the state it leaves; any comments in it are lost. Results go to `--out`, and
+findings to stderr. Without `--runner-repo-id`, a warning says no repo is spared. The marks name
+the tree by its declared `tree`.
 
 To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
 object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, whose
@@ -42,7 +54,8 @@ To apply to live GitHub, leave out `--live-state` there too: `apply` signs in wi
 object's `credential`, never a raw token. It applies only a plan that isn't a preview: one planned
 with the runner's credential. The runner file and the files beside it are read from disk.
 
-To run it as a runner, in a runner repo's GitHub Actions: [docs/actions.md](docs/actions.md).
+To run it as a runner, in a runner repo's GitHub Actions:
+[docs/actions.md](https://github.com/treepos/treepos/blob/main/docs/actions.md).
 
 ## Why
 
@@ -53,8 +66,9 @@ checks every write against every policy above it before anything changes.
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the rules and the checks.
+[CONTRIBUTING.md](https://github.com/treepos/treepos/blob/main/CONTRIBUTING.md) has the setup, the
+rules and the checks.
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](https://github.com/treepos/treepos/blob/main/LICENSE).
