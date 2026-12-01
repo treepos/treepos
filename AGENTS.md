@@ -14,12 +14,12 @@ particular to working as an agent, and never repeats those rules.
 - **Commit as you go**, as [git.md](docs/contributing/git.md#commit-messages) says, each reviewed
   first ([below](#review-before-every-commit)). A doc the change makes false is fixed in the same
   commit.
-- **Push, open a pull request or change anything on GitHub only when the user asks**, and never
-  merge a pull request, with one standing exception: once a branch's work is committed and
-  reviewed and its checks pass, push it and open a pull request, titled as
-  [git.md](docs/contributing/git.md#pull-requests) says. Watch its `ci` check
-  (`gh pr checks --watch`), fix and push again if it fails, and tell the user once it passes:
-  they merge it.
+- **Never merge a pull request.** The user merges every one.
+- **Push, open a pull request or change anything on GitHub only when the user asks**, with one
+  standing exception: once a branch's work is committed and reviewed and its checks pass, push
+  it and open a pull request, titled as [git.md](docs/contributing/git.md#pull-requests) says.
+  Watch its `ci` check (`gh pr checks --watch`), fix and push again if it fails, and tell the
+  user once it passes.
 - **Read only what you need.** Start a doc at its lead paragraph, and stop once you have what you
   came for.
 - **Before you finish a turn that changed files, run the checks**
