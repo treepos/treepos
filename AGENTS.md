@@ -15,7 +15,11 @@ particular to working as an agent, and never repeats those rules.
   first ([below](#review-before-every-commit)). A doc the change makes false is fixed in the same
   commit.
 - **Push, open a pull request or change anything on GitHub only when the user asks**, and never
-  merge a pull request.
+  merge a pull request. For now, while the project moves fast, the user has asked that each
+  finished branch be squash-merged into `main` locally, as a pull request would be (its title
+  the commit's header, the branch's commit messages its body), and `main` pushed:
+  `git checkout main && git merge --squash <branch> && git commit`, then `git push origin main`.
+  Feature branches aren't pushed, and no pull request is opened, unless the user asks.
 - **Read only what you need.** Start a doc at its lead paragraph, and stop once you have what you
   came for.
 - **Before you finish a turn that changed files, run the checks**
@@ -27,7 +31,8 @@ particular to working as an agent, and never repeats those rules.
 Before each commit, have a reviewer with a fresh context check the staged change: a separate,
 cheaper model (in Claude Code, a Sonnet subagent). Skip it only for a purely mechanical commit,
 such as formatting, a typo, or a generated file whose source didn't change. The commits of one
-piece of work can share a review, held before the first of them is made.
+piece of work can share a review, held before the first of them is made. The reviewer only
+reads: it installs, downloads and writes nothing, and reads a dependency's code from `.venv`.
 
 Give the reviewer `git diff --staged`, each file the diff touches,
 [CONTRIBUTING.md](CONTRIBUTING.md), [principles.md](docs/contributing/principles.md), the
