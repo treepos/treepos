@@ -3,8 +3,9 @@
 A runner repo runs treepos from a short workflow of its own, the pointer, which calls the
 reusable workflow this repo ships, [`build.yml`](../.github/workflows/build.yml). The pointer says
 when to run, such as on a merge to the runner file's folder, on a schedule and by hand; `build.yml`
-plans, and applies the plan when you turn `apply` on. Both, and the action they use, [`action.yml`](../action.yml), are pinned by one commit
-SHA of this repo, so the workflow, the action and the code always match.
+plans, and applies the plan when you turn `apply` on. The pointer pins `build.yml` by one commit
+SHA of this repo, and `build.yml` runs the action, [`action.yml`](../action.yml), from that same
+commit, so the workflow, the action and the code always match.
 
 ## The pointer
 
@@ -33,9 +34,11 @@ jobs:
 
 ## Which treepos runs
 
-The pointer pins `build.yml`, and `build.yml` pins the action, whose commit is the code that runs.
-So a run says which that is: the first line of the action's log, the job summary, and the
-result's `engine`, which names the action's ref.
+The pointer's pin is the code that runs: `build.yml` runs the action by GitHub's self-repository
+reference, `uses: $/`, which resolves to the commit `build.yml` itself was called at. A run says
+which commit that is: the first line of the action's log, the job summary, and the result's
+`engine`, which names it. It needs github.com, since GitHub Enterprise Server has no
+self-repository reference.
 
 ## The environment
 

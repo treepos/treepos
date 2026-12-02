@@ -27,20 +27,17 @@ when a maintainer leaves.
    counts as breaking is in [git.md](git.md#commit-messages).
 2. **Set it**, on a branch: `uv version <version>`, then `uv run pytest --update-golden`, since
    the case golden files record it. Land it on `main` as `build: release <version>`.
-3. **Pin the action to it.** [`build.yml`](../../.github/workflows/build.yml) runs the action at
-   the commit it pins, which is the code a runner gets ([actions.md](../actions.md)). Point both
-   pins at step 2's commit as it landed on `main`, and land that as
-   `ci(actions): pin the action to <version>`. The release refuses a tag whose code differs from
-   the pinned commit's anywhere but `build.yml`, so land nothing else in between.
-4. **Tag the pin commit and push the tag**, once `ci` has passed on it. Only an organization
-   owner can push a `v*` tag ([github-setup.md](github-setup.md#6-protect-release-tags)).
+3. **Tag that commit, as it landed on `main`, and push the tag**, once `ci` has passed on it.
+   Only an organization owner can push a `v*` tag
+   ([github-setup.md](github-setup.md#6-protect-release-tags)). A runner that pins the tag runs
+   its code ([actions.md](../actions.md#which-treepos-runs)).
 
    ```sh
    git tag -a v<version> -m v<version>
    git push origin v<version>
    ```
 
-5. **Check TestPyPI, then approve.** Look at <https://test.pypi.org/p/treepos>: the version, the
+4. **Check TestPyPI, then approve.** Look at <https://test.pypi.org/p/treepos>: the version, the
    README and its links. Then in the run on GitHub, choose **Review deployments** and approve
    `pypi`.
 
