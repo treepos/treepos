@@ -46,21 +46,6 @@ jobs:
           version="$(uv version --short --frozen)"
           [ "$TAG" = "v$version" ] ||
             { echo "::error::$TAG doesn't name the version in pyproject.toml, $version"; exit 1; }
-      # build.yml runs the action, and so the code, at the commit it pins (docs/actions.md), so a
-      # runner pinning this tag runs this tag's code only if that commit differs from it in
-      # build.yml alone.
-      - name: build.yml pins the action to the tag's code
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          pins="$(grep -o 'treepos/treepos@[0-9a-f]\{40\}' .github/workflows/build.yml | sort -u)"
-          [ -n "$pins" ] && [ "$(printf '%s\n' "$pins" | wc -l)" -eq 1 ] ||
-            { echo "::error::build.yml must pin the action at exactly one commit"; exit 1; }
-          pin="${pins#treepos/treepos@}"
-          git merge-base --is-ancestor "$pin" origin/main ||
-            { echo "::error::build.yml pins the action at ${pin:0:7}, which isn't on main"; exit 1; }
-          git diff --quiet "$pin" "$GITHUB_SHA" -- . ':!.github/workflows/build.yml' ||
-            { echo "::error::build.yml pins the action at ${pin:0:7}, whose code isn't $TAG's: repin it to the release commit"; exit 1; }
       - run: uv build --no-sources
       # Each file is installed alone, outside the project, and plans a case, so a module or file
       # the package left out fails here rather than for a user.

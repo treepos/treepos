@@ -1,9 +1,10 @@
 # The treepos action: runs `treepos plan` or `treepos apply` with this commit's code, so the SHA a
-# workflow pins it by pins the code too. Each input is the flag of the same name; it adds only
-# what the workflow's context gives: its repo, its run, the action's own ref, and where step
-# outputs go (docs/actions.md). It says which treepos runs, in the log and the job summary. The
-# job's secrets reach treepos alone, as TREEPOS_SECRETS: no other step sees them. treepos's exit
-# code is the action's, once its outputs are set.
+# workflow pins it by pins the code too. `runner` and `plan` are the flags of the same name, and it
+# adds what the workflow's context gives: its repo, its run, and where step outputs go
+# (docs/actions.md). It says which treepos runs, in the log, the job summary and the result: the
+# commit `engine-ref` gives and its repo `engine-repository`, or, unset, the action's own ref and
+# repo. The job's secrets reach treepos alone, as TREEPOS_SECRETS: no other step sees them.
+# treepos's exit code is the action's, once its outputs are set.
 name: treepos
 description: Plan or apply a GitHub org's tree with treepos.
 inputs:
@@ -19,6 +20,10 @@ inputs:
   secrets:
     description: The job's secrets, as `toJSON(secrets)`, which the credential's keys are read from.
     required: true
+  engine-repository:
+    description: The repo the code is from, named in the log; unset, the action's own.
+  engine-ref:
+    description: The commit the code is from, named in the log and result; unset, the action's own.
 outputs:
   changes:
     description: "`plan`: `true` when the plan has an operation to apply."
@@ -40,12 +45,12 @@ runs:
         TREEPOS_ACTION_PATH: ${{ github.action_path }}
         TREEPOS_REPO_ID: ${{ github.repository_id }}
         TREEPOS_RUN_ID: ${{ github.run_id }}
-        TREEPOS_ACTION_REPO: ${{ github.action_repository }}
-        TREEPOS_ACTION_REF: ${{ github.action_ref }}
+        TREEPOS_ENGINE_REPO: ${{ inputs.engine-repository || github.action_repository }}
+        TREEPOS_ENGINE_REF: ${{ inputs.engine-ref || github.action_ref }}
       run: |
         set -euo pipefail
         treepos() { uv run --project "$TREEPOS_ACTION_PATH" --frozen --no-dev treepos "$@"; }
-        running="$(treepos --version || echo treepos), from $TREEPOS_ACTION_REPO@${TREEPOS_ACTION_REF:-?}"
+        running="$(treepos --version || echo treepos), from $TREEPOS_ENGINE_REPO@${TREEPOS_ENGINE_REF:-?}"
         echo "Running $running"  # which code this is, as the pointer's pin can't show
         echo "Ran $running" >> "$GITHUB_STEP_SUMMARY"
         case "$TREEPOS_RUN" in
@@ -59,7 +64,7 @@ runs:
             exit 2 ;;
         esac
         code=0
-        treepos "${command[@]}" --engine-ref "$TREEPOS_ACTION_REF" \
+        treepos "${command[@]}" --engine-ref "$TREEPOS_ENGINE_REF" \
           --github-output "$GITHUB_OUTPUT" || code=$?
         echo "code=$code" >> "$GITHUB_OUTPUT"  # so this step never fails, and its outputs hold
     - shell: bash
