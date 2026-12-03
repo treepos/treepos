@@ -14,7 +14,7 @@ from treepos.cli.main import main
 
 ROOT = Path(__file__).parents[2]
 TEMPLATES = ROOT / "src" / "treepos" / "templates"
-LOCAL_BUILD = "$/.github/workflows/build.yml"
+LOCAL_BUILD = "./.github/workflows/build.yml"
 PINNED = re.compile(r"[\w.-]+/[\w.-]+(/[\w./-]+)?@[0-9a-f]{40}")
 
 
