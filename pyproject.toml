@@ -12,7 +12,6 @@ classifiers = [
     "Environment :: Console",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    "Typing :: Typed",
 ]
 dependencies = [
     "githubkit[auth-app]>=0.17.1",
