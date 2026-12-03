@@ -105,6 +105,11 @@ def test_a_result_of_another_command_is_refused(tmp_path: Path) -> None:
         read_plan(written(tmp_path, command="apply"), org="acme", snapshot=SNAPSHOT)
 
 
+def test_a_plan_in_another_result_format_is_refused_naming_its_format(tmp_path: Path) -> None:
+    with pytest.raises(BootstrapError, match=r"result format 0\.1\.0, not .*: plan again"):
+        read_plan(written(tmp_path, result="0.1.0"), org="acme", snapshot=SNAPSHOT)
+
+
 def test_an_operation_its_type_cant_read_back_is_refused(tmp_path: Path) -> None:
     path = written(tmp_path)
     result = json.loads(path.read_text(encoding="utf-8"))

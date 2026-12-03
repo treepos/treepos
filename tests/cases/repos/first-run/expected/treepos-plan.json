@@ -1,9 +1,8 @@
 {
-  "result": "0.1.0",
+  "result": "0.2.0",
   "command": "plan",
   "engine": {
-    "version": "0.0.1",
-    "ref": null
+    "version": "0.0.1"
   },
   "ok": true,
   "counts": {
