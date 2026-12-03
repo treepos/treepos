@@ -15,9 +15,6 @@ The pointer calls `build.yml` in the same repo with `secrets: inherit`, which ha
 environment's secrets. They're copies in the runner repo, not a workflow called from this one,
 because `secrets: inherit` passes nothing to a workflow in another organization.
 
-The pointer calls `build.yml` with GitHub's self-repository reference, `uses: $/…`, so it needs
-github.com: GitHub Enterprise Server doesn't have it.
-
 ## Setting it up
 
 `treepos init` will write both files. Until it does:

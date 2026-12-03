@@ -17,9 +17,10 @@ permissions:
 
 jobs:
   run:
-    uses: $/.github/workflows/build.yml # zizmor: ignore[secrets-inherit]
-    # The keys' names are the runner file's to choose, so they can't be listed here; within the
-    # repo, inherit passes the environment's secrets too.
+    uses: ./.github/workflows/build.yml # zizmor: ignore[secrets-inherit,self-repository]
+    # A workflow called with ./ comes from this commit, resolved before any job runs, so no
+    # step can change it. The keys' names are the runner file's to choose, so they can't be
+    # listed here; within the repo, inherit passes the environment's secrets too.
     secrets: inherit
     with:
       version: TREEPOS_VERSION                       # the treepos release to run
