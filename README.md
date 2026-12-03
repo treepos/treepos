@@ -14,8 +14,8 @@ turn. A **runner** repo reads the tree from files in GitHub and makes GitHub mat
 
 > **Warning: config is the whole org.** A plan archives every repo the tree doesn't declare and
 > marks it removed, never deleting it. The one repo it spares is the runner repo, and only when
-> `--runner-repo-id` gives its ID, as the action always does. Try it on a live-state file or a
-> test org before a real one.
+> `--runner-repo-id` gives its ID, as the runner's workflow always does. Try it on a live-state file
+> or a test org before a real one.
 
 ## Install
 

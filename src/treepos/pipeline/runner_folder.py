@@ -12,7 +12,7 @@ from pathlib import Path
 from treepos.core.files import Checkout, FileAt
 from treepos.pipeline.errors import BootstrapError
 
-RUNNER_FILE = ".treepos/runner.yaml"  # the convention, which the action passes
+RUNNER_FILE = ".treepos/runner.yaml"  # the convention, which the workflow passes
 LOCAL = Checkout()
 
 

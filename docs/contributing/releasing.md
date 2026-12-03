@@ -29,8 +29,8 @@ when a maintainer leaves.
    the case golden files record it. Land it on `main` as `build: release <version>`.
 3. **Tag that commit, as it landed on `main`, and push the tag**, once `ci` has passed on it.
    Only an organization owner can push a `v*` tag
-   ([github-setup.md](github-setup.md#6-protect-release-tags)). A runner that pins the tag runs
-   its code ([actions.md](../actions.md#which-treepos-runs)).
+   ([github-setup.md](github-setup.md#6-protect-release-tags)). A runner runs a release by
+   naming its version ([actions.md](../actions.md#which-treepos-runs)).
 
    ```sh
    git tag -a v<version> -m v<version>
