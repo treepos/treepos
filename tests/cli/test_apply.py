@@ -172,12 +172,3 @@ def test_the_workflow_is_told_whether_every_operation_was_applied(tmp_path: Path
     arguments += ["--live-state", str(paths["live"]), "--out", str(paths["applied"])]
     assert main([*arguments, "--github-output", str(outputs)]) == 0
     assert outputs.read_text(encoding="utf-8") == "complete=true\n"
-
-
-def test_the_result_names_the_ref_of_the_action_that_ran_it_or_none(tmp_path: Path) -> None:
-    paths = repo(tmp_path)
-    plan(paths)
-    arguments = ["apply", "--plan", str(paths["plan"]), "--runner", str(paths["runner"])]
-    arguments += ["--live-state", str(paths["live"]), "--out", str(paths["applied"])]
-    assert main([*arguments, "--engine-ref", ""]) == 0  # as GitHub may give an action's ref
-    assert read(paths["applied"])["engine"]["ref"] is None

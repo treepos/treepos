@@ -4,8 +4,8 @@ Findings are ordered by node, file and line. Each keeps its code's default level
 runner's `checks` can change it, and says where it was written once a file was read: its repo,
 revision, file and line, with the field's path among its params. The tree is named by its
 `tree_id`, the ID its runner object declares, where the run read it, and the account it read or
-applied as is its `identity`, or none. The treepos that ran is its `engine`: its version, and a
-ref naming its code, where one is given. The format's `scope`, `overrides` and
+applied as is its `identity`, or none. The treepos that ran is its `engine`, named by its version,
+which names a release. The format's `scope`, `overrides` and
 `not_checked`, and a finding's link, column, commit, `via`, `related` and `lowered_by`, come with
 what makes them.
 """
@@ -19,7 +19,7 @@ from treepos.core.files import Commit, FileAt
 from treepos.core.findings import Finding
 from treepos.core.json import JSON
 
-RESULT = "0.1.0"  # the result format's version
+RESULT = "0.2.0"  # the result format's version
 
 
 def header(
@@ -30,7 +30,6 @@ def header(
     preview: Sequence[str],
     tree_id: str | None = None,
     identity: Account | None = None,
-    engine_ref: str | None = None,
 ) -> dict[str, JSON]:
     """The header; `sources` are the source overrides read, each a repo and its local folder."""
     levels = [finding.code.info.severity.value for finding in findings]
@@ -38,7 +37,7 @@ def header(
     return {
         "result": RESULT,
         "command": command,
-        "engine": {"version": version("treepos"), "ref": engine_ref},
+        "engine": {"version": version("treepos")},
         "ok": Severity.ERROR.value not in levels,
         "counts": counts,
         "tree_id": tree_id,

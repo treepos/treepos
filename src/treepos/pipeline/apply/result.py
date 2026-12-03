@@ -10,7 +10,7 @@ from treepos.pipeline.apply.run import ApplyRun
 from treepos.pipeline.result.header import header
 
 
-def apply_result(run: ApplyRun, *, engine_ref: str | None = None) -> dict[str, JSON]:
+def apply_result(run: ApplyRun) -> dict[str, JSON]:
     result = header(
         "apply",
         run.findings,
@@ -18,7 +18,6 @@ def apply_result(run: ApplyRun, *, engine_ref: str | None = None) -> dict[str, J
         preview=run.preview,
         tree_id=run.tree_id,
         identity=run.identity,
-        engine_ref=engine_ref,
     )
     result["plan_id"] = run.plan_id
     result["complete"] = run.applied.complete

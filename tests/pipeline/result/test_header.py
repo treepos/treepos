@@ -28,18 +28,13 @@ def findings(*found: Finding) -> list[JSON]:
     return written
 
 
-def test_the_header_names_the_format_the_command_and_the_engine() -> None:
+def test_the_header_names_the_format_the_command_and_the_engine_by_its_version() -> None:
     result = header("plan", (), sources=(), preview=())
     assert (result["result"], result["command"], result["engine"]) == (
-        "0.1.0",
+        "0.2.0",
         "plan",
-        {"version": version("treepos"), "ref": None},
+        {"version": version("treepos")},
     )
-
-
-def test_the_engine_is_named_by_the_ref_of_the_action_that_ran_it_where_one_did() -> None:
-    result = header("plan", (), sources=(), preview=(), engine_ref="aae42ddd878d")
-    assert result["engine"] == {"version": version("treepos"), "ref": "aae42ddd878d"}
 
 
 def test_findings_are_counted_by_level() -> None:

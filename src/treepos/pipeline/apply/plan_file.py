@@ -89,8 +89,13 @@ def _json(path: Path) -> JSON:
 
 
 def _check(result: dict[str, JSON], path: Path, snapshot: str | None) -> None:
-    if result.get("command") != "plan" or result.get("result") != RESULT:
+    if result.get("command") != "plan":
         raise BootstrapError(f"{path} isn't a plan in result format {RESULT}")
+    if result.get("result") != RESULT:
+        raise BootstrapError(
+            f"{path} is a plan in result format {result.get('result')}, not {RESULT}: "
+            "plan again with this treepos"
+        )
     findings = [_object(each, "a finding", path) for each in _list(result, "findings", path)]
     stopping = [f.get("code") for f in findings if _stops(f)]
     if stopping:
