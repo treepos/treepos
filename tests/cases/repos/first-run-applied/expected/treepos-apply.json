@@ -2,7 +2,7 @@
   "result": "0.2.0",
   "command": "apply",
   "engine": {
-    "version": "0.1.0"
+    "version": "[VERSION]"
   },
   "ok": true,
   "counts": {
