@@ -44,7 +44,7 @@ def runner_repo_id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--runner-repo-id",
         type=_repo_id,
-        help="the runner repo's ID, so it's never removed; the action passes the workflow's own",
+        help="the runner repo's ID, so it's never removed; the workflow passes its own",
     )
 
 
@@ -58,13 +58,13 @@ def github_output(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--github-output",
         type=Path,
-        help="the file the workflow reads step outputs from; the action passes $GITHUB_OUTPUT",
+        help="the file the workflow reads step outputs from; the workflow passes $GITHUB_OUTPUT",
     )
 
 
 def run_id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--run-id", help="the workflow run planning, recorded in the plan; the action passes it"
+        "--run-id", help="the workflow run planning, recorded in the plan; the workflow passes it"
     )
 
 
@@ -72,5 +72,5 @@ def engine_ref(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--engine-ref",
         type=lambda ref: ref or None,  # an action GitHub gives no ref ran as none
-        help="the ref of the action running treepos, which the result names",
+        help="a ref naming the code that runs, where its version alone doesn't, for the result",
     )

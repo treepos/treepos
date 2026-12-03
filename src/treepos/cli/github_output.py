@@ -1,6 +1,6 @@
 """A command's outputs for the workflow, written to the file `--github-output` names, as Actions
 reads its step outputs: one `name=value` line each, added to what's there. Nothing reads
-`$GITHUB_OUTPUT` on its own: the action passes it."""
+`$GITHUB_OUTPUT` on its own: the workflow passes it."""
 
 from collections.abc import Mapping
 from pathlib import Path
