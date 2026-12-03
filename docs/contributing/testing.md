@@ -113,9 +113,12 @@ the files the command reads: the runner repo under `repos/<owner>/<name>/`, a li
 in `after:`, and starts from that case's files and what it wrote. Each case runs in a copy of its
 folder. A sources file and a bounds document come with the options that read them.
 
-- **Golden files are compared byte for byte.** Every file the command writes or changes, and its
-  stderr as `stderr.txt`, is in the case's `expected/`. The formats fix their key and list order,
-  so a difference is a real one.
+- **Golden files are compared byte for byte**, after the masking below. Every file the command
+  writes or changes, and its stderr as `stderr.txt`, is in the case's `expected/`. The formats fix
+  their key and list order, so a difference is a real one.
+- **Only what changes for a reason the case isn't about is masked**: a plan's ID and time are
+  fixed, and the engine's version is written `[VERSION]`, so a release changes no golden file.
+  The engine's field stays, and a version that isn't treepos's own is kept, so it fails.
 - **Golden files are rewritten only by `pytest --update-golden`**, and the rewrite is reviewed in
   the diff like code: a golden file is a claim about what the command does.
 - **Every plan case is held to the invariant** that its plan, applied to the live state it was made

@@ -10,14 +10,17 @@ byte, and it deletes none; `pytest --update-golden` rewrites them instead, for t
 reviewed.
 
 A plan's ID and the time it was planned are fixed, so a case gives the same bytes every run; by
-hand, each plan draws its own.
+hand, each plan draws its own. The engine's version is masked, as docs/contributing/testing.md
+says.
 
 Every plan case whose run writes a plan is held to an invariant too: the plan, applied to the live
 state it was made from, leaves nothing to plan.
 """
 
 import json
+import re
 import shutil
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +37,20 @@ NOT_INPUTS = ("case.yaml", "expected")
 STDERR = "stderr.txt"
 STAMP = Stamp("00000000-0000-4000-8000-000000000001", "2026-11-28T00:00:00Z")
 FIXED = Services(stamp=lambda: STAMP)
+ENGINE_VERSION = version("treepos")
+ENGINE = re.compile(rb'("engine": \{\s*"version": ")([^"]*)(")')
+
+
+def masked(data: bytes) -> bytes:
+    """`data` with the engine's version as `[VERSION]`, where it's this treepos's own."""
+    own = ENGINE_VERSION.encode()
+    return ENGINE.sub(lambda m: m[1] + (b"[VERSION]" if m[2] == own else m[2]) + m[3], data)
+
+
+def unmasked(data: bytes) -> bytes:
+    """`data` with a masked engine version given back, for a case that reads it."""
+    own = ENGINE_VERSION.encode()
+    return ENGINE.sub(lambda m: m[1] + (own if m[2] == b"[VERSION]" else m[2]) + m[3], data)
 
 
 def spec(case: Path) -> dict[str, Any]:
@@ -50,8 +67,28 @@ def inputs(case: Path, into: Path) -> None:
         written = {p: d for p, d in files(CASES / after / "expected").items() if p != STDERR}
         for path, data in written.items():
             (into / path).parent.mkdir(parents=True, exist_ok=True)
-            (into / path).write_bytes(data)
+            (into / path).write_bytes(unmasked(data))
     shutil.copytree(case, into, ignore=shutil.ignore_patterns(*NOT_INPUTS), dirs_exist_ok=True)
+
+
+def test_the_engine_version_is_masked_where_it_is_the_installed_treepos() -> None:
+    data = f'{{"engine": {{\n    "version": "{ENGINE_VERSION}"\n  }}}}'.encode()
+    assert masked(data) == b'{"engine": {\n    "version": "[VERSION]"\n  }}'
+
+
+def test_only_the_engine_field_is_masked() -> None:
+    data = f'{{"engine": {{"version": "9.9.9"}}, "version": "{ENGINE_VERSION}"}}'.encode()
+    assert masked(data) == data
+
+
+def test_a_masked_version_is_unmasked_for_a_case_that_reads_it() -> None:
+    data = f'{{"engine": {{"version": "{ENGINE_VERSION}"}}}}'.encode()
+    assert unmasked(masked(data)) == data
+
+
+def test_unmasking_keeps_any_other_engine_version() -> None:
+    data = b'{"engine": {"version": "9.9.9"}}'
+    assert unmasked(data) == data
 
 
 def files(folder: Path) -> dict[str, bytes]:
@@ -77,7 +114,7 @@ def test_a_case_gives_its_exit_code_and_writes_its_golden_files(
     monkeypatch.chdir(tmp_path)
     code = main(spec(case)["run"], services=FIXED)
     after = files(tmp_path)
-    written = {path: data for path, data in after.items() if before.get(path) != data}
+    written = {path: masked(data) for path, data in after.items() if before.get(path) != data}
     written[STDERR] = capsys.readouterr().err.encode("utf-8")
     if update_golden:
         shutil.rmtree(case / "expected", ignore_errors=True)
