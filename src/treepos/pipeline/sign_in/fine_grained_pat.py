@@ -13,7 +13,7 @@ from githubkit import GitHub
 from treepos.adapters.github_api.api import UNAUTHENTICATED, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.framework.built import Built
-from treepos.kinds.credential.fine_grained_pat.spec import FineGrainedPatSpec
+from treepos.kinds.credential.fine_grained_pat.spec_0_1 import FineGrainedPatSpec0_1
 from treepos.pipeline.credential import token
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.keys import keys
@@ -26,7 +26,7 @@ def sign_in(
     *,
     connect: Callable[[str], GitHub[Any]] = client,
 ) -> SignedIn:
-    spec: FineGrainedPatSpec = credential.placed.spec
+    spec: FineGrainedPatSpec0_1 = credential.placed.spec
     for number, text, where in keys(credential, environ):
         api = GithubkitApi(connect(token(text, where)))
         try:

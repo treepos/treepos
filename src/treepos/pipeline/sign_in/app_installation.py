@@ -16,7 +16,7 @@ from githubkit import GitHub
 from treepos.adapters.github_api.api import UNAUTHENTICATED, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, app_client, signs
 from treepos.framework.built import Built
-from treepos.kinds.credential.app_installation.spec import AppInstallationSpec
+from treepos.kinds.credential.app_installation.spec_0_1 import AppInstallationSpec0_1
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.keys import keys
 from treepos.pipeline.sign_in.signed_in import SignedIn
@@ -29,7 +29,7 @@ def sign_in(
     *,
     connect: Callable[..., GitHub[Any]] = app_client,
 ) -> SignedIn:
-    spec: AppInstallationSpec = credential.placed.spec
+    spec: AppInstallationSpec0_1 = credential.placed.spec
     for number, text, where in keys(credential, environ):
         key = text.strip()
         if not signs(key):

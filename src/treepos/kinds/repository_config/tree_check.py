@@ -12,11 +12,11 @@ from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
-from treepos.kinds.repository_config.spec import RepositoryConfigSpec
+from treepos.kinds.repository_config.model import RepositoryConfig
 
 
 def tree_check(config: Built, ctx: TreeContext) -> Iterator[Problem]:
-    spec: RepositoryConfigSpec = config.placed.spec
+    spec: RepositoryConfig = config.placed.spec
     if spec.github.visibility == "internal":
         problem = "internal visibility is only for an enterprise's orgs, and this org is in none"
         at = FieldPath(("spec", "github", "visibility"))

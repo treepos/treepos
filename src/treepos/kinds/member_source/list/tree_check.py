@@ -14,7 +14,7 @@ from treepos.core.codes import Code
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
-from treepos.kinds.member_source.list.spec import ListSpec
+from treepos.kinds.member_source.list.spec_0_1 import ListSpec0_1
 from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.people import member_accounts, org_registry
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
@@ -22,7 +22,7 @@ from treepos.kinds.people.resolve import excluded, item_at, kept, unresolved
 
 
 def tree_check(source: Built, ctx: TreeContext) -> Iterator[Problem]:
-    spec: ListSpec = source.placed.spec
+    spec: ListSpec0_1 = source.placed.spec
     org = next(ctx.of_kind("organization"), None)
     names = None if org is None else org_registry(org)
     if org is None or names is None:  # both, so the type checker knows `org` too

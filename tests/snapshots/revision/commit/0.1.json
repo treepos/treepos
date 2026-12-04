@@ -31,7 +31,7 @@
       "required": [
         "sha"
       ],
-      "title": "CommitSpec",
+      "title": "CommitSpec0_1",
       "type": "object"
     }
   },

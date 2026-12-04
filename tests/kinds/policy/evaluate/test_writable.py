@@ -9,7 +9,7 @@ from treepos.kinds.policy.evaluate.matches import matches
 from treepos.kinds.policy.evaluate.target import Target
 from treepos.kinds.policy.evaluate.writable import writable
 from treepos.kinds.policy.rule import Rule
-from treepos.kinds.policy.spec import PolicySpec
+from treepos.kinds.policy.spec_0_1 import PolicySpec0_1
 
 CHILD: dict[str, Any] = {"kind": "team", "version": "0.1.0", "handle": "x", "spec": {}}
 
@@ -20,8 +20,8 @@ def team(handle: str = "devs") -> Target:
     return Target(tree, 0)
 
 
-def policy(*rules: dict[str, Any]) -> PolicySpec:
-    return PolicySpec.model_validate({"rules": list(rules), "child": CHILD})
+def policy(*rules: dict[str, Any]) -> PolicySpec0_1:
+    return PolicySpec0_1.model_validate({"rules": list(rules), "child": CHILD})
 
 
 def rule(**fields: Any) -> Rule:

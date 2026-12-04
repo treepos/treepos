@@ -13,7 +13,7 @@ from collections.abc import Iterator, Mapping
 from typing import cast
 
 from treepos.framework.built import Built
-from treepos.kinds.runner_secret.environment_secret.spec import EnvironmentSecretSpec
+from treepos.kinds.runner_secret.environment_secret.spec_0_1 import EnvironmentSecretSpec0_1
 from treepos.pipeline.errors import BootstrapError
 
 SECRETS = "TREEPOS_SECRETS"  # the job's secrets, as the workflow passes them
@@ -26,7 +26,7 @@ def keys(credential: Built, environ: Mapping[str, str]) -> Iterator[tuple[int, s
     secrets = [child.built for child in credential.children if child.at.parts[0] == "keys"]
     for number, secret in enumerate(secrets, start=1):
         spec = secret.placed.spec
-        if not isinstance(spec, EnvironmentSecretSpec):
+        if not isinstance(spec, EnvironmentSecretSpec0_1):
             kind = secret.placed.definition.name
             raise BootstrapError(f"key {number} is read from a {kind}, which isn't read yet")
         value = handed.get(spec.secret, environ.get(spec.secret))

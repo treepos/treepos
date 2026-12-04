@@ -14,7 +14,7 @@ from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
-from treepos.kinds.account.spec import AccountSpec
+from treepos.kinds.account.spec_0_1 import AccountSpec0_1
 
 
 def tree_check(people: Built, ctx: TreeContext) -> Iterator[Problem]:
@@ -37,7 +37,7 @@ def tree_check(people: Built, ctx: TreeContext) -> Iterator[Problem]:
                 yield _problem(problem, where)
 
 
-def _spec(account: Built) -> AccountSpec:
+def _spec(account: Built) -> AccountSpec0_1:
     return account.placed.spec
 
 

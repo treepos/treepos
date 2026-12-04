@@ -130,7 +130,7 @@ folder. A sources file and a bounds document come with the options that read the
 ## Snapshots
 
 **The engine reads a released kind line's files the same at every release, so what the line's
-model accepts never changes.** `tests/snapshots/<kind>/<line>.json` is each line's snapshot: the
+spec accepts never changes.** `tests/snapshots/<kind>/<line>.json` is each line's snapshot: the
 JSON Schema pydantic writes for its envelope, each shared type written in place, so a change to
 one shows in every line that uses it, and the lines its version accepts in each field that holds
 objects. A type checked by a pattern gives it with `WithJsonSchema`, so its snapshot holds the

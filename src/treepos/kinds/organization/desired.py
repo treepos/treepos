@@ -16,12 +16,12 @@ from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.kinds.organization.people import member_accounts, org_registry
-from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.organization.spec_0_1 import OrganizationSpec0_1
 from treepos.kinds.people.resolve import accounts, in_order
 
 
 def desired(org: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
-    spec: OrganizationSpec = org.placed.spec
+    spec: OrganizationSpec0_1 = org.placed.spec
     yield Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), org.node)
     names = org_registry(org)
     if names is None:

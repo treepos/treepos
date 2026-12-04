@@ -10,8 +10,8 @@ from collections.abc import Mapping
 
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
-from treepos.kinds.credential.app_installation.spec import AppInstallationSpec
-from treepos.kinds.credential.fine_grained_pat.spec import FineGrainedPatSpec
+from treepos.kinds.credential.app_installation.spec_0_1 import AppInstallationSpec0_1
+from treepos.kinds.credential.fine_grained_pat.spec_0_1 import FineGrainedPatSpec0_1
 from treepos.pipeline import credential
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.runner_tree import login
@@ -35,9 +35,9 @@ def signed_in(runner: Built | None, environ: Mapping[str, str] = os.environ) -> 
             "the runner's top org couldn't be read, so there's no org to sign in to"
         )
     spec = held.placed.spec
-    if isinstance(spec, FineGrainedPatSpec):
+    if isinstance(spec, FineGrainedPatSpec0_1):
         return fine_grained_pat.sign_in(held, environ)
-    if isinstance(spec, AppInstallationSpec):
+    if isinstance(spec, AppInstallationSpec0_1):
         return app_installation.sign_in(held, login(top), environ)
     kind = held.placed.definition.name
     raise BootstrapError(f"the runner's credential is a {kind}, which can't sign in yet")

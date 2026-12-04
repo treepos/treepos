@@ -31,7 +31,7 @@
       "required": [
         "secret"
       ],
-      "title": "EnvironmentSecretSpec",
+      "title": "EnvironmentSecretSpec0_1",
       "type": "object"
     }
   },

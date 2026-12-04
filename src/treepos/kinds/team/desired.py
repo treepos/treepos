@@ -20,17 +20,17 @@ from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
-from treepos.kinds.member_source.list.spec import ListSpec
+from treepos.kinds.member_source.list.spec_0_1 import ListSpec0_1
 from treepos.kinds.organization.people import org_registry
 from treepos.kinds.organization.suspended import suspended
 from treepos.kinds.people.resolve import in_order, kept
-from treepos.kinds.team.spec import TeamSpec
+from treepos.kinds.team.spec_0_1 import TeamSpec0_1
 
 MEMBERS = FieldPath(("github", "members"))
 
 
 def desired(team: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
-    spec: TeamSpec = team.placed.spec
+    spec: TeamSpec0_1 = team.placed.spec
     github = spec.github
     parent = slug(github.parent) if github.parent is not None else None
     has_child = any(
@@ -49,7 +49,7 @@ def _members(team: Built, at: str, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     names = None if org is None else org_registry(org)
     if source is None or org is None or names is None:
         return
-    listed: ListSpec = source.placed.spec
+    listed: ListSpec0_1 = source.placed.spec
     keep = kept(names, listed.members, listed.exclude) - suspended(org)
     for account in in_order(names, listed.members, keep):
         yield Wanted(TEAM_MEMBER_TYPE, TeamMember(at, account), team.node)

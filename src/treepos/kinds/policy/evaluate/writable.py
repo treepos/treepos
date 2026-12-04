@@ -11,15 +11,15 @@ from treepos.framework.patterns.field_path import Concrete, FieldPathPattern, fi
 from treepos.kinds.policy.evaluate.matches import matches, matches_kind
 from treepos.kinds.policy.evaluate.target import Target
 from treepos.kinds.policy.rule import DENIED, Rule
-from treepos.kinds.policy.spec import PolicySpec
+from treepos.kinds.policy.spec_0_1 import PolicySpec0_1
 
 
-def writable(policy: PolicySpec, target: Target, path: Concrete) -> bool:
+def writable(policy: PolicySpec0_1, target: Target, path: Concrete) -> bool:
     granted = any(p.covers(path) for p in grants(policy, target))
     return granted and not any(p.covers(path) for p in denied(policy, target.kind))
 
 
-def allows(policy: PolicySpec, target: Target, grant: FieldPathPattern) -> bool:
+def allows(policy: PolicySpec0_1, target: Target, grant: FieldPathPattern) -> bool:
     """Whether every field `grant` covers is writable under `policy`: it lies inside a grant, and
     overlaps nothing the policy takes out, which it would hand over with the rest."""
     inside = any(grant.inside(g) for g in grants(policy, target))
@@ -27,13 +27,13 @@ def allows(policy: PolicySpec, target: Target, grant: FieldPathPattern) -> bool:
     return inside and not overlaps
 
 
-def grants(policy: PolicySpec, target: Target) -> Iterator[FieldPathPattern]:
+def grants(policy: PolicySpec0_1, target: Target) -> Iterator[FieldPathPattern]:
     for rule in policy.rules:
         if matches(rule, target):
             yield from (field_path(e) for e in rule.writable if not e.startswith(DENIED))
 
 
-def explicit(policy: PolicySpec, target: Target) -> Iterator[tuple[Rule, FieldPathPattern]]:
+def explicit(policy: PolicySpec0_1, target: Target) -> Iterator[tuple[Rule, FieldPathPattern]]:
     """Each path a rule matching the object names, but for `*` and `!`, with its rule."""
     for rule in policy.rules:
         if matches(rule, target):
@@ -42,7 +42,7 @@ def explicit(policy: PolicySpec, target: Target) -> Iterator[tuple[Rule, FieldPa
                     yield rule, field_path(entry)
 
 
-def denied(policy: PolicySpec, kind: str) -> Iterator[FieldPathPattern]:
+def denied(policy: PolicySpec0_1, kind: str) -> Iterator[FieldPathPattern]:
     """Each path a `!` entry takes out on `kind`, across the policy."""
     for rule in policy.rules:
         if matches_kind(rule, kind):

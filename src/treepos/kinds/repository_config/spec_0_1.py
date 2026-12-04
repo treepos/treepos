@@ -13,7 +13,7 @@ from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.framework.topic import Topic
-from treepos.kinds.repository_config.spec import RepositoryConfigGitHub, RepositoryConfigSpec
+from treepos.kinds.repository_config.model import RepositoryConfig, RepositoryConfigGitHub
 
 
 class RepositoryConfigGitHub0_1(Spec):
@@ -27,6 +27,6 @@ class RepositoryConfigSpec0_1(Spec):
     repositories: Annotated[Many[Held], Holds("repository")] = ()
 
 
-def from_0_1(spec: RepositoryConfigSpec0_1) -> RepositoryConfigSpec:
+def to_model(spec: RepositoryConfigSpec0_1) -> RepositoryConfig:
     github = RepositoryConfigGitHub(visibility=spec.github.visibility, topics=spec.github.topics)
-    return RepositoryConfigSpec(github=github, teams=spec.teams, repositories=spec.repositories)
+    return RepositoryConfig(github=github, teams=spec.teams, repositories=spec.repositories)

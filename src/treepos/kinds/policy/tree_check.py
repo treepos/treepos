@@ -15,11 +15,11 @@ from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.kinds.policy.overlap import overlap
 from treepos.kinds.policy.rule import DENIED, Rule
-from treepos.kinds.policy.spec import PolicySpec
+from treepos.kinds.policy.spec_0_1 import PolicySpec0_1
 
 
 def tree_check(policy: Built, ctx: TreeContext) -> Iterator[Problem]:
-    spec: PolicySpec = policy.placed.spec
+    spec: PolicySpec0_1 = policy.placed.spec
     for index, rule in enumerate(spec.rules):
         if rule.match.handle is not None and rule.match.key is not None:
             problem = (

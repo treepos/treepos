@@ -13,7 +13,7 @@ from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.github.team.slug import slug
-from treepos.kinds.team.spec import TeamSpec
+from treepos.kinds.team.spec_0_1 import TeamSpec0_1
 
 
 def tree_check(team: Built, ctx: TreeContext) -> Iterator[Problem]:
@@ -36,5 +36,5 @@ def _at_or_above(other: Built, team: Built) -> bool:
     return team.node.handles[: len(other.node.handles)] == other.node.handles
 
 
-def _spec(team: Built) -> TeamSpec:
+def _spec(team: Built) -> TeamSpec0_1:
     return team.placed.spec

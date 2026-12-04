@@ -2,16 +2,16 @@
 bootstrap, never a value in the tree, cache, lock or plan."""
 
 from treepos.framework.kind import Kind, Role, Version
-from treepos.kinds.credential.spec import CredentialSpec
+from treepos.kinds.credential.spec_0_1 import CredentialSpec0_1
 
 CREDENTIAL = Kind(
     name="credential",
     role=Role.CONTRACT,
-    model=CredentialSpec,
+    model=CredentialSpec0_1,
     versions=(
         Version(
             line="0.1",
-            spec=CredentialSpec,
+            spec=CredentialSpec0_1,
             accepts={"keys.from": {"runner_secret": ("0.1",)}},
         ),
     ),

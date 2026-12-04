@@ -24,7 +24,7 @@
       "additionalProperties": false,
       "description": "The contract's fields, of which there are none beyond the envelope's.",
       "properties": {},
-      "title": "MemberSourceSpec",
+      "title": "MemberSourceSpec0_1",
       "type": "object"
     }
   },

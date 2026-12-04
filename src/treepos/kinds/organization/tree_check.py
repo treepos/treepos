@@ -18,13 +18,13 @@ from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.people import member_accounts, org_registry
-from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.organization.spec_0_1 import OrganizationSpec0_1
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
 from treepos.kinds.people.resolve import item_at, unresolved
 
 
 def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
-    spec: OrganizationSpec = org.placed.spec
+    spec: OrganizationSpec0_1 = org.placed.spec
     github = spec.github
     names = org_registry(org)
     if names is None:

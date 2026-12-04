@@ -4,14 +4,14 @@ from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
-from treepos.kinds.policy.spec import PolicySpec
+from treepos.kinds.policy.spec_0_1 import PolicySpec0_1
 
 WHOLE = FieldPath()  # the object itself, not one of its fields
 
 
-def spec_of(policy: Built) -> PolicySpec:
+def spec_of(policy: Built) -> PolicySpec0_1:
     spec = policy.placed.spec
-    assert isinstance(spec, PolicySpec)  # a policy kind's part is given its own policies
+    assert isinstance(spec, PolicySpec0_1)  # a policy kind's part is given its own policies
     return spec
 
 

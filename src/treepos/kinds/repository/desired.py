@@ -19,8 +19,8 @@ from treepos.github.repository.model import Repo
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.repository.placing import placing
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
-from treepos.kinds.repository.spec import RepositorySpec
-from treepos.kinds.repository_config.spec import RepositoryConfigGitHub, RepositoryConfigSpec
+from treepos.kinds.repository.spec_0_1 import RepositorySpec0_1
+from treepos.kinds.repository_config.model import RepositoryConfig, RepositoryConfigGitHub
 
 CONFIG = FieldPath(("config",))
 
@@ -29,7 +29,7 @@ def desired(repository: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     identity = ctx.identity
     if identity is None:
         raise ValueError("a repo is declared, but the run has no identity to mark it with")
-    spec: RepositorySpec = repository.placed.spec
+    spec: RepositorySpec0_1 = repository.placed.spec
     config = repository.child(CONFIG)
     github = RepositoryConfigGitHub() if config is None else _settings(config)
     marks = Marks(identity.tree, identity.node_id(repository.node), str(repository.placed.handle))
@@ -48,5 +48,5 @@ def desired(repository: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
 
 
 def _settings(config: Built) -> RepositoryConfigGitHub:
-    spec: RepositoryConfigSpec = config.placed.spec
+    spec: RepositoryConfig = config.placed.spec
     return spec.github

@@ -41,7 +41,7 @@
       "required": [
         "accounts"
       ],
-      "title": "PeopleSpec",
+      "title": "PeopleSpec0_1",
       "type": "object"
     }
   },

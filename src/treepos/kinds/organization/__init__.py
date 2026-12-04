@@ -2,18 +2,18 @@
 
 from treepos.framework.kind import Kind, Role, Version
 from treepos.kinds.organization.desired import desired
-from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.organization.spec_0_1 import OrganizationSpec0_1
 from treepos.kinds.organization.tree_check import tree_check
 
 ORGANIZATION = Kind(
     name="organization",
     role=Role.OBJECT,
-    model=OrganizationSpec,
+    model=OrganizationSpec0_1,
     node=True,
     versions=(
         Version(
             line="0.1",
-            spec=OrganizationSpec,
+            spec=OrganizationSpec0_1,
             accepts={
                 "teams": {"team": ("0.1",)},
                 "repositories": {"repository": ("0.1",)},
@@ -22,7 +22,7 @@ ORGANIZATION = Kind(
         ),
         Version(  # takes repository 0.2
             line="0.2",
-            spec=OrganizationSpec,
+            spec=OrganizationSpec0_1,
             accepts={
                 "teams": {"team": ("0.1",)},
                 "repositories": {"repository": ("0.1", "0.2")},

@@ -26,7 +26,7 @@ from treepos.kinds.policy.evaluate.values import at, dumped
 from treepos.kinds.policy.overlap import overlap
 from treepos.kinds.policy.problems import spec_of, violation
 from treepos.kinds.policy.rule import Rule
-from treepos.kinds.policy.spec import PolicySpec
+from treepos.kinds.policy.spec_0_1 import PolicySpec0_1
 
 
 def subtree_bounds(
@@ -56,7 +56,7 @@ def subtree_bounds(
 
 
 def _against_ancestors(
-    policy: Built, spec: PolicySpec, above: Sequence[Wrapping]
+    policy: Built, spec: PolicySpec0_1, above: Sequence[Wrapping]
 ) -> Iterator[tuple[Built, Problem]]:
     for index, rule in enumerate(spec.rules):
         for checked, check in enumerate(rule.validate_):
@@ -78,7 +78,7 @@ def _against_ancestors(
                         yield policy, Problem(Code.REDUNDANT_RULES, {"problem": problem}, where)
 
 
-def _same_path(spec: PolicySpec, rule: Rule, check: Check) -> Iterator[tuple[Rule, Check]]:
+def _same_path(spec: PolicySpec0_1, rule: Rule, check: Check) -> Iterator[tuple[Rule, Check]]:
     for other in spec.rules:
         if overlap(rule, other):
             yield from ((other, theirs) for theirs in other.validate_ if theirs.path == check.path)

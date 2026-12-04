@@ -23,7 +23,7 @@
     "spec": {
       "additionalProperties": false,
       "properties": {},
-      "title": "NoneRendererSpec",
+      "title": "NoneRendererSpec0_1",
       "type": "object"
     }
   },

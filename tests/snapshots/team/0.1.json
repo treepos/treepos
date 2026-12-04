@@ -68,7 +68,7 @@
           "required": [
             "name"
           ],
-          "title": "TeamGitHub",
+          "title": "TeamGitHub0_1",
           "type": "object"
         },
         "previously": {
@@ -82,7 +82,7 @@
       "required": [
         "github"
       ],
-      "title": "TeamSpec",
+      "title": "TeamSpec0_1",
       "type": "object"
     }
   },

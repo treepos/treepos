@@ -42,7 +42,7 @@
       "required": [
         "file"
       ],
-      "title": "RefFileSpec",
+      "title": "RefFileSpec0_1",
       "type": "object"
     }
   },

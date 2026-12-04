@@ -33,7 +33,7 @@
           "required": [
             "name"
           ],
-          "title": "RepositoryGitHub",
+          "title": "RepositoryGitHub0_1",
           "type": "object"
         },
         "previously": {
@@ -61,7 +61,7 @@
       "required": [
         "github"
       ],
-      "title": "RepositorySpec",
+      "title": "RepositorySpec0_1",
       "type": "object"
     }
   },

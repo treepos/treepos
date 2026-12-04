@@ -5,7 +5,7 @@ from typing import Any
 
 from tests.support.walk import built
 
-from treepos.kinds.repository_config.spec import RepositoryConfigSpec
+from treepos.kinds.repository_config.model import RepositoryConfig
 
 
 def config(version: str, **github: Any) -> dict[str, Any]:
@@ -17,7 +17,7 @@ def config(version: str, **github: Any) -> dict[str, Any]:
     }
 
 
-def model(version: str, **github: Any) -> RepositoryConfigSpec:
+def model(version: str, **github: Any) -> RepositoryConfig:
     read, findings = built(config(version, **github))
     assert findings == []
     assert read is not None

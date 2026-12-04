@@ -10,21 +10,21 @@ from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
-from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.organization.spec_0_1 import OrganizationSpec0_1
 from treepos.kinds.people.registry import Registry
 from treepos.kinds.people.resolve import accounts
 
 
 def suspended(org: Built) -> frozenset[int]:
     spec = org.placed.spec
-    assert isinstance(spec, OrganizationSpec)
+    assert isinstance(spec, OrganizationSpec0_1)
     return frozenset(spec.suspended)
 
 
 def break_glass_accounts(org: Built, names: Registry) -> frozenset[int]:
     """The accounts of the org's break-glass owners."""
     spec = org.placed.spec
-    assert isinstance(spec, OrganizationSpec)
+    assert isinstance(spec, OrganizationSpec0_1)
     return accounts(names, spec.break_glass)
 
 

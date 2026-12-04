@@ -23,7 +23,7 @@ from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.ref.repo import REF_REPO
 from treepos.kinds.renderer import RENDERER
 from treepos.kinds.renderer.none import RENDERER_NONE
-from treepos.kinds.renderer.spec import RendererSpec
+from treepos.kinds.renderer.spec_0_1 import RendererSpec0_1
 from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
@@ -41,7 +41,7 @@ class Realm(Spec):
     featured: Annotated[Held | None, Holds("widget")] = None  # accepts widget 0.2, unlike widgets
 
 
-class FancySpec(RendererSpec):
+class FancySpec(RendererSpec0_1):
     pass
 
 

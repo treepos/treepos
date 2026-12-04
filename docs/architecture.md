@@ -39,13 +39,24 @@ converter.
 WIDGET = Kind(
     name="widget",
     role=Role.OBJECT,
-    model=Widget,  # what every check and conversion below reads
+    model=Widget,  # model.py: what every check and conversion below reads
     versions=(
-        Version(line="0.1", spec=WidgetSpec0_1, to_model=widget_from_0_1),
-        Version(line="0.2", spec=Widget),
+        Version(line="0.1", spec=spec_0_1.WidgetSpec0_1, to_model=spec_0_1.to_model),
+        Version(line="0.2", spec=spec_0_2.WidgetSpec0_2, to_model=spec_0_2.to_model),
+        Version(line="0.3", spec=spec_0_2.WidgetSpec0_2, to_model=spec_0_2.to_model,
+                accepts=...),  # 0.2's fields, taking a newer line of what it holds
     ),
 )
 ```
+
+- **Each spec is named for the version that introduced it**: `spec_0_2.py` holds `WidgetSpec0_2`
+  and its sections, `WidgetGitHub0_2`, and its `to_model`. A later version that changes only what
+  it accepts reuses that spec.
+- **The model is a class of its own once a kind has a second spec**, in `model.py`, unversioned,
+  so it can change as the logic needs while each frozen spec converts into it. Until then the
+  kind's only spec is its model. Making it one is the only change to existing files a new version
+  brings: the model moves to `model.py`, the logic reads it, and the first spec gains a
+  `to_model`. From then on, adding a version only adds files.
 
 - **A file is read by the line it names**, whatever its PATCH, with that line's defaults. A newer
   line than any the engine has is an error naming the schema the file needs.

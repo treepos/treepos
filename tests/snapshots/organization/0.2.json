@@ -92,7 +92,7 @@
                       ]
                     }
                   },
-                  "title": "Oidc",
+                  "title": "Oidc0_1",
                   "type": "object",
                   "default": {
                     "include_claim_keys": [
@@ -103,7 +103,7 @@
                   }
                 }
               },
-              "title": "Actions",
+              "title": "Actions0_1",
               "type": "object",
               "default": {
                 "oidc": {
@@ -119,7 +119,7 @@
           "required": [
             "login"
           ],
-          "title": "OrganizationGitHub",
+          "title": "OrganizationGitHub0_1",
           "type": "object"
         },
         "break_glass": {
@@ -204,7 +204,7 @@
         "github",
         "break_glass"
       ],
-      "title": "OrganizationSpec",
+      "title": "OrganizationSpec0_1",
       "type": "object"
     }
   },

@@ -12,8 +12,8 @@ from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.identity import Identity
-from treepos.kinds.organization.spec import OrganizationSpec
-from treepos.kinds.runner.spec import RunnerSpec
+from treepos.kinds.organization.spec_0_1 import OrganizationSpec0_1
+from treepos.kinds.runner.spec_0_1 import RunnerSpec0_1
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.pipeline.runner_folder import RunnerFolder
@@ -54,13 +54,13 @@ def compile_runner(folder: RunnerFolder, github: Source | None = None) -> Runner
 
 def identity(runner: Built, top: Built) -> Identity:
     """The tree's identity: the ID the runner object declares, its top node's too."""
-    spec: RunnerSpec = runner.placed.spec
+    spec: RunnerSpec0_1 = runner.placed.spec
     return Identity(spec.tree, top.node)
 
 
 def login(top: Built) -> str:
     """The top org's login."""
     spec = top.placed.spec
-    if not isinstance(spec, OrganizationSpec):  # the runner holds an organization, and only 0.1
+    if not isinstance(spec, OrganizationSpec0_1):  # the runner holds an organization, and only 0.1
         raise TypeError(f"the runner's top is {top.placed.definition.name}, not organization 0.1")
     return spec.github.login
