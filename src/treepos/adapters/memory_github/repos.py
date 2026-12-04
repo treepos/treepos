@@ -4,12 +4,17 @@ The rules are the repos contract's (tests/contracts/repos.py), which a sandbox r
 against GitHub: a name names one repo, compared ignoring case; a rename keeps the repo and its ID;
 an archived repo is read-only, so changing one is refused, though it's still marked anew; and a
 repo is marked only with properties the org defines. Archiving marks the repo with the marks it's
-given, as treepos's removal does both, and restoring one unarchives it.
+given, as treepos's removal does both, and restoring one unarchives it. A repo the tree doesn't
+mark managed is read as GitHub's listing of the org's repos shows it, without the provider settings
+only the repo read alone holds, which treepos reads only for the repos the tree manages; an empty
+description or homepage reads as GitHub's does. A commit message is set only with its title.
 """
 
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, assert_never
+
+from pydantic import ValidationError
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.repository.marks import PROPERTIES, Marks
@@ -23,6 +28,7 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.placed import Unplaceable, placed
+from treepos.github.repository.provider import LISTED, PROVIDER, as_read
 from treepos.github.repository.settings import SETTINGS
 from treepos.ports.github import ReadError, WriteRefused
 
@@ -43,9 +49,18 @@ class ReposReader:
         if any(repo.marks is not None for repo in repos) and not set(PROPERTIES) <= defined:
             raise ReadError("repos are marked, but the org doesn't define every mark property")
         try:
-            return placed(repos, self._placing)
+            listed = placed(repos, self._placing)
         except Unplaceable as error:
             raise ReadError(str(error)) from error
+        return {address: _as_read(repo, self._placing) for address, repo in listed.items()}
+
+
+def _as_read(repo: Repo, placing: Placing) -> Repo:
+    marks = repo.marks
+    settings = repo.provider.model_dump()
+    if marks is None or marks.tree != placing.tree or marks.status != "managed":
+        settings = {name: value for name, value in settings.items() if name in LISTED}
+    return replace(repo, provider=as_read(settings))
 
 
 class ReposWriter:
@@ -106,10 +121,16 @@ def _markable(properties: set[str], marks: Marks | None) -> None:
 
 
 def _changed(repos: dict[int, Repo], repo: Repo, changes: Mapping[str, Any]) -> None:
-    if unknown := sorted(set(changes) - set(SETTINGS)):
+    if unknown := sorted(set(changes) - {*SETTINGS, *PROVIDER}):
         raise WriteRefused(f"a repo's {', '.join(unknown)} can't be changed here")
     name = changes.get("name", repo.name)
     if str(name).lower() != repo.name.lower():
         _free(repos, str(name))
-    changed = dict(changes) | {"topics": tuple(changes.get("topics", repo.topics))}
-    repos[repo.id or 0] = replace(repo, **changed)
+    own = {k: v for k, v in changes.items() if k in SETTINGS}
+    changed = own | {"topics": tuple(changes.get("topics", repo.topics))}
+    settings = repo.provider.model_dump() | {k: v for k, v in changes.items() if k in PROVIDER}
+    try:
+        provider = type(repo.provider).model_validate(settings)
+    except ValidationError as error:
+        raise WriteRefused(f"repo {repo.name}: {error.errors()[0]['msg']}") from error
+    repos[repo.id or 0] = replace(repo, **changed, provider=provider)

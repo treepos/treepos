@@ -13,6 +13,7 @@ from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.repository.marks import PROPERTIES, STATUSES, Marks
 from treepos.github.repository.model import Repo, Visibility
+from treepos.github.repository.provider import ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.github.team_member.model import ROLES as TEAM_ROLES
@@ -263,3 +264,17 @@ def test_two_repos_with_one_name_or_one_id_are_refused() -> None:
     ):
         with pytest.raises(LiveStateError, match=says):
             load(f"orgs: {{acme: {{repos: {repos}}}}}", file="github.yaml")
+
+
+def test_a_repos_provider_settings_are_read_and_written_back_and_those_left_out_stay_unset() -> (
+    None
+):
+    text = (
+        "orgs:\n  acme:\n    repos:\n"
+        "      - {id: 9, name: api, has_wiki: false, merge_commit_title: PR_TITLE}\n"
+    )
+    github = load(text, file="github.yaml")
+    (repo,) = github.repos("acme").values()
+    assert repo.provider == ProviderSettings(has_wiki=False, merge_commit_title="PR_TITLE")
+    assert "has_issues" not in dump(github)
+    assert load(dump(github), file="github.yaml").repos("acme") == github.repos("acme")

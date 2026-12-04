@@ -13,6 +13,7 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
+from treepos.github.repository.provider import ProviderSettings
 
 MARKS = Marks("812044", "812044", "api")
 VALUES: dict[str, JSON] = {
@@ -53,6 +54,31 @@ CASES: list[tuple[RepoOperation, Described]] = [
             BY_ID,
             {"name": "api", "visibility": "private", "topics": ["config"]},
             {"topics": ["a", "b"]},
+        ),
+    ),
+    (
+        CreateRepo(
+            Repo("api", provider=ProviderSettings(has_wiki=False, merge_commit_title="PR_TITLE"))
+        ),
+        Described(
+            "create",
+            {"kind": "repository", "org": "acme", "name": "api"},
+            {"absent": True},
+            {
+                "visibility": "private",
+                "topics": [],
+                "has_wiki": False,
+                "merge_commit_title": "PR_TITLE",
+            },
+        ),
+    ),
+    (
+        UpdateRepo("api", changes={"has_wiki": False}, expect=SEEN | {"has_wiki": True}),
+        Described(
+            "update",
+            BY_ID,
+            {"name": "api", "visibility": "private", "topics": ["config"], "has_wiki": True},
+            {"has_wiki": False},
         ),
     ),
     (

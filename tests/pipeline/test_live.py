@@ -78,8 +78,9 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
 def test_live_github_is_written_with_a_writer_for_each_type_but_never_read_with_a_raw_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from treepos.adapters.github_api.repos import AloneReads
     from treepos.pipeline.live import _writers  # pyright: ignore[reportPrivateUsage]
 
-    assert set(_writers(GithubkitApi(client("t0k")))) == set(OBJECT_TYPES)
+    assert set(_writers(GithubkitApi(client("t0k")), AloneReads())) == set(OBJECT_TYPES)
     with pytest.raises(BootstrapError, match="never written to"):
         Live(lambda _: {}, None, ()).write()

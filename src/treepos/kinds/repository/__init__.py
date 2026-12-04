@@ -15,6 +15,11 @@ REPOSITORY = Kind(
             spec=RepositorySpec,
             accepts={"config": {"repository_config": ("0.1",)}},
         ),
+        Version(  # takes repository_config 0.2, with its provider settings
+            line="0.2",
+            spec=RepositorySpec,
+            accepts={"config": {"repository_config": ("0.1", "0.2")}},
+        ),
     ),
     tree_check=tree_check,
     desired=desired,

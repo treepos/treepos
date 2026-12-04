@@ -15,6 +15,14 @@ RUNNER = Kind(
             spec=RunnerSpec,
             accepts={"top": {"organization": ("0.1",)}, "credential": {"credential": ("0.1",)}},
         ),
+        Version(  # takes organization 0.2
+            line="0.2",
+            spec=RunnerSpec,
+            accepts={
+                "top": {"organization": ("0.1", "0.2")},
+                "credential": {"credential": ("0.1",)},
+            },
+        ),
     ),
     tree_check=tree_check,
 )

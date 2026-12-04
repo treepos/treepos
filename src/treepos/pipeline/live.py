@@ -21,7 +21,7 @@ from treepos.adapters.github_api.api import Account, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
-from treepos.adapters.github_api.repos import ReposReader, ReposWriter
+from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
 from treepos.adapters.github_api.source import GitHubSource
 from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
@@ -89,13 +89,13 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             return Live(lambda placing: memory_github.readers(github, placing), state.snapshot, ())
         case LiveGitHub(credential=credential.RUNNER):
             signed = signed_in(runner)
-            api = signed.api
+            api, alone = signed.api, AloneReads()  # one read of each repo alone per run
             return Live(
-                lambda placing: _readers(api, placing),
+                lambda placing: _readers(api, placing, alone),
                 None,
                 (),
                 signed.identity,
-                write=lambda: _writers(api),
+                write=lambda: _writers(api, alone),
                 source=lambda owner: GitHubSource(api, owner),
             )
         case LiveGitHub(credential=form):
@@ -105,7 +105,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             return Live(
-                lambda placing: _readers(api, placing),
+                lambda placing: _readers(api, placing, AloneReads()),
                 None,
                 (RAW_TOKEN,),
                 account,
@@ -113,20 +113,20 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             )
 
 
-def _writers(api: GithubkitApi) -> Mapping[str, Writer[Any]]:
+def _writers(api: GithubkitApi, alone: AloneReads) -> Mapping[str, Writer[Any]]:
     return {
         MARK_PROPERTIES: MarkPropertiesWriter(api),
-        REPOSITORY: ReposWriter(api),
+        REPOSITORY: ReposWriter(api, alone=alone),
         TEAM: TeamsWriter(api),
         ORG_MEMBER: OrgMembersWriter(api),
         TEAM_MEMBER: TeamMembersWriter(api),
     }
 
 
-def _readers(api: GithubkitApi, placing: Placing) -> Mapping[str, Reader[Any]]:
+def _readers(api: GithubkitApi, placing: Placing, alone: AloneReads) -> Mapping[str, Reader[Any]]:
     return {
         MARK_PROPERTIES: MarkPropertiesReader(api),
-        REPOSITORY: ReposReader(api, placing),
+        REPOSITORY: ReposReader(api, placing, alone),
         TEAM: TeamsReader(api),
         ORG_MEMBER: OrgMembersReader(api),
         TEAM_MEMBER: TeamMembersReader(api),
