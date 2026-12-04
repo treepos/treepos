@@ -57,6 +57,14 @@ with the runner's credential. The runner file and the files beside it are read f
 To run it as a runner, in a runner repo's GitHub Actions:
 [docs/actions.md](https://github.com/treepos/treepos/blob/main/docs/actions.md).
 
+For autocomplete and checks as you type, name the schema of a file's kind and version on its first
+line, for VS Code's [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
+and other editors that use the YAML language server, with the tag of the release you run:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/treepos/treepos/v<version>/schemas/github_com/organization/0.1.json
+```
+
 ## Why
 
 GitHub can't limit a permission to a name prefix, and creating a repo needs a permission that

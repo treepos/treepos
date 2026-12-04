@@ -2,6 +2,7 @@
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from tests.support.json_schema import schema_takes
 
 from treepos.framework.host import HostName
 
@@ -11,6 +12,7 @@ HOST = TypeAdapter(HostName)
 @pytest.mark.parametrize("host", ["github.com", "ghes.acme.internal", "git-hub.example.co"])
 def test_a_dns_name_is_a_host(host: str) -> None:
     assert HOST.validate_python(host) == host
+    assert schema_takes(HOST, host)
 
 
 @pytest.mark.parametrize(

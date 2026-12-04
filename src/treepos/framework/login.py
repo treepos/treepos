@@ -6,7 +6,7 @@ GitHub's exact rules aren't recorded, so this is unverified.
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, WithJsonSchema
 
 _LOGIN = re.compile(r"[A-Za-z0-9-]+")
 
@@ -17,4 +17,8 @@ def _login(login: str) -> str:
     return login
 
 
-type Login = Annotated[str, AfterValidator(_login)]
+type Login = Annotated[
+    str,
+    AfterValidator(_login),
+    WithJsonSchema({"type": "string", "pattern": f"^{_LOGIN.pattern}$"}),
+]

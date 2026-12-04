@@ -1,0 +1,3 @@
+# Each released kind line, `<kind> <MAJOR.MINOR>`, sorted: its schemas are frozen.
+# docs/contributing/testing.md#schemas says what that means, and releasing.md when a line is added.
+# None yet: the first release to ship schemas adds every line it reads.

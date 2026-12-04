@@ -2,6 +2,7 @@
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from tests.support.json_schema import schema_takes
 
 from treepos.framework.repo_name import RepoName
 
@@ -11,6 +12,7 @@ NAME = TypeAdapter[str](RepoName)
 @pytest.mark.parametrize("name", ["platform-api", "a", "Platform_API.v2", "-x-", "a" * 100])
 def test_a_repo_name_is_ascii_letters_digits_and_dot_hyphen_underscore(name: str) -> None:
     assert NAME.validate_python(name) == name
+    assert schema_takes(NAME, name)
 
 
 @pytest.mark.parametrize(

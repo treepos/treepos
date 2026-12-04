@@ -5,7 +5,7 @@ under it fits in a mark."""
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, WithJsonSchema
 
 _TREE_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAX = 58  # characters: with `/` and a node's 16-character hash, a mark's 75
@@ -19,4 +19,8 @@ def _tree_id(text: str) -> str:
     return text
 
 
-type TreeId = Annotated[str, AfterValidator(_tree_id)]
+type TreeId = Annotated[
+    str,
+    AfterValidator(_tree_id),
+    WithJsonSchema({"type": "string", "pattern": f"^{_TREE_ID.pattern}$", "maxLength": MAX}),
+]

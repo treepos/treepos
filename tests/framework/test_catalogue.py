@@ -70,3 +70,7 @@ def test_the_catalogue_knows_which_kinds_are_nodes() -> None:
     )
     catalogue = Catalogue.build([node, gadget("0.1")])
     assert (catalogue.is_node("realm"), catalogue.is_node("gadget")) == (True, False)
+
+
+def test_a_kinds_lines_are_listed_oldest_first() -> None:
+    assert list(Catalogue.build([gadget("0.2", "0.1")]).lines("gadget")) == [Line(0, 1), Line(0, 2)]
