@@ -30,6 +30,7 @@ from treepos.adapters.github_api.api import (
     TeamMemberData,
 )
 from treepos.github.mark_properties.definitions import Definition
+from treepos.github.repository.provider import LISTED, PROVIDER
 from treepos.github.team.model import PRIVACIES, Privacy
 
 PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
@@ -217,8 +218,18 @@ class GithubkitApi:
                 raise ApiError(f"GitHub's listing of repo {repo.name} in {org} lacks a setting")
             if not isinstance(topics, list):
                 raise ApiError(f"GitHub's listing of repo {repo.name} in {org} lacks its topics")
-            found.append(RepoData(repo.id, repo.name, visibility, tuple(topics), archived))
+            settings = {
+                name: value for name in LISTED if (value := getattr(repo, name, None)) is not UNSET
+            }
+            found.append(
+                RepoData(repo.id, repo.name, visibility, tuple(topics), archived, settings)
+            )
         return found
+
+    def repo_settings(self, org: str, name: str) -> dict[str, object]:
+        answer = self._call(lambda: self._github.rest.repos.get(org, name).json())
+        held = cast(Mapping[str, object], answer)
+        return {k: held[k] for k in PROVIDER if k not in LISTED and k in held}
 
     def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
         rest = self._github.rest

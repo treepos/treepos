@@ -6,7 +6,7 @@ data as plain values, and a failure as an `ApiError`.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from treepos.github.mark_properties.definitions import Definition
@@ -133,13 +133,14 @@ class TeamMembersApi(Protocol):
 
 @dataclass(frozen=True)
 class RepoData:
-    """A repo as GitHub's REST API lists it."""
+    """A repo as GitHub's REST API lists it, with the provider settings its listing holds."""
 
     id: int
     name: str
     visibility: str
     topics: tuple[str, ...]
     archived: bool
+    settings: Mapping[str, object] = field(default_factory=dict[str, object])
 
 
 class ReposApi(Protocol):
@@ -152,12 +153,16 @@ class ReposApi(Protocol):
         a tuple, and a property with no value left out."""
         ...
 
+    def repo_settings(self, org: str, name: str) -> dict[str, object]:
+        """A repo's provider settings that only reading it alone holds, as GitHub names them."""
+        ...
+
     def create_repo(
         self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
     ) -> None: ...
 
     def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
-        """Change a repo's `name`, `visibility` or `archived`."""
+        """Change a repo's `name`, `visibility`, `archived` or provider settings."""
         ...
 
     def set_topics(self, org: str, name: str, topics: tuple[str, ...]) -> None: ...

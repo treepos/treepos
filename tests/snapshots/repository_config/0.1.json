@@ -46,7 +46,7 @@
               "maxItems": 20
             }
           },
-          "title": "RepositoryConfigGitHub",
+          "title": "RepositoryConfigGitHub0_1",
           "type": "object",
           "default": {
             "visibility": "private",
@@ -70,7 +70,7 @@
           "default": []
         }
       },
-      "title": "RepositoryConfigSpec",
+      "title": "RepositoryConfigSpec0_1",
       "type": "object"
     }
   },

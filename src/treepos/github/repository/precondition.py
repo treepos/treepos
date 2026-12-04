@@ -9,6 +9,7 @@ from collections.abc import Mapping
 
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation
+from treepos.github.repository.settings import value
 
 
 def unmet(operation: RepoOperation, live: Mapping[str, Repo]) -> str | None:
@@ -22,6 +23,6 @@ def unmet(operation: RepoOperation, live: Mapping[str, Repo]) -> str | None:
             if (repo := named.get(name.lower())) is None:
                 return f"there's no repo {name} now"
             for field, expected in expect.items():
-                if (now := getattr(repo, field)) != expected:
+                if (now := value(repo, field)) != expected:
                     return f"repo {name}'s {field} is {now} now, not {expected}"
             return None

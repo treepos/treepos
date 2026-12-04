@@ -20,6 +20,15 @@ ORGANIZATION = Kind(
                 "people": {"people": ("0.1",)},
             },
         ),
+        Version(  # takes repository 0.2
+            line="0.2",
+            spec=OrganizationSpec,
+            accepts={
+                "teams": {"team": ("0.1",)},
+                "repositories": {"repository": ("0.1", "0.2")},
+                "people": {"people": ("0.1",)},
+            },
+        ),
     ),
     tree_check=tree_check,
     desired=desired,

@@ -2,8 +2,9 @@
 each setting's default, and the tree's marks, naming the node it's declared in and its handle.
 
 It may claim a live repo under its name or a former one, as GitHub compares names; its topics are
-kept in order, so the order they're written in changes nothing. The tree's identity, which the
-marks name, is the run's, which is needed wherever a repo is declared.
+kept in order, so the order they're written in changes nothing. Its provider settings are the
+config's, each left as GitHub has it unless written. The tree's identity, which the marks name, is
+the run's, which is needed wherever a repo is declared.
 """
 
 from collections.abc import Iterator
@@ -17,6 +18,7 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.repository.placing import placing
+from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.kinds.repository.spec import RepositorySpec
 from treepos.kinds.repository_config.spec import RepositoryConfigGitHub, RepositoryConfigSpec
 
@@ -38,6 +40,7 @@ def desired(repository: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
         marks=marks,
         previously=tuple(spec.previously),
         placing=placing(identity),
+        provider=ProviderSettings.model_validate(github.model_dump(include=set(PROVIDER))),
     )
     yield Wanted(
         REPOSITORY_TYPE, repo, repository.node, former=former((repo.name, *repo.previously))

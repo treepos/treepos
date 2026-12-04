@@ -18,6 +18,7 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
+from treepos.github.repository.provider import ProviderSettings
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
@@ -131,3 +132,45 @@ class ReposContract:
         ):
             with pytest.raises(WriteRefused):
                 writer.run(self.org, operation)
+
+    def test_a_repo_is_made_with_its_provider_settings(self) -> None:
+        reader, writer = self.make([])
+        wanted = ProviderSettings(has_issues=False, delete_branch_on_merge=True)
+        writer.run(self.org, CreateRepo(Repo("api", marks=MARKS, provider=wanted)))
+        made = self.by_name(reader)["api"].provider
+        assert (made.has_issues, made.delete_branch_on_merge) == (False, True)
+
+    def test_a_repos_provider_settings_are_changed_and_read_back_where_the_tree_marks_it(
+        self,
+    ) -> None:
+        reader, writer = self.make([Repo("api", marks=MARKS)])
+        changes = {"has_wiki": False, "allow_squash_merge": False, "description": "the API"}
+        writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
+        read = self.by_name(reader)["api"].provider
+        assert (read.has_wiki, read.allow_squash_merge, read.description) == (
+            False,
+            False,
+            "the API",
+        )
+
+    @pytest.mark.unverified  # seen in the sandbox's listing, which research doesn't record yet
+    def test_a_repo_the_tree_doesnt_mark_is_read_with_only_what_the_orgs_listing_holds(
+        self,
+    ) -> None:
+        reader, writer = self.make([Repo("api")])
+        changes = {"has_wiki": False, "allow_squash_merge": False}
+        writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
+        read = self.by_name(reader)["api"].provider
+        assert (read.has_wiki, read.allow_squash_merge) == (False, None)
+
+    def test_a_repo_with_no_description_or_homepage_reads_them_as_empty(self) -> None:
+        reader, _ = self.make([Repo("api", marks=MARKS)])
+        read = self.by_name(reader)["api"].provider
+        assert (read.description, read.homepage) == ("", "")
+
+    def test_a_commit_message_without_its_title_is_refused(self) -> None:
+        _, writer = self.make([Repo("api", marks=MARKS)])
+        with pytest.raises(WriteRefused):
+            writer.run(
+                self.org, UpdateRepo("api", changes={"merge_commit_message": "PR_BODY"}, expect={})
+            )

@@ -1,0 +1,5 @@
+# Repo settings through repository_config 0.2: docs has its declared settings set where they
+# differ, a commit message with its title, and has_issues, which it leaves out, left as GitHub has
+# it; api is made, then given its settings.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0

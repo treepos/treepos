@@ -27,6 +27,7 @@ def describe(operation: RepoOperation, org: str) -> Described:
             target: dict[str, JSON] = {"kind": TYPE_NAME, "org": org, "name": repo.name}
             topics: list[JSON] = list(repo.topics)
             made: dict[str, JSON] = {"visibility": repo.visibility, "topics": topics}
+            made |= repo.provider.model_dump(exclude_none=True)
             return Described("create", target, {"absent": True}, made | _marks(repo.marks))
         case UpdateRepo(name=name, changes=changes, expect=expect):
             return Described("update", _by_id(name, expect), _json(expect), _json(changes))

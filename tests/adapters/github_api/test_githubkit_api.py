@@ -339,7 +339,7 @@ def test_an_orgs_repos_are_read_with_their_settings_and_property_values(api: Git
         return_value=httpx.Response(
             200,
             json=[
-                repository(9, "api", visibility="public", topics=["config"]),
+                repository(9, "api", visibility="public", topics=["config"], has_wiki=False),
                 repository(10, "web", topics=[]),
             ],
         )
@@ -360,8 +360,8 @@ def test_an_orgs_repos_are_read_with_their_settings_and_property_values(api: Git
         return_value=httpx.Response(200, json=values)
     )
     assert api.repos("acme") == [
-        RepoData(9, "api", "public", ("config",), False),
-        RepoData(10, "web", "private", (), False),
+        RepoData(9, "api", "public", ("config",), False, {"description": None, "has_wiki": False}),
+        RepoData(10, "web", "private", (), False, {"description": None}),
     ]
     assert api.property_values("acme") == {9: {"treepos_handle": "api", "areas": ("web", "api")}}
 
@@ -532,6 +532,21 @@ def test_a_branch_is_compared_by_its_name_escaped_but_for_its_slashes(
     api.compare("acme", "org-tree", name, "abc")
     path = route.calls.last.request.url.raw_path.decode()
     assert path == f"/repos/acme/org-tree/compare/{sent}...abc?per_page=1"
+
+
+@respx.mock
+def test_a_repos_settings_only_it_holds_are_read_from_the_repo_alone(api: GithubkitApi) -> None:
+    answer = {
+        "id": 9,
+        "has_wiki": True,
+        "allow_squash_merge": False,
+        "merge_commit_title": "PR_TITLE",
+    }
+    respx.get(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json=answer))
+    assert api.repo_settings("acme", "api") == {
+        "allow_squash_merge": False,
+        "merge_commit_title": "PR_TITLE",
+    }
 
 
 @respx.mock

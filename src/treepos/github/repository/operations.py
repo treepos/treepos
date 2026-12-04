@@ -19,7 +19,7 @@ class CreateRepo:
 
 @dataclass(frozen=True)
 class UpdateRepo:
-    """A rename, or a change of visibility or topics."""
+    """A rename, or a change of visibility, topics or provider settings."""
 
     name: str
     changes: Mapping[str, object]

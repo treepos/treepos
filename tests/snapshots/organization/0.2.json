@@ -1,0 +1,237 @@
+{
+  "$comment": "Generated from the kind line's model by tests/test_snapshots.py",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "handle": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "github": {
+          "additionalProperties": false,
+          "properties": {
+            "login": {
+              "pattern": "^[A-Za-z0-9-]+$",
+              "type": "string"
+            },
+            "owners": {
+              "items": {
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true,
+              "default": []
+            },
+            "members": {
+              "items": {
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true,
+              "default": []
+            },
+            "exclude_members": {
+              "items": {
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true,
+              "default": []
+            },
+            "base_permission": {
+              "default": "none",
+              "enum": [
+                "none",
+                "read"
+              ],
+              "title": "Base Permission",
+              "type": "string"
+            },
+            "members_can_create_repositories": {
+              "default": false,
+              "title": "Members Can Create Repositories",
+              "type": "boolean"
+            },
+            "actions": {
+              "additionalProperties": false,
+              "properties": {
+                "oidc": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "include_claim_keys": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array",
+                      "uniqueItems": true,
+                      "default": [
+                        "repository_owner_id",
+                        "repository_id",
+                        "context"
+                      ]
+                    }
+                  },
+                  "title": "Oidc",
+                  "type": "object",
+                  "default": {
+                    "include_claim_keys": [
+                      "repository_owner_id",
+                      "repository_id",
+                      "context"
+                    ]
+                  }
+                }
+              },
+              "title": "Actions",
+              "type": "object",
+              "default": {
+                "oidc": {
+                  "include_claim_keys": [
+                    "repository_owner_id",
+                    "repository_id",
+                    "context"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "login"
+          ],
+          "title": "OrganizationGitHub",
+          "type": "object"
+        },
+        "break_glass": {
+          "items": {
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "untracked": {
+          "default": "warn",
+          "enum": [
+            "allow",
+            "warn"
+          ],
+          "title": "Untracked",
+          "type": "string"
+        },
+        "hand_grants": {
+          "default": "revert",
+          "enum": [
+            "revert",
+            "report"
+          ],
+          "title": "Hand Grants",
+          "type": "string"
+        },
+        "suspended": {
+          "items": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "type": "array",
+          "uniqueItems": true,
+          "default": []
+        },
+        "max_members": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Members"
+        },
+        "teams": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array",
+          "default": []
+        },
+        "repositories": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array",
+          "default": []
+        },
+        "people": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "github",
+        "break_glass"
+      ],
+      "title": "OrganizationSpec",
+      "type": "object"
+    }
+  },
+  "required": [
+    "kind",
+    "version",
+    "handle",
+    "spec"
+  ],
+  "title": "Organization0_2",
+  "type": "object",
+  "accepts": {
+    "people": {
+      "people": [
+        "0.1"
+      ]
+    },
+    "repositories": {
+      "repository": [
+        "0.1",
+        "0.2"
+      ]
+    },
+    "teams": {
+      "team": [
+        "0.1"
+      ]
+    }
+  }
+}

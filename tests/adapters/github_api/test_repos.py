@@ -5,7 +5,7 @@ from collections.abc import Mapping
 import pytest
 
 from treepos.adapters.github_api.api import ApiError, RepoData
-from treepos.adapters.github_api.repos import BUSY_FOR, ReposReader, ReposWriter
+from treepos.adapters.github_api.repos import BUSY_FOR, AloneReads, ReposReader, ReposWriter
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Placing, Repo
 from treepos.github.repository.operations import (
@@ -15,6 +15,7 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
+from treepos.github.repository.provider import ProviderSettings
 from treepos.ports.github import ReadError, WriteRefused
 
 TREE = Placing("1", "1")
@@ -30,9 +31,11 @@ class Recorded:
         self,
         *repos: RepoData,
         values: Mapping[int, Mapping[str, str | tuple[str, ...]]] | None = None,
+        alone: Mapping[str, Mapping[str, object]] | None = None,
         fails: bool = False,
     ) -> None:
         self.listed, self.fails = list(repos), fails
+        self.alone = {name: dict(each) for name, each in (alone or {}).items()}
         self.values = {id: dict(each) for id, each in (values or {}).items()}
         self.calls = list[tuple[object, ...]]()
 
@@ -47,6 +50,11 @@ class Recorded:
     def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
         self._answer()
         return self.values
+
+    def repo_settings(self, org: str, name: str) -> dict[str, object]:
+        self._answer()
+        self.calls.append(("read", name))
+        return self.alone.get(name, {})
 
     def create_repo(
         self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
@@ -69,9 +77,10 @@ class Recorded:
 
 def test_each_repo_is_read_with_its_settings_and_marks_placed_for_the_tree() -> None:
     api = Recorded(API, RepoData(10, "Web", "private", (), True), values={9: MARKS.values()})
+    empty = ProviderSettings(description="", homepage="")  # GitHub's null for no text
     assert ReposReader(api, TREE).read("acme") == {
-        "1/api": Repo("api", "public", ("config",), False, 9, MARKS, placing=TREE),
-        "name:web": Repo("Web", "private", (), True, 10, None, placing=TREE),
+        "1/api": Repo("api", "public", ("config",), False, 9, MARKS, placing=TREE, provider=empty),
+        "name:web": Repo("Web", "private", (), True, 10, None, placing=TREE, provider=empty),
     }
 
 
@@ -214,3 +223,62 @@ def test_any_other_refusal_is_refused_at_once() -> None:
     with pytest.raises(WriteRefused, match="already exists"):
         writer.run("acme", RestoreRepo("api", expect={}))
     assert clock.waits == []
+
+
+def test_the_listed_settings_are_read_for_every_repo_and_the_rest_only_for_the_trees_own() -> None:
+    listed = {"has_wiki": False, "description": None, "homepage": "https://x.test"}
+    alone = {"api": {"allow_squash_merge": False, "merge_commit_title": "PR_TITLE"}}
+    api = Recorded(
+        RepoData(9, "api", "public", (), False, listed),
+        RepoData(10, "web", "public", (), False, listed),
+        values={9: MARKS.values()},
+        alone=alone,
+    )
+    live = ReposReader(api, TREE).read("acme")
+    shared = {"has_wiki": False, "description": "", "homepage": "https://x.test"}
+    assert live["1/api"].provider == ProviderSettings.model_validate(shared | alone["api"])
+    assert live["name:web"].provider == ProviderSettings.model_validate(shared)
+    assert api.calls == [("read", "api")]
+
+
+def test_a_setting_value_treepos_doesnt_know_is_a_read_error_never_unset() -> None:
+    api = Recorded(RepoData(9, "api", "public", (), False, {"has_wiki": "sometimes"}))
+    with pytest.raises(ReadError, match="api"):
+        ReposReader(api, TREE).read("acme")
+
+
+def test_an_update_sets_provider_settings_with_the_repos_own_in_one_call() -> None:
+    api = Recorded()
+    changes = {"visibility": "public", "has_wiki": False, "allow_squash_merge": True}
+    ReposWriter(api).run("acme", UpdateRepo("api", changes=changes, expect={}))
+    assert api.calls == [("update", "api", changes)]
+
+
+def test_a_repo_is_made_then_given_its_provider_settings_then_its_topics() -> None:
+    api = Recorded()
+    wanted = ProviderSettings(has_wiki=False, delete_branch_on_merge=True)
+    ReposWriter(api).run("acme", CreateRepo(Repo("api", topics=("a",), provider=wanted)))
+    assert api.calls == [
+        ("create", "api", "private", {}),
+        ("update", "api", {"has_wiki": False, "delete_branch_on_merge": True}),
+        ("topics", "api", ("a",)),
+    ]
+
+
+def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
+    api = Recorded(
+        RepoData(9, "api", "public", (), False),
+        RepoData(10, "web", "public", (), False),
+        values={9: MARKS.values(), 10: Marks("1", "1", "web").values()},
+    )
+    alone = AloneReads()
+    reader, writer = ReposReader(api, TREE, alone), ReposWriter(api, alone=alone)
+    reader.read("acme")
+    reader.read("acme")
+    writer.run("acme", UpdateRepo("api", changes={"has_wiki": False}, expect={}))
+    reader.read("acme")
+    assert [call for call in api.calls if call[0] == "read"] == [
+        ("read", "api"),
+        ("read", "web"),
+        ("read", "api"),
+    ]
