@@ -1,0 +1,104 @@
+{
+  "$comment": "Generated from the kind line's model by tests/test_snapshots.py",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "handle": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "github": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "privacy": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "secret",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Privacy"
+            },
+            "members": {
+              "additionalProperties": true,
+              "type": "object",
+              "default": {
+                "kind": "member_source/list",
+                "version": "0.1.0",
+                "spec": {}
+              }
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "TeamGitHub",
+          "type": "object"
+        },
+        "previously": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "default": []
+        }
+      },
+      "required": [
+        "github"
+      ],
+      "title": "TeamSpec",
+      "type": "object"
+    }
+  },
+  "required": [
+    "kind",
+    "version",
+    "handle",
+    "spec"
+  ],
+  "title": "Team0_1",
+  "type": "object",
+  "accepts": {
+    "github.members": {
+      "member_source": [
+        "0.1"
+      ]
+    }
+  }
+}

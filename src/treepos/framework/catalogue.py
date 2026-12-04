@@ -65,6 +65,10 @@ class Catalogue:
     def role(self, kind: str) -> Role:
         return next(iter(self._lines[kind].values())).kind.role
 
+    def lines(self, kind: str) -> Mapping[Line, KindDef[Any]]:
+        """Every line of `kind`, oldest first."""
+        return dict(sorted(self._lines[kind].items()))
+
     def implementations(self, contract: str) -> tuple[str, ...]:
         """The kinds that implement `contract`."""
         return tuple(

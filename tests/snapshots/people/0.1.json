@@ -1,0 +1,68 @@
+{
+  "$comment": "Generated from the kind line's model by tests/test_snapshots.py",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "handle": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "accounts": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "retired": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array",
+          "default": []
+        }
+      },
+      "required": [
+        "accounts"
+      ],
+      "title": "PeopleSpec",
+      "type": "object"
+    }
+  },
+  "required": [
+    "kind",
+    "version",
+    "handle",
+    "spec"
+  ],
+  "title": "People0_1",
+  "type": "object",
+  "accepts": {
+    "accounts": {
+      "account": [
+        "0.1"
+      ]
+    },
+    "retired": {
+      "account": [
+        "0.1"
+      ]
+    }
+  }
+}

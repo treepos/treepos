@@ -39,6 +39,9 @@ def test_an_optional_field_is_left_out_never_null(field: str) -> None:
     envelope = envelope_for("Thing0_1", Thing, needs_handle=False)
     with pytest.raises(ValidationError, match="leave it out rather than writing null"):
         envelope.model_validate(written(**{field: None}))
+    written_as = envelope.model_json_schema()["properties"][field]
+    assert "anyOf" not in written_as  # no null beside it
+    assert "default" not in written_as
 
 
 def test_nothing_else_stands_beside_the_envelope() -> None:

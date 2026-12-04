@@ -4,7 +4,7 @@ starting with a digit or `GITHUB_`, compared ignoring case."""
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, WithJsonSchema
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -18,4 +18,8 @@ def _secret_name(name: str) -> str:
     return name
 
 
-type SecretName = Annotated[str, AfterValidator(_secret_name)]
+type SecretName = Annotated[
+    str,
+    AfterValidator(_secret_name),
+    WithJsonSchema({"type": "string", "pattern": f"^{_NAME.pattern}$"}),
+]

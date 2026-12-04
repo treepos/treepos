@@ -3,7 +3,7 @@
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, WithJsonSchema
 
 from treepos.core.files import Commit, Revision
 from treepos.kinds.revision.spec import RevisionSpec
@@ -19,7 +19,9 @@ def _sha(sha: str) -> str:
     return sha
 
 
-type Sha = Annotated[str, AfterValidator(_sha)]
+type Sha = Annotated[
+    str, AfterValidator(_sha), WithJsonSchema({"type": "string", "pattern": f"^{_SHA.pattern}$"})
+]
 
 
 class CommitSpec(RevisionSpec):

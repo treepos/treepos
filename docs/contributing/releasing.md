@@ -25,8 +25,9 @@ when a maintainer leaves.
 1. **Choose the version**: a final one such as `0.2.0`, or a pre-release such as `0.2.0a1`,
    `0.2.0b1` or `0.2.0rc1`. Those are the forms whose tags start the workflow. Until 1.0, what
    counts as breaking is in [git.md](git.md#commit-messages).
-2. **Set it**, on a branch, with `uv version <version>`, and land it on `main` as
-   `build: release <version>`.
+2. **Set it**, on a branch, with `uv version <version>`, add each kind line it reads that
+   `tests/snapshots/released.txt` doesn't list yet, which freezes its snapshot
+   ([testing.md](testing.md#snapshots)), and land it on `main` as `build: release <version>`.
 3. **Tag that commit, as it landed on `main`, and push the tag**, once `ci` has passed on it.
    Only an organization owner can push a `v*` tag
    ([github-setup.md](github-setup.md#6-protect-release-tags)). A runner runs a release by

@@ -33,3 +33,9 @@ def test_a_field_taking_one_or_many_holds_a_tuple_either_way() -> None:
 
 class Optional(Spec):
     tags: OneOrMany[str] | None = None
+
+
+def test_its_schema_takes_one_value_or_a_list() -> None:
+    one = {"type": "string"}
+    schema = TypeAdapter[tuple[str, ...]](OneOrMany[str]).json_schema()
+    assert schema == {"anyOf": [one, {"type": "array", "items": one}]}

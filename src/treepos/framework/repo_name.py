@@ -7,7 +7,7 @@ is refused, so GitHub never rewrites one.
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, WithJsonSchema
 
 _NAME = re.compile(r"[A-Za-z0-9._-]{1,100}")
 
@@ -21,4 +21,8 @@ def _repo_name(name: str) -> str:
     return name
 
 
-type RepoName = Annotated[str, AfterValidator(_repo_name)]
+type RepoName = Annotated[
+    str,
+    AfterValidator(_repo_name),
+    WithJsonSchema({"type": "string", "pattern": f"^{_NAME.pattern}$"}),
+]

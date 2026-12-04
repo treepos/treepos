@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BeforeValidator
+from pydantic import AfterValidator, BeforeValidator, Field
 from pydantic_core import PydanticCustomError
 
 from treepos.framework.many import as_tuple
@@ -24,7 +24,12 @@ def _once(values: tuple[Any, ...]) -> tuple[Any, ...]:
     return values
 
 
-type Set[T] = Annotated[tuple[T, ...], BeforeValidator(as_tuple), AfterValidator(_once)]
+type Set[T] = Annotated[
+    tuple[T, ...],
+    BeforeValidator(as_tuple),
+    AfterValidator(_once),
+    Field(json_schema_extra={"uniqueItems": True}),
+]
 """A list in config whose values are each written once, in the order written. Its values are
 compared exactly, so they're hashable plain values such as handles; a set whose values GitHub
 compares another way, such as team names by slug, checks that itself."""

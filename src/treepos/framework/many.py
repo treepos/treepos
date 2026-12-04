@@ -3,7 +3,8 @@ list of them, held as a tuple either way."""
 
 from typing import Annotated, cast
 
-from pydantic import BeforeValidator
+from pydantic import BeforeValidator, Field
+from pydantic.config import JsonDict
 
 
 def as_tuple(value: object) -> object:
@@ -20,5 +21,16 @@ def one_or_many(value: object) -> object:
     return as_tuple(cast(object, value)) if isinstance(value, list) else (value,)
 
 
-type OneOrMany[T] = Annotated[tuple[T, ...], BeforeValidator(one_or_many)]
+def _one_or_many_schema(schema: JsonDict) -> None:
+    """A list's schema as one item or a list of them, as `one_or_many` reads it."""
+    many = dict(schema)
+    schema.clear()
+    schema["anyOf"] = [many["items"], many]
+
+
+type OneOrMany[T] = Annotated[
+    tuple[T, ...],
+    BeforeValidator(one_or_many),
+    Field(json_schema_extra=_one_or_many_schema),
+]
 """A field taking one value or a list of them, held as a tuple either way."""

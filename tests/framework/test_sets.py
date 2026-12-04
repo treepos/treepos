@@ -1,7 +1,7 @@
 """A set in config: written as a list, read as a tuple, and a repeat is an error."""
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
@@ -23,3 +23,7 @@ def test_a_value_written_twice_is_an_error_naming_it() -> None:
 def test_its_items_stay_strict() -> None:
     with pytest.raises(ValidationError, match="valid string"):
         Tagged.model_validate({"tags": [1]})
+
+
+def test_its_schema_says_each_value_is_written_once() -> None:
+    assert TypeAdapter[tuple[str, ...]](Set[str]).json_schema()["uniqueItems"] is True
