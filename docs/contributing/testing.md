@@ -129,12 +129,12 @@ folder. A sources file and a bounds document come with the options that read the
 
 ## Schemas
 
-**A file names its schema by URL for as long as it exists, so a released kind line's schemas never
-change in what they accept.** `schemas/` holds what
-[schemas.py](../../src/treepos/framework/schemas.py) generates for each provider, kind and line:
-`<provider>/<kind>/<line>.json` for editors, and `<line>.resolved.json` beside it but for a ref,
-which a resolved tree never holds. Each says it's generated. `tests/test_schemas.py` holds them
-to these rules:
+**The engine reads a released kind line's files the same at every release, so its schemas, a
+snapshot of what its model accepts, shared types included, never change in what they accept.**
+`schemas/` holds what [schemas.py](../../src/treepos/framework/schemas.py) generates for each
+provider, kind and line: `<provider>/<kind>/<line>.json`, and `<line>.resolved.json` beside it
+but for a ref, which a resolved tree never holds. Each says it's generated.
+`tests/test_schemas.py` holds them to these rules:
 
 - **Each file is what the generator writes.** `pytest --update-golden` rewrites them, for the diff
   to be reviewed, but never as the rules below refuse, and never writes afresh a released file

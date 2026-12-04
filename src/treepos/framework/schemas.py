@@ -1,16 +1,16 @@
-"""JSON Schemas for every kind's lines, generated from their envelopes, for editors to check a file
-against, and for the compatibility test that holds a released line's schemas as they were.
+"""JSON Schemas for every kind's lines, generated from their envelopes: a snapshot of what each
+accepts, for the compatibility test that holds a released line's schemas as they were.
 
-Each line has two. The authoring schema, which a file's `$schema` line names, takes a ref or a
-policy wherever an object may stand, but for a ref's own fields, which never hold a ref; the
-resolved schema beside it is what the tree matches once refs are resolved, so it never mentions
-one, and a ref has none. A field holding objects takes the lines its version accepts, each by a
-`$ref` to that line's own schema, so each file states only its own fields. A schema names no `$id`,
-so its relative `$ref`s resolve against wherever it was read from: a tag on GitHub, a checkout, or
-any host that serves the folder as it is. A contract line's schema is any implementation of it,
-and one schema per provider takes any ref and one any policy: these grow as implementations and
-versions are added, so a kind line's schema stays as it was released. They're `anyOf`, so an
-alternative added later never makes a file that matched fail.
+Each line has two. The authoring schema takes a ref or a policy wherever an object may stand, but
+for a ref's own fields, which never hold a ref; the resolved schema beside it is what the tree
+matches once refs are resolved, so it never mentions one, and a ref has none. A field holding
+objects takes the lines its version accepts, each by a `$ref` to that line's own schema, so each
+file states only its own fields. A schema names no `$id`, so its relative `$ref`s resolve against
+wherever it was read from: a tag on GitHub, a checkout, or any host that serves the folder as it
+is. A contract line's schema is any implementation of it, and one schema per provider takes any
+ref and one any policy: these grow as implementations and versions are added, so a kind line's
+schema stays as it was released. They're `anyOf`, so an alternative added later never makes a file
+that matched fail.
 """
 
 import posixpath
