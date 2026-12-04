@@ -4,7 +4,6 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from tests.support.json_schema import takes
 
 from treepos.framework.envelope import envelope_for
 from treepos.framework.spec import Spec
@@ -40,9 +39,9 @@ def test_an_optional_field_is_left_out_never_null(field: str) -> None:
     envelope = envelope_for("Thing0_1", Thing, needs_handle=False)
     with pytest.raises(ValidationError, match="leave it out rather than writing null"):
         envelope.model_validate(written(**{field: None}))
-    schema = envelope.model_json_schema()
-    assert not takes(schema, written(**{field: None}))
-    assert "default" not in schema["properties"][field]
+    written_as = envelope.model_json_schema()["properties"][field]
+    assert "anyOf" not in written_as  # no null beside it
+    assert "default" not in written_as
 
 
 def test_nothing_else_stands_beside_the_envelope() -> None:

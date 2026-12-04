@@ -2,7 +2,6 @@
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
-from tests.support.json_schema import schema_takes
 
 from treepos.framework.many import Many, OneOrMany
 from treepos.framework.spec import Spec
@@ -32,11 +31,11 @@ def test_a_field_taking_one_or_many_holds_a_tuple_either_way() -> None:
     assert Optional.model_validate({"tags": None}).tags is None
 
 
-def test_its_schema_takes_one_value_or_a_list_too() -> None:
-    adapter = TypeAdapter[tuple[str, ...]](OneOrMany[str])
-    assert (schema_takes(adapter, "a"), schema_takes(adapter, ["a", "b"])) == (True, True)
-    assert not schema_takes(adapter, 1)
-
-
 class Optional(Spec):
     tags: OneOrMany[str] | None = None
+
+
+def test_its_schema_takes_one_value_or_a_list() -> None:
+    one = {"type": "string"}
+    schema = TypeAdapter[tuple[str, ...]](OneOrMany[str]).json_schema()
+    assert schema == {"anyOf": [one, {"type": "array", "items": one}]}

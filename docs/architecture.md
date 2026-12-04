@@ -84,11 +84,9 @@ WIDGET = Kind(
   `node_when`, and one a ref brings in from a file of its own is a node whatever it holds. Every
   other object is content of the node it sits in. A finding is about the node whose
   file holds the object, since that node's writers can fix it.
-- **Each line's JSON Schemas are generated from its envelope**, a snapshot of what it accepts, by
-  `framework/schemas.py` into `schemas/` ([testing.md](contributing/testing.md#schemas)). A held
-  field takes, by relative `$ref`, the schemas of the lines it accepts, and a type checked by a
-  pattern says so with `WithJsonSchema`. The engine has the final say, so a type it parses stays a
-  plain string there. A schema names no `$id`, so its links resolve wherever it's read from.
+- **A released line never changes what it accepts**, its model's or a shared type's: a change is a
+  new line. Its snapshot holds what its schema shows of that
+  ([testing.md](contributing/testing.md#snapshots)).
 - **The catalogue is the one list of kinds.** `Catalogue.build` compiles every line and refuses a
   kind declared wrongly when it's built, before anything runs. A test builds its own catalogue from
   just the kinds it needs.

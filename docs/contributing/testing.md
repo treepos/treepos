@@ -36,7 +36,7 @@ a validation error into a finding at its field.
 | **Walk** | `tests/phases/<phase>/` | A phase over several objects, with a small catalogue the test builds |
 | **Property** | Beside the unit tests of what they test | An invariant over every input Hypothesis builds ([below](#property-tests)) |
 | **Case** | `tests/cases/<area>/<case>/`, run by `tests/test_cases.py` | A command run end to end from a folder of files, against golden files ([below](#test-cases)) |
-| **Compatibility** | `tests/test_schemas.py`, against `schemas/` | That a released kind line's JSON Schemas never change in what they accept ([below](#schemas)) |
+| **Compatibility** | `tests/test_snapshots.py`, against `tests/snapshots/` | That a released kind line never changes what it accepts ([below](#snapshots)) |
 
 **Functions more than one test file needs live in `tests/support/`**, imported as
 `tests.support`. Example kinds and data stay in the test file that uses them, so it shows what it
@@ -127,29 +127,30 @@ folder. A sources file and a bounds document come with the options that read the
 - **A case shows one behaviour**, with nothing else in its files changing the result, and says
   which in a comment at the top of its `case.yaml`.
 
-## Schemas
+## Snapshots
 
-**The engine reads a released kind line's files the same at every release, so its schemas, a
-snapshot of what its model accepts, shared types included, never change in what they accept.**
-`schemas/` holds what [schemas.py](../../src/treepos/framework/schemas.py) generates for each
-provider, kind and line: `<provider>/<kind>/<line>.json`, and `<line>.resolved.json` beside it
-but for a ref, which a resolved tree never holds. Each says it's generated.
-`tests/test_schemas.py` holds them to these rules:
+**The engine reads a released kind line's files the same at every release, so what the line's
+model accepts never changes.** `tests/snapshots/<kind>/<line>.json` is each line's snapshot: the
+JSON Schema pydantic writes for its envelope, each shared type written in place, so a change to
+one shows in every line that uses it, and the lines its version accepts in each field that holds
+objects. A type checked by a pattern gives it with `WithJsonSchema`, so its snapshot holds the
+pattern. `tests/test_snapshots.py` holds the snapshots to these rules:
 
-- **Each file is what the generator writes.** `pytest --update-golden` rewrites them, for the diff
-  to be reviewed, but never as the rules below refuse, and never writes afresh a released file
-  that's gone. The test reads only this checkout, so a released file edited by hand to match, or a
+- **Each snapshot is what its line gives.** `pytest --update-golden` rewrites them, for the diff to
+  be reviewed, but never as the rule below refuses, and never writes afresh a released one that's
+  gone. The test reads only this checkout, so a released snapshot edited by hand to match, or a
   line taken out of `released.txt`, shows only in the diff: reviewing those is the reviewer's.
-- **A released line's schemas change only in their descriptions, titles and examples**, as a PATCH
-  may. `schemas/released.txt` lists the released lines, and a release adds its new ones
+- **A released line's snapshot changes only in its descriptions, titles and examples**, as a PATCH
+  may, and in the order of lists whose order means nothing, such as `required`.
+  `tests/snapshots/released.txt` lists the released lines, and a release adds its own
   ([releasing.md](releasing.md#make-a-release)). A change to what one accepts is a new line.
-- **A schema that grows only gains alternatives**: a contract line's, which takes each
-  implementation of it, and the one for any ref and any policy, which take every line the engine
-  reads. None loses one naming a released line.
-- **Every config file in the test cases matches its schema**, unless its case expects the engine to
-  refuse it. One refused for an unknown field, or for a version its holder doesn't accept, fails
-  its schema too. Otherwise the engine has the final say: a type it parses, such as a field path,
-  is a plain string in the schema.
+
+**A snapshot holds only what a schema can show**: fields, types, defaults, patterns and limits,
+and what each holding field accepts. A check written in code, such as a model validator or a repo
+name's `.git` rule, isn't in it, so a released line's checks in code change only with a new line
+too, held by their own tests and the test cases. When a pydantic upgrade changes how it writes a
+schema but not what a line accepts, that upgrade's pull request rewrites the released snapshots by
+hand, and says so.
 
 ## How a test reads
 

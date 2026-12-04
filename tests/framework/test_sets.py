@@ -2,7 +2,6 @@
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
-from tests.support.json_schema import schema_takes
 
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
@@ -26,7 +25,5 @@ def test_its_items_stay_strict() -> None:
         Tagged.model_validate({"tags": [1]})
 
 
-def test_its_schema_takes_each_value_once_too() -> None:
-    adapter = TypeAdapter[tuple[str, ...]](Set[str])
-    assert schema_takes(adapter, ["a", "b"])
-    assert not schema_takes(adapter, ["a", "a"])
+def test_its_schema_says_each_value_is_written_once() -> None:
+    assert TypeAdapter[tuple[str, ...]](Set[str]).json_schema()["uniqueItems"] is True

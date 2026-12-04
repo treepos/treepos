@@ -1,0 +1,46 @@
+{
+  "$comment": "Generated from the kind line's model by tests/test_snapshots.py",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "handle": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "type": "string",
+      "title": "Handle"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "spec": {
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "secret"
+      ],
+      "title": "EnvironmentSecretSpec",
+      "type": "object"
+    }
+  },
+  "required": [
+    "kind",
+    "version",
+    "spec"
+  ],
+  "title": "RunnerSecretEnvironmentSecret0_1",
+  "type": "object",
+  "accepts": {}
+}

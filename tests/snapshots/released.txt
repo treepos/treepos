@@ -1,0 +1,2 @@
+# Each released kind line, `<kind> <MAJOR.MINOR>`, sorted: its snapshot is frozen.
+# docs/contributing/testing.md#snapshots says what that means, and releasing.md when a line is added.
