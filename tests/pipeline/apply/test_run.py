@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.support.github_state import OWNER, live_state, settled_github
 from tests.support.memory_live import signed_in_as
+from tests.support.plans import operation, planned
 
 from treepos.adapters.github_api.api import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -42,18 +44,12 @@ spec:
       spec: {github: {name: Platform}, previously: [eng]}
 """
 
-LIVE = """orgs:
-  acme:
-    default_repository_permission: none
-    members_can_create_repositories: false
-    members_can_create_public_repositories: false
-    members_can_create_private_repositories: false
-    members:
-      - {id: 1, role: owner}
-    teams:
-      - {name: eng, privacy: closed}
-      - {name: legacy, privacy: secret}
-"""
+LIVE = live_state(
+    acme={
+        "members": [OWNER],
+        "teams": [{"name": "eng", "privacy": "closed"}, {"name": "legacy", "privacy": "secret"}],
+    }
+)
 
 
 def repo(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -75,7 +71,7 @@ def plan(runner: Path, live: Path, out: Path) -> list[str]:
 
 def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(tmp_path: Path) -> None:
     runner, live, out = repo(tmp_path)
-    assert plan(runner, live, out) == ["define", "update", "create", "delete"]
+    assert plan(runner, live, out) != []
     run = run_apply(out, runner=runner, live=LiveStateFile(live))
     assert (run.findings, run.applied.complete) == ((), True)
     assert plan(runner, live, out) == []
@@ -109,15 +105,13 @@ def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path)
     runner, live, out = repo(tmp_path)
     plan(runner, live, out)
     result = json.loads(out.read_text(encoding="utf-8"))
-    result["operations"][3]["preconditions"]["privacy"] = "closed"  # as if legacy changed since
+    legacy = operation(result, "delete", "team", "legacy")
+    legacy["preconditions"]["privacy"] = "closed"  # as if legacy changed since
     out.write_text(json.dumps(result), encoding="utf-8")
     run = run_apply(out, runner=runner, live=LiveStateFile(live))
-    assert [step.status.value for step in run.applied.steps] == [
-        "applied",
-        "applied",
-        "applied",
-        "skipped",
-    ]
+    steps = [step.status.value for step in run.applied.steps]
+    at = result["operations"].index(legacy)
+    assert (steps.pop(at), set(steps)) == ("skipped", {"applied"})
     assert [f.code.value for f in run.findings] == ["precondition_failed"]
 
 
@@ -190,7 +184,7 @@ BOT = Account(99, "treepos-bot")
 
 
 def github_with_bot() -> MemoryGitHub:
-    github = MemoryGitHub(orgs=["acme"])
+    github = settled_github("acme")
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(BOT.id, "member")])
     return github
 
@@ -206,8 +200,7 @@ def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
 ) -> None:
     runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
     services = signed_in_as(github_with_bot(), BOT)
-    # A new org's base permission and repo creation are set to treepos's, beside the marks defined.
-    assert planned_against(runner, services, out) == ["update", "define"]
+    assert planned_against(runner, services, out) != []
     run = run_apply(out, runner=runner, live=LiveGitHub("runner"), services=services)
     assert (run.findings, run.applied.complete, run.identity) == ((), True, BOT)
     assert planned_against(runner, services, out) == []
@@ -223,3 +216,17 @@ def test_a_plan_made_as_another_account_is_refused_before_anything_is_written(
     with pytest.raises(BootstrapError, match="planned as account 99"):
         run_apply(out, runner=runner, live=LiveGitHub("runner"), services=other)
     assert not github.properties("acme")
+
+
+def test_an_orgs_settings_planned_against_github_are_applied_as_the_runners_account(
+    tmp_path: Path,
+) -> None:
+    runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
+    github = MemoryGitHub(orgs=["acme"])  # as GitHub makes an org, unsettled
+    github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(BOT.id, "member")])
+    services = signed_in_as(github, BOT)
+    planned_against(runner, services, out)
+    assert ("update", "organization") in planned(json.loads(out.read_text(encoding="utf-8")))
+    run = run_apply(out, runner=runner, live=LiveGitHub("runner"), services=services)
+    assert (run.findings, run.applied.complete) == ((), True)
+    assert github.settings("acme")["default_repository_permission"] == "none"

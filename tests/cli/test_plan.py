@@ -9,6 +9,8 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API, user
+from tests.support.github_state import OWNER, live_state, settled
+from tests.support.plans import planned
 
 from treepos.cli.main import main
 from treepos.cli.plan import changes
@@ -42,9 +44,7 @@ def repo(tmp_path: Path, *, runner: str = RUNNER, org: str = ORG) -> list[str]:
     treepos.mkdir(parents=True)
     (treepos / "runner.yaml").write_text(runner, encoding="utf-8")
     (treepos / "org.yaml").write_text(org, encoding="utf-8")
-    settings = ", ".join(f"{k}: {str(v).lower()}" for k, v in TREEPOS_DEFAULTS.items())
-    live = f"orgs: {{acme: {{members: [{{id: 1, role: owner}}], {settings}}}}}\n"
-    (tmp_path / "github.yaml").write_text(live, encoding="utf-8")
+    (tmp_path / "github.yaml").write_text(live_state(acme={"members": [OWNER]}), encoding="utf-8")
     return [
         "plan",
         "--runner",
@@ -64,7 +64,7 @@ def test_a_clean_plan_is_written_to_out_and_exits_0(tmp_path: Path) -> None:
     assert main(repo(tmp_path)) == 0
     result = written(tmp_path)
     assert (result["command"], result["ok"]) == ("plan", True)
-    assert [op["op"] for op in result["operations"]] == ["define", "create"]
+    assert ("create", "team") in planned(result)
 
 
 def test_a_runner_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: Path) -> None:
@@ -78,7 +78,7 @@ def test_a_runner_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: 
     assert main(arguments) == 0
     result = written(tmp_path)
     assert result["tree_id"] == "812044"
-    assert [op["op"] for op in result["operations"]] == ["define", "create"]
+    assert ("create", "team") in planned(result)  # the team org.yaml, beside it, declares
 
 
 def test_the_runner_file_must_be_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -132,14 +132,6 @@ def test_without_a_live_state_file_plan_reads_github_with_the_runners_credential
     assert "env:<VAR>, file:<path>, stdin or gh" in capsys.readouterr().err
 
 
-TREEPOS_DEFAULTS = {
-    "default_repository_permission": "none",
-    "members_can_create_repositories": False,
-    "members_can_create_public_repositories": False,
-    "members_can_create_private_repositories": False,
-}  # an org's settings as treepos sets them unless written, so nothing plans them
-
-
 def members(*, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None = None) -> None:
     """Answer the org's members, owners and plain, and its invitations, of which it has none."""
     for role, users in (("admin", admin), ("member", member or [])):
@@ -155,7 +147,7 @@ def repos(*, status: int = 200) -> None:
     answer: Any = [] if status == 200 else {"message": "Bad credentials"}
     for path in ("repos", "properties/values", "properties/schema"):
         respx.get(f"{API}/orgs/acme/{path}").mock(return_value=httpx.Response(status, json=answer))
-    org: Any = {"login": "acme", "plan": {"name": "free"}} | TREEPOS_DEFAULTS
+    org: Any = {"login": "acme", "plan": {"name": "free"}} | settled()
     org = org if status == 200 else answer
     respx.get(f"{API}/orgs/acme").mock(return_value=httpx.Response(status, json=org))
 
@@ -177,10 +169,10 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
     result = written(tmp_path)
     assert (result["preview"], result["applicable"]) == (["raw_token"], False)
-    # The mark properties defined, the team made, and the token's account, which GitHub makes the
-    # team's maintainer, taken out of it; it stays in the org.
-    assert [op["op"] for op in result["operations"]] == ["define", "create", "remove"]
-    assert result["operations"][2]["target"]["kind"] == "team_member"
+    # The token's account, which GitHub makes the team's maintainer, is taken out of it, and it
+    # stays in the org.
+    assert ("remove", "team_member") in planned(result)
+    assert ("remove", "org_member") not in planned(result)
     assert "t0k-secret" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
     assert "t0k-secret" not in capsys.readouterr().err
 

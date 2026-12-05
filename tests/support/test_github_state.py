@@ -1,0 +1,31 @@
+"""GitHub as a test starts from it: each org settled, as treepos keeps one."""
+
+from tests.support.github_state import OWNER, live_state, settled, settled_github
+from tests.support.org import organization
+from tests.support.walk import built
+from treepos.adapters.memory_github.live_state import load
+from treepos.catalogue import OBJECT_TYPES
+from treepos.framework.tree import TreeContext
+from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
+from treepos.github.repository.model import Placing
+from treepos.kinds.organization.desired import desired
+from treepos.phases.observe.runner import observe
+from treepos.phases.reconcile.runner import reconcile
+from treepos.pipeline.memory_github import readers
+
+
+def test_a_settled_org_plans_nothing_for_an_org_that_writes_no_settings() -> None:
+    tree, _ = built(organization())
+    assert tree is not None
+    wanted = [w for w in desired(tree, TreeContext(tree=tree)) if w.type.name == ORGANIZATION]
+    github = settled_github("acme")
+    snapshot = observe("acme", readers(github, Placing("1", "1")), root=tree.node)
+    plan = reconcile(wanted, snapshot.value, OBJECT_TYPES).value
+    assert [p for p in plan.operations if p.type == ORGANIZATION] == []
+
+
+def test_a_live_state_holds_each_org_settled_with_what_the_test_gives_it() -> None:
+    github = load(live_state(acme={"members": [OWNER]}, other={}), file="github.yaml")
+    held = {org: {k: github.settings(org)[k] for k in settled()} for org in ("acme", "other")}
+    assert held == {"acme": settled(), "other": settled()}
+    assert list(github.members("acme")) == [1]

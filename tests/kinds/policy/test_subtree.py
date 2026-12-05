@@ -3,6 +3,7 @@ and checks looser than theirs."""
 
 from typing import Any
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.core.codes import Code
@@ -36,11 +37,7 @@ def found(
     *teams: dict[str, Any], held: frozenset[NodePath] = frozenset()
 ) -> list[tuple[Code, str, str]]:
     org, findings = built(
-        written(
-            "organization",
-            "acme",
-            github={"login": "acme", "owners": ["will"]},
-            break_glass=["will"],
+        organization(
             teams=list(teams),
         )
     )

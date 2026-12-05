@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.framework.tree import TreeContext
@@ -20,11 +21,7 @@ def repo(handle: str, *teams: dict[str, Any]) -> dict[str, Any]:
 def problems(
     *teams: dict[str, Any], repos: tuple[dict[str, Any], ...] = ()
 ) -> list[tuple[str, str, str]]:
-    org = written(
-        "organization",
-        "acme",
-        github={"login": "acme", "owners": ["will"]},
-        break_glass=["will"],
+    org = organization(
         teams=list(teams),
         repositories=list(repos),
     )

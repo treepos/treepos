@@ -6,6 +6,7 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API
+from tests.support.org import organization
 from tests.support.private_key import private_key
 from tests.support.walk import built, written
 
@@ -24,9 +25,7 @@ def credential(**spec: Any) -> Built:
         for s in ("APP_KEY", "APP_BACKUP")
     ]
     app = written("credential/app_installation", keys=keys, app_id=123, **spec)
-    top = written(
-        "organization", "acme", github={"login": "acme", "owners": ["will"]}, break_glass=["will"]
-    )
+    top = organization()
     runner, findings = built(
         written("runner", "acme-runner", tree="812044", top=top, credential=app)
     )
