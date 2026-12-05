@@ -340,34 +340,90 @@ def test_what_a_type_says_of_a_pairing_is_a_finding_beside_the_plan() -> None:
     ]
 
 
-def capped(desired: Dir, plan: OrgPlan) -> tuple[Dir, tuple[Notice, ...]]:
+def capped(desired: Dir, plan: OrgPlan) -> tuple[Notice, ...]:
     """A toy limit: on the free plan, or one unknown, a dir is never sized past 5."""
     if (plan != "free" and not isinstance(plan, Unknown)) or desired.size <= 5:
-        return desired, ()
-    notice = Notice(Code.PLAN_LIMITATION, {"setting": "size", "problem": f"{plan!r} caps it"})
-    return replace(desired, size=0), (notice,)
+        return ()
+    return (Notice(Code.PLAN_LIMITATION, {"type": "dir", "name": desired.name, "problem": "x"}),)
 
 
-def test_what_the_plan_doesnt_offer_is_left_out_and_refused_and_the_rest_is_planned() -> None:
-    limited = replace(DIRS, limits=capped)
+LIMITED = replace(DIRS, limits=capped)
+
+
+def test_what_asks_for_more_than_the_plan_offers_isnt_planned_but_still_isnt_removed() -> None:
     live = {"a": Dir("a", size=1), "gone": Dir("gone")}
-    wanted = [Wanted(limited, Dir("a", size=9), SUB), Wanted(limited, Dir("b", size=9), ACME)]
-    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": limited})
+    wanted = [Wanted(LIMITED, Dir("a", size=9), SUB), Wanted(LIMITED, Dir("b", size=3), ACME)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": LIMITED})
     assert [p.operation for p in outcome.value.operations] == [
-        Resize("a", 0),
-        Make(Dir("b")),
+        Make(Dir("b", size=3)),
         Drop("gone"),  # a limit holds nothing, so what nobody wants is still removed
     ]
-    assert [(f.code, f.node) for f in outcome.findings] == [
-        (Code.PLAN_LIMITATION, SUB),
-        (Code.PLAN_LIMITATION, ACME),
+    assert [(f.code, f.node) for f in outcome.findings] == [(Code.PLAN_LIMITATION, SUB)]
+
+
+def test_what_needs_an_operation_left_out_is_left_out_too_in_turn_each_an_error() -> None:
+    wanted = [
+        Wanted(LIMITED, Dir("p", size=9), ACME),  # refused, so p isn't made
+        Wanted(LIMITED, Dir("c", parent="p"), ACME),  # made in p, so it goes
+        Wanted(LIMITED, Dir("g", parent="c"), ACME),  # made in c, so it goes too
+        Wanted(LIMITED, Dir("x"), ACME),
     ]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": {}}, "free"), {"dir": LIMITED})
+    assert [p.operation for p in outcome.value.operations] == [Make(Dir("x"))]
+    assert [(f.params["name"], f.params["problem"]) for f in outcome.findings] == [
+        ("p", "x"),
+        ("c", "it needs dir p, which isn't planned"),
+        ("g", "it needs dir c, which isn't planned"),
+    ]
+
+
+def test_what_asks_for_more_is_refused_even_where_its_live_one_already_has_it() -> None:
+    live = {"a": Dir("a", size=9)}
+    wanted = [Wanted(LIMITED, Dir("a", size=9), ACME)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": LIMITED})
+    assert outcome.value.operations == ()  # nothing changes, and a isn't removed
+    assert [f.code for f in outcome.findings] == [Code.PLAN_LIMITATION]
+
+
+def test_nothing_is_told_of_the_pairing_of_what_isnt_planned() -> None:
+    telling = replace(LIMITED, notice=told)
+    live = {"a": Dir("a", size=1)}
+    outcome = reconcile(
+        [Wanted(telling, Dir("a", size=9), ACME)],
+        Snapshot("acme", {"dir": live}, "free"),
+        {"dir": telling},
+    )
+    assert [f.code for f in outcome.findings] == [Code.PLAN_LIMITATION]
+
+
+@dataclass(frozen=True)
+class Move:
+    name: str
+    parent: str | None
+
+
+def moving(desired: Dir, live: Dir | None) -> tuple[Any, ...]:
+    """The toy diff, and a move where the parent differs."""
+    moved = live is not None and desired.parent != live.parent
+    return (*diff(desired, live), *((Move(desired.name, desired.parent),) if moved else ()))
+
+
+def test_the_rename_of_what_isnt_planned_isnt_followed() -> None:
+    limited = replace(LIMITED, diff=moving)
+    live = {"old": Dir("old"), "kid": Dir("kid", parent="old")}
+    wanted = [
+        Wanted(limited, Dir("new", size=9), ACME, former=("old",)),  # refused: not renamed
+        Wanted(limited, Dir("kid", parent="new"), ACME),
+    ]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": limited})
+    # kid is still in old, as the rename it would follow isn't planned, so it's moved
+    assert [p.operation for p in outcome.value.operations] == [Move("kid", "new")]
+    assert [f.params["name"] for f in outcome.findings] == ["new"]
 
 
 def test_a_plan_the_type_finds_enough_limits_nothing() -> None:
-    limited = replace(DIRS, limits=capped)
-    wanted = [Wanted(limited, Dir("b", size=9), ACME)]
-    outcome = reconcile(wanted, Snapshot("acme", {"dir": {}}, "team"), {"dir": limited})
+    wanted = [Wanted(LIMITED, Dir("b", size=9), ACME)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": {}}, "team"), {"dir": LIMITED})
     assert ([p.operation for p in outcome.value.operations], outcome.findings) == (
         [Make(Dir("b", size=9))],
         (),

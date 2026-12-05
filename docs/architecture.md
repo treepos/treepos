@@ -108,8 +108,9 @@ a team's member, has a package in `github/` holding pure parts, each in a file o
   has, which holds the node that wants it; and **its notice**, what a pairing is worth telling
   whoever reads the plan, such as a claim.
 - **Its limits**: what the org's plan doesn't offer a wanted object, such as a wiki on a private
-  repo on GitHub Free, left out of it, each setting an error that keeps only it from the plan, so
-  nothing is silently unenforced.
+  repo on GitHub Free, each setting an error, so nothing is silently unenforced. Nothing of that
+  object is planned, nor what needs it, an error too, since only its author can say which half of
+  what it asks for was meant; it's still paired, so its live object isn't removed.
 - **What GitHub makes alongside** an operation run as an account, such as a team's creator, made
   its maintainer, which the plan then changes or removes like anything else live.
 

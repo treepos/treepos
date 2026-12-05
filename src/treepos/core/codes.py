@@ -98,7 +98,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     ),
     Code.NAME_TAKEN_LIVE: CodeInfo("{type} {problem}", Severity.ERROR, Effect.NODE),
     Code.PLAN_LIMITATION: CodeInfo(
-        "{setting} isn't planned: {problem}", Severity.ERROR, Effect.CHANGE
+        "{type} {name} isn't planned: {problem}", Severity.ERROR, Effect.CHANGE
     ),
     Code.REPO_CLAIMED: CodeInfo(
         "repo {name}, which this tree didn't mark, is claimed: the plan sets every setting",

@@ -15,22 +15,19 @@ WANTED = ProviderSettings(has_wiki=True, allow_auto_merge=True, delete_branch_on
 PRIVATE = Repo("api", "private", provider=WANTED)
 
 
-def test_a_private_repo_on_github_free_has_its_wiki_and_auto_merge_left_out_and_refused() -> None:
-    left, notices = limits(PRIVATE, "free")
-    assert left == replace(PRIVATE, provider=ProviderSettings(delete_branch_on_merge=True))
-    assert [(n.code, n.params["setting"]) for n in notices] == [
-        (Code.PLAN_LIMITATION, "has_wiki"),
-        (Code.PLAN_LIMITATION, "allow_auto_merge"),
-    ]
-    assert notices[0].params["problem"] == (
-        "a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave"
-        " has_wiki out"
-    )
+def test_a_private_repo_on_github_free_is_refused_for_each_of_its_wiki_and_auto_merge() -> None:
+    notices = limits(PRIVATE, "free")
+    assert [n.code for n in notices] == [Code.PLAN_LIMITATION, Code.PLAN_LIMITATION]
+    assert dict(notices[0].params) == {
+        "type": "repo",
+        "name": "api",
+        "problem": "a repo that isn't public can't have a wiki on GitHub Free: make it public, or"
+        " leave has_wiki out",
+    }
 
 
 def test_a_plan_that_cant_be_read_can_be_told_to_offer_neither() -> None:
-    left, notices = limits(PRIVATE, Unknown("the account reading can't see it"))
-    assert left.provider == ProviderSettings(delete_branch_on_merge=True)
+    notices = limits(PRIVATE, Unknown("the account reading can't see it"))
     assert notices[1].params["problem"] == (
         "a repo that isn't public has auto-merge only on a paid plan, and the org's plan can't be"
         " read: the account reading can't see it"
@@ -48,5 +45,5 @@ def test_a_plan_that_cant_be_read_can_be_told_to_offer_neither() -> None:
         (replace(PRIVATE, provider=ProviderSettings()), Unknown("x")),  # left as GitHub has it
     ],
 )
-def test_what_the_plan_offers_or_doesnt_need_is_kept_as_it_is(repo: Repo, plan: OrgPlan) -> None:
-    assert limits(repo, plan) == (repo, ())
+def test_what_the_plan_offers_or_doesnt_need_is_refused_nothing(repo: Repo, plan: OrgPlan) -> None:
+    assert limits(repo, plan) == ()

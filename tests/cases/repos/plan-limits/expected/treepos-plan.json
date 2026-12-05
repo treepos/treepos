@@ -19,10 +19,11 @@
       "code": "plan_limitation",
       "level": "error",
       "node": "acme",
-      "summary": "has_wiki isn't planned: a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave has_wiki out",
+      "summary": "repo docs isn't planned: a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave has_wiki out",
       "location": null,
       "params": {
-        "setting": "has_wiki",
+        "type": "repo",
+        "name": "docs",
         "problem": "a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave has_wiki out"
       }
     },
@@ -30,10 +31,11 @@
       "code": "plan_limitation",
       "level": "error",
       "node": "acme",
-      "summary": "allow_auto_merge isn't planned: a repo that isn't public can't have auto-merge on GitHub Free: make it public, or leave allow_auto_merge out",
+      "summary": "repo docs isn't planned: a repo that isn't public can't have auto-merge on GitHub Free: make it public, or leave allow_auto_merge out",
       "location": null,
       "params": {
-        "setting": "allow_auto_merge",
+        "type": "repo",
+        "name": "docs",
         "problem": "a repo that isn't public can't have auto-merge on GitHub Free: make it public, or leave allow_auto_merge out"
       }
     }
@@ -47,24 +49,6 @@
   "operations": [
     {
       "id": 1,
-      "op": "update",
-      "target": {
-        "kind": "repository",
-        "repo_id": 30,
-        "name": "docs"
-      },
-      "preconditions": {
-        "name": "docs",
-        "visibility": "private",
-        "topics": []
-      },
-      "changes": {
-        "delete_branch_on_merge": true
-      },
-      "needs": []
-    },
-    {
-      "id": 2,
       "op": "create",
       "target": {
         "kind": "repository",
