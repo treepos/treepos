@@ -8,8 +8,9 @@ every file a ref reads from its folder, is read from disk, the checkout the runn
 reading it makes no preview. Once the run has signed in to GitHub, the tree is compiled again,
 reading every other repo a ref points into from GitHub, which makes no preview of its own: the
 runner object, its credential among them, is read from the folder alone, so the second compile
-reads it the same. The runner repo, which `--runner-repo-id`
-names, is never removed; a run that names none, of an org with repos, warns that none is spared.
+reads it the same. The runner repo, which `--runner-repo-id` names, is never removed; a run that
+names none, of an org with repos, warns that none is spared, and one that keeps it though no node
+declares it warns that it's undeclared.
 """
 
 from dataclasses import dataclass, field, replace
@@ -78,10 +79,11 @@ def run_plan(
         return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
     tree = identity(compiled.tree, top)
     observed = observe(login(top), state.read(placing(tree)), root=top.node)
-    kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node)
+    wanted = desired(compiled.tree, tree)
+    kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node, wanted=wanted)
     found = (*compiled.findings, *observed.findings, *kept.findings)
     reconciled = reconcile(
-        desired(compiled.tree, tree),
+        wanted,
         observed.value,
         OBJECT_TYPES,
         findings=found,

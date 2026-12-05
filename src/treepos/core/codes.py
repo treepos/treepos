@@ -50,6 +50,7 @@ class Code(StrEnum):
     REPO_CLAIMED = "repo_claimed"
     REPO_REPLACED = "repo_replaced"
     RUNNER_REPO_UNNAMED = "runner_repo_unnamed"
+    RUNNER_REPO_UNDECLARED = "runner_repo_undeclared"
     SETTING_UNREAD = "setting_unread"
     NODE_HELD = "node_held"
     RUNNER_OBJECT_INVALID = "runner_object_invalid"
@@ -115,6 +116,12 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.RUNNER_REPO_UNNAMED: CodeInfo(
         "no runner repo was named with --runner-repo-id, so none of the org's repos is spared as"
         " the runner's",
+        Severity.WARNING,
+        Effect.REPORT,
+    ),
+    Code.RUNNER_REPO_UNDECLARED: CodeInfo(
+        "repo {name} is kept as the runner repo though no node declares it, so treepos neither"
+        " manages nor checks its settings: declare it",
         Severity.WARNING,
         Effect.REPORT,
     ),

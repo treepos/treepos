@@ -71,6 +71,10 @@ check them yet, and how you set the repo up is your call.
 - **Keep the keys in environment secrets**, in the environment the pointer names, limited to
   `main`. A repository or organization secret can be read by any workflow on any branch, so anyone
   who can push a branch could take the credential.
+- **Declare the runner repo in the tree**, so its settings are config treepos applies and
+  corrects, not set once and left; one no node declares is kept, with a warning. A declared repo is
+  private unless its config says `visibility`, and on GitHub Free a private repo has no
+  environments, so there a runner repo that keeps its keys in one is declared `public`.
 - **Give Write on the runner repo only to people you'd trust with the credential**, and protect
   `main`, so a change to its workflows is reviewed before it runs.
 - **Let no other workflow on `main` name the credential's environment**, and run none on
