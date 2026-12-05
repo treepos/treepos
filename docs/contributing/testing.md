@@ -172,7 +172,9 @@ files. A sources file and a bounds document come with the options that read them
   to show nothing of it is planned, and one about a held node lists `operations: all`. A case
   lists at least one, and every name is checked against the object types and the codes, so a
   misspelling fails rather than hiding everything.
-- **A few cases are about `all`**, on purpose: a first run, each apply, and a run that can't start.
+- **A few cases are about `all`**, on purpose: a first run, each apply, a run that can't start, and
+  an org already as its tree says, with something of every object type, which plans and finds
+  nothing.
   They catch what no scoped case shows, such as an operation a change plans where it shouldn't, and
   are the ones a change to everything's output rewrites.
 - **Golden files are compared byte for byte**, after the masking below and narrowing to what the

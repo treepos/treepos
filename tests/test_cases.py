@@ -42,6 +42,8 @@ from treepos.adapters.renderer_none.parse import parse
 from treepos.catalogue import OBJECT_TYPES
 from treepos.cli.main import main
 from treepos.core.codes import Code
+from treepos.github.repository.model import Placing
+from treepos.pipeline.memory_github import from_live_state, readers
 from treepos.pipeline.plan.stamp import Stamp
 from treepos.pipeline.result.header import RESULT
 from treepos.pipeline.services import Services
@@ -361,6 +363,16 @@ def test_a_case_gives_its_exit_code_and_writes_its_golden_files(
     assert code == spec(case)["exit"]
     assert set(before) <= set(after), "a command deletes none of the files it's given"
     assert written == files(case / "expected")
+
+
+SETTLED = CASES / "orgs" / "settled-plans-nothing"
+
+
+def test_the_settled_case_holds_something_of_every_object_type() -> None:
+    github = from_live_state(SETTLED / "github.yaml").github
+    read = readers(github, Placing(tree="812044", org_node="812044"))
+    assert set(read) == set(OBJECT_TYPES)
+    assert [name for name, reader in read.items() if not reader.read("acme")] == []
 
 
 PLANS = [case for case in ALL if spec(case)["run"][0] == "plan" and spec(case)["exit"] != 2]
