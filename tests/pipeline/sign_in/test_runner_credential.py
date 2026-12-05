@@ -8,9 +8,9 @@ import respx
 from tests.support.github_answers import API, user
 from tests.support.org import organization
 from tests.support.private_key import private_key
-from tests.support.runner import app, built_clean, pat
+from tests.support.runner import app, pat
 from tests.support.runner import runner as runner_object
-from tests.support.walk import built
+from tests.support.walk import built, built_ok
 
 from treepos.adapters.github_api.api import Account
 from treepos.framework.built import Built
@@ -19,7 +19,7 @@ from treepos.pipeline.sign_in.runner_credential import signed_in
 
 
 def runner(credential: Any = None) -> Built:
-    return built_clean(runner_object(organization(), credential=credential))
+    return built_ok(runner_object(organization(), credential=credential))
 
 
 @respx.mock

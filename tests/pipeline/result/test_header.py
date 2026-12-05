@@ -2,6 +2,8 @@
 
 from importlib.metadata import version
 
+from tests.support.github_data import SHA
+
 from treepos.core.codes import Code
 from treepos.core.files import Checkout, Commit, FileAt
 from treepos.core.findings import Finding
@@ -80,7 +82,7 @@ def test_a_finding_in_no_file_has_no_location() -> None:
 
 
 def test_a_file_at_a_commit_names_the_whole_sha() -> None:
-    sha = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
+    sha = SHA
     pinned = Finding(Code.RENDER_ERROR, ACME, {"problem": "x"}, file=FileAt("r", Commit(sha), "a"))
     [finding] = findings(pinned)
     assert isinstance(finding, dict)

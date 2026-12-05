@@ -6,7 +6,7 @@ is refused here too.
 
 from collections.abc import Mapping
 
-from tests.phases.shipped_teams import team
+from tests.support.team_models import team_model
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
@@ -22,7 +22,7 @@ from treepos.phases.reconcile.plan import Plan, Planned
 from treepos.ports.github import Reader, ReadError
 
 ACME = NodePath(("acme",))
-ENG = team("eng")
+ENG = team_model("eng")
 
 
 def github(*teams: Team) -> MemoryGitHub:
@@ -53,7 +53,7 @@ def statuses(outcome: Outcome[Applied]) -> list[Status]:
 
 def test_each_operation_is_written_in_order() -> None:
     store = github()
-    plan = plan_for(CreateTeam(ENG), CreateTeam(team("devs", parent="eng")))
+    plan = plan_for(CreateTeam(ENG), CreateTeam(team_model("devs", parent="eng")))
     outcome = run(store, plan)
     assert statuses(outcome) == [Status.APPLIED, Status.APPLIED]
     assert (outcome.findings, outcome.value.complete) == ((), True)
@@ -78,8 +78,8 @@ def test_an_operation_whose_precondition_changed_is_skipped_and_reported() -> No
 
 def test_a_write_github_refuses_fails_is_reported_and_the_rest_still_run() -> None:
     store = github(ENG)
-    refused = CreateTeam(team("devs", privacy="secret", parent="eng"))  # secret can't nest
-    outcome = run(store, plan_for(refused, CreateTeam(team("ops"))))
+    refused = CreateTeam(team_model("devs", privacy="secret", parent="eng"))  # secret can't nest
+    outcome = run(store, plan_for(refused, CreateTeam(team_model("ops"))))
     assert statuses(outcome) == [Status.FAILED, Status.APPLIED]
     [finding] = outcome.findings
     assert finding.code is Code.APPLY_ERROR
@@ -89,8 +89,8 @@ def test_a_write_github_refuses_fails_is_reported_and_the_rest_still_run() -> No
 
 def test_an_operation_whose_needs_werent_applied_is_skipped() -> None:
     store = github(ENG)
-    refused = CreateTeam(team("devs", privacy="secret", parent="eng"))
-    child = CreateTeam(team("web", parent="devs"))
+    refused = CreateTeam(team_model("devs", privacy="secret", parent="eng"))
+    child = CreateTeam(team_model("web", parent="devs"))
     outcome = run(store, plan_for(refused, child, needs={1: (0,)}))
     assert statuses(outcome) == [Status.FAILED, Status.SKIPPED]
     assert outcome.value.steps[1].reason == "operation 1, which it needs, wasn't applied"
@@ -112,7 +112,7 @@ class OutageOnce:
 
 def test_an_operation_whose_live_state_cant_be_read_is_skipped_never_written_blind() -> None:
     store = github(ENG)
-    plan = plan_for(DeleteTeam("eng", expect=SEEN), CreateTeam(team("ops")))
+    plan = plan_for(DeleteTeam("eng", expect=SEEN), CreateTeam(team_model("ops")))
     outcome = run(store, plan, reader=OutageOnce(store))
     assert statuses(outcome) == [Status.SKIPPED, Status.APPLIED]
     assert outcome.value.steps[0].reason == "live state couldn't be read: GitHub answered 503"
@@ -122,10 +122,10 @@ def test_an_operation_whose_live_state_cant_be_read_is_skipped_never_written_bli
 
 def test_skipping_carries_down_a_chain_and_leaves_what_doesnt_depend_on_it() -> None:
     store = github(ENG)
-    refused = CreateTeam(team("devs", privacy="secret", parent="eng"))
-    web = CreateTeam(team("web", parent="devs"))
-    ops = CreateTeam(team("ops"))
-    app = CreateTeam(team("app", parent="web"))
+    refused = CreateTeam(team_model("devs", privacy="secret", parent="eng"))
+    web = CreateTeam(team_model("web", parent="devs"))
+    ops = CreateTeam(team_model("ops"))
+    app = CreateTeam(team_model("app", parent="web"))
     outcome = run(store, plan_for(refused, web, ops, app, needs={1: (0,), 3: (1, 2)}))
     assert statuses(outcome) == [Status.FAILED, Status.SKIPPED, Status.APPLIED, Status.SKIPPED]
     assert outcome.value.steps[3].reason == "operation 2, which it needs, wasn't applied"
@@ -146,7 +146,7 @@ def test_a_removals_finding_is_about_the_node_apply_was_given() -> None:
 
 def test_a_plan_applied_twice_writes_nothing_the_second_time() -> None:
     store = github(ENG)
-    plan = plan_for(CreateTeam(team("ops")), DeleteTeam("eng", expect=SEEN))
+    plan = plan_for(CreateTeam(team_model("ops")), DeleteTeam("eng", expect=SEEN))
     run(store, plan)
     after = dict(store.teams("acme"))
     again = run(store, plan)

@@ -7,7 +7,8 @@ import pytest
 import respx
 from tests.support.github_answers import API
 from tests.support.org import organization
-from tests.support.runner import built_clean, pat, runner
+from tests.support.runner import pat, runner
+from tests.support.walk import built_ok
 
 from treepos.adapters.github_api.api import Account
 from treepos.catalogue import OBJECT_TYPES
@@ -57,7 +58,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
         return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
     )
     teams = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
-    top = built_clean(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
+    top = built_ok(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
     live = open_live(LiveGitHub("runner"), folder=FOLDER, runner=top)
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
     live.read(TREE)["team"].read("acme")
@@ -73,7 +74,7 @@ def test_live_github_is_written_with_a_writer_for_each_type_signed_in_with_the_r
     respx.get(f"{API}/user").mock(
         return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
     )
-    top = built_clean(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
+    top = built_ok(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
     live = open_live(LiveGitHub("runner"), folder=FOLDER, runner=top)
     assert set(live.write()) == set(OBJECT_TYPES)
 

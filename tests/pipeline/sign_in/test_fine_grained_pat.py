@@ -6,7 +6,8 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API, user
-from tests.support.runner import built_clean, pat
+from tests.support.runner import pat
+from tests.support.walk import built_ok
 
 from treepos.adapters.github_api.api import Account
 from treepos.framework.built import Built
@@ -19,7 +20,7 @@ ENVIRON = {"KEY_ONE": "k1-secret", "KEY_TWO": "k2-secret"}
 def credential(
     account: str = "acme-treepos", secrets: tuple[str, ...] = ("KEY_ONE", "KEY_TWO")
 ) -> Built:
-    return built_clean(pat(account, *secrets))
+    return built_ok(pat(account, *secrets))
 
 
 def answers(by_key: Mapping[str, httpx.Response]) -> respx.Route:

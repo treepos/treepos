@@ -5,7 +5,7 @@ GitHub has first. Then a second reconcile plans nothing.
 """
 
 import pytest
-from tests.phases.shipped_teams import team, wanted_team
+from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
@@ -43,8 +43,8 @@ def run(github: MemoryGitHub, plan: Plan) -> None:
     assert (outcome.findings, outcome.value.complete) == ((), True)
 
 
-ENG = team("eng", id=1)
-DEVS = team("devs", parent="eng", id=2)
+ENG = team_model("eng", id=1)
+DEVS = team_model("devs", parent="eng", id=2)
 
 CASES: dict[str, tuple[tuple[Team, ...], list[Wanted[Team]]]] = {
     "a nested tree made from nothing, children first": (

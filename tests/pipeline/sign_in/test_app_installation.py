@@ -7,7 +7,8 @@ import pytest
 import respx
 from tests.support.github_answers import API
 from tests.support.private_key import private_key
-from tests.support.runner import app, built_clean
+from tests.support.runner import app
+from tests.support.walk import built_ok
 
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
@@ -18,7 +19,7 @@ BROKEN = "\n".join(["-----BEGIN RSA PRIVATE KEY-----", "c2VjcmV0", "-----END RSA
 
 
 def credential(**spec: Any) -> Built:
-    return built_clean(app(123, "APP_KEY", "APP_BACKUP", **spec))
+    return built_ok(app(123, "APP_KEY", "APP_BACKUP", **spec))
 
 
 def installation(*answers: httpx.Response, reads: httpx.Response | None = None) -> respx.Route:

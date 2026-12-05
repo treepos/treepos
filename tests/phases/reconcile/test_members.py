@@ -7,7 +7,7 @@ applies every operation, and a second reconcile plans nothing.
 from typing import Any
 
 import pytest
-from tests.phases.shipped_teams import team, wanted_team
+from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.catalogue import OBJECT_TYPES
@@ -32,7 +32,7 @@ from treepos.pipeline.memory_github import readers, writers
 ACME = NodePath(("acme",))
 # Repos are what a tree places and none are read here, so who places them is never looked at.
 NO_REPOS = Placing(tree="no-tree", org_node="no-org-node")
-DEVS = team("devs")
+DEVS = team_model("devs")
 ALICE, BOB = OrgMember(7, "member"), OrgMember(8, "member")
 
 

@@ -3,8 +3,7 @@ it needs and nothing else, so a test passes only the account and the secrets it'
 
 from typing import Any
 
-from tests.support.walk import built, written
-from treepos.framework.built import Built
+from tests.support.walk import written
 
 
 def runner(top: Any, *, credential: Any = None, tree: str = "812044") -> dict[str, Any]:
@@ -30,11 +29,3 @@ def app(app_id: int, *secrets: str, **spec: Any) -> dict[str, Any]:
     in order, with `spec` over the rest."""
     keys = [{"from": secret(name)} for name in secrets]
     return written("credential/app_installation", app_id=app_id, keys=keys, **spec)
-
-
-def built_clean(document: Any) -> Built:
-    """`document` built, which a test that builds one holds to having no findings."""
-    tree, findings = built(document)
-    assert (tree is not None, findings) == (True, [])
-    assert tree is not None
-    return tree

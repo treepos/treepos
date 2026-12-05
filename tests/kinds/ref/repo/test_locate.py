@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+from tests.support.github_data import SHA
 from tests.support.walk import built, built_ok, written
 
 from treepos.core.files import Branch, Commit, FileAt
@@ -10,7 +11,6 @@ from treepos.framework.parts import LocateError
 from treepos.kinds.ref.repo.locate import locate
 
 WITHIN = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
-SHA = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
 
 
 def repo_ref(at: dict[str, Any]) -> Any:
