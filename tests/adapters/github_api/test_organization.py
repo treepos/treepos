@@ -44,10 +44,10 @@ def test_a_value_the_org_cant_hold_in_the_answer_is_a_read_error_naming_the_sett
         OrgReader(api).read(ORG)
 
 
-def test_a_change_is_sent_to_github_as_it_takes_it() -> None:
+def test_a_text_setting_is_changed_as_github_takes_it() -> None:
     api = FakeGitHubApi(ORG)
     OrgWriter(api).run(ORG, UpdateOrg({"blog": "https://acme.test"}, {}))
-    assert api.writes == [("update_org", ORG, {"blog": "https://acme.test"})]
+    assert api.org(ORG).settings["blog"] == "https://acme.test"
 
 
 def test_a_refusal_is_a_write_refused() -> None:

@@ -17,7 +17,6 @@ from treepos.github.repository.operations import (
     CreateRepo,
     RepoOperation,
     RestoreRepo,
-    SetMarks,
     UpdateRepo,
 )
 from treepos.github.repository.provider import ProviderSettings
@@ -190,11 +189,16 @@ def test_an_update_renames_then_sets_topics_under_the_new_name() -> None:
     ]
 
 
-def test_an_update_sets_provider_settings_with_the_repos_own_in_one_call() -> None:
-    api = fake_with(Repo("api"))
+def test_an_update_sets_provider_settings_with_the_repos_own() -> None:
+    api = fake_with(Repo("api", marks=MARKS))
     changes = {"visibility": "public", "has_wiki": False, "allow_squash_merge": True}
     ReposWriter(api).run(ORG, UpdateRepo("api", changes=changes, expect={}))
-    assert api.writes == [("update_repo", ORG, "api", changes)]
+    read = ReposReader(api, PLACING).read(ORG)["1/api"]
+    assert (read.visibility, read.provider.has_wiki, read.provider.allow_squash_merge) == (
+        "public",
+        False,
+        True,
+    )
 
 
 def test_an_archive_marks_the_repo_before_archiving_it() -> None:
@@ -204,18 +208,6 @@ def test_an_archive_marks_the_repo_before_archiving_it() -> None:
         ("set_properties", ORG, "api", REMOVED.values()),
         ("update_repo", ORG, "api", {"archived": True}),
     ]
-
-
-def test_a_restore_unarchives_the_repo() -> None:
-    api = fake_with(Repo("api", archived=True, marks=REMOVED))
-    ReposWriter(api).run(ORG, RestoreRepo("api", expect={}))
-    assert api.writes == [("update_repo", ORG, "api", {"archived": False})]
-
-
-def test_marking_a_repo_anew_sets_its_properties() -> None:
-    api = fake_with(Repo("api"))
-    ReposWriter(api).run(ORG, SetMarks("api", MARKS, expect={}))
-    assert api.writes == [("set_properties", ORG, "api", MARKS.values())]
 
 
 def test_a_write_github_refuses_is_refused_naming_the_repo() -> None:

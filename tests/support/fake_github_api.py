@@ -2,19 +2,36 @@
 
 One `FakeGitHubApi` fills every client protocol of `treepos.adapters.github_api.api` (teams, org
 members, team members, repos, mark properties and the org), so the adapter's real readers and
-writers run against it with no HTTP. It holds no rules of its own: it keeps its state in the
-in-memory GitHub (`.github`) and has that GitHub's writers make each change, so GitHub's rules live
-in one place, and only translates between the two: the REST API's data (`TeamData`, `RepoData`, an
-account's login) and treepos's model. A write the in-memory GitHub refuses is a 422, and anything
-in an org that isn't there a 404, as GitHub answers.
+writers run against it with no HTTP. It keeps its state in the in-memory GitHub (`.github`), and
+what GitHub's rules say is that GitHub's: every write goes through its writers (an archive through
+`ArchiveRepo`, defining the mark properties through its `MarkPropertiesWriter`), and where its
+readers say who is in the org, who is in a team and which teams there are, the fake reads them
+there, so a rule changed in the in-memory GitHub is felt by every contract run over this fake. A
+write it refuses is a 422, and anything in an org that isn't there a 404, as GitHub answers.
 
-A test starts from state it seeds in `.github`, and asserts the state a write leaves, read through
-the adapter. What the in-memory GitHub can't hold, because GitHub holds it in ways treepos doesn't
-(a slug GitHub gave a team that isn't its name's, a repo visibility treepos doesn't know, a
-listing that can't be read), a test says to the fake itself: `reslug`, `lists_team_as`,
-`lists_repo_as`, `lists_team_also`, `lists_invitation_also`, `values_of`, `defined_as`,
-`omits_from_team_lists`. A call that must fail is `fail`. Every call is logged in `calls`, for a
-test about what's never sent or how many calls a read costs.
+What the fake owns is how GitHub's REST API shows what the in-memory GitHub holds, which the
+in-memory GitHub, a model of GitHub's state and rules, has no place for:
+
+- A team's slug, as GitHub gave it (`reslug`), and its parent as its name.
+- A team's member list: the org's owners are listed as maintainers, however the team holds them;
+  someone in the team only through a child team is listed once, as inherited; and someone only
+  invited is no member, but an invitation to the team. An invitation shows as `admin` or
+  `direct_member`, as GitHub names the role.
+- The org's repo listing: only the settings GitHub's listing holds (`LISTED`, the rest are read
+  from the repo alone), an empty description or homepage as null, and a custom property's value
+  only for a property the org defines, since GitHub holds no value of one it doesn't.
+- A custom property's definition as the org holds it, which the in-memory GitHub, defining the
+  names only, doesn't keep.
+- An account's login, which GitHub's API names by login and the in-memory GitHub by ID: a login is
+  `user-<id>` unless given in `accounts`.
+
+What the in-memory GitHub can't hold, because GitHub holds it in ways treepos doesn't (a slug
+GitHub gave a team that isn't its name's, a repo visibility treepos doesn't know, a listing that
+can't be read), a test says to the fake itself: `reslug`, `lists_team_as`, `lists_repo_as`,
+`lists_team_also`, `lists_invitation_also`, `values_of`, `defined_as`, `omits_from_team_lists`,
+`account_is_gone`. A call that must fail is `fail`. Every call is logged in `calls`, and the
+writes among them in `writes`, for a test about what's never sent, the order, or what a read
+costs.
 """
 
 from collections.abc import Callable, Iterable, Mapping
@@ -31,20 +48,27 @@ from treepos.adapters.github_api.api import (
     TeamMemberData,
 )
 from treepos.adapters.memory_github.mark_properties import MarkPropertiesWriter
-from treepos.adapters.memory_github.org_members import OrgMembersWriter
+from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.organization import OrgWriter
 from treepos.adapters.memory_github.repos import ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.adapters.memory_github.team_members import TeamMembersWriter
-from treepos.adapters.memory_github.teams import TeamsWriter
+from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
+from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.operations import DefineMarkProperties
+from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.model import Role as OrgRole
 from treepos.github.org_member.operations import Invite, Remove, SetRole
 from treepos.github.organization.operations import UpdateOrg
 from treepos.github.repository.marks import Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
-from treepos.github.repository.operations import CreateRepo, RestoreRepo, SetMarks, UpdateRepo
+from treepos.github.repository.operations import (
+    ArchiveRepo,
+    CreateRepo,
+    RestoreRepo,
+    SetMarks,
+    UpdateRepo,
+)
 from treepos.github.repository.provider import LISTED, TEXT
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
@@ -192,7 +216,7 @@ class FakeGitHubApi:
     def teams(self, org: str) -> list[TeamData]:
         self._call("teams", org)
         self._known(org)
-        teams = self.github.teams(org)
+        teams = TeamsReader(self.github).read(org)
         listed = [
             replace(
                 TeamData(
@@ -200,7 +224,7 @@ class FakeGitHubApi:
                     team.name,
                     self._slug(org, key),
                     team.privacy,
-                    teams[team.parent].name if team.parent in teams else None,
+                    None if team.parent is None else teams[team.parent].name,
                     team.description or None,
                     team.notification_setting,
                 ),
@@ -259,7 +283,7 @@ class FakeGitHubApi:
         self._known(org)
         return [
             m.account
-            for m in self.github.members(org).values()
+            for m in self._org_members(org).values()
             if not m.pending and m.role == _ROLES[role]
         ]
 
@@ -268,7 +292,7 @@ class FakeGitHubApi:
         self._known(org)
         pending = [
             InvitationData(self._named(m.account), _INVITED_AS[m.role])
-            for m in self.github.members(org).values()
+            for m in self._org_members(org).values()
             if m.pending
         ]
         return pending + self._invitations_also.get((org, None), [])
@@ -283,7 +307,7 @@ class FakeGitHubApi:
     def membership_state(self, org: str, login: str) -> str | None:
         self._call("membership_state", org, login)
         self._known(org)
-        member = self.github.members(org).get(self.account_id(login))
+        member = self._org_members(org).get(self.account_id(login))
         return None if member is None else "pending" if member.pending else "active"
 
     def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
@@ -292,7 +316,7 @@ class FakeGitHubApi:
         account = self.account_id(login)
         operation = (
             SetRole(account, _ROLES[role], expect={})
-            if account in self.github.members(org)
+            if account in self._org_members(org)
             else Invite(account, _ROLES[role])  # GitHub invites someone not in the org
         )
         self._write(lambda: OrgMembersWriter(self.github).run(org, operation))
@@ -308,29 +332,25 @@ class FakeGitHubApi:
     def team_members(self, org: str, slug: str) -> list[TeamMemberData]:
         self._call("team_members", org, slug)
         key = self._team(org, slug)
-        members, teams = self.github.members(org), self.github.teams(org)
-        in_teams = self.github.team_members(org)
-        below = {key, *_descendants(teams, key)}
-        direct = {
-            account: role
-            for (team_id, account), role in in_teams.items()
-            if team_id == teams[key].id and not members[account].pending
+        people, in_teams = self._org_members(org), TeamMembersReader(self.github).read(org).values()
+        below = _descendants(TeamsReader(self.github).read(org), key)
+        direct = {m.account: m.role for m in in_teams if m.team == key}
+        through_a_child = {
+            m.account for m in in_teams if m.team in below and m.account not in direct
         }
-        through_a_child = [
-            account
-            for (team_id, account) in in_teams
-            if team_id in {teams[each].id for each in below - {key}}
-            and account not in direct
-            and not members[account].pending
-        ]
         listed = [
             TeamMemberData(
                 account,
-                "maintainer" if role == "maintainer" or members[account].role == "owner" else role,
+                "maintainer" if role == "maintainer" or people[account].role == "owner" else role,
                 inherited=False,
             )
             for account, role in direct.items()
-        ] + [TeamMemberData(a, "member", inherited=True) for a in through_a_child]
+            if not people[account].pending  # only invited: an invitation, not a member
+        ] + [
+            TeamMemberData(account, "member", inherited=True)
+            for account in sorted(through_a_child)
+            if not people[account].pending
+        ]
         return [
             replace(
                 each,
@@ -343,11 +363,11 @@ class FakeGitHubApi:
     def team_invitations(self, org: str, slug: str) -> list[InvitationData]:
         self._call("team_invitations", org, slug)
         key = self._team(org, slug)
-        members, team_id = self.github.members(org), self.github.teams(org)[key].id
+        people = self._org_members(org)
         pending = [
-            InvitationData(self._named(account), _INVITED_AS[members[account].role])
-            for (id_, account) in self.github.team_members(org)
-            if id_ == team_id and members[account].pending
+            InvitationData(self._named(m.account), _INVITED_AS[people[m.account].role])
+            for m in TeamMembersReader(self.github).read(org).values()
+            if m.team == key and people[m.account].pending
         ]
         return pending + self._invitations_also.get((org, key), [])
 
@@ -355,10 +375,13 @@ class FakeGitHubApi:
         self._call("team_membership_state", org, slug, login)
         key = self._team(org, slug)
         account = self.account_id(login)
-        team_id = self.github.teams(org)[key].id
-        if (team_id, account) not in self.github.team_members(org):
+        in_team = any(
+            m.team == key and m.account == account
+            for m in TeamMembersReader(self.github).read(org).values()
+        )
+        if not in_team:
             return None
-        return "pending" if self.github.members(org)[account].pending else "active"
+        return "pending" if self._org_members(org)[account].pending else "active"
 
     def set_team_membership(self, org: str, slug: str, login: str) -> None:
         self._call("set_team_membership", org, slug, login)
@@ -419,7 +442,10 @@ class FakeGitHubApi:
         if "archived" in changes:
             now = self._repo(org, str(rest.get("name", name)))
             if changes["archived"]:
-                self.github.repos(org)[now.id or 0] = replace(now, archived=True)
+                # GitHub's call changes no property, so the in-memory GitHub archives the repo
+                # with the marks it has, or none where it has none
+                archive = ArchiveRepo(now.name, cast("Marks", now.marks), expect={})
+                self._write(lambda: ReposWriter(self.github).run(org, archive))
             else:
                 restore = RestoreRepo(now.name, expect={})
                 self._write(lambda: ReposWriter(self.github).run(org, restore))
@@ -455,7 +481,6 @@ class FakeGitHubApi:
         self._known(org)
         self._write(lambda: MarkPropertiesWriter(self.github).run(org, DefineMarkProperties()))
         for definition in definitions:  # as GitHub's call creates or updates each
-            self.github.properties(org).add(definition.name)
             self._definitions[(org, definition.name)] = definition
 
     # -- the org -------------------------------------------------------------------------------
@@ -493,6 +518,10 @@ class FakeGitHubApi:
             write()
         except (WriteRefused, UnreadableMarks) as refused:
             raise unprocessable(str(refused)) from refused
+
+    def _org_members(self, org: str) -> dict[int, OrgMember]:
+        """The org's members and invitees by account ID, as the in-memory GitHub reads them."""
+        return {m.account: m for m in OrgMembersReader(self.github).read(org).values()}
 
     def _named(self, account: int) -> str:
         return self._logins.get(account, f"user-{account}")

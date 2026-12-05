@@ -64,12 +64,6 @@ def test_a_read_that_fails_is_a_read_error() -> None:
         MarkPropertiesReader(api).read(ORG)
 
 
-def test_defining_them_is_one_call_defining_every_one_as_its_definition_says() -> None:
-    api = FakeGitHubApi(ORG)
-    MarkPropertiesWriter(api).run(ORG, DefineMarkProperties())
-    assert api.writes == [("define_properties", ORG, DEFINITIONS)]
-
-
 def test_a_refused_definition_is_a_write_refused() -> None:
     api = FakeGitHubApi(ORG)
     api.fail(forbidden())
