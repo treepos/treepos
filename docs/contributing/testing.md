@@ -52,7 +52,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | Module | Gives |
 |---|---|
 | `org.py`, `people.py`, `trees.py`, `runner.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)`, `runner(...)` and its credentials |
-| `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `read_files(...)` and `compiled(...)` |
+| `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `built_codes(...)`, each finding as where and its code, `read_files(...)` and `compiled(...)` |
 | `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
 | `github_state.py` | `live_state(acme={...})` and `settled_github("acme")`, each org settled |
 | `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; the tree's ID and marks |
@@ -113,7 +113,9 @@ is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, 
 `TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it in
 `TREEPOS_SANDBOX_TOKEN`; never in CI, and never against an org anyone uses. The client itself is
 tested by replaying GitHub's answers with respx, built in `tests/support/github_answers.py` from
-GitHub's published schema until a sandbox run records real ones.
+GitHub's published schema until a sandbox run records real ones. A test that replays answers for a
+whole run, such as a command's, gives the ones it's about and answers every other read with one
+catch-all route, so a type that reads a new endpoint changes none of it.
 
 **A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
 happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the

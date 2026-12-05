@@ -1,4 +1,5 @@
-"""Reconciling teams, org members and team members together against the in-memory GitHub.
+"""Reconciling teams, org members and team members together against the in-memory GitHub, with
+only their three types in the catalogue.
 
 Each plan is applied by the apply phase, which re-checks each operation's precondition first; it
 applies every operation, and a second reconcile plans nothing.
@@ -10,7 +11,6 @@ import pytest
 from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.catalogue import OBJECT_TYPES
 from treepos.core.paths import NodePath
 from treepos.framework.tree import Wanted
 from treepos.github.org_member.model import OrgMember
@@ -18,6 +18,7 @@ from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.org_member.operations import Remove as RemoveFromOrg
 from treepos.github.repository.model import Placing
 from treepos.github.team.model import Team
+from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
@@ -28,10 +29,12 @@ from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.memory_github import readers, writers
+from treepos.ports.github import Reader
 
 ACME = NodePath(("acme",))
 # Repos are what a tree places and none are read here, so who places them is never looked at.
 NO_REPOS = Placing(tree="no-tree", org_node="no-org-node")
+TYPES = {t.name: t for t in (TEAM_TYPE, ORG_MEMBER_TYPE, TEAM_MEMBER_TYPE)}
 DEVS = team_model("devs")
 ALICE, BOB = OrgMember(7, "member"), OrgMember(8, "member")
 
@@ -55,9 +58,9 @@ def in_team(slug: str, account: int) -> Wanted[Any]:
 def plan_for(
     github: MemoryGitHub, wanted: list[Wanted[Any]], *, account: int | None = None
 ) -> Plan:
-    snapshot = observe("acme", readers(github, NO_REPOS), root=ACME)
+    snapshot = observe("acme", readers_of(github), root=ACME)
     assert snapshot.findings == ()
-    outcome = reconcile(tuple(wanted), snapshot.value, OBJECT_TYPES, account=account)
+    outcome = reconcile(tuple(wanted), snapshot.value, TYPES, account=account)
     assert outcome.findings == ()
     return outcome.value
 
@@ -162,6 +165,11 @@ def test_a_team_created_by_an_owner_in_it_needs_nothing_more_as_owners_read_as_p
 
 
 def apply_all(github: MemoryGitHub, plan: Plan) -> bool:
-    outcome = apply(plan, OBJECT_TYPES, readers(github, NO_REPOS), writers(github), root=ACME)
+    outcome = apply(plan, TYPES, readers_of(github), writers(github), root=ACME)
     assert outcome.findings == ()
     return outcome.value.complete
+
+
+def readers_of(github: MemoryGitHub) -> dict[str, Reader[Any]]:
+    """The in-memory GitHub's readers of the three types."""
+    return {name: reader for name, reader in readers(github, NO_REPOS).items() if name in TYPES}

@@ -4,8 +4,9 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, built_ok, written
+from tests.support.walk import built_codes, built_ok, written
 
+from treepos.core.codes import Code
 from treepos.core.paths import NodePath
 from treepos.kinds.organization.spec import OrganizationSpec
 
@@ -93,8 +94,9 @@ def test_an_org_is_the_top_node_and_its_teams_are_its_content() -> None:
 
 
 def test_its_teams_hold_teams_and_nothing_else() -> None:
-    _, findings = built(org(teams=[written("member_source/list")]))
-    assert findings == ["spec.teams[0]: this field holds team, not member_source/list"]
+    assert built_codes(org(teams=[written("member_source/list")])) == [
+        ("spec.teams[0]", Code.SCHEMA_INVALID)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -109,5 +111,4 @@ def test_its_teams_hold_teams_and_nothing_else() -> None:
     ids=["roles", "variables"],
 )
 def test_what_isnt_built_yet_is_refused_as_unknown(fields: dict[str, Any], at: str) -> None:
-    _, findings = built(org(**fields))
-    assert findings == [f"{at}: isn't a field of organization"]
+    assert built_codes(org(**fields)) == [(at, Code.UNKNOWN_FIELD)]

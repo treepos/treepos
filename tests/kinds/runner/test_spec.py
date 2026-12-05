@@ -2,15 +2,16 @@
 
 import pytest
 from tests.support.org import organization
-from tests.support.walk import built, built_ok, written
+from tests.support.walk import built, built_codes, built_ok, written
 
 from treepos.catalogue import CATALOGUE
+from treepos.core.codes import Code
 
 
 @pytest.mark.parametrize("field", ["provider", "renderers", "ref_depth", "checks", "unmanaged"])
 def test_a_setting_not_built_yet_is_refused_never_ignored(field: str) -> None:
-    _, findings = built(written("runner", "acme-runner", tree="812044", top={}, **{field: {}}))
-    assert any("isn't a field of runner" in finding for finding in findings)
+    runner = written("runner", "acme-runner", tree="812044", top={}, **{field: {}})
+    assert (f"spec.{field}", Code.UNKNOWN_FIELD) in built_codes(runner)
 
 
 @pytest.mark.parametrize(

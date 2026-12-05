@@ -4,8 +4,9 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, written
+from tests.support.walk import built_codes, written
 
+from treepos.core.codes import Code
 from treepos.kinds.repository.spec import RepositorySpec
 
 
@@ -31,5 +32,5 @@ def test_former_names_are_compared_as_github_compares_names(
 
 
 def test_where_a_repo_starts_isnt_built_yet_so_is_refused_never_ignored() -> None:
-    _, findings = built(written("repository", "api", github={"name": "api"}, origin={}))
-    assert findings == ["spec.origin: isn't a field of repository"]
+    origin = written("repository", "api", github={"name": "api"}, origin={})
+    assert built_codes(origin) == [("spec.origin", Code.UNKNOWN_FIELD)]

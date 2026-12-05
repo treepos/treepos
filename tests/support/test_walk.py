@@ -8,7 +8,7 @@ import pytest
 
 from tests.support.org import organization
 from tests.support.people import people
-from tests.support.walk import built, built_ok, compiled, read_files, written
+from tests.support.walk import built, built_codes, built_ok, compiled, read_files, written
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt, Revision
 
@@ -36,6 +36,11 @@ def test_a_document_that_builds_gives_its_tree_and_no_findings() -> None:
 def test_a_document_that_doesnt_build_gives_each_finding_as_where_and_what() -> None:
     _, findings = built(written("team", "devs", github={"name": "devs"}, colour="red"))
     assert any("isn't a field of team" in found for found in findings)
+
+
+def test_a_document_that_doesnt_build_gives_each_finding_as_where_and_its_code() -> None:
+    unknown = written("team", "devs", github={"name": "devs"}, colour="red")
+    assert built_codes(unknown) == [("spec.colour", Code.UNKNOWN_FIELD)]
 
 
 def test_an_object_that_builds_is_returned() -> None:

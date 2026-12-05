@@ -4,8 +4,9 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, built_ok, written
+from tests.support.walk import built_codes, built_ok, written
 
+from treepos.core.codes import Code
 from treepos.kinds.team.spec import TeamSpec
 
 
@@ -81,5 +82,5 @@ def test_a_team_is_never_its_own_parent() -> None:
 
 def test_its_members_are_a_member_source_and_nothing_else() -> None:
     members = written("revision/branch", name="main")
-    _, findings = built(written("team", "devs", github={"name": "devs", "members": members}))
-    assert findings == ["spec.github.members: this field holds member_source, not revision/branch"]
+    team = written("team", "devs", github={"name": "devs", "members": members})
+    assert built_codes(team) == [("spec.github.members", Code.SCHEMA_INVALID)]

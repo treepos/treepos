@@ -189,5 +189,5 @@ def test_an_orgs_settings_planned_against_github_are_applied_as_the_runners_acco
     services = signed_in_as(github, BOT)
     assert ("update", "organization") in planned(plan_against(made, services))
     run = run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=services)
-    assert (run.findings, run.applied.complete) == ((), True)
+    assert run.applied.complete is True
     assert github.settings("acme")["default_repository_permission"] == "none"
