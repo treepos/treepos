@@ -81,8 +81,7 @@ class ReposWriter:
                 _free(repos, repo.name)
                 _markable(properties, repo.marks)
                 made = replace(repo, id=self._github.new_repo_id(), archived=False)
-                offered = _offered(self._github.plan(org), made, ProviderSettings())
-                repos[made.id or 0] = offered
+                repos[made.id or 0] = _offered(self._github.plan(org), made, ProviderSettings())
             case UpdateRepo(name=name, changes=changes):
                 repo = _writable(repos, name)
                 _changed(repos, repo, changes)

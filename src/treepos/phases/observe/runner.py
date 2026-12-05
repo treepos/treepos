@@ -23,7 +23,7 @@ from treepos.ports.github import PlanReader, Reader, ReadError
 class Snapshot:
     org: str  # read from, so a snapshot is never planned against another org's tree
     live: Mapping[str, Mapping[str, Any] | Unknown]  # by object type, then by address
-    plan: OrgPlan
+    plan: OrgPlan  # the org's, which only what needs a plan is limited by
 
 
 def observe(
