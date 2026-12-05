@@ -46,8 +46,11 @@ def test_a_models_values_give_each_held_object_and_where_it_is() -> None:
         ("beds[0].plants[0]", "beds.plants", ("plant",), {"kind": "plant"}),
         ("tree", "tree", ("tree", "shrub"), {"kind": "tree"}),
     ]
-    assert list(held_in(Garden())) == []
     assert all(isinstance(at, FieldPath) for at, _, _, _ in held_in(garden))
+
+
+def test_a_model_holding_nothing_gives_no_held_object() -> None:
+    assert list(held_in(Garden())) == []
 
 
 def test_a_models_fields_holding_objects_are_named_by_their_paths() -> None:

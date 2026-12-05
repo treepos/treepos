@@ -15,7 +15,10 @@ IDENTITY = Identity("812044", ACME)
 
 def hashed(*handles: str) -> str:
     """The hash the design gives: SHA-256 of the handles joined by `/`, its first 16 characters in
-    lowercase base32."""
+    lowercase base32.
+
+    An independent restatement of the design, not a call of the code under test, so a change to
+    how the code hashes fails the test that expects the design's value."""
     digest = hashlib.sha256("/".join(handles).encode()).digest()
     return base64.b32encode(digest).decode().lower()[:16]
 

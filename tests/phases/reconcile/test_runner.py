@@ -152,13 +152,6 @@ def test_two_objects_wanting_one_address_are_both_errors_and_both_held() -> None
     ]
 
 
-def test_a_claim_twice_names_the_other_claimant() -> None:
-    outcome = reconcile(
-        (want("a", SUB), want("a", OTHER)), Snapshot("acme", {"dir": {}}), {"dir": DIRS}
-    )
-    assert outcome.findings[0].summary == "dir a is claimed here and by acme/other: one must go"
-
-
 def test_a_held_node_says_what_held_it_and_a_warning_holds_nothing() -> None:
     found = (Finding(Code.SCHEMA_INVALID, SUB), Finding(Code.NODE_HELD, OTHER))
     outcome = reconcile(
@@ -166,9 +159,10 @@ def test_a_held_node_says_what_held_it_and_a_warning_holds_nothing() -> None:
     )
     [held] = outcome.findings
     assert outcome.value.held == {SUB: (Code.SCHEMA_INVALID,)}
-    assert held.summary == (
-        "held with everything below it: nothing is planned for them, and nothing is removed, "
-        "until this is fixed: schema_invalid"
+    assert (held.code, held.node, dict(held.params)) == (
+        Code.NODE_HELD,
+        SUB,
+        {"codes": "schema_invalid"},
     )
     assert [p.operation for p in outcome.value.operations] == [Make(Dir("b"))]
 

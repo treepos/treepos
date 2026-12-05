@@ -11,6 +11,10 @@ class Tagged(Spec):
     tags: Many[str] = ()
 
 
+class MaybeTagged(Spec):
+    tags: OneOrMany[str] | None = None
+
+
 def test_a_list_in_config_is_held_as_a_tuple() -> None:
     assert Tagged.model_validate({"tags": ["a", "b"]}).tags == ("a", "b")
     assert Tagged().tags == ()
@@ -27,12 +31,11 @@ def test_a_field_taking_one_or_many_holds_a_tuple_either_way() -> None:
         ("a",),
         ("a", "b"),
     )
-    assert Optional.model_validate({}).tags is None
-    assert Optional.model_validate({"tags": None}).tags is None
 
 
-class Optional(Spec):
-    tags: OneOrMany[str] | None = None
+def test_a_field_taking_one_or_many_may_be_left_out_or_none() -> None:
+    assert MaybeTagged.model_validate({}).tags is None
+    assert MaybeTagged.model_validate({"tags": None}).tags is None
 
 
 def test_its_schema_takes_one_value_or_a_list() -> None:
