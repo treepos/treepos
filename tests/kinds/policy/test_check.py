@@ -35,7 +35,8 @@ REFUSED: list[tuple[dict[str, Any], str]] = [
     ({"min": 3, "max": 1}, "has a min above its max"),
     ({"in": []}, "at least 1 item"),
     ({"glob": ["*-x"]}, "isn't a name pattern"),
-    ({"min": True}, "min"),
+    ({"min": True}, "is a number, not true or false"),
+    ({"const": [1]}, "is text, a number or true or false, not a list"),
     ({"const": 1, "when": [{"path": "b", "const": 1, "when": []}]}, "when.0.when"),
     ({"path": "github..name", "const": 1}, "isn't a field path"),
 ]
@@ -51,6 +52,7 @@ REFUSED: list[tuple[dict[str, Any], str]] = [
         "an empty in",
         "a glob",
         "a boolean as a number",
+        "a list as a value",
         "a when in a when",
         "a path",
     ],

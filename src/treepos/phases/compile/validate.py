@@ -15,6 +15,7 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.kind import KindDef, Role
 from treepos.framework.placed import Placed
+from treepos.phases.compile.wording import wording
 
 
 def validate(
@@ -53,10 +54,6 @@ def validate(
     )
 
 
-# Pydantic's wording where it reads poorly in a config error; a ValueError's own message otherwise.
-_MESSAGES = {"missing": "is required"}
-
-
 def _findings(error: ValidationError, definition: KindDef[Any], node: NodePath) -> list[Finding]:
     found: list[Finding] = []
     for problem in error.errors():
@@ -67,7 +64,8 @@ def _findings(error: ValidationError, definition: KindDef[Any], node: NodePath) 
             params = {"kind": definition.name}
             found.append(Finding(Code.UNKNOWN_FIELD, node, params, at))
         else:
-            message = _MESSAGES.get(problem["type"]) or str(problem.get("ctx", {}).get("error", ""))
+            # A config's words; a rule's own message, a ValueError's; pydantic's otherwise.
+            message = wording(problem) or str(problem.get("ctx", {}).get("error", ""))
             message = message or problem["msg"]
             params = {"problem": message}
             found.append(Finding(Code.SCHEMA_INVALID, node, params, at))

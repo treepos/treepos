@@ -95,7 +95,7 @@ class TestInvalid:
             ),
             # a rule's own message is the summary: the handle's here
             (document(handle="Has-Caps"), "handle", "'Has-Caps' isn't a handle: lowercase letters"),
-            (document(spec=None), "spec", "Input should be a valid dictionary"),
+            (document(spec=None), "spec", "is a mapping, and is written empty"),
         ],
     )
     def test_any_other_mistake_is_schema_invalid_at_its_field(

@@ -75,6 +75,10 @@ WIDGET = Kind(
   it holds.
 - **Lists are tuples**, written `Many[T]`, so a model's own fields are immutable. A held object
   stays a mapping in its holder's model until the walk reads it into a model of its own.
+- **A field of several plain things**, a union of text, numbers or true or false, is written
+  `Annotated[str | int, one_of(TEXT, WHOLE_NUMBER)]`, so a value that's none of them is one problem
+  saying what the field holds, in a config's words, not one for each type, named as Python names
+  it. A branch with a rule of its own, such as a length, would lose its message to it.
 - **A node kind** (`node=True`) makes a node of the tree, named by its handle under its holder's
   node; one that's a node only sometimes, as a repository's config is, says when with
   `node_when`, and one a ref brings in from a file of its own is a node whatever it holds. Every
