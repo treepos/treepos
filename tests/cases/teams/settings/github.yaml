@@ -9,5 +9,3 @@ orgs:
     members:
       - {id: 1, role: owner}
     custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]
-    repos:
-      - {id: 812044, name: acme-runner}

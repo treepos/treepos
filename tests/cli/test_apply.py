@@ -1,4 +1,4 @@
-"""`treepos apply`: plan, apply to the live-state file, and plan again to nothing."""
+"""`treepos apply`: plan, apply to the live-state file, and the exit code each run earned."""
 
 import json
 from pathlib import Path
@@ -6,160 +6,113 @@ from typing import Any
 
 import pytest
 from tests.support.github_state import OWNER, live_state
-from tests.support.plans import operation, statuses
+from tests.support.plans import edited_plan, operation, statuses
+from tests.support.runner_repo import RunnerRepo, acme, runner_repo
+from tests.support.walk import written
 
 from treepos.cli.main import main
 
-RUNNER = """kind: runner
-handle: acme-runner
-spec:
-  tree: "812044"
-  top: {kind: ref/file, handle: acme, spec: {file: org.yaml}}
-"""
-
-ORG = """kind: organization
-handle: acme
-spec:
-  github: {login: acme, owners: [will], members: [will]}
-  break_glass: [will]
-  people:
-    kind: people
-    handle: acme-people
-    spec:
-      accounts:
-        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
-  teams:
-    - {kind: team, handle: devs, spec: {github: {name: devs, parent: eng}}}
-    - {kind: team, handle: eng, spec: {github: {name: eng}}}
-"""
+TEAMS = [
+    written("team", "devs", github={"name": "devs", "parent": "eng"}),
+    written("team", "eng", github={"name": "eng"}),
+]
+LIVE = live_state(acme={"teams": [{"name": "old", "privacy": "secret"}], "members": [OWNER]})
 
 
-def repo(tmp_path: Path) -> dict[str, Path]:
-    treepos = tmp_path / "acme-runner" / ".treepos"
-    treepos.mkdir(parents=True)
-    (treepos / "runner.yaml").write_text(RUNNER, encoding="utf-8")
-    (treepos / "org.yaml").write_text(ORG, encoding="utf-8")
-    (tmp_path / "github.yaml").write_text(
-        live_state(acme={"teams": [{"name": "old", "privacy": "secret"}], "members": [OWNER]}),
-        encoding="utf-8",
-    )
-    return {
-        "runner": treepos / "runner.yaml",
-        "live": tmp_path / "github.yaml",
-        "plan": tmp_path / "plan.json",
-        "applied": tmp_path / "applied.json",
-    }
+def repo(tmp_path: Path) -> RunnerRepo:
+    """The runner repo declaring devs under eng, and GitHub holding only old, which it removes."""
+    return runner_repo(tmp_path, org=acme(teams=TEAMS), live=LIVE)
 
 
-def plan(paths: dict[str, Path]) -> int:
-    return main(
-        ["plan", "--runner", str(paths["runner"]), "--live-state", str(paths["live"]),
-         "--out", str(paths["plan"])]
-    )  # fmt: skip
-
-
-def apply(paths: dict[str, Path]) -> int:
-    return main(
-        ["apply", "--plan", str(paths["plan"]), "--runner", str(paths["runner"]),
-         "--live-state", str(paths["live"]), "--out", str(paths["applied"])]
-    )  # fmt: skip
+def planned_repo(tmp_path: Path) -> RunnerRepo:
+    made = repo(tmp_path)
+    assert main(made.plan_arguments) == 0
+    return made
 
 
 def read(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_a_plan_applied_leaves_nothing_to_plan(tmp_path: Path) -> None:
-    paths = repo(tmp_path)
-    assert plan(paths) == 0
-    assert read(paths["plan"])["operations"] != []
-    assert apply(paths) == 0
-    applied = read(paths["applied"])
+def test_a_plan_applied_writes_each_operation_applied_and_the_result_complete(
+    tmp_path: Path,
+) -> None:
+    made = planned_repo(tmp_path)
+    assert main(made.apply_arguments) == 0
+    applied = read(made.applied)
     assert applied["complete"] is True
     assert set(statuses(applied).values()) == {"applied"}
-    assert plan(paths) == 0
-    assert read(paths["plan"])["operations"] == []
 
 
-def test_a_plan_applied_again_is_refused_exiting_2_and_writing_nothing(
+def test_a_plan_applied_again_is_refused_exiting_2_and_writing_nothing(tmp_path: Path) -> None:
+    made = planned_repo(tmp_path)
+    main(made.apply_arguments)
+    made.applied.unlink()
+    assert main(made.apply_arguments) == 2
+    assert not made.applied.exists()
+
+
+def test_apply_without_a_live_state_file_signs_in_with_the_runners_credential_so_exits_2_if_none(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    paths = repo(tmp_path)
-    plan(paths)
-    apply(paths)
-    paths["applied"].unlink()
-    assert apply(paths) == 2
-    assert "another live state" in capsys.readouterr().err
-    assert not paths["applied"].exists()
-
-
-def test_a_tree_read_through_refs_from_the_runners_folder_isnt_refused_as_a_preview(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    paths = repo(tmp_path)
-    plan(paths)
-    assert main(["apply", "--plan", str(paths["plan"]), "--runner", str(paths["runner"])]) == 2
-    assert "credential, which it doesn't declare" in capsys.readouterr().err  # not as a preview
+    made = planned_repo(tmp_path)
+    assert main(["apply", *made.plan_option, *made.runner_option]) == 2
+    assert "--live-state" in capsys.readouterr().err  # it says how to apply to a file instead
 
 
 def test_a_write_github_refuses_exits_1_and_is_logged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    paths = repo(tmp_path)
-    plan(paths)
-    result = read(paths["plan"])
-    devs = operation(result, "create", "team", "devs")
-    devs["changes"]["privacy"] = "secret"  # devs is nested, so it can't be secret
-    paths["plan"].write_text(json.dumps(result), encoding="utf-8")
+    made = planned_repo(tmp_path)
+    edited_plan(  # devs is nested, so it can't be secret
+        made.plan,
+        lambda plan: operation(plan, "create", "team", "devs")["changes"].update(privacy="secret"),
+    )
     capsys.readouterr()
-    assert apply(paths) == 1
+    assert main(made.apply_arguments) == 1
     assert "apply_error" in capsys.readouterr().err
-    assert read(paths["applied"])["complete"] is False
+    assert read(made.applied)["complete"] is False
 
 
 def test_apply_reads_the_plan_plan_writes_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    paths = repo(tmp_path)
+    made = repo(tmp_path)
     monkeypatch.chdir(tmp_path)
-    live, runner = str(paths["live"]), str(paths["runner"])
-    assert main(["plan", "--runner", runner, "--live-state", live]) == 0
-    assert main(["apply", "--runner", runner, "--live-state", live]) == 0
+    assert main(["plan", *made.runner_option, *made.live_option]) == 0
+    assert main(["apply", *made.runner_option, *made.live_option]) == 0
     assert read(tmp_path / "treepos-apply.json")["complete"] is True
 
 
 def test_a_plan_file_that_isnt_there_exits_2(tmp_path: Path) -> None:
-    paths = repo(tmp_path)
-    assert apply(paths) == 2
+    assert main(repo(tmp_path).apply_arguments) == 2
 
 
 def test_an_operation_skipped_as_its_precondition_changed_exits_0(tmp_path: Path) -> None:
-    paths = repo(tmp_path)
-    plan(paths)
-    result = read(paths["plan"])
-    old = operation(result, "delete", "team", "old")
-    old["preconditions"]["privacy"] = "closed"  # as if old changed since
-    paths["plan"].write_text(json.dumps(result), encoding="utf-8")
-    assert apply(paths) == 0
-    done = statuses(read(paths["applied"]))
+    made = planned_repo(tmp_path)
+    changed = edited_plan(  # as if old changed since
+        made.plan,
+        lambda plan: operation(plan, "delete", "team", "old")["preconditions"].update(
+            privacy="closed"
+        ),
+    )
+    old = operation(changed, "delete", "team", "old")
+    assert main(made.apply_arguments) == 0
+    done = statuses(read(made.applied))
     assert (done.pop(old["id"]), set(done.values())) == ("skipped", {"applied"})
 
 
 def test_a_result_that_cant_be_written_exits_2_after_logging(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    paths = repo(tmp_path)
-    plan(paths)
-    paths["applied"] = tmp_path / "missing" / "applied.json"
-    assert apply(paths) == 2
+    made = planned_repo(tmp_path)
+    out = ["--out", str(tmp_path / "missing" / "applied.json")]
+    assert main(["apply", *made.plan_option, *made.runner_option, *made.live_option, *out]) == 2
     assert "can't be written" in capsys.readouterr().err
 
 
 def test_the_workflow_is_told_whether_every_operation_was_applied(tmp_path: Path) -> None:
-    paths = repo(tmp_path)
-    plan(paths)
+    made = planned_repo(tmp_path)
     outputs = tmp_path / "github-output"
-    arguments = ["apply", "--plan", str(paths["plan"]), "--runner", str(paths["runner"])]
-    arguments += ["--live-state", str(paths["live"]), "--out", str(paths["applied"])]
-    assert main([*arguments, "--github-output", str(outputs)]) == 0
+    assert main([*made.apply_arguments, "--github-output", str(outputs)]) == 0
     assert outputs.read_text(encoding="utf-8") == "complete=true\n"

@@ -1,0 +1,3 @@
+# A repo nothing declares is archived and marked removed: stray, which no tree marked.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0

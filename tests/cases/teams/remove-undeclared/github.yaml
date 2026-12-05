@@ -10,3 +10,4 @@ orgs:
       - {name: devs, privacy: secret}
       - {name: legacy, privacy: closed}
       - {name: legacy-web, privacy: closed, parent: legacy}
+    custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]

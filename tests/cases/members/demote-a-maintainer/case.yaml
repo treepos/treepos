@@ -1,0 +1,4 @@
+# A team's member who GitHub has as a maintainer, and the tree as a plain member, is made a
+# plain member: dan, a maintainer of devs.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0

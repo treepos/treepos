@@ -1,34 +1,32 @@
 """The runner object's credential, signed in with as its kind says, or the run stops saying why."""
 
+from typing import Any
+
 import httpx
 import pytest
 import respx
 from tests.support.github_answers import API, user
 from tests.support.org import organization
 from tests.support.private_key import private_key
-from tests.support.walk import built, written
+from tests.support.runner import app, built_clean, pat
+from tests.support.runner import runner as runner_object
+from tests.support.walk import built
 
 from treepos.adapters.github_api.api import Account
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.runner_credential import signed_in
 
-TOP = organization()
 
-
-def runner(**fields: object) -> Built:
-    tree, findings = built(written("runner", "acme-runner", tree="812044", top=TOP, **fields))
-    assert findings == []
-    assert tree is not None
-    return tree
+def runner(credential: Any = None) -> Built:
+    return built_clean(runner_object(organization(), credential=credential))
 
 
 @respx.mock
 def test_a_fine_grained_pat_signs_in_as_its_account() -> None:
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(42, "bot")))
-    key = {"from": written("runner_secret/environment_secret", secret="KEY")}
-    pat = written("credential/fine_grained_pat", keys=[key], account="bot")
-    assert signed_in(runner(credential=pat), {"KEY": "k-secret"}).identity == Account(42, "bot")
+    signed = signed_in(runner(pat("bot", "KEY")), {"KEY": "k-secret"})
+    assert signed.identity == Account(42, "bot")
 
 
 @pytest.mark.parametrize("tree", [None, "no credential"], ids=["no runner", "no credential"])
@@ -50,16 +48,12 @@ def test_an_app_signs_in_as_its_installation_on_the_top_org() -> None:
     respx.get(f"{API}/installation/repositories").mock(
         return_value=httpx.Response(200, json={"total_count": 0, "repositories": []})
     )
-    key = {"from": written("runner_secret/environment_secret", secret="APP_KEY")}
-    app = written("credential/app_installation", keys=[key], app_id=123)
-    signed = signed_in(runner(credential=app), {"APP_KEY": private_key()})
+    signed = signed_in(runner(app(123, "APP_KEY")), {"APP_KEY": private_key()})
     assert (found.called, signed.identity) == (True, None)
 
 
 def test_a_runner_whose_top_couldnt_be_read_stops_the_run_with_no_org_to_sign_in_to() -> None:
-    key = {"from": written("runner_secret/environment_secret", secret="KEY")}
-    pat = written("credential/fine_grained_pat", keys=[key], account="bot")
-    tree, _ = built(written("runner", "acme-runner", tree="812044", top={}, credential=pat))
+    tree, _ = built(runner_object({}, credential=pat("bot", "KEY")))
     assert tree is not None
     with pytest.raises(BootstrapError, match="top org couldn't be read"):
         signed_in(tree, {"KEY": "k-secret"})

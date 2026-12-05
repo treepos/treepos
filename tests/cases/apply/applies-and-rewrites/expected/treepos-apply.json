@@ -1,5 +1,5 @@
 {
-  "result": "0.2.0",
+  "result": "[RESULT]",
   "command": "apply",
   "engine": {
     "version": "[VERSION]"
@@ -20,11 +20,6 @@
   "operations": [
     {
       "id": 1,
-      "status": "applied",
-      "reason": null
-    },
-    {
-      "id": 2,
       "status": "applied",
       "reason": null
     }

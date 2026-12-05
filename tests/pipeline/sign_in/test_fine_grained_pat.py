@@ -6,11 +6,9 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API, user
-from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.runner import built_clean, pat
 
 from treepos.adapters.github_api.api import Account
-from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.fine_grained_pat import sign_in
@@ -21,17 +19,7 @@ ENVIRON = {"KEY_ONE": "k1-secret", "KEY_TWO": "k2-secret"}
 def credential(
     account: str = "acme-treepos", secrets: tuple[str, ...] = ("KEY_ONE", "KEY_TWO")
 ) -> Built:
-    keys = [{"from": written("runner_secret/environment_secret", secret=s)} for s in secrets]
-    top = organization()
-    pat = written("credential/fine_grained_pat", keys=keys, account=account)
-    runner, findings = built(
-        written("runner", "acme-runner", tree="812044", top=top, credential=pat)
-    )
-    assert findings == []
-    assert runner is not None
-    held = runner.child(FieldPath(("credential",)))
-    assert held is not None
-    return held
+    return built_clean(pat(account, *secrets))
 
 
 def answers(by_key: Mapping[str, httpx.Response]) -> respx.Route:
