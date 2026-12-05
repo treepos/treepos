@@ -149,22 +149,39 @@ bounded, in size and depth, so a run stays quick.
 `case.yaml`, with the arguments after `treepos` (`run:`) and the exit code they give (`exit:`), and
 the files the command reads: the runner repo under `repos/<owner>/<name>/`, a live state in
 `github.yaml`. A case that runs after another, such as an apply after the plan it applies, names it
-in `after:`, and starts from that case's files and what it wrote. Each case runs in a copy of its
-folder. A sources file and a bounds document come with the options that read them.
+in `after:`, and starts from that case's files and what its run writes, run again, never its golden
+files. Each case runs in a copy of its folder. A sources file and a bounds document come with the
+options that read them.
 
-- **Golden files are compared byte for byte**, after the masking below. Every file the command
-  writes or changes, and its stderr as `stderr.txt`, is in the case's `expected/`. The formats fix
+- **A case says what it's about, and is compared on that alone.** `about:` is `all`, or the kinds
+  of operation (or `all` of them) and the codes of finding the case shows:
+  `about: {operations: [repository], findings: [repo_claimed]}`. The plan it writes then keeps only
+  those operations, numbered among themselves and needing only each other, and only those findings,
+  counted again, as a held node's codes are; its stderr keeps those findings' lines and every line
+  that isn't a finding's. A finding or an operation of another kind, such as a warning another
+  feature adds, rewrites none of its golden files; what the run decides as a whole, such as whether
+  it's ok and which nodes are held, is kept. A kind or code listed shows its absence too: a case
+  about a refused repo lists `repository` to show nothing of it is planned, and one about a held
+  node lists `operations: all`. Every name is checked against the object types and the codes, so a
+  misspelling fails rather than hiding everything.
+- **A few cases are about `all`**, on purpose: a first run, each apply, and a run that can't start.
+  They catch what no scoped case shows, such as an operation a change plans where it shouldn't, and
+  are the ones a change to everything's output rewrites.
+- **Golden files are compared byte for byte**, after the masking below and narrowing to what the
+  case is about. Every file the command writes or changes, and its stderr as `stderr.txt`, is in the
+  case's `expected/`. The formats fix
   their key and list order, so a difference is a real one.
 - **Only what changes for a reason the case isn't about is masked**: a plan's ID and time are
   fixed; the engine's version is written `[VERSION]` and the result format's `[RESULT]`, so a
   release or a format change rewrites no golden file; and the snapshot of the live state the case
   read is written `[SNAPSHOT]`, so an edit to a case's input doesn't change its golden files through
   the snapshot alone. The fields stay, and a version that isn't treepos's own, or a snapshot of any
-  other live state, is kept, so it fails. A case run after another gets the real values back.
+  other live state, is kept, so it fails.
 - **Golden files are rewritten only by `pytest --update-golden`**, and the rewrite is reviewed in
   the diff like code: a golden file is a claim about what the command does.
 - **Every plan case is held to the invariant** that its plan, applied to the live state it was made
-  from, leaves nothing to plan.
+  from, leaves nothing to plan, and every case to its exit code and to deleting none of its files,
+  whatever it's about.
 - **A case shows one behaviour**, with nothing else in its files changing the result, and says
   which in a comment at the top of its `case.yaml`. Its live state defines treepos's mark
   properties unless defining them is the behaviour.

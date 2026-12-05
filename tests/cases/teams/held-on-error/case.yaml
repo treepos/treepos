@@ -1,3 +1,4 @@
 # One team's mistake holds the whole org: teams aren't nodes, so the org's file fails together.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 1
+about: {operations: all, findings: [unknown_field, node_held]}

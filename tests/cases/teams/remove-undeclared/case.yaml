@@ -1,3 +1,4 @@
 # legacy-web goes with legacy, as GitHub deletes a parent's children, so only legacy is deleted.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 0
+about: {operations: [team]}

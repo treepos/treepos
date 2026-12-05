@@ -2,3 +2,4 @@
 after: repos/settings
 run: [apply, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 0
+about: all

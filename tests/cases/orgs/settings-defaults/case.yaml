@@ -2,3 +2,4 @@
 # permission becomes none and nobody may create repos, as treepos has them unless written.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 0
+about: {operations: [organization]}

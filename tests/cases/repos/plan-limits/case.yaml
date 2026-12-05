@@ -2,3 +2,4 @@
 # is an error, and nothing of docs is planned, its other setting neither, though it isn't archived.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 1
+about: {operations: [repository], findings: [plan_limitation]}
