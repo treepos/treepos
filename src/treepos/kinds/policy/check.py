@@ -12,12 +12,15 @@ from typing import Annotated, Self
 from pydantic import Field, model_validator
 
 from treepos.framework.many import Many
+from treepos.framework.one_of import one_of
 from treepos.framework.patterns.field_path import FieldPathText
 from treepos.framework.patterns.name import NamePatternText
 from treepos.framework.spec import Spec
+from treepos.framework.written import NUMBER, TEXT, TRUE_OR_FALSE
 
-type Scalar = str | int | float | bool  # what `const` and `in` compare: a value, or an element
-type Number = int | float
+# what `const` and `in` compare: a value, or an element
+type Scalar = Annotated[str | int | float | bool, one_of(TEXT, NUMBER, TRUE_OR_FALSE)]
+type Number = Annotated[int | float, one_of(NUMBER)]
 
 KEYWORDS: Mapping[str, str] = {  # each keyword's field, and its name as config writes it
     "const": "const",
