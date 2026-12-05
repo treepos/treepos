@@ -1,4 +1,4 @@
-"""What every renderer is, in the contract's 0.1: a scope, and one value read from it."""
+"""What every renderer is: a scope, and one value read from it."""
 
 from treepos.framework.spec import Spec
 

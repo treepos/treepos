@@ -1,4 +1,4 @@
-"""`member_source/list` 0.1: the team's members, by handle, and handles excluded."""
+"""`member_source/list`: the team's members, by handle, and handles excluded."""
 
 import pytest
 from pydantic import ValidationError

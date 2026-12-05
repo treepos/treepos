@@ -1,4 +1,4 @@
-"""`repository` 0.1: a repo's existence, written by whoever declares it: its GitHub name, its
+"""`repository`: a repo's existence, written by whoever declares it: its GitHub name, its
 former names, and its config, every other setting.
 
 Its config is in place or in the repo's own file through a ref; absent, every setting is its

@@ -14,7 +14,7 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
-from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
 from treepos.kinds.policy import POLICY
@@ -38,7 +38,6 @@ ACME = NodePath(("acme",))
 class Realm(Spec):
     realms: Annotated[Many[Held], Holds("realm")] = ()
     widgets: Annotated[Many[Held], Holds("widget")] = ()
-    featured: Annotated[Held | None, Holds("widget")] = None  # accepts widget 0.2, unlike widgets
 
 
 class FancySpec(RendererSpec):
@@ -60,8 +59,7 @@ CATALOGUE = Catalogue.build(
         Kind(  # a renderer no adapter runs here
             name="renderer/fancy",
             role=Role.VALUE,
-            model=FancySpec,
-            versions=(Version(line="0.1", spec=FancySpec, contract="0.1"),),
+            spec=FancySpec,
         ),
         REVISION,
         REVISION_BRANCH,
@@ -69,25 +67,13 @@ CATALOGUE = Catalogue.build(
         Kind(
             name="realm",
             role=Role.OBJECT,
-            model=Realm,
+            spec=Realm,
             node=True,
-            versions=(
-                Version(
-                    line="0.1",
-                    spec=Realm,
-                    accepts={
-                        "realms": {"realm": ("0.1",)},
-                        "widgets": {"widget": ("0.1",)},
-                        "featured": {"widget": ("0.2",)},
-                    },
-                ),
-            ),
         ),
         Kind(
             name="widget",
             role=Role.OBJECT,
-            model=Widget,
-            versions=(Version(line="0.1", spec=Widget), Version(line="0.2", spec=Widget)),
+            spec=Widget,
         ),
     ]
 )
@@ -116,8 +102,8 @@ def realm(handle: str, **spec: Any) -> dict[str, Any]:
     return written("realm", handle, **spec)
 
 
-def widget(handle: str, version: str = "0.1.0", **spec: Any) -> dict[str, Any]:
-    return written("widget", handle, **spec) | {"version": version}
+def widget(handle: str, **spec: Any) -> dict[str, Any]:
+    return written("widget", handle, **spec)
 
 
 def file_ref(handle: str, file: str) -> dict[str, Any]:
@@ -204,24 +190,16 @@ def test_a_refs_file_must_hold_an_object_with_the_refs_handle() -> None:
     assert top.children == ()
 
 
-def test_a_refs_file_must_hold_what_the_field_holds_at_an_accepted_version() -> None:
+def test_a_refs_file_must_hold_a_kind_the_field_holds() -> None:
     _, findings = read(
         {
             BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
-            DOCS: widget("docs", version="0.2.0"),
+            DOCS: realm("docs"),
         }
     )
-    assert [f.code for f in findings] == [Code.VERSION_NOT_ACCEPTED]
-
-
-def test_a_refs_file_is_checked_against_what_the_field_the_ref_stands_in_accepts() -> None:
-    _, findings = read(
-        {
-            BASE: realm("acme", featured=file_ref("docs", "widgets/docs.yaml")),
-            DOCS: widget("docs", version="0.2.0"),
-        }
-    )
-    assert findings == []
+    assert [(f.code, f.summary) for f in findings] == [
+        (Code.SCHEMA_INVALID, "this field holds widget, not realm")
+    ]
 
 
 def test_a_refs_file_that_cant_be_read_is_reported_at_the_ref_for_its_node() -> None:

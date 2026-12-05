@@ -1,9 +1,9 @@
-"""An object's values: the fields its own content writes, the defaults of its version, and the
+"""An object's values: the fields its own content writes, its kind's defaults, and the
 values as it ends up, a write that isn't writable left as the default.
 
 A field is written when the object's content sets it; a nested model's own fields are written as
 its content sets them; anything else, a list or a held object among them, is written whole. A
-path its version doesn't have holds no value, and a field with no default holds none unwritten.
+path its kind doesn't have holds no value, and a field with no default holds none unwritten.
 """
 
 from collections.abc import Iterable, Iterator
@@ -69,7 +69,7 @@ def default_at(spec_type: type[BaseModel], path: Concrete) -> object:
 
 
 def effective(spec: BaseModel, refused: Iterable[Concrete]) -> dict[str, Any]:
-    """`spec`'s values as it ends up: each refused path back to its version's default."""
+    """`spec`'s values as it ends up: each refused path back to its field's default."""
     values = dumped(spec)
     for path in refused:
         _reset(values, path, default_at(type(spec), path))

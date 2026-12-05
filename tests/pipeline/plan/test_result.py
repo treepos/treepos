@@ -69,7 +69,7 @@ def test_a_preview_is_never_applicable() -> None:
 
 
 def test_a_plan_is_applicable_with_nodes_held() -> None:
-    holds = Finding(Code.UNKNOWN_FIELD, ACME, {"kind": "team", "line": "0.1"})
+    holds = Finding(Code.UNKNOWN_FIELD, ACME, {"kind": "team"})
     plan = Plan("acme", (), {ACME: (Code.UNKNOWN_FIELD,)})
     assert plan_result(PlanRun((holds,), plan, ()))["applicable"] is True
 

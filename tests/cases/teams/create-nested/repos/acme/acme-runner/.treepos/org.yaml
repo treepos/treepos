@@ -1,17 +1,15 @@
 kind: organization
-version: 0.1.0
 handle: acme
 spec:
   github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
   people:
     kind: people
-    version: 0.1.0
     handle: acme-people
     spec:
       accounts:
-        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
-    - {kind: team, version: 0.1.0, handle: web, spec: {github: {name: web, parent: devs}}}
-    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs, parent: Engineering}}}
-    - {kind: team, version: 0.1.0, handle: eng, spec: {github: {name: Engineering}}}
+    - {kind: team, handle: web, spec: {github: {name: web, parent: devs}}}
+    - {kind: team, handle: devs, spec: {github: {name: devs, parent: Engineering}}}
+    - {kind: team, handle: eng, spec: {github: {name: Engineering}}}

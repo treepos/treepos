@@ -61,6 +61,6 @@ def identity(runner: Built, top: Built) -> Identity:
 def login(top: Built) -> str:
     """The top org's login."""
     spec = top.placed.spec
-    if not isinstance(spec, OrganizationSpec):  # the runner holds an organization, and only 0.1
-        raise TypeError(f"the runner's top is {top.placed.definition.name}, not organization 0.1")
+    if not isinstance(spec, OrganizationSpec):  # the runner holds an organization
+        raise TypeError(f"the runner's top is {top.placed.definition.name}, not an organization")
     return spec.github.login

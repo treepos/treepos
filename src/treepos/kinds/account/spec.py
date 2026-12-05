@@ -1,4 +1,4 @@
-"""`account` 0.1: who a handle is on one host, by the account's ID there, never its username.
+"""`account`: who a handle is on one host, by the account's ID there, never its username.
 
 The username is display-only, so a renamed account changes nothing and someone who takes an old
 username gains nothing.

@@ -34,7 +34,7 @@
         "repo": ".treepos",
         "revision": "local",
         "file": "org.yaml",
-        "line": 24
+        "line": 21
       },
       "params": {
         "path": "spec.teams[0].spec.child.spec.github.name",

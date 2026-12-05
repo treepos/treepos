@@ -1,4 +1,4 @@
-"""`ref/repo` 0.1: a repo by GitHub's name, a path from its root, and a revision."""
+"""`ref/repo`: a repo by GitHub's name, a path from its root, and a revision."""
 
 from typing import Any
 
@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from treepos.kinds.ref.repo.spec import RefRepoSpec
 
-MAIN = {"kind": "revision/branch", "version": "0.1.0", "spec": {"name": "main"}}
+MAIN = {"kind": "revision/branch", "spec": {"name": "main"}}
 
 
 def spec(**fields: Any) -> RefRepoSpec:

@@ -1,4 +1,4 @@
-"""`credential/fine_grained_pat` 0.1: a machine account's login, and its tokens as keys."""
+"""`credential/fine_grained_pat`: a machine account's login, and its tokens as keys."""
 
 from typing import Any
 
@@ -7,9 +7,7 @@ from pydantic import ValidationError
 
 from treepos.kinds.credential.fine_grained_pat.spec import FineGrainedPatSpec
 
-KEY: dict[str, Any] = {
-    "from": {"kind": "runner_secret/environment_secret", "version": "0.1.0", "spec": {}}
-}
+KEY: dict[str, Any] = {"from": {"kind": "runner_secret/environment_secret", "spec": {}}}
 
 
 def spec(**fields: Any) -> FineGrainedPatSpec:

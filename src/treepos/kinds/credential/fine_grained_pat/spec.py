@@ -1,4 +1,4 @@
-"""`credential/fine_grained_pat` 0.1: the machine account the tokens belong to, and the tokens.
+"""`credential/fine_grained_pat`: the machine account the tokens belong to, and the tokens.
 
 Its account is a machine account, never a person's own, which config doesn't manage; each key is
 one of its tokens.

@@ -1,4 +1,4 @@
-"""The `revision` contract 0.1: every implementation says which version of a repo is read."""
+"""The `revision` contract: every implementation says which version of a repo is read."""
 
 import pytest
 

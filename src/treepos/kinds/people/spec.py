@@ -1,4 +1,4 @@
-"""`people` 0.1: every current account, and the accounts of people who left.
+"""`people`: every current account, and the accounts of people who left.
 
 A retired account resolves to no one, and its handle and aliases can't be given to anyone new.
 """

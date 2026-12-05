@@ -23,29 +23,26 @@ from treepos.pipeline.plan.run import run_plan
 ACME = NodePath(("acme",))
 
 RUNNER = """kind: runner
-version: 0.1.0
 handle: acme-runner
 spec:
   tree: "812044"
-  top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
+  top: {kind: ref/file, handle: acme, spec: {file: org.yaml}}
 """
 
 ORG = """kind: organization
-version: 0.1.0
 handle: acme
 spec:
   github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
   people:
     kind: people
-    version: 0.1.0
     handle: acme-people
     spec:
       accounts:
-        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
-    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs, parent: Engineering}}}
-    - {kind: team, version: 0.1.0, handle: eng, spec: {github: {name: Engineering}}}
+    - {kind: team, handle: devs, spec: {github: {name: devs, parent: Engineering}}}
+    - {kind: team, handle: eng, spec: {github: {name: Engineering}}}
 """
 
 LIVE = """orgs:
@@ -85,7 +82,7 @@ def test_the_tree_is_planned_against_the_live_state_and_its_refs_beside_the_runn
 
 def test_a_broken_org_file_holds_the_org_so_nothing_is_planned(tmp_path: Path) -> None:
     run = run_plan(
-        repo(tmp_path, org="kind: organization\nversion: ["),
+        repo(tmp_path, org="kind: organization\nspec: ["),
         live=LiveStateFile(tmp_path / "github.yaml"),
     )
     assert [(f.code, f.node) for f in run.findings] == [(Code.RENDER_ERROR, ACME)]
@@ -141,7 +138,7 @@ def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(
 def test_a_runner_whose_credential_couldnt_be_built_has_its_findings_never_a_sign_in(
     tmp_path: Path,
 ) -> None:
-    pat = "{kind: credential/fine_grained_pat, version: 0.1.0, spec: {}}"
+    pat = "{kind: credential/fine_grained_pat, spec: {}}"
     broken = f"{RUNNER}  credential: {pat}\n"
     run = run_plan(repo(tmp_path, runner=broken), live=LiveGitHub("runner"))
     assert run.plan is None
@@ -158,7 +155,7 @@ def test_a_runner_that_declares_no_credential_cant_sign_in_and_says_what_to_do(
 
 def test_a_runner_file_holding_a_policy_around_the_runner_is_refused(tmp_path: Path) -> None:
     child = "".join(f"    {line}\n" for line in RUNNER.splitlines())
-    wrapped = f"kind: policy\nversion: 0.1.0\nhandle: around\nspec:\n  child:\n{child}"
+    wrapped = f"kind: policy\nhandle: around\nspec:\n  child:\n{child}"
     run = run_plan(repo(tmp_path, runner=wrapped), live=LiveStateFile(tmp_path / "github.yaml"))
     assert run.plan is None
     *denied, refused = (f.code for f in run.findings)  # a policy with no rules denies everything
@@ -180,21 +177,21 @@ def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(
 
 def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Path) -> None:
     ref = (
-        "{kind: ref/repo, version: 0.1.0, handle: ops, spec: {repo: platform-config,"
-        " path: teams/ops.yaml, at: {kind: revision/branch, version: 0.1.0, spec: {name: main}}}}"
+        "{kind: ref/repo, handle: ops, spec: {repo: platform-config,"
+        " path: teams/ops.yaml, at: {kind: revision/branch, spec: {name: main}}}}"
     )
     org = ORG.replace(
         "handle: eng, spec: {github: {name: Engineering}}}",
         "handle: eng, spec: {github: {name: Engineering}}}\n    - " + ref,
     )
-    shared = "kind: team\nversion: 0.1.0\nhandle: ops\nspec: {github: {name: ops}}\n"
+    shared = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
     elsewhere = MemorySource({"platform-config": {Branch("main"): {"teams/ops.yaml": shared}}})
     github = MemoryGitHub(orgs=["acme"])
     github.seed_members("acme", [OrgMember(1, "owner")])
     services = signed_in_as(github, Account(1, "will"), elsewhere=elsewhere)
     pat = (
-        "  credential: {kind: credential/fine_grained_pat, version: 0.1.0, spec: {account: will,"
-        " keys: [{from: {kind: runner_secret/environment_secret, version: 0.1.0,"
+        "  credential: {kind: credential/fine_grained_pat, spec: {account: will,"
+        " keys: [{from: {kind: runner_secret/environment_secret,"
         " spec: {secret: KEY}}}]}}\n"
     )
     runner = repo(tmp_path, runner=RUNNER + pat, org=org)

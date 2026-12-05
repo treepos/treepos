@@ -1,4 +1,4 @@
-"""`ref/repo` 0.1: a file in a repo, from its root, at a revision."""
+"""`ref/repo`: a file in a repo, from its root, at a revision."""
 
 import re
 from typing import Annotated

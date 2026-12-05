@@ -1,9 +1,8 @@
 """A segment pattern: a name split at a separator, with `*` only as a whole last segment.
 
 A kind pattern splits at `/`, so `member_source/*` is every implementation of `member_source` and
-`*` every kind; a version pattern splits at `.`, so `0.1.*` is every patch of 0.1. `*` stands for
-one or more segments. One lies inside another when its segments start with the other's fixed
-ones, as a prefix does.
+`*` every kind. `*` stands for one or more segments. One lies inside another when its segments
+start with the other's fixed ones, as a prefix does.
 """
 
 from dataclasses import dataclass
@@ -49,19 +48,9 @@ def kind_pattern(text: str) -> SegmentPattern:
     return segment_pattern(text, "/", "kind pattern")
 
 
-def version_pattern(text: str) -> SegmentPattern:
-    return segment_pattern(text, ".", "version pattern")
-
-
 def _kind(text: str) -> str:
     kind_pattern(text)
     return text
 
 
-def _version(text: str) -> str:
-    version_pattern(text)
-    return text
-
-
 type KindPatternText = Annotated[str, AfterValidator(_kind)]
-type VersionPatternText = Annotated[str, AfterValidator(_version)]

@@ -1,4 +1,4 @@
-"""`ref/file` 0.1: a file in the same repo, relative to the file the ref is written in."""
+"""`ref/file`: a file in the same repo, relative to the file the ref is written in."""
 
 from typing import Annotated
 

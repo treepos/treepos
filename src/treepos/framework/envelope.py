@@ -1,4 +1,4 @@
-"""The envelope every object is written in: kind, version, handle, description and spec."""
+"""The envelope every object is written in: kind, handle, description and spec."""
 
 from typing import Any
 
@@ -20,12 +20,11 @@ def _optional() -> Any:
 
 
 class Envelope(BaseModel):
-    """The fields every object is written with. `spec` is typed per kind and version."""
+    """The fields every object is written with. `spec` is typed per kind."""
 
     model_config = STRICT
 
     kind: str
-    version: str
     handle: Handle | SkipJsonSchema[None] = _optional()
     description: str | SkipJsonSchema[None] = _optional()
     spec: Spec
@@ -40,6 +39,6 @@ class Envelope(BaseModel):
 
 
 def envelope_for(name: str, spec: type[Spec], *, needs_handle: bool) -> type[Envelope]:
-    """The envelope of one kind's line: its spec, and whether its handle is required."""
+    """The envelope of one kind: its spec, and whether its handle is required."""
     handle: Any = (Handle, ...) if needs_handle else (Handle | SkipJsonSchema[None], _optional())
     return create_model(name, __base__=Envelope, handle=handle, spec=(spec, ...))

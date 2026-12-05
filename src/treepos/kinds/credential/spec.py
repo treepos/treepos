@@ -1,4 +1,4 @@
-"""What every credential has, in the contract's 0.1: the keys it signs in with.
+"""What every credential has: the keys it signs in with.
 
 Keys are interchangeable, for one identity, and tried in order. A key's expiry, if anyone wants it
 in the file, is a comment. `decryption` arrives with the managed secrets it derives keys for;

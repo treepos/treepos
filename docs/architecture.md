@@ -30,34 +30,31 @@ apply      the plan -> each operation re-checked, then written
 
 ## How a kind is written
 
-**A kind's versions are its form; its logic is written once.** Each version line has a spec: that
-line's fields and defaults, as a frozen pydantic model. The kind has one model, which its logic is
-written against, and each line converts its spec to it. A line whose spec is the model needs no
-converter.
+**A kind is its spec and its parts; its logic is written once, against the spec.** The spec is the
+kind's fields and defaults, as a frozen pydantic model.
 
 ```python
 WIDGET = Kind(
     name="widget",
     role=Role.OBJECT,
-    model=Widget,  # what every check and conversion below reads
-    versions=(
-        Version(line="0.1", spec=WidgetSpec0_1, to_model=widget_from_0_1),
-        Version(line="0.2", spec=Widget),
-    ),
+    spec=WidgetSpec,  # what every check below reads
+    tree_check=tree_check,
 )
 ```
 
-- **A file is read by the line it names**, whatever its PATCH, with that line's defaults. A newer
-  line than any the engine has is an error naming the schema the file needs.
+- **Config has no version of its own**: the release the runner pins is its version, so an object
+  carries none. Within a MAJOR a release only adds: a field, a kind, a value. A field it adds is
+  optional and changes no file that leaves it out. Anything else, removing, renaming or tightening a
+  field or changing a default, is breaking: it waits for a MAJOR, its commit is marked as
+  [git.md](contributing/git.md#commit-messages) says, and its release notes say what to change.
+  While MAJOR is 0, each MINOR counts as a MAJOR.
 - **The rules every kind shares are written once**, in the framework: the envelope, the handle a
-  role needs, strictness, and no field a line doesn't define. A spec can't opt out: the catalogue
+  role needs, strictness, and no field a spec doesn't define. A spec can't opt out: the catalogue
   refuses one that isn't strict, frozen and closed to unknown fields.
-- **An object written inside another is held, not typed.** A version's spec marks each field with
-  the kinds it holds, `Annotated[Many[Held], Holds("repository")]`, and the version says, for each
-  such field by its path, which lines of each kind it accepts there:
-  `accepts={"teams": {"team": ("0.1",)}}`. Only what a field holds directly is its holder's to
-  restrict; what that holds is its own. The holder checks only that a held object is a mapping;
-  the walk then checks it against its own kind and version, and against what its field accepts.
+- **An object written inside another is held, not typed.** A spec marks each field with the kinds
+  it holds, `Annotated[Many[Held], Holds("repository")]`. The holder checks only that a held
+  object is a mapping; the walk then checks it against its own kind, and that it's a kind its
+  field holds.
 - **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
   extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
   `locate`, the file it points at; a pass-through's gives `bounds`, its verdict on each object
@@ -66,17 +63,15 @@ WIDGET = Kind(
   below it before it's fetched, so the phases that run them never name a policy.
 - **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
   holds the fields every implementation shares, and is never written itself. An implementation
-  is named `<contract>/<name>`, extends the contract's spec and model, and says per line which
-  contract line it implements. In the fields the contract defines, it accepts what that contract
-  line does, which only the contract states. A holder accepts contract lines, so it takes every
-  implementation of them, at any version of the implementation; it never names one itself.
+  is named `<contract>/<name>` and extends the contract's spec. A field holding a contract takes
+  every implementation of it, and never names one itself.
 - **A pass-through stands in place of its child** (`Role.PASS_THROUGH`), as a policy does: in a
   field, and as the object of a file a ref brings in, though not yet as a list entry holding a
   list, nor as the runner file's own object. It's checked as itself; its `child` is held as the
   position takes it, as if written there, and keeps that position in the tree, with the
   pass-throughs around it in `wrapped_by`, outermost first. The child's own `at` is where it's
-  written, under the pass-through's `spec.child`. No holder names a pass-through in what it
-  accepts.
+  written, under the pass-through's `spec.child`. No field names a pass-through among the kinds
+  it holds.
 - **Lists are tuples**, written `Many[T]`, so a model's own fields are immutable. A held object
   stays a mapping in its holder's model until the walk reads it into a model of its own.
 - **A node kind** (`node=True`) makes a node of the tree, named by its handle under its holder's
@@ -84,11 +79,8 @@ WIDGET = Kind(
   `node_when`, and one a ref brings in from a file of its own is a node whatever it holds. Every
   other object is content of the node it sits in. A finding is about the node whose
   file holds the object, since that node's writers can fix it.
-- **A released line never changes what it accepts**, its model's or a shared type's: a change is a
-  new line. Its snapshot holds what its schema shows of that
-  ([testing.md](contributing/testing.md#snapshots)).
-- **The catalogue is the one list of kinds.** `Catalogue.build` compiles every line and refuses a
-  kind declared wrongly when it's built, before anything runs. A test builds its own catalogue from
+- **The catalogue is the one list of kinds.** `Catalogue.build` compiles every kind and refuses one
+  declared wrongly when it's built, before anything runs. A test builds its own catalogue from
   just the kinds it needs.
 
 ## How a GitHub object is written
@@ -152,10 +144,10 @@ authority; this table says what each layer holds.
 | `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order, reaching the world through the `Services` it's given |
 | `catalogue` | The list of every kind and object type the engine ships |
 | `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
-| `kinds` | One package per kind: its versions' specs, its model, its logic. It may import the object types it produces |
+| `kinds` | One package per kind: its spec and its logic. It may import the object types it produces |
 | `github` | One package per GitHub object treepos writes: its model in GitHub's shape, its diff and its operations, all pure. It never imports a kind |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type |
 | `ports` | The interfaces to the outside world: reading files, rendering them, and a reader and a writer for each GitHub object type |
-| `core` | Values every layer shares: paths, versions, findings, JSON values |
+| `core` | Values every layer shares: paths, findings, JSON values |
 
 A layer is a package even before it holds code, so where new code goes is never a question.

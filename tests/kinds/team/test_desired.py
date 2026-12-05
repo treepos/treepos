@@ -88,7 +88,7 @@ def test_its_former_names_are_the_slugs_a_live_team_may_still_be_under() -> None
 
 def listing(members: list[str], exclude: list[str] | None = None) -> dict[str, Any]:
     spec = {"members": members, "exclude": exclude or []}
-    return {"kind": "member_source/list", "version": "0.1.0", "spec": spec}
+    return {"kind": "member_source/list", "spec": spec}
 
 
 def with_people(*teams: dict[str, Any], suspended: tuple[int, ...] = ()) -> list[Wanted[Any]]:

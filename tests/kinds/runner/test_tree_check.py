@@ -13,40 +13,37 @@ from treepos.phases.compile.tree import compile_tree
 RUNNER = FileAt("acme-runner", Branch("main"), ".treepos/runner.yaml")
 
 ORG = """kind: organization
-version: 0.1.0
 handle: acme
 spec:
   github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
   people:
     kind: people
-    version: 0.1.0
     handle: acme-people
     spec:
       accounts:
-        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
-    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs}}}
+    - {kind: team, handle: devs, spec: {github: {name: devs}}}
 """
 
 RUNNER_TEXT = """kind: runner
-version: 0.1.0
 handle: acme-runner
 spec:
   tree: "812044"
   top: %s
 """
 
-TO_ORG = "{kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}"
+TO_ORG = "{kind: ref/file, handle: acme, spec: {file: org.yaml}}"
 INLINE = (
-    "{kind: organization, version: 0.1.0, handle: acme,"
+    "{kind: organization, handle: acme,"
     " spec: {github: {login: acme, owners: [will], members: [will]}, break_glass: [will],"
-    " people: {kind: people, version: 0.1.0, handle: acme-people, spec: {accounts:"
-    " [{kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}]}}}}"
+    " people: {kind: people, handle: acme-people, spec: {accounts:"
+    " [{kind: account, handle: will, spec: {host: github.com, id: 1}}]}}}}"
 )
 TO_REPO = (
-    "{kind: ref/repo, version: 0.1.0, handle: acme, spec: {repo: %s, path: %s,"
-    " at: {kind: revision/branch, version: 0.1.0, spec: {name: %s}}}}"
+    "{kind: ref/repo, handle: acme, spec: {repo: %s, path: %s,"
+    " at: {kind: revision/branch, spec: {name: %s}}}}"
 )
 
 
@@ -108,12 +105,12 @@ def test_top_through_a_ref_naming_the_runner_repo_at_its_own_revision_is_its_fil
 
 
 def test_an_org_file_that_fails_holds_the_org_and_the_runner_adds_nothing() -> None:
-    _, findings = compiled(TO_ORG, org="kind: organization\nversion: [")
+    _, findings = compiled(TO_ORG, org="kind: organization\nspec: [")
     assert [(code, node) for code, _, node in findings] == [
         (Code.RENDER_ERROR, NodePath(("acme",)))
     ]
 
 
 def test_a_runner_file_that_fails_is_about_the_root_so_holds_everything() -> None:
-    _, findings = compiled(TO_ORG, runner="kind: runner\nversion: [%s")
+    _, findings = compiled(TO_ORG, runner="kind: runner\nspec: [%s")
     assert [(code, node) for code, _, node in findings] == [(Code.RENDER_ERROR, ROOT)]

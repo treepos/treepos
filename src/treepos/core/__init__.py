@@ -1,1 +1,1 @@
-"""Values every layer shares: paths, versions and findings."""
+"""Values every layer shares: paths and findings."""

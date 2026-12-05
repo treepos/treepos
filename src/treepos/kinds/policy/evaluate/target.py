@@ -1,4 +1,4 @@
-"""The object a rule is checked against: its kind, handle, version, depth below the policy's
+"""The object a rule is checked against: its kind, handle, depth below the policy's
 child, the fields its own content writes, and its values as it ends up."""
 
 from dataclasses import dataclass
@@ -21,10 +21,6 @@ class Target:
     @property
     def handle(self) -> str | None:
         return self.built.placed.handle
-
-    @property
-    def version(self) -> str:
-        return str(self.built.placed.version)
 
     @property
     def spec(self) -> Any:

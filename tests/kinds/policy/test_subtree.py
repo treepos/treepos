@@ -26,7 +26,6 @@ def team(name: str, *members: str, **github: Any) -> dict[str, Any]:
     if members:
         listed = {
             "kind": "member_source/list",
-            "version": "0.1.0",
             "spec": {"members": list(members)},
         }
         github = github | {"members": listed}

@@ -16,8 +16,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--update-golden",
         action="store_true",
-        help="rewrite each test case's expected files and each kind line's snapshot from what they"
-        " give, for review in the diff",
+        help="rewrite each test case's expected files from what it gives, for review in the diff",
     )
 
 

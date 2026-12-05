@@ -1,4 +1,4 @@
-"""`repository` 0.1: a repo's GitHub name, its former names, and its config."""
+"""`repository`: a repo's GitHub name, its former names, and its config."""
 
 from typing import Any
 
@@ -32,4 +32,4 @@ def test_former_names_are_compared_as_github_compares_names(
 
 def test_where_a_repo_starts_isnt_built_yet_so_is_refused_never_ignored() -> None:
     _, findings = built(written("repository", "api", github={"name": "api"}, origin={}))
-    assert findings == ["spec.origin: isn't a field of repository 0.1"]
+    assert findings == ["spec.origin: isn't a field of repository"]

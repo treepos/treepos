@@ -16,6 +16,6 @@ def built(document: object, catalogue: Catalogue = CATALOGUE) -> tuple[Built | N
 
 
 def written(kind: str, handle: str | None = None, **spec: Any) -> dict[str, Any]:
-    """A document at version 0.1.0 of `kind`."""
-    document: dict[str, Any] = {"kind": kind, "version": "0.1.0", "spec": spec}
+    """A document of `kind`."""
+    document: dict[str, Any] = {"kind": kind, "spec": spec}
     return document if handle is None else document | {"handle": handle}

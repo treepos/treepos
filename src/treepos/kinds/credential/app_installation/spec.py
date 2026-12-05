@@ -1,4 +1,4 @@
-"""`credential/app_installation` 0.1: the App, its installation, and its private keys.
+"""`credential/app_installation`: the App, its installation, and its private keys.
 
 The installation, when it's left out, is looked up for the nearest org each run; each key is one
 of the App's private keys.

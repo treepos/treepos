@@ -1,4 +1,4 @@
-"""`revision/branch` 0.1: a branch, named never matched."""
+"""`revision/branch`: a branch, named never matched."""
 
 import pytest
 from pydantic import ValidationError

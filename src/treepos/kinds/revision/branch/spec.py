@@ -1,4 +1,4 @@
-"""`revision/branch` 0.1: the commit a branch points at when the build reads it."""
+"""`revision/branch`: the commit a branch points at when the build reads it."""
 
 import re
 from typing import Annotated

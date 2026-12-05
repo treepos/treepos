@@ -25,7 +25,7 @@ from treepos.ports.source import SourceError
 pytestmark = MARKS
 
 REPO = "source-read"
-TEXT = "kind: team\nversion: 0.1.0\nhandle: ops\nspec: {github: {name: ops}}\n"
+TEXT = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
 
 
 def committed(github: GitHub[Any], org: str) -> tuple[str, str]:

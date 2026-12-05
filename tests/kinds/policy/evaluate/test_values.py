@@ -1,4 +1,4 @@
-"""An object's values: the fields its content writes, its version's defaults, and the values as it
+"""An object's values: the fields its content writes, its kind's defaults, and the values as it
 ends up, a refused write back to its default."""
 
 from treepos.framework.many import Many
@@ -31,7 +31,7 @@ def test_a_nested_models_fields_are_written_as_its_content_sets_them() -> None:
     )
 
 
-def test_a_fields_default_is_its_versions_and_a_required_one_has_none() -> None:
+def test_a_fields_default_is_its_kinds_and_a_required_one_has_none() -> None:
     assert default_at(Thing, ("size",)) == 1
     assert default_at(Thing, ("github", "privacy")) == "secret"
     assert default_at(Thing, ("github", "tags")) == ["a"]
