@@ -205,7 +205,10 @@ options that read them.
 - **Assert only the behaviour the test is about.** A test of how a team is planned checks the
   team's operations, not every operation the plan holds; a whole plan is asserted only where
   nothing else being planned is the behaviour, such as a phase test over the types it builds, or a
-  plan applied leaving nothing to plan.
+  plan applied leaving nothing to plan. Findings likewise: a test of a step asserts every finding
+  that step makes, but one that runs several, such as a whole plan or a command, asserts the codes
+  it's about, never the whole list, its order, or that there are none, so a warning another step
+  adds breaks none of it; a run with nothing wrong shows it by being ok, or by its exit code.
 - **Nothing shared changes.** A test never changes a module-level value; it builds anything it
   changes. No test depends on another's order.
 - **No network, no clock, no real files.** A test that needs files uses a fake source, and one that
