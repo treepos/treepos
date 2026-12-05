@@ -1,6 +1,6 @@
-"""A toy GitHub object type: what a test of the phases declares for the objects it plans, with the
-hooks that only the plan format and apply need left inert, so a test says only the parts it is
-about: how its objects are addressed, diffed and, where it matters, ordered or removed."""
+"""A toy GitHub object type: what a test declares for the objects it plans, with the hooks it
+isn't about left inert, so it says only the parts it is: how its objects are addressed, diffed
+and, where it matters, ordered, removed or described."""
 
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypedDict, Unpack
