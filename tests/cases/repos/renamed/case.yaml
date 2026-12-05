@@ -2,3 +2,4 @@
 # a name its previously doesn't list, is replaced: archived, and a new one made.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 0
+about: {operations: [repository], findings: [repo_replaced]}

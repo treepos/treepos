@@ -3,3 +3,4 @@
 # it declares a description, so that's set, and its notifications are left.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 0
+about: {operations: [team]}

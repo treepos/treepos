@@ -2,3 +2,4 @@
 # whose content it is, is held, and nothing is planned for it.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 1
+about: {operations: all, findings: [policy_violation, node_held]}

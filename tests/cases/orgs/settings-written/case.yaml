@@ -2,3 +2,4 @@
 # what was read, and every other setting is left as GitHub has it.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
 exit: 0
+about: {operations: [organization]}

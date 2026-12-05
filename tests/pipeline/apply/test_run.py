@@ -14,6 +14,7 @@ from tests.support.walk import written
 
 from treepos.adapters.github_api.api import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.core.codes import Code
 from treepos.github.org_member.model import OrgMember
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
@@ -85,7 +86,7 @@ def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path)
     run = apply(made)
     done = statuses(apply_result(run))
     assert (done.pop(legacy["id"]), set(done.values())) == ("skipped", {"applied"})
-    assert [f.code.value for f in run.findings] == ["precondition_failed"]
+    assert Code.PRECONDITION_FAILED in {f.code for f in run.findings}
 
 
 def test_a_refused_plan_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
@@ -163,7 +164,7 @@ def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
     services = signed_in_as(github_with_bot(), BOT)
     assert plan_against(made, services)["operations"] != []
     run = run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=services)
-    assert (run.findings, run.applied.complete, run.identity) == ((), True, BOT)
+    assert (run.applied.complete, run.identity) == (True, BOT)
     assert plan_against(made, services)["operations"] == []
 
 

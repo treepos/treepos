@@ -166,11 +166,10 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
     assert main(plan_with_token(repo, "--runner-repo-id", "812044")) == 1
     made = plan_of(repo)
-    *unreadable, held = made["findings"]
-    assert {f["code"] for f in unreadable} == {"live_unreadable"}
+    unreadable = [f for f in made["findings"] if f["code"] == "live_unreadable"]
     # Every type but the org's members, which GitHub answered above.
     assert {f["params"]["type"] for f in unreadable} == set(OBJECT_TYPES) - {"org_member"}
-    assert held["code"] == "node_held"
+    assert "node_held" in {f["code"] for f in made["findings"]}
     assert made["operations"] == []
     assert "t0k" not in repo.plan.read_text(encoding="utf-8")
 

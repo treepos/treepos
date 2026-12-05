@@ -2,3 +2,4 @@
 # marked, and the runner repo, the only one there, which the tree declares, is claimed.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 0
+about: all
