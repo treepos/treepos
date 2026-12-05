@@ -2,6 +2,7 @@
 
 from typing import Annotated, Any
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.core.codes import Code
@@ -113,11 +114,7 @@ def test_a_policy_around_a_team_keeps_the_team_where_it_was_written() -> None:
     team = written("team", "devs", github={"name": "devs"})
     policy = written("policy", "devs-policy", child=team)
     org, findings = built(
-        written(
-            "organization",
-            "acme",
-            github={"login": "acme", "owners": ["will"]},
-            break_glass=["will"],
+        organization(
             teams=[policy],
         )
     )
@@ -131,11 +128,7 @@ def test_a_policy_around_a_team_keeps_the_team_where_it_was_written() -> None:
 def test_a_team_wrapped_in_a_policy_is_still_wanted_of_github() -> None:
     team = written("team", "devs", github={"name": "devs"})
     org, _ = built(
-        written(
-            "organization",
-            "acme",
-            github={"login": "acme", "owners": ["will"]},
-            break_glass=["will"],
+        organization(
             teams=[written("policy", "devs-policy", child=team)],
         )
     )

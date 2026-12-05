@@ -2,7 +2,9 @@
 
 How treepos is tested, and how to write a test that fits. Tests come first, as
 [the principles](principles.md#beyond-solid) say: watch the test fail for the right reason before
-you make it pass.
+you make it pass. **A test changes only when the behaviour it tests does**: a refactor, a new
+feature or a fix elsewhere leaves it as it is, so it says only what it's about, and asserts only
+that.
 
 ```sh
 uv run pytest                                   # everything
@@ -40,6 +42,28 @@ a validation error into a finding at its field.
 **Functions more than one test file needs live in `tests/support/`**, imported as
 `tests.support`. Example kinds and data stay in the test file that uses them, so it shows what it
 relies on.
+
+## Test data
+
+**A test writes only the values it's about; a builder in `tests/support/` gives the rest.** So a
+field a kind gains, or a setting treepos comes to keep, changes the builder, not every test that
+happens to hold one. Each builder has tests of its own, and its docstring says what it gives.
+
+| Builder | Gives |
+|---|---|
+| `organization(...)` | A written `organization` that builds, with what the test passes |
+| `live_state(acme={...})` | A live-state file's text, each org settled, holding what the test gives it |
+| `settled_github("acme")` | The in-memory GitHub, its orgs settled |
+| `planned(result)`, `operation(result, ...)`, `statuses(applied)` | A plan's operations by what each is, never by where it is |
+
+- **A settled org is as treepos keeps one unless written**, read from the `organization` kind
+  itself, so a test that isn't about an org's settings plans none. A test about them starts from
+  the in-memory GitHub's own new org, as GitHub makes one.
+- **The values a test is about stay in the test**, passed to the builder
+  (`organization(teams=[...])`), never hidden in shared setup; a reader sees from the test alone
+  why it holds.
+- **The object a test is about isn't built for it**: the `organization` kind's own tests write the
+  org out, as the thing they test.
 
 ## Ports, fakes and contract tests
 
@@ -139,6 +163,10 @@ folder. A sources file and a bounds document come with the options that read the
 - **Assert what a reader would check**: a finding's code, its field and its summary, the value
   returned, the error raised, and its message where the message is the behaviour
   (`pytest.raises(..., match=...)`). A contract doesn't pin an implementation's wording.
+- **Assert only the behaviour the test is about.** A test of how a team is planned checks the
+  team's operations, not every operation the plan holds; a whole plan is asserted only where
+  nothing else being planned is the behaviour, such as a phase test over the types it builds, or a
+  plan applied leaving nothing to plan.
 - **Nothing shared changes.** A test never changes a module-level value; it builds anything it
   changes. No test depends on another's order.
 - **No network, no clock, no real files.** A test that needs files uses a fake source, and one that

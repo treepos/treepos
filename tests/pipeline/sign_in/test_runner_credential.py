@@ -4,6 +4,7 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API, user
+from tests.support.org import organization
 from tests.support.private_key import private_key
 from tests.support.walk import built, written
 
@@ -12,9 +13,7 @@ from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.runner_credential import signed_in
 
-TOP = written(
-    "organization", "acme", github={"login": "acme", "owners": ["will"]}, break_glass=["will"]
-)
+TOP = organization()
 
 
 def runner(**fields: object) -> Built:

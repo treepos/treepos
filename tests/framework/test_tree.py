@@ -1,5 +1,6 @@
 """What a desired part may read: the objects of a kind anywhere in the tree."""
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 
@@ -7,11 +8,7 @@ def test_of_kind_finds_every_object_of_a_kind_in_tree_order_the_root_included() 
     from treepos.framework.tree import TreeContext
 
     teams = [written("team", h, github={"name": h}) for h in ("a", "b")]
-    org = written(
-        "organization",
-        "acme",
-        github={"login": "acme", "owners": ["will"]},
-        break_glass=["will"],
+    org = organization(
         teams=teams,
     )
     tree, findings = built(org)
@@ -30,11 +27,7 @@ def test_of_kind_finds_a_pass_through_before_the_object_it_stands_around() -> No
         "outer",
         child=written("policy", "inner", child=written("team", "a", github={"name": "a"})),
     )
-    org = written(
-        "organization",
-        "acme",
-        github={"login": "acme", "owners": ["will"]},
-        break_glass=["will"],
+    org = organization(
         teams=[wrapped],
     )
     tree, _ = built(org)

@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.core.paths import NodePath
@@ -35,11 +36,7 @@ def team(name: str, **github: Any) -> dict[str, Any]:
 
 
 def wanted(*teams: dict[str, Any]) -> list[Wanted[Any]]:
-    org = written(
-        "organization",
-        "acme",
-        github={"login": "acme", "owners": ["will"]},
-        break_glass=["will"],
+    org = organization(
         teams=list(teams),
     )
     tree, findings = built(org)
@@ -97,11 +94,8 @@ def listing(members: list[str], exclude: list[str] | None = None) -> dict[str, A
 
 
 def with_people(*teams: dict[str, Any], suspended: tuple[int, ...] = ()) -> list[Wanted[Any]]:
-    org = written(
-        "organization",
-        "acme",
-        github={"login": "acme", "owners": ["will"], "members": ["will", "alice", "bob"]},
-        break_glass=["will"],
+    org = organization(
+        github={"members": ["will", "alice", "bob"]},
         suspended=list(suspended),
         teams=list(teams),
         people=PEOPLE,
