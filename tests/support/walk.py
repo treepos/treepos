@@ -7,6 +7,7 @@ from typing import Any
 from treepos.adapters.memory_source import MemorySource
 from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.catalogue import CATALOGUE
+from treepos.core.codes import Code
 from treepos.core.files import FileAt, Revision
 from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
@@ -24,6 +25,13 @@ def built(document: object, catalogue: Catalogue = CATALOGUE) -> tuple[Built | N
     """The object as built, and each finding as `at: summary`."""
     outcome = build(document, catalogue=catalogue, within=NodePath(), file_node=NodePath())
     return outcome.value, [f"{f.at}: {f.summary}" for f in outcome.findings]
+
+
+def built_codes(document: object, catalogue: Catalogue = CATALOGUE) -> list[tuple[str, Code]]:
+    """Each finding building the object makes, as where it is and its code: for a test of a kind,
+    whose findings' wording is the compile phase's, tested there."""
+    outcome = build(document, catalogue=catalogue, within=NodePath(), file_node=NodePath())
+    return [(str(f.at), f.code) for f in outcome.findings]
 
 
 def built_ok(document: object, catalogue: Catalogue = CATALOGUE) -> Built:

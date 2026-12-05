@@ -1,5 +1,7 @@
 """The plan's result: the header, then the plan in the plan format, each operation described."""
 
+from typing import Any
+
 import pytest
 from tests.support.toy_type import toy_type
 
@@ -8,50 +10,18 @@ from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 from treepos.framework.described import Described
 from treepos.framework.object_type import ObjectType
-from treepos.github.team.model import Team
-from treepos.github.team.operations import CreateTeam, DeleteTeam
-from treepos.github.team.type_name import TYPE_NAME
 from treepos.phases.reconcile.plan import Plan, Planned
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun
 from treepos.pipeline.plan.stamp import Stamp
 
 ACME = NodePath(("acme",))
-CREATE = Planned(TYPE_NAME, CreateTeam(Team(name="devs", privacy="closed")), ACME)
-DELETE = Planned(
-    TYPE_NAME,
-    DeleteTeam("old", expect={"id": 2, "name": "old", "privacy": "secret", "parent": None}),
-    None,
-    needs=(0,),
-)
 
 
 def test_the_plan_is_named_by_its_runs_id_and_says_when_it_was_planned() -> None:
     stamp = Stamp("0f8e2b7c-5d1a-4c3e-9b6f-2a7d4e8c1b90", "2026-11-11T07:37:12Z")
     result = plan_result(PlanRun((), Plan("acme", ()), (), stamp=stamp))
     assert (result["plan_id"], result["planned_at"]) == (stamp.plan_id, stamp.planned_at)
-
-
-def test_each_operation_is_described_with_its_id_and_the_ids_it_needs() -> None:
-    result = plan_result(PlanRun((), Plan("acme", (CREATE, DELETE)), ("sources",)))
-    assert result["operations"] == [
-        {
-            "id": 1,
-            "op": "create",
-            "target": {"kind": "team", "org": "acme", "name": "devs"},
-            "preconditions": {"absent": True},
-            "changes": {"privacy": "closed", "parent": None},
-            "needs": [],
-        },
-        {
-            "id": 2,
-            "op": "delete",
-            "target": {"kind": "team", "team_id": 2, "slug": "old"},
-            "preconditions": {"name": "old", "privacy": "secret", "parent": None},
-            "changes": {},
-            "needs": [1],
-        },
-    ]
 
 
 def test_the_result_starts_with_the_header_and_names_the_sources_read() -> None:
@@ -115,9 +85,12 @@ def labelled(name: str, kind: str) -> ObjectType[str, str]:
     return toy_type(name, address=str, diff=_nothing, describe=describe)
 
 
+WIDGETS = {"widget": labelled("widget", "widget")}
+
+
 def test_an_operation_its_type_describes_as_its_own_kind_is_written() -> None:
     run = PlanRun((), Plan("acme", (Planned("widget", "w", ACME),)), ())
-    assert plan_result(run, types={"widget": labelled("widget", "widget")})["operations"] == [
+    assert plan_result(run, types=WIDGETS)["operations"] == [
         {
             "id": 1,
             "op": "make",
@@ -127,6 +100,13 @@ def test_an_operation_its_type_describes_as_its_own_kind_is_written() -> None:
             "needs": [],
         }
     ]
+
+
+def test_each_operation_is_written_with_its_id_and_the_ids_it_needs() -> None:
+    steps = (Planned("widget", "a", ACME), Planned("widget", "b", None, needs=(0,)))
+    result = plan_result(PlanRun((), Plan("acme", steps), ()), types=WIDGETS)
+    operations: Any = result["operations"]
+    assert [(op["id"], op["needs"]) for op in operations] == [(1, []), (2, [1])]
 
 
 def test_an_operation_its_type_describes_as_another_kind_is_a_bug_that_stops_the_result() -> None:

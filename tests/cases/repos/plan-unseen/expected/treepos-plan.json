@@ -1,19 +1,10 @@
 {
-  "result": "[RESULT]",
-  "command": "plan",
-  "engine": {
-    "version": "[VERSION]"
-  },
   "ok": false,
   "counts": {
     "error": 2,
     "warning": 0,
     "info": 0
   },
-  "tree_id": "812044",
-  "identity": null,
-  "sources": [],
-  "preview": [],
   "findings": [
     {
       "code": "plan_limitation",
@@ -40,10 +31,6 @@
       }
     }
   ],
-  "plan_id": "00000000-0000-4000-8000-000000000001",
-  "planned_at": "2026-11-28T00:00:00Z",
-  "run_id": null,
-  "snapshot": "[SNAPSHOT]",
   "applicable": true,
   "held": [],
   "operations": []

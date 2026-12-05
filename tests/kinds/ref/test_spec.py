@@ -1,6 +1,8 @@
 """The `ref` contract: what every ref has, its renderer."""
 
-from tests.support.walk import built, built_ok, written
+from tests.support.walk import built, built_codes, built_ok, written
+
+from treepos.core.codes import Code
 
 
 def test_a_ref_may_name_its_renderer() -> None:
@@ -17,5 +19,4 @@ def test_a_ref_that_names_none_has_no_renderer_of_its_own() -> None:
 
 
 def test_a_ref_needs_a_handle() -> None:
-    _, findings = built(written("ref/file", file="docs.yaml"))
-    assert findings == ["handle: is required"]
+    assert built_codes(written("ref/file", file="docs.yaml")) == [("handle", Code.SCHEMA_INVALID)]

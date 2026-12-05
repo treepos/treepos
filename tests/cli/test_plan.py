@@ -109,24 +109,26 @@ def test_without_a_live_state_file_the_runners_credential_isnt_read_yet_so_plan_
     assert not repo.plan.exists()
 
 
-def members(*, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None = None) -> None:
-    """Answer the org's members, owners and plain, and its invitations, of which it has none."""
+def github(
+    *, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None = None, status: int = 200
+) -> None:
+    """GitHub as these tests read it: the org's members, owners and plain, with no invitations;
+    the org itself, on GitHub Free with treepos's settings; and anything else a reader asks for,
+    an empty list. With `status`, everything but the members answers that instead.
+
+    Routes a test adds before this one win, as respx matches them in the order they're added."""
     for role, users in (("admin", admin), ("member", member or [])):
         respx.get(f"{API}/orgs/acme/members", params={"role": role}).mock(
             return_value=httpx.Response(200, json=users)
         )
     respx.get(f"{API}/orgs/acme/invitations").mock(return_value=httpx.Response(200, json=[]))
-
-
-def repos(*, status: int = 200) -> None:
-    """The org itself, on GitHub Free, and its repos, their custom property values and
-    definitions: none, or each answering `status`."""
-    answer: Any = [] if status == 200 else {"message": "Bad credentials"}
-    for path in ("repos", "properties/values", "properties/schema"):
-        respx.get(f"{API}/orgs/acme/{path}").mock(return_value=httpx.Response(status, json=answer))
-    org: Any = {"login": "acme", "plan": {"name": "free"}} | settled()
-    org = org if status == 200 else answer
+    refused = {"message": "Bad credentials"}
+    org = {"login": "acme", "plan": {"name": "free"}} | settled() if status == 200 else refused
     respx.get(f"{API}/orgs/acme").mock(return_value=httpx.Response(status, json=org))
+    rest: object = [] if status == 200 else refused
+    respx.route(method="GET", host="api.github.com").mock(
+        return_value=httpx.Response(status, json=rest)
+    )
 
 
 @respx.mock
@@ -136,12 +138,12 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
     bot = 99  # the token's own account, a member nobody declares
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(bot, "treepos-bot")))
-    listed = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
-    members(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
-    repos()
+    github(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
     repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
     assert main(plan_with_token(repo, "--runner-repo-id", "812044")) == 0
-    assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
+    calls: list[Any] = list(respx.calls)
+    sent = {call.request.headers["Authorization"] for call in calls}
+    assert sent == {"token t0k-secret"}
     made = plan_of(repo)
     assert (made["preview"], made["applicable"]) == (["raw_token"], False)
     # The token's account, which GitHub makes the team's maintainer, is taken out of it, and it
@@ -158,11 +160,7 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(1, "will")))
-    respx.get(f"{API}/orgs/acme/teams").mock(
-        return_value=httpx.Response(401, json={"message": "Bad credentials"})
-    )
-    members(admin=[user(1, "will")])
-    repos(status=401)
+    github(admin=[user(1, "will")], status=401)
     repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
     assert main(plan_with_token(repo, "--runner-repo-id", "812044")) == 1
     made = plan_of(repo)
@@ -199,6 +197,7 @@ def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
     assert "can't be written" in log
 
 
+CREATE = ("create", "team")
 SHARED = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
 
 
@@ -208,9 +207,6 @@ def test_a_ref_into_another_repo_is_read_from_github_once_signed_in(
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(1, "will")))
-    respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
-    members(admin=[user(1, "will")])
-    repos()
     shared = respx.get(f"{API}/repos/acme/platform-config/contents/teams/ops.yaml").mock(
         return_value=httpx.Response(
             200,
@@ -221,10 +217,12 @@ def test_a_ref_into_another_repo_is_read_from_github_once_signed_in(
             },
         )
     )
+    github(admin=[user(1, "will")])
     repo = runner_repo(tmp_path, org=acme(teams=[DEVS, OPS]))
     assert main(plan_with_token(repo)) == 0
     assert shared.calls.last.request.url.params["ref"] == "refs/heads/main"
-    created = [op["target"]["name"] for op in plan_of(repo)["operations"] if op["op"] == "create"]
+    made = plan_of(repo)["operations"]
+    created = [op["target"]["name"] for op in made if (op["op"], op["target"]["kind"]) == CREATE]
     assert created == ["devs", "ops"]
 
 

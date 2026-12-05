@@ -2,19 +2,21 @@
 
 A case is a folder holding `case.yaml`, the command line after `treepos` (`run:`) and the exit
 code it gives (`exit:`), with the files it reads beside it: the runner repo under `repos/` and a
-live state in `github.yaml`. A case that runs after another, such as an apply after the plan it
-applies, names it in `after:`, and starts from that case's files and what its run writes. It runs
-in a copy of its folder, so its command line is one anyone can run there by hand. Each file the
-command writes or changes, and its stderr as `stderr.txt`, must match the case's `expected/` byte
-for byte, and it deletes none; `pytest --update-golden` rewrites them instead, for the diff to be
-reviewed.
+live state in `github.yaml`. The runner file most cases read alike is in `_shared/`, copied in
+first, so a case that writes its own keeps it. A case that runs after another, such as an apply
+after the plan it applies, names it in `after:`, and starts from that case's files and what its
+run writes. It runs in a copy of its folder over `_shared/`, so its command line is one anyone can
+run there by hand. Each file the command writes or changes, and its stderr as `stderr.txt`, must
+match the case's `expected/` byte for byte, and it deletes none; `pytest --update-golden` rewrites
+them instead, for the diff to be reviewed.
 
 A case says what it's about (`about:`): `all` of its output, or the kinds of operation and the
-codes of finding it shows. Then the plan it writes is compared on those alone, and on every error,
-its operations numbered among themselves and its findings counted again, and its stderr on those
-findings' lines and every line that isn't a warning's or an info's, so a change it isn't about
-rewrites none of its golden files. An error is always kept: it changes what the run plans, so the
-case fails on it anyway, and its golden files then say why.
+codes of finding it shows. Then the plan it writes is compared on what the run decided, never its
+header: those operations, numbered among themselves, those findings and every error, counted
+again, and whether it's ok and which nodes it holds. Its stderr is compared on the same findings'
+lines and every line that isn't a warning's or an info's. So a change the case isn't about
+rewrites none of its golden files, and an error, which changes what's planned, so fails the case
+anyway, is kept for its golden files to say why.
 
 A plan's ID and the time it was planned are fixed, so a case gives the same bytes every run; by
 hand, each plan draws its own. The engine's version, the result format's version and the snapshot
@@ -45,6 +47,8 @@ from treepos.pipeline.result.header import RESULT
 from treepos.pipeline.services import Services
 
 CASES = Path(__file__).parent / "cases"
+SHARED = CASES / "_shared"
+DECIDED = ("ok", "counts", "findings", "applicable", "held", "operations")
 ALL = sorted(path.parent for path in CASES.rglob("case.yaml"))
 NOT_INPUTS = ("case.yaml", "expected")
 STDERR = "stderr.txt"
@@ -103,12 +107,14 @@ def spec(case: Path) -> dict[str, Any]:
 
 def inputs(case: Path, into: Path) -> None:
     """`case`'s files in `into`: its own, over those of the case it runs after and what that
-    case's run writes, run there."""
+    case's run writes, run there, or over the shared ones."""
     after = spec(case).get("after")
     if isinstance(after, str):
         inputs(CASES / after, into)
         with contextlib.chdir(into):
             assert main(spec(CASES / after)["run"], services=FIXED) == spec(CASES / after)["exit"]
+    else:
+        shutil.copytree(SHARED, into, dirs_exist_ok=True)
     shutil.copytree(case, into, ignore=shutil.ignore_patterns(*NOT_INPUTS), dirs_exist_ok=True)
 
 
@@ -163,8 +169,9 @@ def _is_plan(result: object) -> bool:
 
 
 def _scoped_plan(data: bytes, about: Scope) -> bytes:
-    """A plan with only `about`'s operations, numbered among themselves, each needing only those
-    of them it needed, and only the findings it shows, counted again."""
+    """What a plan decided, with none of its header: only `about`'s operations, numbered among
+    themselves, each needing only those of them it needed, and only the findings it shows,
+    counted again."""
     plan = json.loads(data)
     findings = [f for f in plan["findings"] if about.shows(f["level"], f["code"])]
     kept = [op for op in plan["operations"] if op["target"]["kind"] in about.kinds]
@@ -175,7 +182,8 @@ def _scoped_plan(data: bytes, about: Scope) -> bytes:
         {**op, "id": ids[op["id"]], "needs": [ids[n] for n in op["needs"] if n in ids]}
         for op in kept
     ]
-    return (json.dumps(plan, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    decided = {key: plan[key] for key in DECIDED}
+    return (json.dumps(decided, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def _scoped_stderr(data: bytes, about: Scope) -> bytes:
@@ -232,8 +240,10 @@ def _plan(operations: list[dict[str, Any]], findings: list[dict[str, Any]]) -> b
     counts = {"error": 0, "warning": 0, "info": 0}
     plan = {
         "command": "plan",
+        "ok": True,
         "counts": counts,
         "findings": findings,
+        "applicable": True,
         "held": [],
         "operations": operations,
     }
@@ -248,6 +258,13 @@ def test_a_scoped_plan_keeps_its_kinds_operations_numbered_among_themselves() ->
     ops = [_op(1, "org_member", []), _op(2, "team", []), _op(3, "team", [1, 2])]
     kept = json.loads(scoped("treepos-plan.json", _plan(ops, []), TEAMS))["operations"]
     assert kept == [_op(1, "team", []), _op(2, "team", [1])]
+
+
+def test_a_scoped_plan_keeps_what_the_run_decided_and_none_of_its_header() -> None:
+    plan = json.loads(_plan([], []))
+    plan |= {"engine": {"version": "9.9.9"}, "tree_id": "812044"}
+    data = (json.dumps(plan, indent=2) + "\n").encode()
+    assert list(json.loads(scoped("treepos-plan.json", data, TEAMS))) == list(DECIDED)
 
 
 def test_a_scoped_plan_keeps_its_codes_findings_and_counts_them() -> None:

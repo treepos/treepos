@@ -52,7 +52,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | Module | Gives |
 |---|---|
 | `org.py`, `people.py`, `trees.py`, `runner.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)`, `runner(...)` and its credentials |
-| `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `read_files(...)` and `compiled(...)` |
+| `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `built_codes(...)`, each finding as where and its code, `read_files(...)` and `compiled(...)` |
 | `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
 | `github_state.py` | `live_state(acme={...})` and `settled_github("acme")`, each org settled |
 | `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; the tree's ID and marks |
@@ -113,7 +113,9 @@ is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, 
 `TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it in
 `TREEPOS_SANDBOX_TOKEN`; never in CI, and never against an org anyone uses. The client itself is
 tested by replaying GitHub's answers with respx, built in `tests/support/github_answers.py` from
-GitHub's published schema until a sandbox run records real ones.
+GitHub's published schema until a sandbox run records real ones. A test that replays answers for a
+whole run, such as a command's, gives the ones it's about and answers every other read with one
+catch-all route, so a type that reads a new endpoint changes none of it.
 
 **A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
 happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the
@@ -148,17 +150,20 @@ bounded, in size and depth, so a run stays quick.
 **A case is a folder, and its command line is one anyone can run there by hand.** It holds
 `case.yaml`, with the arguments after `treepos` (`run:`) and the exit code they give (`exit:`), and
 the files the command reads: the runner repo under `repos/<owner>/<name>/`, a live state in
-`github.yaml`. A case that runs after another, such as an apply after the plan it applies, names it
+`github.yaml`. The runner file most cases read alike is in `tests/cases/_shared/`, at the path a
+case reads it from, and each case runs in a copy of that folder with its own files over it, so a
+case that writes its own runner file keeps it; to run one by hand, copy `_shared/` in first. Only a
+file nothing in a case is about is shared, and a case is never about it: its org and live state
+stay its own. A case that runs after another, such as an apply after the plan it applies, names it
 in `after:`, and starts from that case's files and what its run writes, run again, never its golden
-files. Each case runs in a copy of its folder. A sources file and a bounds document come with the
-options that read them.
+files. A sources file and a bounds document come with the options that read them.
 
 - **A case says what it's about, and is compared on that alone.** `about:` is `all`, or the kinds
   of operation (or `all` of them) and the codes of finding the case shows:
-  `about: {operations: [repository], findings: [repo_claimed]}`. The plan it writes then keeps only
-  those operations, numbered among themselves and needing only each other, and only those findings,
-  counted again; its stderr keeps those findings' lines and every line that isn't a warning's or an
-  info's. A warning, an info or an operation of another kind, such as a warning another feature
+  `about: {operations: [repository], findings: [repo_claimed]}`. The plan it writes then keeps what
+  the run decided, never its header: only those operations, numbered among themselves and needing
+  only each other, and only those findings, counted again; its stderr keeps those findings' lines
+  and every line that isn't a warning's or an info's. A warning, an info or an operation of another kind, such as a warning another feature
   adds, rewrites none of its golden files.
 - **Every error is kept, whatever a case is about**, with what the run decides as a whole: whether
   it's ok, and which nodes are held, by every code that holds them. These change what's planned, so
@@ -171,10 +176,10 @@ options that read them.
   They catch what no scoped case shows, such as an operation a change plans where it shouldn't, and
   are the ones a change to everything's output rewrites.
 - **Golden files are compared byte for byte**, after the masking below and narrowing to what the
-  case is about. Every file the command writes or changes, and its stderr as `stderr.txt`, is in the
-  case's `expected/`. The formats fix
-  their key and list order, so a difference is a real one.
-- **Only what changes for a reason the case isn't about is masked**: a plan's ID and time are
+  case is about. Every file the command writes or changes, and its stderr as `stderr.txt`, is in
+  the case's `expected/`. The formats fix their key and list order, so a difference is a real one.
+- **Only what changes for a reason the case isn't about is masked**, where a file is kept whole,
+  such as a case about `all` or an apply's result: a plan's ID and time are
   fixed; the engine's version is written `[VERSION]` and the result format's `[RESULT]`, so a
   release or a format change rewrites no golden file; and the snapshot of the live state the case
   read is written `[SNAPSHOT]`, so an edit to a case's input doesn't change its golden files through
