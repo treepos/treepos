@@ -1,0 +1,8 @@
+# An org that's as its tree says, with something of every object type: its settings, its base
+# permission written as GitHub makes it, its people, one of them still invited, a team inside
+# another with a member and settings of its own, and repos marked with their settings. Nothing is
+# planned and nothing is found, so a type that plans what it shouldn't, or warns where nothing's
+# wrong, fails here whatever it's about.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: all

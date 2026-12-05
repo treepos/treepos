@@ -1,0 +1,39 @@
+kind: organization
+handle: acme
+spec:
+  github: {login: acme, owners: [will], members: [will, alice], base_permission: read, blog: https://acme.test}
+  break_glass: [will]
+  people:
+    kind: people
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: alice, spec: {host: github.com, id: 2}}
+  teams:
+    - kind: team
+      handle: engineering
+      spec:
+        github: {name: engineering, privacy: closed, description: Everyone who builds}
+    - kind: team
+      handle: devs
+      spec:
+        github:
+          name: devs
+          parent: engineering
+          notification_setting: notifications_disabled
+          members: {kind: member_source/list, spec: {members: [alice]}}
+  repositories:
+    - kind: repository
+      handle: acme-runner
+      spec:
+        github: {name: acme-runner}
+    - kind: repository
+      handle: docs
+      spec:
+        github: {name: docs}
+        config:
+          kind: repository_config
+          handle: docs
+          spec:
+            github: {description: The docs, has_wiki: false, delete_branch_on_merge: true}
