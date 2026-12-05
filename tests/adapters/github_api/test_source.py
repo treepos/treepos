@@ -5,6 +5,8 @@ from collections.abc import Mapping
 
 import pytest
 from tests.contracts.source import MAIN, SourceContract
+from tests.support.api_errors import bad_gateway, not_found, unprocessable
+from tests.support.github_data import SHA
 
 from treepos.adapters.github_api.api import ApiError, FileData
 from treepos.adapters.github_api.source import GitHubSource
@@ -44,7 +46,7 @@ class Recorded:
     def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
         self.calls.append((owner, repo, ref, path))
         if (owner, repo, ref, path) not in self.files:
-            raise ApiError("GitHub answered 404: Not Found", status=404)
+            raise not_found()
         return self.files[(owner, repo, ref, path)]
 
 
@@ -71,7 +73,6 @@ def test_a_repo_named_alone_is_the_trees_orgs_and_one_named_with_its_owner_is_th
     assert [call[:2] for call in api.calls] == [("acme", "org-tree"), ("shared", "org-tree")]
 
 
-SHA = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
 TEXT = b"a: 1\n"
 
 
@@ -118,12 +119,16 @@ def test_a_commit_is_checked_once_for_its_repo_however_many_files_are_read_at_it
     assert len(api.compared) == 1  # checked once, on the default branch
 
 
-@pytest.mark.parametrize("status", [404, 422], ids=["unknown commit", "no history in common"])
-def test_a_branch_github_cant_compare_with_isnt_one_the_commit_is_on(status: int) -> None:
+@pytest.mark.parametrize(
+    "refusal",
+    [not_found(), unprocessable("Validation Failed")],
+    ids=["unknown commit", "no history in common"],
+)
+def test_a_branch_github_cant_compare_with_isnt_one_the_commit_is_on(refusal: ApiError) -> None:
     class Orphaned(Recorded):  # `main` with no history in common with the commit
         def compare(self, owner: str, repo: str, base: str, head: str) -> str:
             if base == "main":
-                raise ApiError(f"GitHub answered {status}", status=status)
+                raise refusal
             return super().compare(owner, repo, base, head)
 
     files = {("acme", MAIN.repo, SHA, MAIN.path): FileData("file", TEXT)}
@@ -146,7 +151,7 @@ def test_a_repo_with_no_branches_has_no_commit_on_one() -> None:
 def test_a_commit_that_cant_be_checked_is_a_source_error_saying_why() -> None:
     class Failing(Recorded):
         def branches(self, owner: str, repo: str) -> list[str]:
-            raise ApiError("GitHub answered 502: Bad Gateway", status=502)
+            raise bad_gateway()
 
     with pytest.raises(SourceError, match=r"can't be checked to be on a branch: .*502"):
         GitHubSource(Failing({}), "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
@@ -181,7 +186,7 @@ def test_only_a_file_github_sends_as_utf8_is_read(found: FileData, says: str) ->
 def test_a_call_that_fails_otherwise_is_a_source_error_saying_why() -> None:
     class Failing(Recorded):
         def file(self, owner: str, repo: str, path: str, *, ref: str) -> FileData:
-            raise ApiError("GitHub answered 502: Bad Gateway", status=502)
+            raise bad_gateway()
 
     with pytest.raises(SourceError, match="502"):
         GitHubSource(Failing({}), "acme").read(MAIN)
