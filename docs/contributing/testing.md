@@ -157,12 +157,15 @@ options that read them.
   of operation (or `all` of them) and the codes of finding the case shows:
   `about: {operations: [repository], findings: [repo_claimed]}`. The plan it writes then keeps only
   those operations, numbered among themselves and needing only each other, and only those findings,
-  counted again, as a held node's codes are; its stderr keeps those findings' lines and every line
-  that isn't a finding's. A finding or an operation of another kind, such as a warning another
-  feature adds, rewrites none of its golden files; what the run decides as a whole, such as whether
-  it's ok and which nodes are held, is kept. A kind or code listed shows its absence too: a case
-  about a refused repo lists `repository` to show nothing of it is planned, and one about a held
-  node lists `operations: all`. Every name is checked against the object types and the codes, so a
+  counted again; its stderr keeps those findings' lines and every line that isn't a warning's or an
+  info's. A warning, an info or an operation of another kind, such as a warning another feature
+  adds, rewrites none of its golden files.
+- **Every error is kept, whatever a case is about**, with what the run decides as a whole: whether
+  it's ok, and which nodes are held, by every code that holds them. These change what's planned, so
+  the case fails on them anyway, and its golden files then say why.
+- **A kind or code listed shows its absence too**: a case about a refused repo lists `repository`
+  to show nothing of it is planned, and one about a held node lists `operations: all`. A case
+  lists at least one, and every name is checked against the object types and the codes, so a
   misspelling fails rather than hiding everything.
 - **A few cases are about `all`**, on purpose: a first run, each apply, and a run that can't start.
   They catch what no scoped case shows, such as an operation a change plans where it shouldn't, and

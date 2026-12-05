@@ -10,10 +10,11 @@ for byte, and it deletes none; `pytest --update-golden` rewrites them instead, f
 reviewed.
 
 A case says what it's about (`about:`): `all` of its output, or the kinds of operation and the
-codes of finding it shows. Then the plan it writes is compared on those alone, its operations
-numbered among themselves and its findings counted again, and its stderr on those findings' lines
-and every line that isn't a finding's, so a change it isn't about rewrites none of its golden
-files.
+codes of finding it shows. Then the plan it writes is compared on those alone, and on every error,
+its operations numbered among themselves and its findings counted again, and its stderr on those
+findings' lines and every line that isn't a warning's or an info's, so a change it isn't about
+rewrites none of its golden files. An error is always kept: it changes what the run plans, so the
+case fails on it anyway, and its golden files then say why.
 
 A plan's ID and the time it was planned are fixed, so a case gives the same bytes every run; by
 hand, each plan draws its own. The engine's version, the result format's version and the snapshot
@@ -53,7 +54,7 @@ ENGINE_VERSION = version("treepos")
 ENGINE = re.compile(rb'("engine": \{\s*"version": ")([^"]*)(")')
 FORMAT = re.compile(rb'(^  "result": ")([^"]*)(")', re.MULTILINE)
 SNAPSHOT = re.compile(rb'("snapshot": ")([^"]*)(")')
-FINDING_LINE = re.compile(rb"^(?:error|warning|info) (\S+) ")
+FINDING_LINE = re.compile(rb"^(warning|info) (\S+) ")
 
 
 def digest(live: bytes | None) -> bytes | None:
@@ -119,6 +120,10 @@ class Scope:
     kinds: frozenset[str]
     codes: frozenset[str]
 
+    def shows(self, level: str, code: str) -> bool:
+        """Whether a case about this shows a finding: one of its codes, or any error."""
+        return level == "error" or code in self.codes
+
 
 def scope(about: object) -> Scope | None:
     """The scope `about:` gives, or None for all of a case's output: `operations` is a list of
@@ -135,6 +140,8 @@ def scope(about: object) -> Scope | None:
         raise ValueError(f"about lists the operations and findings a case shows: {about!r}")
     kinds = frozenset(cast(list[str], operations))
     codes = frozenset(cast(list[str], findings))
+    if not kinds | codes:
+        raise ValueError(f"about lists something a case shows: {about!r}")
     if unknown := sorted(kinds - set(OBJECT_TYPES)) + sorted(codes - set(Code)):
         raise ValueError(f"about names no object type or code: {unknown}")
     return Scope(kinds, codes)
@@ -157,11 +164,9 @@ def _is_plan(result: object) -> bool:
 
 def _scoped_plan(data: bytes, about: Scope) -> bytes:
     """A plan with only `about`'s operations, numbered among themselves, each needing only those
-    of them it needed, and only its findings, counted again, as a held node's codes are."""
+    of them it needed, and only the findings it shows, counted again."""
     plan = json.loads(data)
-    findings = [f for f in plan["findings"] if f["code"] in about.codes]
-    for held in plan["held"]:
-        held["codes"] = [c for c in held["codes"] if c in about.codes]
+    findings = [f for f in plan["findings"] if about.shows(f["level"], f["code"])]
     kept = [op for op in plan["operations"] if op["target"]["kind"] in about.kinds]
     ids = {op["id"]: n for n, op in enumerate(kept, 1)}
     plan["findings"] = findings
@@ -174,12 +179,13 @@ def _scoped_plan(data: bytes, about: Scope) -> bytes:
 
 
 def _scoped_stderr(data: bytes, about: Scope) -> bytes:
-    """Stderr with only `about`'s findings' lines, and every line that isn't a finding's."""
+    """Stderr with only the findings' lines `about` shows, and every line that isn't a
+    warning's or an info's."""
     lines = data.splitlines(keepends=True)
     return b"".join(
         line
         for line in lines
-        if (m := FINDING_LINE.match(line)) is None or m[1].decode() in about.codes
+        if (m := FINDING_LINE.match(line)) is None or about.shows(m[1].decode(), m[2].decode())
     )
 
 
@@ -251,20 +257,33 @@ def test_a_scoped_plan_keeps_its_codes_findings_and_counts_them() -> None:
     assert (plan["findings"], plan["counts"]) == ([held], {"error": 0, "warning": 1, "info": 0})
 
 
+def test_a_scoped_plan_keeps_every_error_so_a_case_failing_on_one_says_why() -> None:
+    error = {"code": "unknown_field", "level": "error"}
+    plan = json.loads(scoped("treepos-plan.json", _plan([], [error]), TEAMS))
+    assert (plan["findings"], plan["counts"]) == ([error], {"error": 1, "warning": 0, "info": 0})
+
+
+def test_a_scoped_plan_keeps_each_held_node_with_every_code_that_holds_it() -> None:
+    plan = json.loads(_plan([], []))
+    plan["held"] = [{"node": "acme", "codes": ["unknown_field"]}]
+    data = (json.dumps(plan, indent=2) + "\n").encode()
+    assert json.loads(scoped("treepos-plan.json", data, TEAMS))["held"] == plan["held"]
+
+
+def test_a_scoped_stderr_drops_an_info_it_is_not_about() -> None:
+    assert scoped(STDERR, b"info repo_claimed acme: claimed\n", TEAMS) == b""
+
+
+def test_a_scoped_stderr_keeps_every_error_line() -> None:
+    err = b"error unknown_field acme: isn't a field\n"
+    assert scoped(STDERR, err, TEAMS) == err
+
+
 def test_a_scoped_stderr_keeps_its_codes_findings_and_every_line_that_isnt_one() -> None:
     err = (
         b"warning node_held acme: held\nwarning repo_claimed acme: claimed\ntreepos plan: stopped\n"
     )
     assert scoped(STDERR, err, TEAMS) == b"warning node_held acme: held\ntreepos plan: stopped\n"
-
-
-def test_a_scoped_plan_keeps_a_held_nodes_codes_it_is_about() -> None:
-    plan = json.loads(_plan([], []))
-    plan["held"] = [{"node": "acme", "codes": ["node_held", "unknown_field"]}]
-    data = (json.dumps(plan, indent=2) + "\n").encode()
-    assert json.loads(scoped("treepos-plan.json", data, TEAMS))["held"] == [
-        {"node": "acme", "codes": ["node_held"]}
-    ]
 
 
 def test_a_case_about_all_operations_keeps_every_kind() -> None:
@@ -281,7 +300,9 @@ def test_a_scope_names_only_object_types_and_codes() -> None:
         scope({"operations": ["teams"], "findings": ["repo_claim"]})
 
 
-@pytest.mark.parametrize("about", [None, {}, {"operations": None}, {"kinds": ["team"]}])
+@pytest.mark.parametrize(
+    "about", [None, {}, {"operations": None}, {"operations": []}, {"kinds": ["team"]}]
+)
 def test_a_scope_is_all_or_lists_what_a_case_shows(about: object) -> None:
     with pytest.raises(ValueError, match="about"):
         scope(about)
