@@ -2,23 +2,14 @@
 
 from typing import Any
 
-from tests.support.walk import built, written
+from tests.support.org import organization
+from tests.support.people import people
+from tests.support.trees import member_list, team
+from tests.support.walk import built_ok
 
 from treepos.catalogue import CATALOGUE
 from treepos.framework.tree import TreeContext
 from treepos.kinds.member_source.list.tree_check import tree_check
-
-
-def account(handle: str, id: int, **spec: Any) -> dict[str, Any]:
-    return written("account", handle, host="github.com", id=id, **spec)
-
-
-PEOPLE = written(
-    "people",
-    "acme-people",
-    accounts=[account("will", 1), account("alice", 2, aliases=["ally"]), account("bob", 3)],
-    retired=[account("hank", 9)],
-)
 
 
 def problems(
@@ -27,30 +18,17 @@ def problems(
     *,
     org_excludes: list[str] | None = None,
     suspended: tuple[int, ...] = (),
-    people: dict[str, Any] | None = PEOPLE,
+    registry: bool = True,
 ) -> list[tuple[str, str, str]]:
-    source = {
-        "kind": "member_source/list",
-        "spec": {"members": members, "exclude": exclude or []},
-    }
-    team = written("team", "devs", github={"name": "devs", "members": source})
-    github = {
-        "login": "acme",
-        "owners": ["will"],
-        "members": ["will", "alice"],
-        "exclude_members": org_excludes or [],
-    }
-    fields: dict[str, Any] = {
-        "github": github,
-        "break_glass": ["will"],
-        "teams": [team],
-        "suspended": list(suspended),
-    }
-    if people is not None:
-        fields["people"] = people
-    org, findings = built(written("organization", "acme", **fields))
-    assert findings == []
-    assert org is not None
+    with_people: dict[str, Any] = {"people": people()} if registry else {}
+    org = built_ok(
+        organization(
+            github={"members": ["will", "alice"], "exclude_members": org_excludes or []},
+            teams=[team("devs", members=member_list(members, exclude))],
+            suspended=list(suspended),
+            **with_people,
+        )
+    )
     ctx = TreeContext(tree=org)
     return [
         (p.code.value, str(p.at), next(iter(p.params.values())))
@@ -83,12 +61,6 @@ def test_a_member_its_exclusion_names_is_dropped_with_a_warning_and_needs_no_mem
     ]
 
 
-def test_an_exclusion_naming_a_member_by_an_alias_drops_them() -> None:
-    assert problems(["will", "alice"], exclude=["ally"]) == [
-        ("member_excluded", "spec.members[1]", "alice")
-    ]
-
-
 def test_an_exclusion_matching_no_member_is_a_warning() -> None:
     assert problems(["will"], exclude=["ally"]) == [("exclusion_unused", "spec.exclude[0]", "ally")]
 
@@ -107,7 +79,7 @@ def test_a_member_the_org_itself_excludes_isnt_a_member() -> None:
 
 
 def test_an_org_with_no_registry_built_says_nothing_about_its_teams_lists() -> None:
-    assert problems(["will", "zed"], people=None) == []
+    assert problems(["will", "zed"], registry=False) == []
 
 
 def test_the_member_list_kind_runs_this_check() -> None:

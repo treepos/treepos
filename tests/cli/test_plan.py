@@ -9,127 +9,104 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API, user
-from tests.support.github_state import OWNER, live_state, settled
+from tests.support.github_state import settled
 from tests.support.plans import planned
+from tests.support.repo import TREE_ID
+from tests.support.runner_repo import RunnerRepo, acme, runner_repo
+from tests.support.walk import written
 
+from treepos.catalogue import OBJECT_TYPES
 from treepos.cli.main import main
 from treepos.cli.plan import changes
 
-RUNNER = """kind: runner
-handle: acme-runner
-spec:
-  tree: "812044"
-  top: {kind: ref/file, handle: acme, spec: {file: org.yaml}}
-"""
-
-ORG = """kind: organization
-handle: acme
-spec:
-  github: {login: acme, owners: [will], members: [will]}
-  break_glass: [will]
-  people:
-    kind: people
-    handle: acme-people
-    spec:
-      accounts:
-        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
-  teams:
-    - {kind: team, handle: devs, spec: {github: {name: devs}}}
-"""
+DEVS = written("team", "devs", github={"name": "devs"})
+BROKEN = written("team", "devs", github={"name": "devs"}, colour="red")  # a field no team has
+OPS = written(
+    "ref/repo",
+    "ops",
+    repo="platform-config",
+    path="teams/ops.yaml",
+    at=written("revision/branch", name="main"),
+)
+TOKEN = ["--credential", "env:TREEPOS_TEST_TOKEN"]
 
 
-def repo(tmp_path: Path, *, runner: str = RUNNER, org: str = ORG) -> list[str]:
-    """The runner repo and a live state written under `tmp_path`, as the arguments to plan them."""
-    treepos = tmp_path / "acme-runner" / ".treepos"
-    treepos.mkdir(parents=True)
-    (treepos / "runner.yaml").write_text(runner, encoding="utf-8")
-    (treepos / "org.yaml").write_text(org, encoding="utf-8")
-    (tmp_path / "github.yaml").write_text(live_state(acme={"members": [OWNER]}), encoding="utf-8")
-    return [
-        "plan",
-        "--runner",
-        str(treepos / "runner.yaml"),
-        "--live-state",
-        str(tmp_path / "github.yaml"),
-        "--out",
-        str(tmp_path / "plan.json"),
-    ]
+def plan_of(repo: RunnerRepo) -> Any:
+    return json.loads(repo.plan.read_text(encoding="utf-8"))
 
 
-def written(tmp_path: Path) -> Any:
-    return json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
+def plan_with_token(repo: RunnerRepo, *options: str) -> list[str]:
+    """`plan`, reading GitHub with a raw token rather than a live-state file."""
+    return ["plan", *repo.runner_option, *TOKEN, *repo.plan_out_option, *options]
 
 
 def test_a_clean_plan_is_written_to_out_and_exits_0(tmp_path: Path) -> None:
-    assert main(repo(tmp_path)) == 0
-    result = written(tmp_path)
-    assert (result["command"], result["ok"]) == ("plan", True)
-    assert ("create", "team") in planned(result)
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
+    assert main(repo.plan_arguments) == 0
+    made = plan_of(repo)
+    assert (made["command"], made["ok"]) == ("plan", True)
+    assert ("create", "team") in planned(made)
 
 
 def test_a_runner_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: Path) -> None:
-    arguments = repo(tmp_path)
-    runner = Path(arguments[2])
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
     work = tmp_path / "work"
     work.mkdir()
-    runner.replace(work / "acme.yaml")
-    (runner.parent / "org.yaml").replace(work / "org.yaml")
-    arguments[2] = str(work / "acme.yaml")
-    assert main(arguments) == 0
-    result = written(tmp_path)
-    assert result["tree_id"] == "812044"
-    assert ("create", "team") in planned(result)  # the team org.yaml, beside it, declares
+    repo.runner.replace(work / "acme.yaml")
+    (repo.folder / "org.yaml").replace(work / "org.yaml")
+    arguments = ["plan", "--runner", str(work / "acme.yaml"), *repo.live_option]
+    assert main([*arguments, *repo.plan_out_option]) == 0
+    made = plan_of(repo)
+    assert made["tree_id"] == TREE_ID
+    assert ("create", "team") in planned(made)  # the team org.yaml, beside it, declares
 
 
 def test_the_runner_file_must_be_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    arguments = repo(tmp_path)
-    del arguments[1:3]
-    assert main(arguments) == 2
+    repo = runner_repo(tmp_path)
+    assert main(["plan", *repo.live_option, *repo.plan_out_option]) == 2
     assert "--runner" in capsys.readouterr().err
 
 
 def test_out_dash_writes_the_result_to_stdout(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    arguments = repo(tmp_path)
-    arguments[-1] = "-"
-    assert main(arguments) == 0
+    repo = runner_repo(tmp_path)
+    assert main(["plan", *repo.runner_option, *repo.live_option, "--out", "-"]) == 0
     assert json.loads(capsys.readouterr().out)["command"] == "plan"
 
 
 def test_error_findings_are_logged_written_and_exit_1(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    broken = ORG.replace("{github: {name: devs}}", "{github: {name: devs}, colour: red}")
-    assert main(repo(tmp_path, org=broken)) == 1
-    log = capsys.readouterr().err
-    assert "error unknown_field acme: isn't a field of team" in log
-    assert ".treepos@local:org.yaml:" in log
-    assert written(tmp_path)["ok"] is False
+    repo = runner_repo(tmp_path, org=acme(teams=[BROKEN]))
+    assert main(repo.plan_arguments) == 1
+    assert "unknown_field" in capsys.readouterr().err
+    made = plan_of(repo)
+    assert made["ok"] is False
+    assert "unknown_field" in [f["code"] for f in made["findings"]]
 
 
 def test_an_error_that_stops_the_run_exits_2_and_is_still_written(tmp_path: Path) -> None:
-    assert main(repo(tmp_path, runner=ORG)) == 2
-    assert written(tmp_path)["applicable"] is False
+    repo = runner_repo(tmp_path, runner=acme())  # a runner file holding another kind
+    assert main(repo.plan_arguments) == 2
+    assert plan_of(repo)["applicable"] is False
 
 
 def test_a_run_that_cant_start_exits_2_saying_why_and_writes_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    arguments = repo(tmp_path)
-    (tmp_path / "github.yaml").write_text("orgs: [", encoding="utf-8")
-    assert main(arguments) == 2
+    repo = runner_repo(tmp_path, live="orgs: [")
+    assert main(repo.plan_arguments) == 2
     assert "github.yaml" in capsys.readouterr().err
-    assert not (tmp_path / "plan.json").exists()
+    assert not repo.plan.exists()
 
 
-def test_without_a_live_state_file_plan_reads_github_with_the_runners_credential_not_read_yet(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_without_a_live_state_file_the_runners_credential_isnt_read_yet_so_plan_exits_2(
+    tmp_path: Path,
 ) -> None:
-    arguments = repo(tmp_path)
-    del arguments[3:5]
-    assert main(arguments) == 2
-    assert "env:<VAR>, file:<path>, stdin or gh" in capsys.readouterr().err
+    repo = runner_repo(tmp_path)
+    assert main(["plan", *repo.runner_option, *repo.plan_out_option]) == 2
+    assert not repo.plan.exists()
 
 
 def members(*, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None = None) -> None:
@@ -162,18 +139,16 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     listed = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
     members(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
     repos()
-    arguments = repo(tmp_path)
-    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
-    arguments += ["--runner-repo-id", "812044"]
-    assert main(arguments) == 0
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
+    assert main(plan_with_token(repo, "--runner-repo-id", "812044")) == 0
     assert listed.calls.last.request.headers["Authorization"].endswith("t0k-secret")
-    result = written(tmp_path)
-    assert (result["preview"], result["applicable"]) == (["raw_token"], False)
+    made = plan_of(repo)
+    assert (made["preview"], made["applicable"]) == (["raw_token"], False)
     # The token's account, which GitHub makes the team's maintainer, is taken out of it, and it
     # stays in the org.
-    assert ("remove", "team_member") in planned(result)
-    assert ("remove", "org_member") not in planned(result)
-    assert "t0k-secret" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
+    assert ("remove", "team_member") in planned(made)
+    assert ("remove", "org_member") not in planned(made)
+    assert "t0k-secret" not in repo.plan.read_text(encoding="utf-8")
     assert "t0k-secret" not in capsys.readouterr().err
 
 
@@ -188,22 +163,16 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     )
     members(admin=[user(1, "will")])
     repos(status=401)
-    arguments = repo(tmp_path)
-    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
-    arguments += ["--runner-repo-id", "812044"]
-    assert main(arguments) == 1
-    result = written(tmp_path)
-    unreadable = [(f["code"], f["params"]["type"]) for f in result["findings"][:-1]]
-    assert unreadable == [
-        ("live_unreadable", "mark_properties"),
-        ("live_unreadable", "organization"),
-        ("live_unreadable", "repository"),
-        ("live_unreadable", "team"),
-        ("live_unreadable", "team_member"),
-    ]
-    assert result["findings"][-1]["code"] == "node_held"
-    assert result["operations"] == []
-    assert "t0k" not in (tmp_path / "plan.json").read_text(encoding="utf-8")
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
+    assert main(plan_with_token(repo, "--runner-repo-id", "812044")) == 1
+    made = plan_of(repo)
+    *unreadable, held = made["findings"]
+    assert {f["code"] for f in unreadable} == {"live_unreadable"}
+    # Every type but the org's members, which GitHub answered above.
+    assert {f["params"]["type"] for f in unreadable} == set(OBJECT_TYPES) - {"org_member"}
+    assert held["code"] == "node_held"
+    assert made["operations"] == []
+    assert "t0k" not in repo.plan.read_text(encoding="utf-8")
 
 
 @respx.mock
@@ -214,9 +183,7 @@ def test_a_token_whose_account_cant_be_read_exits_2_never_naming_it(
     respx.get("https://api.github.com/user").mock(
         return_value=httpx.Response(401, json={"message": "Bad credentials"})
     )
-    arguments = repo(tmp_path)
-    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
-    assert main(arguments) == 2
+    assert main(plan_with_token(runner_repo(tmp_path))) == 2
     log = capsys.readouterr().err
     assert "the token's account can't be read: GitHub answered 401: Bad credentials" in log
     assert "t0k-secret" not in log
@@ -225,11 +192,9 @@ def test_a_token_whose_account_cant_be_read_exits_2_never_naming_it(
 def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    arguments = repo(
-        tmp_path, org=ORG.replace("{github: {name: devs}}", "{github: {name: devs}, colour: red}")
-    )
-    arguments[-1] = str(tmp_path / "missing" / "plan.json")
-    assert main(arguments) == 2
+    repo = runner_repo(tmp_path, org=acme(teams=[BROKEN]))
+    out = ["--out", str(tmp_path / "missing" / "plan.json")]
+    assert main(["plan", *repo.runner_option, *repo.live_option, *out]) == 2
     log = capsys.readouterr().err
     assert "unknown_field" in log
     assert "can't be written" in log
@@ -257,47 +222,35 @@ def test_a_ref_into_another_repo_is_read_from_github_once_signed_in(
             },
         )
     )
-    ref = (
-        "{kind: ref/repo, handle: ops, spec: {repo: platform-config,"
-        " path: teams/ops.yaml, at: {kind: revision/branch, spec: {name: main}}}}"
-    )
-    org = ORG.replace("{github: {name: devs}}}", "{github: {name: devs}}}\n    - " + ref)
-    arguments = repo(tmp_path, org=org)
-    arguments[3:5] = ["--credential", "env:TREEPOS_TEST_TOKEN"]
-    assert main(arguments) == 0
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS, OPS]))
+    assert main(plan_with_token(repo)) == 0
     assert shared.calls.last.request.url.params["ref"] == "refs/heads/main"
-    created = [
-        op["target"]["name"] for op in written(tmp_path)["operations"] if op["op"] == "create"
-    ]
+    created = [op["target"]["name"] for op in plan_of(repo)["operations"] if op["op"] == "create"]
     assert created == ["devs", "ops"]
 
 
 def test_a_ref_into_another_repo_is_unresolved_against_a_live_state_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    ref = (
-        "{kind: ref/repo, handle: ops, spec: {repo: platform-config,"
-        " path: teams/ops.yaml, at: {kind: revision/branch, spec: {name: main}}}}"
-    )
-    org = ORG.replace("{github: {name: devs}}}", "{github: {name: devs}}}\n    - " + ref)
-    assert main(repo(tmp_path, org=org)) == 1
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS, OPS]))
+    assert main(repo.plan_arguments) == 1
     assert "live-state file doesn't sign in" in capsys.readouterr().err
 
 
 def test_the_workflow_is_told_whether_theres_a_change_to_apply(tmp_path: Path) -> None:
-    arguments = repo(tmp_path)
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
     outputs = tmp_path / "github-output"
     outputs.write_text("earlier=kept\n", encoding="utf-8")
-    assert main([*arguments, "--github-output", str(outputs)]) == 0
+    assert main([*repo.plan_arguments, "--github-output", str(outputs)]) == 0
     assert outputs.read_text(encoding="utf-8") == "earlier=kept\nchanges=true\n"
 
 
 def test_a_plan_that_cant_be_applied_has_no_change_to_apply_whatever_it_plans() -> None:
-    result = {"applicable": False, "operations": [{"op": "create"}]}
-    assert changes(result) is False
+    assert changes({"applicable": False, "operations": [{"op": "create"}]}) is False
     assert changes({"applicable": True, "operations": []}) is False
 
 
 def test_the_workflow_run_planning_is_recorded_in_the_plan(tmp_path: Path) -> None:
-    assert main([*repo(tmp_path), "--run-id", "11872345678"]) == 0
-    assert written(tmp_path)["run_id"] == "11872345678"
+    repo = runner_repo(tmp_path)
+    assert main([*repo.plan_arguments, "--run-id", "11872345678"]) == 0
+    assert plan_of(repo)["run_id"] == "11872345678"

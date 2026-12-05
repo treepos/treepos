@@ -2,6 +2,9 @@
 it targets, never by where it is in the plan, so a test checks the operations it's about and holds
 when the plan gains others."""
 
+import json
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 
@@ -26,3 +29,12 @@ def operation(result: Any, op: str, kind: str, name: str) -> Any:
 def statuses(applied: Any) -> dict[Any, str]:
     """Each operation's status in the apply `result`, by the operation's ID."""
     return {each["id"]: each["status"] for each in applied["operations"]}
+
+
+def edited_plan(path: Path, change: Callable[[Any], object]) -> Any:
+    """The plan written at `path`, as `change` edits it, written back and returned: to make it as
+    it would be had something been different since it was made."""
+    result = json.loads(path.read_text(encoding="utf-8"))
+    change(result)
+    path.write_text(json.dumps(result), encoding="utf-8")
+    return result

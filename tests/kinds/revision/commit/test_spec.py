@@ -2,11 +2,10 @@
 
 import pytest
 from pydantic import ValidationError
+from tests.support.github_data import SHA
 
 from treepos.core.files import Commit
 from treepos.kinds.revision.commit.spec import CommitSpec
-
-SHA = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
 
 
 def test_a_commit_reads_exactly_that_commit() -> None:

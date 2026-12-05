@@ -4,7 +4,8 @@ and checks looser than theirs."""
 from typing import Any
 
 from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.trees import DELEGATION, policy, team
+from tests.support.walk import built_ok
 
 from treepos.core.codes import Code
 from treepos.core.paths import NodePath
@@ -12,37 +13,12 @@ from treepos.phases.compile.bounds import check_bounds
 
 TEAMS: dict[str, Any] = {"handle": "teams", "match": {"kind": "team"}, "writable": ["*"]}
 LISTS: dict[str, Any] = {"handle": "lists", "match": {"kind": "member_source/*"}, "writable": ["*"]}
-DELEGATION: dict[str, Any] = {
-    "handle": "delegation",
-    "match": {"kind": "policy"},
-    "writable": ["*"],
-}
-
-
-def policy(handle: str, child: dict[str, Any], *rules: dict[str, Any]) -> dict[str, Any]:
-    return written("policy", handle, rules=list(rules), child=child)
-
-
-def team(name: str, *members: str, **github: Any) -> dict[str, Any]:
-    if members:
-        listed = {
-            "kind": "member_source/list",
-            "spec": {"members": list(members)},
-        }
-        github = github | {"members": listed}
-    return written("team", name, github={"name": name} | github)
 
 
 def found(
     *teams: dict[str, Any], held: frozenset[NodePath] = frozenset()
 ) -> list[tuple[Code, str, str]]:
-    org, findings = built(
-        organization(
-            teams=list(teams),
-        )
-    )
-    assert findings == []
-    assert org is not None
+    org = built_ok(organization(teams=list(teams)))
     return [(f.code, str(f.at), f.summary) for f in check_bounds(org, held)]
 
 
@@ -85,40 +61,65 @@ def test_neither_is_checked_where_a_node_below_is_held_even_by_this_same_pass() 
     assert "isn't writable" in refused[0][2]
 
 
-def test_a_glob_lies_inside_every_ancestors_glob_at_the_same_path() -> None:
-    def names(*globs: str) -> dict[str, Any]:
-        return TEAMS | {"validate": [{"path": "github.name", "glob": list(globs)}]}
+def names(*globs: str) -> dict[str, Any]:
+    return TEAMS | {"validate": [{"path": "github.name", "glob": list(globs)}]}
 
+
+def test_a_glob_inside_every_ancestors_glob_at_the_same_path_adds_nothing_to_report() -> None:
     inner = policy("inner", team("platform-data"), names("platform-data-*", "platform-data"))
     assert found(policy("outer", inner, names("platform-*", "platform"), DELEGATION)) == []
+
+
+def test_a_glob_reaching_outside_an_ancestors_is_the_lower_rules_error_naming_the_ancestor() -> (
+    None
+):
     wider = policy("inner", team("platform"), names("*"))
     assert (
         Code.POLICY_VIOLATION,
         "spec.teams[0].spec.child.spec.rules[0].validate[0]",
         "rule teams's glob * at github.name reaches outside rule teams of policy outer, by acme",
     ) in found(policy("outer", wider, names("platform-*", "platform"), DELEGATION))
+
+
+def test_a_glob_is_held_inside_every_ancestors_not_only_the_nearest() -> None:
+    wider = policy("inner", team("platform"), names("*"))
     middle = policy("outer", wider, names("*"), DELEGATION)
     stacked = policy("top", middle, names("platform", "platform-*"), DELEGATION)
     assert any("policy top, by acme" in summary for _, _, summary in found(stacked))
+
+
+def test_an_ancestors_check_with_no_glob_leaves_a_glob_below_it_unchecked() -> None:
+    wider = policy("inner", team("platform"), names("*"))
     no_glob = TEAMS | {"validate": [{"path": "github.name", "in": ["platform"]}]}
     assert codes(found(policy("outer", wider, no_glob, DELEGATION))) == []
 
 
+def privacy(**keywords: Any) -> dict[str, Any]:
+    return TEAMS | {"validate": [{"path": "github.privacy", **keywords}]}
+
+
+def nested(inner: dict[str, Any], outer: dict[str, Any]) -> list[tuple[Code, str, str]]:
+    child = policy("inner", team("devs", privacy="closed"), inner)
+    return found(policy("outer", child, outer, DELEGATION))
+
+
+CLOSED = privacy(const="closed")
+EITHER = privacy(**{"in": ["closed", "secret"]})
+
+
 def test_a_check_no_tighter_than_an_ancestors_and_looser_on_one_keyword_adds_nothing() -> None:
-    def privacy(**keywords: Any) -> dict[str, Any]:
-        return TEAMS | {"validate": [{"path": "github.privacy", **keywords}]}
-
-    def nested(inner: dict[str, Any], outer: dict[str, Any]) -> list[tuple[Code, str, str]]:
-        child = policy("inner", team("devs", privacy="closed"), inner)
-        return found(policy("outer", child, outer, DELEGATION))
-
-    closed, either = privacy(const="closed"), privacy(**{"in": ["closed", "secret"]})
     assert (
         Code.REDUNDANT_RULES,
         "spec.teams[0].spec.child.spec.rules[0].validate[0]",
         "rule teams's check on github.privacy is looser than rule teams of policy outer, by acme,"
         " so adds nothing",
-    ) in nested(either, closed)
-    assert Code.REDUNDANT_RULES not in codes(nested(closed, either))
+    ) in nested(EITHER, CLOSED)
+
+
+def test_a_check_tighter_than_an_ancestors_adds_something() -> None:
+    assert Code.REDUNDANT_RULES not in codes(nested(CLOSED, EITHER))
+
+
+def test_a_glob_may_be_tighter_than_an_ancestors_so_a_check_with_one_adds_something() -> None:
     with_glob = privacy(**{"in": ["closed", "secret"]}, glob=["c*"])
-    assert Code.REDUNDANT_RULES not in codes(nested(with_glob, closed))  # glob may be tighter
+    assert Code.REDUNDANT_RULES not in codes(nested(with_glob, CLOSED))

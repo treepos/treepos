@@ -49,12 +49,19 @@ relies on.
 field a kind gains, or a setting treepos comes to keep, changes the builder, not every test that
 happens to hold one. Each builder has tests of its own, and its docstring says what it gives.
 
-| Builder | Gives |
+| Module | Gives |
 |---|---|
-| `organization(...)` | A written `organization` that builds, with what the test passes |
-| `live_state(acme={...})` | A live-state file's text, each org settled, holding what the test gives it |
-| `settled_github("acme")` | The in-memory GitHub, its orgs settled |
-| `planned(result)`, `operation(result, ...)`, `statuses(applied)` | A plan's operations by what each is, never by where it is |
+| `org.py`, `people.py`, `trees.py`, `runner.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)`, `runner(...)` and its credentials |
+| `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `read_files(...)` and `compiled(...)` |
+| `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
+| `github_state.py` | `live_state(acme={...})` and `settled_github("acme")`, each org settled |
+| `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; the tree's ID and marks |
+| `repo_operations.py` | Each repo operation and how the plan format writes it, which describe's and read_back's tests share |
+| `github_answers.py`, `api_errors.py` | GitHub's answers, for respx, and the client's errors |
+| `fake_github_api.py` | A fake of the GitHub client, through the in-memory GitHub |
+| `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup; a key to sign with |
+| `toy_type.py` | A toy object type, with inert hooks but those a test gives |
+| `plans.py` | A plan's operations by what each is, never by where it is (`planned`, `operation`), an apply's `statuses`, and `edited_plan` to change a plan file |
 
 - **A settled org is as treepos keeps one unless written**, read from the `organization` kind
   itself, so a test that isn't about an org's settings plans none. A test about them starts from
@@ -76,7 +83,8 @@ so a test passes it plain values and checks what comes back.
 
 **A test replaces a port with a fake: a real, simple implementation**, such as the in-memory source
 in `src/treepos/adapters/memory_source/`. Fakes live with the adapters, not in the tests, since
-previews use them too.
+previews use them too; a fake only tests need, such as the GitHub client's below, lives in
+`tests/support/`.
 
 **A run reaches the world only through the `Services` it's given**, which
 `src/treepos/pipeline/services.py` lists. The command line gives the real ones; a pipeline test
@@ -95,11 +103,17 @@ class TestMemorySource(SourceContract):
 So a fake can't drift from the real adapter: if one behaved differently, the same test would fail
 for it. An adapter's own test file adds only what's particular to it.
 
-**The GitHub adapter runs its contract suites against a sandbox org**, marked `sandbox`, and only
-where `TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it
-in `TREEPOS_SANDBOX_TOKEN`; never in CI, and never against an org anyone uses. Everywhere else, its
-own tests replay GitHub's answers with respx, written from GitHub's published schema until a
-sandbox run records real ones.
+**The GitHub adapter runs its contract suites over a fake of the GitHub client**, in every run:
+`tests/support/fake_github_api.py`, which writes and reads through the in-memory GitHub, so GitHub's
+rules are kept in one place and the adapter's readers and writers are held to the same contracts as
+the fake they stand beside. The fake owns only what GitHub's API shows that the in-memory GitHub has
+no place for, such as slugs and how a listing reports a team's members, and its docstring names
+each. A test checks the calls it sends only where what isn't sent, the order, or what a read costs
+is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, and only where
+`TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it in
+`TREEPOS_SANDBOX_TOKEN`; never in CI, and never against an org anyone uses. The client itself is
+tested by replaying GitHub's answers with respx, built in `tests/support/github_answers.py` from
+GitHub's published schema until a sandbox run records real ones.
 
 **A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
 happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the
@@ -112,7 +126,8 @@ clock, may be patched.
 **The framework and the phases are tested with small example kinds the test declares**, and a
 catalogue built from just those (`Catalogue.build([...])`), so a test shows every rule it relies on
 and a change to a shipped kind never breaks it. Only a shipped kind's own tests read the shipped
-`CATALOGUE`.
+`CATALOGUE`. A phase test that needs a pass-through or a ref uses a toy one; a policy's rules are
+tested in the policy kind's tests.
 
 ## Property tests
 
@@ -141,17 +156,18 @@ folder. A sources file and a bounds document come with the options that read the
   writes or changes, and its stderr as `stderr.txt`, is in the case's `expected/`. The formats fix
   their key and list order, so a difference is a real one.
 - **Only what changes for a reason the case isn't about is masked**: a plan's ID and time are
-  fixed, the engine's version is written `[VERSION]`, so a release changes no golden file, and the
-  snapshot of the live state the case read is written `[SNAPSHOT]`, so an edit to a case's input
-  doesn't change its golden files through the snapshot alone. The fields stay, and a version that isn't treepos's own, or
-  a snapshot of any other live state, is kept, so it fails. A case run after another gets the real
-  values back.
+  fixed; the engine's version is written `[VERSION]` and the result format's `[RESULT]`, so a
+  release or a format change rewrites no golden file; and the snapshot of the live state the case
+  read is written `[SNAPSHOT]`, so an edit to a case's input doesn't change its golden files through
+  the snapshot alone. The fields stay, and a version that isn't treepos's own, or a snapshot of any
+  other live state, is kept, so it fails. A case run after another gets the real values back.
 - **Golden files are rewritten only by `pytest --update-golden`**, and the rewrite is reviewed in
   the diff like code: a golden file is a claim about what the command does.
 - **Every plan case is held to the invariant** that its plan, applied to the live state it was made
   from, leaves nothing to plan.
 - **A case shows one behaviour**, with nothing else in its files changing the result, and says
-  which in a comment at the top of its `case.yaml`.
+  which in a comment at the top of its `case.yaml`. Its live state defines treepos's mark
+  properties unless defining them is the behaviour.
 
 ## How a test reads
 
@@ -160,9 +176,12 @@ folder. A sources file and a bounds document come with the options that read the
   docstring says what part it tests.
 - **One behaviour per test**: arrange, act, then assert. A table of cases is one
   `pytest.mark.parametrize`, with `ids` where the values don't read on their own.
-- **Assert what a reader would check**: a finding's code, its field and its summary, the value
-  returned, the error raised, and its message where the message is the behaviour
-  (`pytest.raises(..., match=...)`). A contract doesn't pin an implementation's wording.
+- **Assert what a reader would check**: a finding's code, its node, its field and its params, the
+  value returned, the error raised. A message is asserted where its wording is the behaviour, once
+  per message, matching what sets it apart (`pytest.raises(..., match=...)`). A contract doesn't
+  pin an implementation's wording.
+- **A behaviour decided below is tested there**, such as a path's or a login's form, or who counts
+  as a member: a kind that reads it keeps one test showing it does, never the rule's cases again.
 - **Assert only the behaviour the test is about.** A test of how a team is planned checks the
   team's operations, not every operation the plan holds; a whole plan is asserted only where
   nothing else being planned is the behaviour, such as a phase test over the types it builds, or a

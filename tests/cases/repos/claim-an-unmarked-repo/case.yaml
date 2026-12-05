@@ -1,0 +1,4 @@
+# A repo the tree declares and GitHub has, which no tree marked, is claimed: web is marked, with
+# a warning, and the plan sets every setting it declares.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0

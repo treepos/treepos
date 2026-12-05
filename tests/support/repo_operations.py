@@ -1,10 +1,11 @@
 """Each repo operation, and how the plan format writes it: shared by describe's and read_back's
 tests, which check one is the other's inverse."""
 
+from dataclasses import replace
+
+from tests.support.repo import MARKS, repo
 from treepos.core.json import JSON
 from treepos.framework.described import Described
-from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -15,7 +16,6 @@ from treepos.github.repository.operations import (
 )
 from treepos.github.repository.provider import ProviderSettings
 
-MARKS = Marks("812044", "812044", "api")
 VALUES: dict[str, JSON] = {
     "treepos_tree": "812044",
     "treepos_node": "812044",
@@ -23,14 +23,14 @@ VALUES: dict[str, JSON] = {
     "treepos_status": "managed",
     "treepos_marks": "1",
 }
-REMOVED = Marks("812044", "812044", "api", "removed")
+REMOVED = replace(MARKS, status="removed")
 REMOVED_VALUES: dict[str, JSON] = VALUES | {"treepos_status": "removed"}
 BY_ID: dict[str, JSON] = {"kind": "repository", "repo_id": 9, "name": "api"}
 SEEN = {"id": 9, "name": "api", "visibility": "private", "topics": ("config",)}
 
 CASES: list[tuple[RepoOperation, Described]] = [
     (
-        CreateRepo(Repo("api", "public", ("config",), marks=MARKS)),
+        CreateRepo(repo(visibility="public", topics=("config",), marks=MARKS)),
         Described(
             "create",
             {"kind": "repository", "org": "acme", "name": "api"},
@@ -39,7 +39,7 @@ CASES: list[tuple[RepoOperation, Described]] = [
         ),
     ),
     (
-        CreateRepo(Repo("api")),
+        CreateRepo(repo()),
         Described(
             "create",
             {"kind": "repository", "org": "acme", "name": "api"},
@@ -57,9 +57,7 @@ CASES: list[tuple[RepoOperation, Described]] = [
         ),
     ),
     (
-        CreateRepo(
-            Repo("api", provider=ProviderSettings(has_wiki=False, merge_commit_title="PR_TITLE"))
-        ),
+        CreateRepo(repo(provider=ProviderSettings(has_wiki=False, merge_commit_title="PR_TITLE"))),
         Described(
             "create",
             {"kind": "repository", "org": "acme", "name": "api"},

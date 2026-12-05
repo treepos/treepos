@@ -1,0 +1,4 @@
+# A declared member that GitHub has suspended is dropped from the members, with a warning, so
+# is removed from the org: bob.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0

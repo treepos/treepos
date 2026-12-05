@@ -1,0 +1,4 @@
+# The account reading can't see the org's plan, which holds nothing: site, public, with a wiki,
+# is made, as a public repo needs no plan for one.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0

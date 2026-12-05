@@ -29,14 +29,7 @@ def test_a_path_is_from_the_repos_root_normalised() -> None:
     assert spec(path="./a/../b.yaml").path == "b.yaml"
 
 
-@pytest.mark.parametrize(
-    ("path", "problem"),
-    [
-        ("../x.yaml", "leaves the repo"),
-        ("/x.yaml", "must be a relative path"),
-        ("repos/", "folder"),
-    ],
-)
-def test_a_path_out_of_the_repo_or_to_a_folder_is_refused(path: str, problem: str) -> None:
-    with pytest.raises(ValidationError, match=problem):
-        spec(path=path)
+def test_a_path_core_files_refuses_is_refused_at_the_field() -> None:
+    with pytest.raises(ValidationError) as refused:
+        spec(path="../x.yaml")
+    assert [error["loc"] for error in refused.value.errors()] == [("path",)]

@@ -1,0 +1,4 @@
+# The runner repo, which the tree doesn't declare, is never removed, once --runner-repo-id names
+# it: nothing is planned for acme-runner.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0

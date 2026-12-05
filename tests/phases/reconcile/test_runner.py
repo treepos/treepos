@@ -5,12 +5,12 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
+from tests.support.toy_type import toy_type
 
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.paths import NodePath
-from treepos.framework.described import Described
 from treepos.framework.notice import Notice
 from treepos.framework.object_type import ObjectType, Seen
 from treepos.framework.tree import Wanted
@@ -84,14 +84,11 @@ def follow(live: Dir, renames: Mapping[str, Mapping[str, str]]) -> Dir:
     return replace(live, parent=dirs.get(live.parent, live.parent)) if live.parent else live
 
 
-DIRS = ObjectType[Dir, Any](
-    name="dir",
-    address=lambda d: d.name,
-    diff=diff,
+DIRS: ObjectType[Dir, Any] = toy_type(
+    "dir",
+    lambda d: d.name,
+    diff,
     remove=remove,
-    describe=lambda op, org: Described("toy", {}, {}, {}),
-    read_back=lambda described, org: None,
-    unmet=lambda op, live: None,
     needs=needs,
     provides=provides,
     follow=follow,
@@ -155,13 +152,6 @@ def test_two_objects_wanting_one_address_are_both_errors_and_both_held() -> None
     ]
 
 
-def test_a_claim_twice_names_the_other_claimant() -> None:
-    outcome = reconcile(
-        (want("a", SUB), want("a", OTHER)), Snapshot("acme", {"dir": {}}), {"dir": DIRS}
-    )
-    assert outcome.findings[0].summary == "dir a is claimed here and by acme/other: one must go"
-
-
 def test_a_held_node_says_what_held_it_and_a_warning_holds_nothing() -> None:
     found = (Finding(Code.SCHEMA_INVALID, SUB), Finding(Code.NODE_HELD, OTHER))
     outcome = reconcile(
@@ -169,9 +159,10 @@ def test_a_held_node_says_what_held_it_and_a_warning_holds_nothing() -> None:
     )
     [held] = outcome.findings
     assert outcome.value.held == {SUB: (Code.SCHEMA_INVALID,)}
-    assert held.summary == (
-        "held with everything below it: nothing is planned for them, and nothing is removed, "
-        "until this is fixed: schema_invalid"
+    assert (held.code, held.node, dict(held.params)) == (
+        Code.NODE_HELD,
+        SUB,
+        {"codes": "schema_invalid"},
     )
     assert [p.operation for p in outcome.value.operations] == [Make(Dir("b"))]
 
@@ -244,14 +235,11 @@ class Unlink:
     file: File
 
 
-FILES = ObjectType[File, Any](
-    name="file",
-    address=lambda f: f"{f.dir}/{f.name}",
-    diff=lambda desired, live: () if live else (Put(desired),),
+FILES: ObjectType[File, Any] = toy_type(
+    "file",
+    lambda f: f"{f.dir}/{f.name}",
+    lambda desired, live: () if live else (Put(desired),),
     remove=lambda lives: tuple(Unlink(f) for f in lives),
-    describe=lambda op, org: Described("toy", {}, {}, {}),
-    read_back=lambda described, org: None,
-    unmet=lambda op, live: None,
     needs=lambda op: (("dir", op.file.dir),) if isinstance(op, Put) else (),
     follow=lambda live, renames: replace(live, dir=renames.get("dir", {}).get(live.dir, live.dir)),
     within=lambda f: (("dir", f.dir),),

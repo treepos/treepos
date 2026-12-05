@@ -3,14 +3,14 @@
 from typing import Any
 
 import pytest
-from tests.support.walk import built, written
+from tests.support.github_data import SHA
+from tests.support.walk import built, built_ok, written
 
 from treepos.core.files import Branch, Commit, FileAt
 from treepos.framework.parts import LocateError
 from treepos.kinds.ref.repo.locate import locate
 
 WITHIN = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
-SHA = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
 
 
 def repo_ref(at: dict[str, Any]) -> Any:
@@ -27,9 +27,7 @@ def repo_ref(at: dict[str, Any]) -> Any:
 def test_it_points_at_its_path_in_its_repo_at_its_revision(
     at: dict[str, Any], revision: Branch | Commit
 ) -> None:
-    ref, findings = built(repo_ref(at))
-    assert findings == []
-    assert ref is not None
+    ref = built_ok(repo_ref(at))
     assert locate(ref, WITHIN) == FileAt("platform-config", revision, "repos/web.yaml")
 
 

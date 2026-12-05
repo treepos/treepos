@@ -4,11 +4,12 @@ from collections.abc import Mapping
 
 import pytest
 
+from tests.support.github_data import SHA
 from treepos.core.files import Branch, Commit, FileAt
 from treepos.ports.source import Source, SourceError
 
 MAIN = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
-PINNED = FileAt("org-tree", Commit("3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"), MAIN.path)
+PINNED = FileAt("org-tree", Commit(SHA), MAIN.path)
 
 
 class SourceContract:

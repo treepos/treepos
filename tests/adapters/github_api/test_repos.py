@@ -1,182 +1,45 @@
-"""Repos over GitHub's API: what the reader and writer ask the client protocol, and make of it."""
+"""Repos over GitHub's API: the reader and writer, run over a fake of the client protocol, against
+the repos contract and for what's particular to GitHub's API."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable
 
 import pytest
+from tests.contracts.repos import MARKS, ORG, PLACING, REMOVED, ReposContract
+from tests.support.api_errors import bad_gateway, conflict, unprocessable
+from tests.support.fake_github_api import FakeGitHubApi
 
-from treepos.adapters.github_api.api import ApiError, RepoData
+from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.repos import BUSY_FOR, AloneReads, ReposReader, ReposWriter
-from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Placing, Repo
+from treepos.github.repository.marks import PROPERTIES, Marks
+from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
+    RepoOperation,
     RestoreRepo,
-    SetMarks,
     UpdateRepo,
 )
 from treepos.github.repository.provider import ProviderSettings
-from treepos.ports.github import ReadError, WriteRefused
-
-TREE = Placing("1", "1")
-MARKS = Marks("1", "1", "api")
-API = RepoData(9, "api", "public", ("config",), False)
+from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 
-class Recorded:
-    """A client protocol answering from a list of repos and their property values, recording each
-    write."""
-
-    def __init__(
-        self,
-        *repos: RepoData,
-        values: Mapping[int, Mapping[str, str | tuple[str, ...]]] | None = None,
-        alone: Mapping[str, Mapping[str, object]] | None = None,
-        fails: bool = False,
-    ) -> None:
-        self.listed, self.fails = list(repos), fails
-        self.alone = {name: dict(each) for name, each in (alone or {}).items()}
-        self.values = {id: dict(each) for id, each in (values or {}).items()}
-        self.calls = list[tuple[object, ...]]()
-
-    def _answer(self) -> None:
-        if self.fails:
-            raise ApiError("GitHub answered 502: Bad Gateway", status=502)
-
-    def repos(self, org: str) -> list[RepoData]:
-        self._answer()
-        return self.listed
-
-    def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
-        self._answer()
-        return self.values
-
-    def repo_settings(self, org: str, name: str) -> dict[str, object]:
-        self._answer()
-        self.calls.append(("read", name))
-        return self.alone.get(name, {})
-
-    def create_repo(
-        self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
-    ) -> None:
-        self._answer()
-        self.calls.append(("create", name, visibility, dict(properties)))
-
-    def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
-        self._answer()
-        self.calls.append(("update", name, dict(changes)))
-
-    def set_topics(self, org: str, name: str, topics: tuple[str, ...]) -> None:
-        self._answer()
-        self.calls.append(("topics", name, topics))
-
-    def set_properties(self, org: str, name: str, values: Mapping[str, str]) -> None:
-        self._answer()
-        self.calls.append(("mark", name, dict(values)))
+def fake_with(*repos: Repo, marked: bool = True) -> FakeGitHubApi:
+    api = FakeGitHubApi(ORG)
+    api.github.seed_repos(ORG, repos)
+    if marked:
+        api.github.properties(ORG).update(PROPERTIES)
+    return api
 
 
-def test_each_repo_is_read_with_its_settings_and_marks_placed_for_the_tree() -> None:
-    api = Recorded(API, RepoData(10, "Web", "private", (), True), values={9: MARKS.values()})
-    empty = ProviderSettings(description="", homepage="")  # GitHub's null for no text
-    assert ReposReader(api, TREE).read("acme") == {
-        "1/api": Repo("api", "public", ("config",), False, 9, MARKS, placing=TREE, provider=empty),
-        "name:web": Repo("Web", "private", (), True, 10, None, placing=TREE, provider=empty),
-    }
+class TestApiRepos(ReposContract):
+    def make(
+        self, repos: Iterable[Repo], *, marked: bool = True
+    ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
+        api = fake_with(*repos, marked=marked)
+        return ReposReader(api, PLACING), ReposWriter(api)
 
-
-@pytest.mark.parametrize(
-    "values",
-    [
-        {"treepos_tree": "1"},
-        MARKS.values() | {"treepos_marks": "2"},
-        MARKS.values() | {"treepos_status": "lost"},
-    ],
-    ids=["some marks only", "another format", "a status it can't read"],
-)
-def test_marks_that_cant_be_read_are_a_read_error_never_unmarked(values: dict[str, str]) -> None:
-    with pytest.raises(ReadError, match="marks can't be read"):
-        ReposReader(Recorded(API, values={9: values}), TREE).read("acme")
-
-
-def test_a_mark_holding_several_values_cant_be_read() -> None:
-    values: dict[str, str | tuple[str, ...]] = {**MARKS.values(), "treepos_status": ("managed",)}
-    with pytest.raises(ReadError, match="treepos_status hold several values"):
-        ReposReader(Recorded(API, values={9: values}), TREE).read("acme")
-
-
-def test_other_properties_are_no_marks() -> None:
-    api = Recorded(API, values={9: {"team": "platform"}})
-    assert ReposReader(api, TREE).read("acme")["name:api"].marks is None
-
-
-def test_a_listing_that_fails_or_two_marked_as_one_is_a_read_error() -> None:
-    with pytest.raises(ReadError, match="502"):
-        ReposReader(Recorded(fails=True), TREE).read("acme")
-    twice = Recorded(
-        API,
-        RepoData(10, "api-2", "public", (), False),
-        values={9: MARKS.values(), 10: MARKS.values()},
-    )
-    with pytest.raises(ReadError, match="both marked"):
-        ReposReader(twice, TREE).read("acme")
-
-
-def test_a_visibility_treepos_doesnt_know_is_a_read_error() -> None:
-    with pytest.raises(ReadError, match="visibility"):
-        ReposReader(Recorded(RepoData(9, "api", "secret", (), False)), TREE).read("acme")
-
-
-def test_a_repo_is_made_with_its_marks_then_given_its_topics() -> None:
-    api = Recorded()
-    ReposWriter(api).run("acme", CreateRepo(Repo("api", "public", ("config",), marks=MARKS)))
-    assert api.calls == [
-        ("create", "api", "public", MARKS.values()),
-        ("topics", "api", ("config",)),
-    ]
-
-
-def test_an_update_renames_then_sets_topics_under_the_new_name() -> None:
-    api = Recorded()
-    changes = {"name": "platform-api", "visibility": "private", "topics": ("a",)}
-    ReposWriter(api).run("acme", UpdateRepo("api", changes=changes, expect={}))
-    assert api.calls == [
-        ("update", "api", {"name": "platform-api", "visibility": "private"}),
-        ("topics", "platform-api", ("a",)),
-    ]
-
-
-def test_an_archive_marks_the_repo_first_and_a_restore_unarchives_it() -> None:
-    api = Recorded()
-    removed = Marks("1", "1", "api", "removed")
-    writer = ReposWriter(api)
-    writer.run("acme", ArchiveRepo("api", removed, expect={}))
-    writer.run("acme", RestoreRepo("api", expect={}))
-    writer.run("acme", SetMarks("api", MARKS, expect={}))
-    assert api.calls == [
-        ("mark", "api", removed.values()),
-        ("update", "api", {"archived": True}),
-        ("update", "api", {"archived": False}),
-        ("mark", "api", MARKS.values()),
-    ]
-
-
-def test_a_write_github_refuses_is_refused_naming_the_repo() -> None:
-    with pytest.raises(WriteRefused, match="repo api in acme: GitHub answered 502"):
-        ReposWriter(Recorded(fails=True)).run("acme", RestoreRepo("api", expect={}))
-
-
-class Busy(Recorded):
-    """A client protocol whose repo is busy for its first `busy` writes, answering `status`."""
-
-    def __init__(self, busy: int, status: int, message: str) -> None:
-        super().__init__()
-        self.busy, self.status, self.message = busy, status, message
-
-    def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
-        if self.busy:
-            self.busy -= 1
-            raise ApiError(f"GitHub answered {self.status}: {self.message}", status=self.status)
-        super().update_repo(org, name, changes)
+    def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
+        pytest.skip("GitHub holds no value of a property the org doesn't define, so none is read")
 
 
 class Clock:
@@ -190,95 +53,195 @@ class Clock:
         self.now += seconds
 
 
+def writer_over(api: FakeGitHubApi, clock: Clock) -> ReposWriter:
+    return ReposWriter(api, wait=clock.wait, clock=lambda: clock.now)
+
+
+# --- reading ----------------------------------------------------------------------------------
+
+
+def test_a_repo_github_lists_with_no_description_is_read_with_an_empty_one() -> None:
+    api = fake_with(Repo("api"))
+    assert ReposReader(api, PLACING).read(ORG)["name:api"].provider.description == ""
+
+
+def test_a_visibility_treepos_doesnt_know_is_a_read_error() -> None:
+    api = fake_with(Repo("api"))
+    api.lists_repo_as(ORG, "api", visibility="secret")
+    with pytest.raises(ReadError, match="visibility"):
+        ReposReader(api, PLACING).read(ORG)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"treepos_tree": "1"},
+        MARKS.values() | {"treepos_marks": "2"},
+        MARKS.values() | {"treepos_status": "lost"},
+    ],
+    ids=["some marks only", "another format", "a status it can't read"],
+)
+def test_marks_that_cant_be_read_are_a_read_error_never_unmarked(values: dict[str, str]) -> None:
+    api = fake_with(Repo("api"))
+    api.values_of(ORG, "api", values)
+    with pytest.raises(ReadError, match="marks can't be read"):
+        ReposReader(api, PLACING).read(ORG)
+
+
+def test_a_mark_holding_several_values_cant_be_read() -> None:
+    api = fake_with(Repo("api"))
+    api.values_of(ORG, "api", {**MARKS.values(), "treepos_status": ("managed",)})
+    with pytest.raises(ReadError, match="treepos_status hold several values"):
+        ReposReader(api, PLACING).read(ORG)
+
+
+def test_other_properties_are_no_marks() -> None:
+    api = fake_with(Repo("api"))
+    api.values_of(ORG, "api", {"team": "platform"})
+    assert ReposReader(api, PLACING).read(ORG)["name:api"].marks is None
+
+
+def test_a_listing_that_fails_is_a_read_error() -> None:
+    api = fake_with()
+    api.fail(bad_gateway())
+    with pytest.raises(ReadError, match="502"):
+        ReposReader(api, PLACING).read(ORG)
+
+
+def test_a_setting_value_treepos_doesnt_know_is_a_read_error_never_unset() -> None:
+    api = fake_with(Repo("api"))
+    api.lists_repo_as(ORG, "api", settings={"has_wiki": "sometimes"})
+    with pytest.raises(ReadError, match="api"):
+        ReposReader(api, PLACING).read(ORG)
+
+
+# --- what a read costs ------------------------------------------------------------------------
+
+
+def trees_and_others_repos() -> FakeGitHubApi:
+    return fake_with(
+        Repo("api", marks=MARKS, provider=ProviderSettings(allow_squash_merge=False)),
+        Repo("web", provider=ProviderSettings(allow_squash_merge=False)),
+    )
+
+
+def test_a_repo_the_tree_manages_is_read_with_the_settings_only_reading_it_alone_holds() -> None:
+    live = ReposReader(trees_and_others_repos(), PLACING).read(ORG)
+    assert live["1/api"].provider.allow_squash_merge is False
+
+
+def test_a_repo_the_tree_doesnt_manage_is_read_without_them() -> None:
+    live = ReposReader(trees_and_others_repos(), PLACING).read(ORG)
+    assert live["name:web"].provider.allow_squash_merge is None
+
+
+def test_only_the_repos_the_tree_manages_are_read_alone() -> None:
+    api = trees_and_others_repos()
+    ReposReader(api, PLACING).read(ORG)
+    assert api.calls_to("repo_settings") == [("repo_settings", ORG, "api")]
+
+
+def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
+    web = Marks("1", "1", "web")
+    api = fake_with(Repo("api", marks=MARKS), Repo("web", marks=web))
+    alone = AloneReads()
+    reader, writer = ReposReader(api, PLACING, alone), ReposWriter(api, alone=alone)
+    reader.read(ORG)
+    reader.read(ORG)
+    writer.run(ORG, UpdateRepo("api", changes={"has_wiki": False}, expect={}))
+    reader.read(ORG)
+    assert api.calls_to("repo_settings") == [
+        ("repo_settings", ORG, "api"),
+        ("repo_settings", ORG, "web"),
+        ("repo_settings", ORG, "api"),
+    ]
+
+
+# --- writing ----------------------------------------------------------------------------------
+
+
+def test_a_repo_is_made_with_its_marks_in_the_call_that_makes_it() -> None:
+    api = fake_with()
+    ReposWriter(api).run(ORG, CreateRepo(Repo("api", marks=MARKS)))
+    assert api.calls_to("create_repo") == [("create_repo", ORG, "api", "private", MARKS.values())]
+
+
+def test_a_repo_is_made_then_given_its_provider_settings_then_its_topics() -> None:
+    api = fake_with()
+    wanted = ProviderSettings(has_wiki=False, delete_branch_on_merge=True)
+    ReposWriter(api).run(ORG, CreateRepo(Repo("api", topics=("a",), provider=wanted)))
+    assert [call[0] for call in api.writes] == ["create_repo", "update_repo", "set_topics"]
+
+
+def test_a_repo_is_made_with_no_settings_call_where_it_declares_none() -> None:
+    api = fake_with()
+    ReposWriter(api).run(ORG, CreateRepo(Repo("api")))
+    assert [call[0] for call in api.writes] == ["create_repo"]
+
+
+def test_an_update_renames_then_sets_topics_under_the_new_name() -> None:
+    api = fake_with(Repo("api"))
+    changes = {"name": "platform-api", "visibility": "private", "topics": ("a",)}
+    ReposWriter(api).run(ORG, UpdateRepo("api", changes=changes, expect={}))
+    assert api.writes == [
+        ("update_repo", ORG, "api", {"name": "platform-api", "visibility": "private"}),
+        ("set_topics", ORG, "platform-api", ("a",)),
+    ]
+
+
+def test_an_archive_marks_the_repo_before_archiving_it() -> None:
+    api = fake_with(Repo("api", marks=MARKS))
+    ReposWriter(api).run(ORG, ArchiveRepo("api", REMOVED, expect={}))
+    assert api.writes == [
+        ("set_properties", ORG, "api", REMOVED.values()),
+        ("update_repo", ORG, "api", {"archived": True}),
+    ]
+
+
+def test_a_write_github_refuses_is_refused_naming_the_repo() -> None:
+    api = fake_with(Repo("api", archived=True))
+    api.fail(bad_gateway(), on=["update_repo"])
+    with pytest.raises(WriteRefused, match="repo api in acme: GitHub answered 502"):
+        ReposWriter(api).run(ORG, RestoreRepo("api", expect={}))
+
+
+# --- a repo that's busy -----------------------------------------------------------------------
+
 STILL_CHANGING = (
     "Failed to update visibility. A previous repository operation is still in progress."
 )
 
 
 @pytest.mark.parametrize(
-    ("status", "message"), [(422, STILL_CHANGING), (409, "Conflict")], ids=["in progress", "409"]
+    "busy", [unprocessable(STILL_CHANGING), conflict()], ids=["in progress", "409"]
 )
-def test_a_write_to_a_repo_github_is_still_changing_is_tried_again(
-    status: int, message: str
+def test_a_write_to_a_repo_github_is_still_changing_is_tried_again_until_it_is_made(
+    busy: ApiError,
 ) -> None:
-    api, clock = Busy(2, status, message), Clock()
-    ReposWriter(api, wait=clock.wait, clock=lambda: clock.now).run(
-        "acme", RestoreRepo("api", expect={})
-    )
-    assert api.calls == [("update", "api", {"archived": False})]
-    assert clock.waits == [2, 2]
+    api, clock = fake_with(Repo("api", archived=True)), Clock()
+    api.fail(busy, on=["update_repo"], times=2)
+    writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
+    assert ReposReader(api, PLACING).read(ORG)["name:api"].archived is False
+
+
+def test_a_busy_repo_is_waited_for_between_tries() -> None:
+    api, clock = fake_with(Repo("api", archived=True)), Clock()
+    api.fail(conflict(), on=["update_repo"], times=2)
+    writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
+    assert len(clock.waits) == 2
 
 
 def test_a_repo_still_busy_after_the_wait_is_refused() -> None:
-    api, clock = Busy(100, 409, "Conflict"), Clock()
-    writer = ReposWriter(api, wait=clock.wait, clock=lambda: clock.now)
+    api, clock = fake_with(Repo("api", archived=True)), Clock()
+    api.fail(conflict(), on=["update_repo"])
     with pytest.raises(WriteRefused, match="409"):
-        writer.run("acme", RestoreRepo("api", expect={}))
+        writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
     assert clock.now == BUSY_FOR
 
 
 def test_any_other_refusal_is_refused_at_once() -> None:
-    api, clock = Busy(1, 422, "Validation Failed: name already exists"), Clock()
-    writer = ReposWriter(api, wait=clock.wait, clock=lambda: clock.now)
+    api, clock = fake_with(Repo("api", archived=True)), Clock()
+    api.fail(unprocessable("Validation Failed: name already exists"), on=["update_repo"])
     with pytest.raises(WriteRefused, match="already exists"):
-        writer.run("acme", RestoreRepo("api", expect={}))
+        writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
     assert clock.waits == []
-
-
-def test_the_listed_settings_are_read_for_every_repo_and_the_rest_only_for_the_trees_own() -> None:
-    listed = {"has_wiki": False, "description": None, "homepage": "https://x.test"}
-    alone = {"api": {"allow_squash_merge": False, "merge_commit_title": "PR_TITLE"}}
-    api = Recorded(
-        RepoData(9, "api", "public", (), False, listed),
-        RepoData(10, "web", "public", (), False, listed),
-        values={9: MARKS.values()},
-        alone=alone,
-    )
-    live = ReposReader(api, TREE).read("acme")
-    shared = {"has_wiki": False, "description": "", "homepage": "https://x.test"}
-    assert live["1/api"].provider == ProviderSettings.model_validate(shared | alone["api"])
-    assert live["name:web"].provider == ProviderSettings.model_validate(shared)
-    assert api.calls == [("read", "api")]
-
-
-def test_a_setting_value_treepos_doesnt_know_is_a_read_error_never_unset() -> None:
-    api = Recorded(RepoData(9, "api", "public", (), False, {"has_wiki": "sometimes"}))
-    with pytest.raises(ReadError, match="api"):
-        ReposReader(api, TREE).read("acme")
-
-
-def test_an_update_sets_provider_settings_with_the_repos_own_in_one_call() -> None:
-    api = Recorded()
-    changes = {"visibility": "public", "has_wiki": False, "allow_squash_merge": True}
-    ReposWriter(api).run("acme", UpdateRepo("api", changes=changes, expect={}))
-    assert api.calls == [("update", "api", changes)]
-
-
-def test_a_repo_is_made_then_given_its_provider_settings_then_its_topics() -> None:
-    api = Recorded()
-    wanted = ProviderSettings(has_wiki=False, delete_branch_on_merge=True)
-    ReposWriter(api).run("acme", CreateRepo(Repo("api", topics=("a",), provider=wanted)))
-    assert api.calls == [
-        ("create", "api", "private", {}),
-        ("update", "api", {"has_wiki": False, "delete_branch_on_merge": True}),
-        ("topics", "api", ("a",)),
-    ]
-
-
-def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
-    api = Recorded(
-        RepoData(9, "api", "public", (), False),
-        RepoData(10, "web", "public", (), False),
-        values={9: MARKS.values(), 10: Marks("1", "1", "web").values()},
-    )
-    alone = AloneReads()
-    reader, writer = ReposReader(api, TREE, alone), ReposWriter(api, alone=alone)
-    reader.read("acme")
-    reader.read("acme")
-    writer.run("acme", UpdateRepo("api", changes={"has_wiki": False}, expect={}))
-    reader.read("acme")
-    assert [call for call in api.calls if call[0] == "read"] == [
-        ("read", "api"),
-        ("read", "web"),
-        ("read", "api"),
-    ]

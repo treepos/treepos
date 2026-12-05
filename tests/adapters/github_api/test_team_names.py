@@ -2,18 +2,14 @@
 know as one refused."""
 
 import pytest
+from tests.support.github_data import team_data
 
-from treepos.adapters.github_api.api import TeamData
 from treepos.adapters.github_api.team_names import TeamsClash, by_name
 
 
-def team(id: int, name: str, slug: str) -> TeamData:
-    return TeamData(id, name, slug, "closed", None)
-
-
 def test_each_team_is_known_by_its_names_slug_keeping_the_slug_github_gave_it() -> None:
-    engineering = team(1, "Engineering", "engineering-1")  # GitHub's slug isn't the name's
-    found = by_name([engineering, team(2, "Platform Eng", "platform-eng")])
+    engineering = team_data("engineering-1", name="Engineering")  # GitHub's slug isn't the name's
+    found = by_name([engineering, team_data("platform-eng", id=2, name="Platform Eng")])
     assert set(found) == {"engineering", "platform-eng"}
     assert found["engineering"].slug == "engineering-1"
 
@@ -23,7 +19,10 @@ def test_two_teams_whose_names_give_one_slug_are_a_clash_naming_both() -> None:
         TeamsClash, match="teams Platform Eng and platform eng are both platform-eng"
     ):
         by_name(
-            [team(1, "Platform Eng", "platform-eng"), team(2, "platform eng", "platform-eng-1")]
+            [
+                team_data("platform-eng", name="Platform Eng"),
+                team_data("platform-eng-1", id=2, name="platform eng"),
+            ]
         )
 
 

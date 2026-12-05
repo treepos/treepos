@@ -1,0 +1,1 @@
+warning member_suspended acme: bob is suspended, so it's dropped from these members (.treepos@local:org.yaml:4, spec.github.members[1])

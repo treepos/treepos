@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from tests.support.walk import built, written
+from tests.support.walk import built_ok, written
 
 from treepos.framework.tree import TreeContext
 from treepos.kinds.people.tree_check import tree_check
@@ -15,11 +15,7 @@ def account(handle: str, id: int, host: str = "github.com", **spec: Any) -> dict
 def problems(
     accounts: list[dict[str, Any]], retired: list[dict[str, Any]] | None = None
 ) -> list[tuple[str, str]]:
-    people, findings = built(
-        written("people", "acme-people", accounts=accounts, retired=retired or [])
-    )
-    assert findings == []
-    assert people is not None
+    people = built_ok(written("people", "acme-people", accounts=accounts, retired=retired or []))
     return [(str(p.at), p.params["problem"]) for p in tree_check(people, TreeContext(tree=people))]
 
 

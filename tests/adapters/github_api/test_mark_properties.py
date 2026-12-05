@@ -1,66 +1,71 @@
-"""treepos's mark properties over GitHub's API: what the reader and writer ask the client
-protocol, and make of it."""
+"""treepos's mark properties over GitHub's API: the reader and writer, run over a fake of the
+client protocol, against the mark properties contract and for what's particular to GitHub's API."""
 
 from dataclasses import replace
 
 import pytest
+from tests.contracts.mark_properties import ORG, MarkPropertiesContract
+from tests.support.api_errors import bad_gateway, forbidden
+from tests.support.fake_github_api import FakeGitHubApi
 
-from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import ADDRESS, MarkProperties
-from treepos.github.mark_properties.operations import DefineMarkProperties
-from treepos.ports.github import ReadError, WriteRefused
+from treepos.github.mark_properties.operations import DefineMarkProperties, MarkPropertiesOperation
+from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
-OTHER = Definition("team", "string", values_editable_by="org_and_repo_actors")
-
-
-class Recorded:
-    def __init__(self, *defined: Definition, fails: bool = False) -> None:
-        self.defined, self.fails, self.calls = list(defined), fails, list[object]()
-
-    def property_definitions(self, org: str) -> list[Definition]:
-        if self.fails:
-            raise ApiError("GitHub answered 502: Bad Gateway", status=502)
-        return self.defined
-
-    def define_properties(self, org: str, definitions: tuple[Definition, ...]) -> None:
-        if self.fails:
-            raise ApiError("GitHub answered 403: Forbidden", status=403)
-        self.calls.append(definitions)
+TREE, NODE, HANDLE, STATUS, FORMAT = DEFINITIONS
 
 
-def test_none_of_them_defined_reads_as_none_and_all_as_the_set() -> None:
-    assert MarkPropertiesReader(Recorded(OTHER)).read("acme") == {}
-    reader = MarkPropertiesReader(Recorded(OTHER, *DEFINITIONS))
-    assert reader.read("acme") == {ADDRESS: MarkProperties()}
+class TestApiMarkProperties(MarkPropertiesContract):
+    def make(
+        self, defined: frozenset[str]
+    ) -> tuple[Reader[MarkProperties], Writer[MarkPropertiesOperation]]:
+        api = FakeGitHubApi(ORG)
+        api.github.properties(ORG).update(defined)
+        return MarkPropertiesReader(api), MarkPropertiesWriter(api)
+
+
+def defined_by_hand(*definitions: Definition) -> FakeGitHubApi:
+    """The org with exactly these definitions, as someone may have set them."""
+    api = FakeGitHubApi(ORG)
+    for each in definitions:
+        api.defined_as(ORG, each)
+    return api
 
 
 @pytest.mark.parametrize(
     "defined",
     [
-        DEFINITIONS[:2],
-        (*DEFINITIONS[:-1], replace(DEFINITIONS[-1], allowed_values=("1", "2"))),
-        (replace(DEFINITIONS[0], values_editable_by="org_and_repo_actors"), *DEFINITIONS[1:]),
-        (replace(DEFINITIONS[0], required=None), *DEFINITIONS[1:]),
+        (TREE, NODE),
+        (TREE, NODE, HANDLE, STATUS, replace(FORMAT, allowed_values=("1", "2"))),
+        (replace(TREE, values_editable_by="org_and_repo_actors"), NODE, HANDLE, STATUS, FORMAT),
+        (replace(TREE, required=None), NODE, HANDLE, STATUS, FORMAT),
     ],
-    ids=["one missing", "a select's values changed", "repo actors may set it", "unsaid"],
+    ids=["some missing", "a select's values changed", "repo actors may set one", "one unsaid"],
 )
 def test_a_definition_missing_or_changed_by_hand_is_a_read_error_never_none(
     defined: tuple[Definition, ...],
 ) -> None:
     with pytest.raises(ReadError, match="missing or defined otherwise"):
-        MarkPropertiesReader(Recorded(*defined)).read("acme")
+        MarkPropertiesReader(defined_by_hand(*defined)).read(ORG)
+
+
+def test_another_property_the_org_defines_is_no_matter_to_reading_them_all() -> None:
+    other = Definition("team", "string", values_editable_by="org_and_repo_actors")
+    api = defined_by_hand(other, *DEFINITIONS)
+    assert MarkPropertiesReader(api).read(ORG) == {ADDRESS: MarkProperties()}
 
 
 def test_a_read_that_fails_is_a_read_error() -> None:
+    api = FakeGitHubApi(ORG)
+    api.fail(bad_gateway())
     with pytest.raises(ReadError, match="502"):
-        MarkPropertiesReader(Recorded(fails=True)).read("acme")
+        MarkPropertiesReader(api).read(ORG)
 
 
-def test_defining_them_defines_every_one_as_its_definition_says() -> None:
-    api = Recorded()
-    MarkPropertiesWriter(api).run("acme", DefineMarkProperties())
-    assert api.calls == [DEFINITIONS]
+def test_a_refused_definition_is_a_write_refused() -> None:
+    api = FakeGitHubApi(ORG)
+    api.fail(forbidden())
     with pytest.raises(WriteRefused, match="403"):
-        MarkPropertiesWriter(Recorded(fails=True)).run("acme", DefineMarkProperties())
+        MarkPropertiesWriter(api).run(ORG, DefineMarkProperties())

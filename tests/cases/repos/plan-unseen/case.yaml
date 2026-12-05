@@ -1,4 +1,4 @@
-# The account reading can't see the org's plan, which holds nothing: docs, private with a wiki and
-# auto-merge on, is refused as it can't be told they're offered, and site, public, is made.
+# The account reading can't see the org's plan, which holds nothing: docs, private with a wiki
+# and auto-merge on, is refused as it can't be told they're offered.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 1

@@ -1,0 +1,15 @@
+"""A GitHub repo and the tree that marks it, as a test of repo operations writes them."""
+
+from typing import Any
+
+from treepos.github.repository.marks import Marks
+from treepos.github.repository.model import Placing, Repo
+
+TREE_ID = "812044"  # the tree's ID, as a runner object declares it
+TREE = Placing(TREE_ID, TREE_ID)
+MARKS = Marks(TREE_ID, TREE_ID, "api")  # the marks the tree puts on its repo `api`
+
+
+def repo(name: str = "api", **fields: Any) -> Repo:
+    """The repo `name`, private with no topics, with `fields` over the rest of what it holds."""
+    return Repo(name, **fields)

@@ -1,0 +1,4 @@
+# A declared member the org lacks is invited, and only then added to her team, which waits on
+# the invitation: alice is declared in the org and in devs.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0

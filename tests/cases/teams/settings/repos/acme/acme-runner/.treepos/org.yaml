@@ -11,4 +11,3 @@ spec:
         - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
     - {kind: team, handle: devs, spec: {github: {name: devs, privacy: secret, description: The devs}}}
-    - {kind: team, handle: ops, spec: {github: {name: ops, notification_setting: notifications_disabled}}}

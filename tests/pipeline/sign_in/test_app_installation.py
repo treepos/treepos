@@ -6,11 +6,10 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API
-from tests.support.org import organization
 from tests.support.private_key import private_key
-from tests.support.walk import built, written
+from tests.support.runner import app
+from tests.support.walk import built_ok
 
-from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.app_installation import sign_in
@@ -20,20 +19,7 @@ BROKEN = "\n".join(["-----BEGIN RSA PRIVATE KEY-----", "c2VjcmV0", "-----END RSA
 
 
 def credential(**spec: Any) -> Built:
-    keys = [
-        {"from": written("runner_secret/environment_secret", secret=s)}
-        for s in ("APP_KEY", "APP_BACKUP")
-    ]
-    app = written("credential/app_installation", keys=keys, app_id=123, **spec)
-    top = organization()
-    runner, findings = built(
-        written("runner", "acme-runner", tree="812044", top=top, credential=app)
-    )
-    assert findings == []
-    assert runner is not None
-    held = runner.child(FieldPath(("credential",)))
-    assert held is not None
-    return held
+    return built_ok(app(123, "APP_KEY", "APP_BACKUP", **spec))
 
 
 def installation(*answers: httpx.Response, reads: httpx.Response | None = None) -> respx.Route:

@@ -104,3 +104,79 @@ def repository(id: int, name: str, **fields: Any) -> dict[str, Any]:
         "visibility": "private",
         "archived": False,
     } | fields
+
+
+def team(id: int, slug: str, *, parent: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A team as the list endpoint gives it, with every field its schema requires; named as its
+    slug is titled."""
+    url = f"{API}/organizations/1/team/{id}"
+    return {
+        "id": id,
+        "node_id": f"T_{id}",
+        "url": url,
+        "html_url": f"https://github.com/orgs/acme/teams/{slug}",
+        "members_url": f"{url}/members{{/member}}",
+        "repositories_url": f"{url}/repos",
+        "name": slug.title(),
+        "slug": slug,
+        "description": None,
+        "privacy": "closed",
+        "permission": "pull",
+        "type": "organization",
+        "parent": parent,
+    }
+
+
+def org(**fields: Any) -> dict[str, Any]:
+    """An org as its own read gives it: `acme`, with the fields GitHub always sends beside
+    `fields`, which may leave out the plan, as GitHub does for an account that can't see it."""
+    url = f"{API}/orgs/acme"
+    return {
+        "login": "acme",
+        "id": 1,
+        "node_id": "O_1",
+        "url": url,
+        "repos_url": f"{url}/repos",
+        "events_url": f"{url}/events",
+        "hooks_url": f"{url}/hooks",
+        "issues_url": f"{url}/issues",
+        "members_url": f"{url}/members{{/member}}",
+        "public_members_url": f"{url}/public_members{{/member}}",
+        "avatar_url": "https://avatars.githubusercontent.com/u/1",
+    } | fields
+
+
+def installation(id: int) -> dict[str, Any]:
+    """The App's installation on an org, as its read gives it."""
+    return {"id": id}
+
+
+def membership(state: str, role: str = "member") -> dict[str, Any]:
+    """Someone's membership of an org or a team, as its read gives it."""
+    return {"state": state, "role": role}
+
+
+def comparison(status: str) -> dict[str, Any]:
+    """A comparison of two commits, with the status GitHub says."""
+    return {"status": status, "ahead_by": 0, "behind_by": 0}
+
+
+def contents(path: str, repo: str = "org-tree", **fields: Any) -> dict[str, Any]:
+    """An entry as the contents endpoint gives it: the fields GitHub sends beside `fields`."""
+    url = f"{API}/repos/acme/{repo}/contents/{path}"
+    return {
+        "name": path.rsplit("/", 1)[-1],
+        "path": path,
+        "sha": "a" * 40,
+        "size": 9,
+        "url": url,
+        "git_url": None,
+        "html_url": None,
+        "download_url": None,
+        "_links": {"self": url, "git": None, "html": None},
+    } | fields
+
+
+def branch(name: str) -> dict[str, Any]:
+    """A branch as the list endpoint gives it, with every field its schema requires."""
+    return {"name": name, "commit": {"sha": "a" * 40, "url": f"{API}/commits"}, "protected": False}

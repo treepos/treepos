@@ -1,9 +1,9 @@
 """A pass-through, such as a policy, in the walk: checked as itself, its child held in its place."""
 
-from typing import Annotated, Any
+from functools import partial
+from typing import Annotated
 
-from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.walk import written
 
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath, NodePath
@@ -14,7 +14,6 @@ from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
 from treepos.phases.compile.walk import build
-from treepos.phases.desired.runner import desired
 
 
 class Realm(Spec):
@@ -52,10 +51,7 @@ CATALOGUE = Catalogue.build(
     ]
 )
 FILE = NodePath(("acme",))
-
-
-def doc(kind: str, handle: str, **spec: Any) -> dict[str, Any]:
-    return {"kind": kind, "handle": handle, "spec": spec}
+realm, widget, wrap = (partial(written, kind) for kind in ("realm", "widget", "wrap"))
 
 
 def walked(document: object) -> tuple[Built | None, list[tuple[Code, str]]]:
@@ -64,10 +60,8 @@ def walked(document: object) -> tuple[Built | None, list[tuple[Code, str]]]:
 
 
 def test_a_childs_place_is_kept_and_what_wraps_it_comes_with_it_outermost_first() -> None:
-    inner = doc("wrap", "inner", note="b", child=doc("widget", "w", size=3))
-    top, findings = walked(
-        doc("realm", "acme", widgets=[doc("wrap", "outer", note="a", child=inner)])
-    )
+    inner = wrap("inner", note="b", child=widget("w", size=3))
+    top, findings = walked(realm("acme", widgets=[wrap("outer", note="a", child=inner)]))
     assert findings == []
     assert top is not None
     [held] = top.children
@@ -84,53 +78,21 @@ def test_a_childs_place_is_kept_and_what_wraps_it_comes_with_it_outermost_first(
 
 
 def test_a_wrapped_node_is_a_node_of_its_own_and_its_wrapper_is_in_the_node_holding_it() -> None:
-    top, _ = walked(doc("realm", "acme", realms=[doc("wrap", "p", child=doc("realm", "sub"))]))
+    top, _ = walked(realm("acme", realms=[wrap("p", child=realm("sub"))]))
     assert top is not None
     sub = top.children[0].built
     assert (sub.node, sub.wrapped_by[0].node) == (FILE.child("sub"), FILE)
 
 
 def test_a_child_is_held_as_the_position_takes_it_as_if_written_there() -> None:
-    top, findings = walked(
-        doc("realm", "acme", widgets=[doc("wrap", "p", child=doc("realm", "r"))])
-    )
+    top, findings = walked(realm("acme", widgets=[wrap("p", child=realm("r"))]))
     assert findings == [(Code.SCHEMA_INVALID, "spec.widgets[0].spec.child")]
     assert top is not None
     assert top.children == ()
 
 
 def test_a_broken_wrapper_or_child_is_left_out_with_its_findings() -> None:
-    _, findings = walked(
-        doc("realm", "acme", widgets=[doc("wrap", "p", note=3, child=doc("widget", "w"))])
-    )
+    _, findings = walked(realm("acme", widgets=[wrap("p", note=3, child=widget("w"))]))
     assert findings == [(Code.SCHEMA_INVALID, "spec.widgets[0].spec.note")]
-    _, findings = walked(
-        doc("realm", "acme", widgets=[doc("wrap", "p", child=doc("widget", "w", size="big"))])
-    )
+    _, findings = walked(realm("acme", widgets=[wrap("p", child=widget("w", size="big"))]))
     assert findings == [(Code.SCHEMA_INVALID, "spec.widgets[0].spec.child.spec.size")]
-
-
-def test_a_policy_around_a_team_keeps_the_team_where_it_was_written() -> None:
-    team = written("team", "devs", github={"name": "devs"})
-    policy = written("policy", "devs-policy", child=team)
-    org, findings = built(
-        organization(
-            teams=[policy],
-        )
-    )
-    assert findings == []
-    assert org is not None
-    [held] = org.children
-    assert (held.at, held.built.placed.handle) == (FieldPath(("teams", 0)), "devs")
-    assert [w.placed.definition.name for w in held.built.wrapped_by] == ["policy"]
-
-
-def test_a_team_wrapped_in_a_policy_is_still_wanted_of_github() -> None:
-    team = written("team", "devs", github={"name": "devs"})
-    org, _ = built(
-        organization(
-            teams=[written("policy", "devs-policy", child=team)],
-        )
-    )
-    assert org is not None
-    assert [w.model.name for w in desired(org) if w.type.name == "team"] == ["devs"]

@@ -1,5 +1,0 @@
-# Org settings: acme is as GitHub makes a new org, so its base permission becomes none and nobody
-# may create repos, as treepos has them unless written; the two provider settings it writes are
-# set, each expecting what was read, and every other setting is left as GitHub has it.
-run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
-exit: 0

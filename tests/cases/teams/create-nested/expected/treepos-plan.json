@@ -1,5 +1,5 @@
 {
-  "result": "0.2.0",
+  "result": "[RESULT]",
   "command": "plan",
   "engine": {
     "version": "[VERSION]"
@@ -24,19 +24,6 @@
   "operations": [
     {
       "id": 1,
-      "op": "define",
-      "target": {
-        "kind": "mark_properties",
-        "org": "acme"
-      },
-      "preconditions": {
-        "absent": true
-      },
-      "changes": {},
-      "needs": []
-    },
-    {
-      "id": 2,
       "op": "create",
       "target": {
         "kind": "team",
@@ -53,7 +40,7 @@
       "needs": []
     },
     {
-      "id": 3,
+      "id": 2,
       "op": "create",
       "target": {
         "kind": "team",
@@ -68,11 +55,11 @@
         "parent": "engineering"
       },
       "needs": [
-        2
+        1
       ]
     },
     {
-      "id": 4,
+      "id": 3,
       "op": "create",
       "target": {
         "kind": "team",
@@ -87,7 +74,7 @@
         "parent": "devs"
       },
       "needs": [
-        3
+        2
       ]
     }
   ]

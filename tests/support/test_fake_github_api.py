@@ -1,0 +1,657 @@
+"""The fake GitHub client: what it adds to the in-memory GitHub (its knobs, and the shapes it owns
+as GitHub's REST API shows them) and that it leaves GitHub's rules to the in-memory GitHub."""
+
+from collections.abc import Callable, Iterable
+from dataclasses import replace
+from typing import Literal
+
+import pytest
+
+from tests.support.api_errors import bad_gateway, forbidden
+from tests.support.fake_github_api import FakeGitHubApi
+from tests.support.github_data import repo_data, team_data
+from tests.support.repo import MARKS, repo
+from treepos.adapters.github_api.api import ApiError, InvitationData, RepoData, TeamMemberData
+from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
+from treepos.github.org_member.model import OrgMember
+from treepos.github.repository.marks import PROPERTIES
+from treepos.github.repository.model import Repo
+from treepos.github.repository.provider import ProviderSettings
+from treepos.github.team.model import Team
+from treepos.github.team_member.model import TeamMember
+
+ORG = "acme"
+OWNER, ALICE, BOB = OrgMember(1, "owner"), OrgMember(2, "member"), OrgMember(3, "member")
+ENG, DEVS = Team("Eng", "closed"), Team("devs", "closed", "eng")
+
+
+def fake(
+    *,
+    teams: Iterable[Team] = (),
+    members: Iterable[OrgMember] = (),
+    in_teams: Iterable[TeamMember] = (),
+    repos: Iterable[Repo] = (),
+    defined: Iterable[str] = (),
+) -> FakeGitHubApi:
+    """The org `acme` holding exactly these, and defining these custom properties."""
+    api = FakeGitHubApi(ORG)
+    api.github.seed_teams(ORG, teams)
+    api.github.seed_members(ORG, members)
+    api.github.seed_team_members(ORG, in_teams)
+    api.github.seed_repos(ORG, repos)
+    api.github.properties(ORG).update(defined)
+    return api
+
+
+def status_of(call: Callable[[], object]) -> int | None:
+    """The status GitHub answers the call with, which must fail."""
+    with pytest.raises(ApiError) as failed:
+        call()
+    return failed.value.status
+
+
+# --- a call that must fail --------------------------------------------------------------------
+
+
+def test_with_no_calls_named_a_failure_fails_every_call() -> None:
+    api = fake()
+    api.fail(bad_gateway())
+    assert [status_of(lambda: api.teams(ORG)), status_of(lambda: api.repos(ORG))] == [502, 502]
+
+
+def test_a_failure_fails_only_the_calls_it_names() -> None:
+    api = fake()
+    api.fail(bad_gateway(), on=["repos"])
+    assert api.teams(ORG) == []
+    assert status_of(lambda: api.repos(ORG)) == 502
+
+
+def test_a_failure_for_some_times_fails_that_many_calls_then_the_calls_succeed() -> None:
+    api = fake()
+    api.fail(bad_gateway(), times=2)
+    failed = [status_of(lambda: api.teams(ORG)), status_of(lambda: api.teams(ORG))]
+    assert (failed, api.teams(ORG)) == ([502, 502], [])
+
+
+def test_a_failure_counts_only_the_calls_it_names() -> None:
+    api = fake()
+    api.fail(bad_gateway(), on=["repos"], times=1)
+    assert api.teams(ORG) == []  # not counted
+    assert status_of(lambda: api.repos(ORG)) == 502
+    assert api.repos(ORG) == []
+
+
+def test_a_call_that_fails_is_logged_all_the_same() -> None:
+    api = fake()
+    api.fail(forbidden())
+    status_of(lambda: api.teams(ORG))
+    assert api.calls == [("teams", ORG)]
+
+
+def test_a_write_that_fails_changes_nothing() -> None:
+    api = fake()
+    api.fail(bad_gateway(), on=["create_repo"])
+    status_of(lambda: api.create_repo(ORG, name="api", visibility="private", properties={}))
+    assert api.github.repos(ORG) == {}
+
+
+# --- what a test says GitHub holds ------------------------------------------------------------
+
+
+def test_a_team_github_gave_another_slug_is_listed_with_it() -> None:
+    api = fake(teams=[Team("Engineering", "closed")])
+    api.reslug(ORG, "engineering", "engineering-1")
+    assert [each.slug for each in api.teams(ORG)] == ["engineering-1"]
+
+
+def test_a_team_github_gave_another_slug_is_known_only_by_it() -> None:
+    api = fake(teams=[Team("Engineering", "closed")])
+    api.reslug(ORG, "engineering", "engineering-1")
+    assert api.team_members(ORG, "engineering-1") == []
+    assert status_of(lambda: api.team_members(ORG, "engineering")) == 404
+
+
+def test_a_renamed_team_has_the_slug_of_its_new_name_again() -> None:
+    api = fake(teams=[Team("Engineering", "closed")])
+    api.reslug(ORG, "engineering", "engineering-1")
+    api.update_team(ORG, "engineering-1", {"name": "Platform"})
+    assert [each.slug for each in api.teams(ORG)] == ["platform"]
+
+
+def test_a_team_is_listed_with_the_fields_a_test_says_instead() -> None:
+    api = fake(teams=[ENG])
+    api.lists_team_as(ORG, "eng", privacy="visible")
+    assert [each.privacy for each in api.teams(ORG)] == ["visible"]
+
+
+def test_a_team_only_github_lists_is_listed_after_the_teams_it_holds() -> None:
+    api = fake(teams=[ENG])
+    other = team_data("other", id=99)
+    api.lists_team_also(ORG, other)
+    assert api.teams(ORG)[1:] == [other]
+
+
+def test_a_repo_is_listed_with_the_fields_a_test_says_instead_by_its_name_whatever_the_case() -> (
+    None
+):
+    api = fake(repos=[repo("api")])
+    api.lists_repo_as(ORG, "API", visibility="secret")
+    assert [each.visibility for each in api.repos(ORG)] == ["secret"]
+
+
+def test_an_invitation_only_github_lists_is_listed_with_the_orgs() -> None:
+    api = fake()
+    by_email = InvitationData(None, "direct_member")
+    api.lists_invitation_also(ORG, by_email)
+    assert api.invitations(ORG) == [by_email]
+
+
+def test_an_invitation_only_github_lists_for_a_team_is_listed_with_the_teams_alone() -> None:
+    api = fake(teams=[ENG])
+    to_the_team = InvitationData("alice", "admin")
+    api.lists_invitation_also(ORG, to_the_team, team="eng")
+    assert (api.team_invitations(ORG, "eng"), api.invitations(ORG)) == ([to_the_team], [])
+
+
+def test_a_repos_values_are_exactly_what_a_test_says_its_marks_or_not() -> None:
+    api = fake(repos=[repo("api", marks=MARKS)], defined=PROPERTIES)
+    api.values_of(ORG, "api", {"team": "platform"})
+    assert api.property_values(ORG) == {1: {"team": "platform"}}
+
+
+def test_the_org_defines_a_property_as_a_test_says_someone_may_have_changed_it() -> None:
+    api = fake()
+    odd = replace(DEFINITIONS[0], required=True)
+    api.defined_as(ORG, odd)
+    assert api.property_definitions(ORG) == [odd]
+
+
+def test_an_account_with_no_login_is_unknown_to_github() -> None:
+    api = fake()
+    api.account_is_gone(2)
+    assert status_of(lambda: api.login(2)) == 404
+    assert api.login(3) == "user-3"
+
+
+@pytest.mark.parametrize("left_out", ["role", "inherited"])
+def test_a_team_list_can_leave_out_each_members_role_or_whether_they_are_inherited(
+    left_out: Literal["role", "inherited"],
+) -> None:
+    api = fake(teams=[ENG], members=[ALICE], in_teams=[TeamMember("eng", 2)])
+    api.omits_from_team_lists(left_out)
+    [listed] = api.team_members(ORG, "eng")
+    assert (listed.role is None, listed.inherited is None) == (
+        left_out == "role",
+        left_out == "inherited",
+    )
+
+
+# --- the calls it keeps -----------------------------------------------------------------------
+
+
+def test_every_call_is_logged_in_order_with_its_arguments() -> None:
+    api = fake()
+    api.teams(ORG)
+    api.create_repo(ORG, name="api", visibility="private", properties={})
+    api.repos(ORG)
+    assert api.calls == [
+        ("teams", ORG),
+        ("create_repo", ORG, "api", "private", {}),
+        ("repos", ORG),
+    ]
+
+
+def test_the_writes_are_the_calls_that_change_github_and_no_read() -> None:
+    api = fake()
+    api.teams(ORG)
+    api.create_repo(ORG, name="api", visibility="private", properties={})
+    api.repos(ORG)
+    api.set_topics(ORG, "api", ("a",))
+    assert api.writes == [
+        ("create_repo", ORG, "api", "private", {}),
+        ("set_topics", ORG, "api", ("a",)),
+    ]
+
+
+def test_a_write_github_refuses_is_among_the_writes() -> None:
+    api = fake(repos=[repo("api")])
+    status_of(lambda: api.create_repo(ORG, name="api", visibility="private", properties={}))
+    assert api.writes == [("create_repo", ORG, "api", "private", {})]
+
+
+def test_the_calls_to_one_name_are_those_calls_alone() -> None:
+    api = fake()
+    api.teams(ORG)
+    api.repos(ORG)
+    api.teams(ORG)
+    assert api.calls_to("teams") == [("teams", ORG), ("teams", ORG)]
+
+
+# --- what GitHub answers with ----------------------------------------------------------------
+
+READS: dict[str, Callable[[FakeGitHubApi, str], object]] = {
+    "teams": lambda api, org: api.teams(org),
+    "members": lambda api, org: api.members(org, role="member"),
+    "invitations": lambda api, org: api.invitations(org),
+    "repos": lambda api, org: api.repos(org),
+    "property_values": lambda api, org: api.property_values(org),
+    "property_definitions": lambda api, org: api.property_definitions(org),
+    "org": lambda api, org: api.org(org),
+}
+
+WRITES: dict[str, Callable[[FakeGitHubApi, str], object]] = {
+    "create_team": lambda api, org: api.create_team(
+        org, name="eng", privacy="closed", parent_id=None
+    ),
+    "create_repo": lambda api, org: api.create_repo(
+        org, name="api", visibility="private", properties={}
+    ),
+    "invite": lambda api, org: api.invite(org, 2, role="direct_member"),
+    "define_properties": lambda api, org: api.define_properties(org, DEFINITIONS),
+    "update_org": lambda api, org: api.update_org(org, {"blog": ""}),
+}
+
+
+@pytest.mark.parametrize("read", READS.values(), ids=READS)
+def test_a_read_of_an_org_that_isnt_there_is_a_404(
+    read: Callable[[FakeGitHubApi, str], object],
+) -> None:
+    assert status_of(lambda: read(fake(), "no-such-org")) == 404
+
+
+@pytest.mark.parametrize("write", WRITES.values(), ids=WRITES)
+def test_a_write_to_an_org_that_isnt_there_is_a_404(
+    write: Callable[[FakeGitHubApi, str], object],
+) -> None:
+    assert status_of(lambda: write(fake(), "no-such-org")) == 404
+
+
+NO_TEAM: dict[str, Callable[[FakeGitHubApi], object]] = {
+    "members": lambda api: api.team_members(ORG, "ops"),
+    "invitations": lambda api: api.team_invitations(ORG, "ops"),
+    "membership state": lambda api: api.team_membership_state(ORG, "ops", "user-2"),
+    "update": lambda api: api.update_team(ORG, "ops", {"privacy": "secret"}),
+    "delete": lambda api: api.delete_team(ORG, "ops"),
+    "add a member": lambda api: api.set_team_membership(ORG, "ops", "user-2"),
+    "remove a member": lambda api: api.remove_team_membership(ORG, "ops", "user-2"),
+}
+
+
+@pytest.mark.parametrize("call", NO_TEAM.values(), ids=NO_TEAM)
+def test_a_call_naming_a_team_that_isnt_there_is_a_404(
+    call: Callable[[FakeGitHubApi], object],
+) -> None:
+    assert status_of(lambda: call(fake(members=[ALICE]))) == 404
+
+
+NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
+    "settings": lambda api: api.repo_settings(ORG, "web"),
+    "update": lambda api: api.update_repo(ORG, "web", {"has_wiki": False}),
+    "topics": lambda api: api.set_topics(ORG, "web", ("a",)),
+    "properties": lambda api: api.set_properties(ORG, "web", MARKS.values()),
+}
+
+
+@pytest.mark.parametrize("call", NO_REPO.values(), ids=NO_REPO)
+def test_a_call_naming_a_repo_that_isnt_there_is_a_404(
+    call: Callable[[FakeGitHubApi], object],
+) -> None:
+    assert status_of(lambda: call(fake(repos=[repo("api")], defined=PROPERTIES))) == 404
+
+
+def test_a_repo_is_named_whatever_the_case() -> None:
+    assert fake(repos=[repo("api")]).repo_settings(ORG, "API") == {}
+
+
+def test_a_login_no_account_has_is_a_404() -> None:
+    assert status_of(lambda: fake().account_id("nobody")) == 404
+
+
+REFUSED: dict[str, Callable[[FakeGitHubApi], object]] = {
+    "a name taken, whatever the case": lambda api: api.create_repo(
+        ORG, name="API", visibility="private", properties={}
+    ),
+    "marks that can't be read": lambda api: api.create_repo(
+        ORG, name="web", visibility="private", properties={"treepos_tree": "1"}
+    ),
+    "an archived repo changed": lambda api: api.update_repo(ORG, "old", {"has_wiki": False}),
+    "marks that can't be read, set": lambda api: api.set_properties(
+        ORG, "api", {"treepos_tree": "1"}
+    ),
+    "marks the org doesn't define": lambda api: api.set_properties(ORG, "api", MARKS.values()),
+    "a setting the org doesn't have": lambda api: api.update_org(ORG, {"no_such_setting": True}),
+    "someone invited already": lambda api: api.invite(ORG, 2, role="direct_member"),
+    "no such parent team": lambda api: api.create_team(
+        ORG, name="x", privacy="closed", parent_id=99
+    ),
+    "moved under no such parent team": lambda api: api.update_team(
+        ORG, "eng", {"parent_team_id": 99}
+    ),
+}
+
+
+@pytest.mark.parametrize("call", REFUSED.values(), ids=REFUSED)
+def test_a_write_the_in_memory_github_refuses_is_a_422(
+    call: Callable[[FakeGitHubApi], object],
+) -> None:
+    api = fake(
+        teams=[ENG],
+        members=[ALICE],
+        repos=[repo("api"), repo("old", archived=True)],
+    )
+    assert status_of(lambda: call(api)) == 422
+
+
+# --- the in-memory GitHub's rules, which the fake leaves to it ----------------------------------
+
+
+def test_an_archive_keeps_the_repos_marks() -> None:
+    api = fake(repos=[repo("api", marks=MARKS)], defined=PROPERTIES)
+    api.update_repo(ORG, "api", {"archived": True})
+    [archived] = api.github.repos(ORG).values()
+    assert (archived.archived, archived.marks) == (True, MARKS)
+
+
+def test_a_repo_with_no_marks_is_archived_with_none() -> None:
+    api = fake(repos=[repo("api")])
+    api.update_repo(ORG, "api", {"archived": True})
+    [archived] = api.github.repos(ORG).values()
+    assert (archived.archived, archived.marks) == (True, None)
+
+
+def test_a_marked_repo_is_not_archived_where_the_org_doesnt_define_the_marks() -> None:
+    api = fake(repos=[repo("api", marks=MARKS)])
+    assert status_of(lambda: api.update_repo(ORG, "api", {"archived": True})) == 422
+    assert [each.archived for each in api.github.repos(ORG).values()] == [False]
+
+
+def test_a_repo_is_unarchived() -> None:
+    api = fake(repos=[repo("api", archived=True)])
+    api.update_repo(ORG, "api", {"archived": False})
+    assert [each.archived for each in api.github.repos(ORG).values()] == [False]
+
+
+@pytest.mark.parametrize("given", [DEFINITIONS[:1], DEFINITIONS], ids=["one", "all"])
+def test_defining_properties_defines_those_sent_and_no_other_each_as_sent(
+    given: tuple[Definition, ...],
+) -> None:
+    api = fake()
+    api.define_properties(ORG, given)
+    assert api.property_definitions(ORG) == sorted(given, key=lambda d: d.name)
+
+
+def test_a_property_is_defined_as_the_definition_given_says() -> None:
+    api = fake()
+    api.define_properties(ORG, DEFINITIONS)
+    assert {each.name: each for each in api.property_definitions(ORG)} == {
+        each.name: each for each in DEFINITIONS
+    }
+
+
+def test_a_definition_given_again_replaces_the_one_the_org_has() -> None:
+    api = fake()
+    api.defined_as(ORG, replace(DEFINITIONS[0], required=True))
+    api.define_properties(ORG, DEFINITIONS)
+    assert DEFINITIONS[0] in api.property_definitions(ORG)
+
+
+def test_a_property_the_org_defines_that_treepos_doesnt_keep_is_a_string() -> None:
+    api = fake(defined=["team"])
+    assert api.property_definitions(ORG) == [Definition("team", "string")]
+
+
+def test_someone_not_in_the_org_is_invited_when_their_membership_is_set() -> None:
+    api = fake()
+    api.set_membership(ORG, "user-5", role="admin")
+    assert api.membership_state(ORG, "user-5") == "pending"
+    assert api.invitations(ORG) == [InvitationData("user-5", "admin")]
+
+
+def test_a_member_is_given_the_role_set_for_them() -> None:
+    api = fake(members=[ALICE])
+    api.set_membership(ORG, "user-2", role="admin")
+    assert api.members(ORG, role="admin") == [2]
+
+
+def test_removing_a_member_takes_them_out_of_the_orgs_teams_too() -> None:
+    api = fake(teams=[ENG], members=[ALICE], in_teams=[TeamMember("eng", 2)])
+    api.remove_membership(ORG, "user-2")
+    assert api.team_members(ORG, "eng") == []
+
+
+# --- the shapes it owns, as GitHub's REST API shows them ---------------------------------------
+
+
+def test_a_team_is_listed_with_its_slug_its_parents_name_and_null_for_what_is_empty() -> None:
+    api = fake(teams=[ENG, DEVS])
+    api.github.teams(ORG)["devs"] = replace(DEVS, id=2, description="", notification_setting=None)
+    assert api.teams(ORG)[1] == team_data("devs", id=2, parent="Eng", description=None)
+
+
+def test_a_teams_description_and_notification_setting_are_listed_as_it_holds_them() -> None:
+    api = fake(
+        teams=[
+            Team("Eng", "secret", description="all", notification_setting="notifications_disabled")
+        ]
+    )
+    [listed] = api.teams(ORG)
+    assert (listed.privacy, listed.description, listed.notification_setting) == (
+        "secret",
+        "all",
+        "notifications_disabled",
+    )
+
+
+def test_a_team_made_through_the_fake_is_listed_with_the_id_the_in_memory_github_gave() -> None:
+    api = fake()
+    api.create_team(ORG, name="Eng", privacy="closed", parent_id=None)
+    api.create_team(ORG, name="Devs", privacy="closed", parent_id=1)
+    assert [(each.id, each.slug, each.parent) for each in api.teams(ORG)] == [
+        (1, "eng", None),
+        (2, "devs", "Eng"),
+    ]
+
+
+def test_an_org_owner_is_listed_in_a_team_as_a_maintainer() -> None:
+    api = fake(teams=[ENG], members=[OWNER], in_teams=[TeamMember("eng", 1)])
+    assert api.team_members(ORG, "eng") == [TeamMemberData(1, "maintainer", inherited=False)]
+
+
+def test_a_member_is_listed_in_a_team_with_the_role_they_hold() -> None:
+    api = fake(
+        teams=[ENG],
+        members=[ALICE, BOB],
+        in_teams=[TeamMember("eng", 2), TeamMember("eng", 3, "maintainer")],
+    )
+    assert api.team_members(ORG, "eng") == [
+        TeamMemberData(2, "member", inherited=False),
+        TeamMemberData(3, "maintainer", inherited=False),
+    ]
+
+
+def test_someone_in_a_team_only_through_a_child_is_listed_in_it_as_inherited() -> None:
+    api = fake(teams=[ENG, DEVS], members=[ALICE], in_teams=[TeamMember("devs", 2)])
+    assert api.team_members(ORG, "eng") == [TeamMemberData(2, "member", inherited=True)]
+
+
+def test_someone_in_a_team_through_a_grandchild_is_listed_in_it_as_inherited() -> None:
+    api = fake(
+        teams=[ENG, DEVS, Team("web", "closed", "devs")],
+        members=[ALICE],
+        in_teams=[TeamMember("web", 2)],
+    )
+    assert api.team_members(ORG, "eng") == [TeamMemberData(2, "member", inherited=True)]
+
+
+def test_someone_in_a_team_and_through_a_child_is_listed_once_as_in_it_directly() -> None:
+    api = fake(
+        teams=[ENG, DEVS],
+        members=[ALICE],
+        in_teams=[TeamMember("eng", 2, "maintainer"), TeamMember("devs", 2)],
+    )
+    assert api.team_members(ORG, "eng") == [TeamMemberData(2, "maintainer", inherited=False)]
+
+
+def test_someone_in_two_child_teams_is_listed_once() -> None:
+    api = fake(
+        teams=[ENG, DEVS, Team("web", "closed", "eng")],
+        members=[ALICE],
+        in_teams=[TeamMember("devs", 2), TeamMember("web", 2)],
+    )
+    assert api.team_members(ORG, "eng") == [TeamMemberData(2, "member", inherited=True)]
+
+
+def test_a_team_lists_no_one_through_its_parent() -> None:
+    api = fake(teams=[ENG, DEVS], members=[ALICE], in_teams=[TeamMember("eng", 2)])
+    assert api.team_members(ORG, "devs") == []
+
+
+def test_someone_only_invited_is_no_member_of_the_team_but_an_invitation_to_it() -> None:
+    pending = OrgMember(3, "member", pending=True)
+    api = fake(teams=[ENG], members=[pending], in_teams=[TeamMember("eng", 3)])
+    assert api.team_members(ORG, "eng") == []
+    assert api.team_invitations(ORG, "eng") == [InvitationData("user-3", "direct_member")]
+
+
+def test_someone_invited_as_an_owner_is_an_admin_invitation() -> None:
+    pending = OrgMember(3, "owner", pending=True)
+    api = fake(teams=[ENG], members=[pending], in_teams=[TeamMember("eng", 3)])
+    assert api.team_invitations(ORG, "eng") == [InvitationData("user-3", "admin")]
+
+
+def test_an_invitation_to_a_team_is_listed_by_the_login_a_test_names() -> None:
+    api = FakeGitHubApi(ORG, accounts={3: "bob"})
+    api.github.seed_teams(ORG, [ENG])
+    api.github.seed_members(ORG, [OrgMember(3, "member", pending=True)])
+    api.github.seed_team_members(ORG, [TeamMember("eng", 3)])
+    assert api.team_invitations(ORG, "eng") == [InvitationData("bob", "direct_member")]
+
+
+def test_an_invitation_to_the_team_is_none_of_another_teams() -> None:
+    pending = OrgMember(3, "member", pending=True)
+    api = fake(
+        teams=[ENG, Team("ops", "closed")], members=[pending], in_teams=[TeamMember("eng", 3)]
+    )
+    assert api.team_invitations(ORG, "ops") == []
+
+
+@pytest.mark.parametrize(
+    ("member", "state"),
+    [(OrgMember(2, "member"), "active"), (OrgMember(2, "member", pending=True), "pending")],
+    ids=["a member", "invited"],
+)
+def test_an_org_member_is_active_or_pending_and_in_the_team_the_same(
+    member: OrgMember, state: str
+) -> None:
+    api = fake(teams=[ENG], members=[member], in_teams=[TeamMember("eng", 2)])
+    assert (
+        api.membership_state(ORG, "user-2"),
+        api.team_membership_state(ORG, "eng", "user-2"),
+    ) == (
+        state,
+        state,
+    )
+
+
+def test_someone_in_no_org_or_team_has_no_membership_state() -> None:
+    api = fake(teams=[ENG], members=[ALICE])
+    assert (
+        api.membership_state(ORG, "user-9"),
+        api.team_membership_state(ORG, "eng", "user-2"),
+    ) == (
+        None,
+        None,
+    )
+
+
+def test_the_orgs_members_are_listed_by_role_as_github_names_it_and_never_those_invited() -> None:
+    api = fake(members=[OWNER, ALICE, OrgMember(4, "owner", pending=True)])
+    assert (api.members(ORG, role="admin"), api.members(ORG, role="member")) == ([1], [2])
+
+
+def test_an_invitation_is_listed_by_the_role_github_names_it() -> None:
+    api = fake(members=[OrgMember(2, "member", pending=True), OrgMember(3, "owner", pending=True)])
+    assert api.invitations(ORG) == [
+        InvitationData("user-2", "direct_member"),
+        InvitationData("user-3", "admin"),
+    ]
+
+
+def test_a_repo_is_listed_with_the_settings_the_orgs_listing_holds_and_null_for_empty_text() -> (
+    None
+):
+    held = ProviderSettings(has_wiki=False, allow_squash_merge=False, description="")
+    api = fake(
+        repos=[repo("api", visibility="public", topics=("a",), archived=True, provider=held)]
+    )
+    assert api.repos(ORG) == [
+        RepoData(
+            1,
+            "api",
+            "public",
+            ("a",),
+            True,
+            {"has_wiki": False, "description": None, "homepage": None},
+        )
+    ]
+
+
+def test_a_repo_alone_gives_the_settings_its_listing_leaves_out() -> None:
+    held = ProviderSettings(has_wiki=False, allow_squash_merge=False, description="the API")
+    api = fake(repos=[repo("api", provider=held)])
+    assert api.repo_settings(ORG, "api") == {"allow_squash_merge": False}
+
+
+def test_a_repo_no_test_says_is_listed_as_the_in_memory_github_holds_it() -> None:
+    api = fake(repos=[repo("api")])
+    assert api.repos(ORG) == [repo_data("api", settings={"description": None, "homepage": None})]
+
+
+def test_a_repos_marks_are_its_values_of_the_properties_the_org_defines() -> None:
+    api = fake(repos=[repo("api", marks=MARKS)], defined=PROPERTIES)
+    assert api.property_values(ORG) == {1: MARKS.values()}
+
+
+def test_a_repos_marks_are_valued_only_for_the_properties_the_org_defines() -> None:
+    api = fake(repos=[repo("api", marks=MARKS)], defined=["treepos_tree", "team"])
+    assert api.property_values(ORG) == {1: {"treepos_tree": MARKS.tree}}
+
+
+def test_a_repo_with_no_marks_has_no_values() -> None:
+    api = fake(repos=[repo("api")], defined=PROPERTIES)
+    assert api.property_values(ORG) == {}
+
+
+def test_a_repo_marked_through_the_fake_has_its_values() -> None:
+    api = fake(repos=[repo("api")], defined=PROPERTIES)
+    api.set_properties(ORG, "api", MARKS.values())
+    assert api.property_values(ORG) == {1: MARKS.values()}
+
+
+def test_marking_a_repo_again_replaces_the_values_a_test_said_it_holds() -> None:
+    api = fake(repos=[repo("api")], defined=PROPERTIES)
+    api.values_of(ORG, "api", {"team": "platform"})
+    api.set_properties(ORG, "api", MARKS.values())
+    assert api.property_values(ORG) == {1: MARKS.values()}
+
+
+def test_the_properties_an_org_defines_are_listed_by_name() -> None:
+    api = fake(defined=["team", "area"])
+    assert [each.name for each in api.property_definitions(ORG)] == ["area", "team"]
+
+
+def test_an_account_is_named_by_the_login_given_or_user_and_its_id() -> None:
+    api = FakeGitHubApi(ORG, accounts={2: "alice"})
+    assert (api.login(2), api.login(7)) == ("alice", "user-7")
+
+
+def test_a_login_is_the_account_it_names() -> None:
+    api = FakeGitHubApi(ORG, accounts={2: "alice"})
+    assert (api.account_id("alice"), api.account_id("user-7")) == (2, 7)
+
+
+def test_the_org_is_given_with_its_plan_and_settings() -> None:
+    api = fake()
+    api.github.plans[ORG] = "team"
+    answer = api.org(ORG)
+    assert (answer.plan, answer.settings["blog"]) == ("team", None)

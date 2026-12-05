@@ -2,11 +2,15 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from tests.support.github_state import OWNER, live_state, settled_github
 from tests.support.memory_live import signed_in_as
-from tests.support.plans import operation, planned
+from tests.support.plans import edited_plan, operation, planned, statuses
+from tests.support.runner import pat, runner
+from tests.support.runner_repo import ORG_REF, RunnerRepo, acme, runner_repo
+from tests.support.walk import written
 
 from treepos.adapters.github_api.api import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -19,31 +23,10 @@ from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
 
-RUNNER = """kind: runner
-handle: acme-runner
-spec:
-  tree: "812044"
-  top: {kind: ref/file, handle: acme, spec: {file: org.yaml}}
-"""
-
-ORG = """kind: organization
-handle: acme
-spec:
-  github: {login: acme, owners: [will], members: [will]}
-  break_glass: [will]
-  people:
-    kind: people
-    handle: acme-people
-    spec:
-      accounts:
-        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
-  teams:
-    - {kind: team, handle: devs, spec: {github: {name: devs, parent: Platform}}}
-    - kind: team
-      handle: platform
-      spec: {github: {name: Platform}, previously: [eng]}
-"""
-
+TEAMS = [
+    written("team", "devs", github={"name": "devs", "parent": "Platform"}),
+    written("team", "platform", github={"name": "Platform"}, previously=["eng"]),
+]
 LIVE = live_state(
     acme={
         "members": [OWNER],
@@ -52,132 +35,103 @@ LIVE = live_state(
 )
 
 
-def repo(tmp_path: Path) -> tuple[Path, Path, Path]:
-    """The runner file, the live state and where the plan goes."""
-    treepos = tmp_path / "acme-runner" / ".treepos"
-    treepos.mkdir(parents=True)
-    (treepos / "runner.yaml").write_text(RUNNER, encoding="utf-8")
-    (treepos / "org.yaml").write_text(ORG, encoding="utf-8")
-    (tmp_path / "github.yaml").write_text(LIVE, encoding="utf-8")
-    return treepos / "runner.yaml", tmp_path / "github.yaml", tmp_path / "plan.json"
+def repo(tmp_path: Path) -> RunnerRepo:
+    return runner_repo(tmp_path, org=acme(teams=TEAMS), live=LIVE)
 
 
-def plan(runner: Path, live: Path, out: Path) -> list[str]:
-    """Plan, write the plan to `out`, and say each operation's op."""
-    result = plan_result(run_plan(runner, live=LiveStateFile(live)))
-    out.write_text(json.dumps(result), encoding="utf-8")
-    return [op["op"] for op in result["operations"]]  # type: ignore[index, union-attr]
+def plan(made: RunnerRepo) -> Any:
+    """Plan, write the plan to where `apply` reads it, and return it."""
+    result = plan_result(run_plan(made.runner, live=LiveStateFile(made.live)))
+    made.plan.write_text(json.dumps(result), encoding="utf-8")
+    return result
 
 
-def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(tmp_path: Path) -> None:
-    runner, live, out = repo(tmp_path)
-    assert plan(runner, live, out) != []
-    run = run_apply(out, runner=runner, live=LiveStateFile(live))
-    assert (run.findings, run.applied.complete) == ((), True)
-    assert plan(runner, live, out) == []
+def apply(made: RunnerRepo) -> Any:
+    return run_apply(made.plan, runner=made.runner, live=LiveStateFile(made.live))
 
 
 def test_the_result_says_each_operations_status_and_whether_all_applied(tmp_path: Path) -> None:
-    runner, live, out = repo(tmp_path)
-    plan(runner, live, out)
-    result = apply_result(run_apply(out, runner=runner, live=LiveStateFile(live)))
+    made = repo(tmp_path)
+    plan_made = plan(made)
+    result: Any = apply_result(apply(made))
     assert (result["command"], result["ok"], result["complete"]) == ("apply", True, True)
-    assert result["plan_id"] == json.loads(out.read_text(encoding="utf-8"))["plan_id"]
-    assert result["operations"] == [
-        {"id": 1, "status": "applied", "reason": None},
-        {"id": 2, "status": "applied", "reason": None},
-        {"id": 3, "status": "applied", "reason": None},
-        {"id": 4, "status": "applied", "reason": None},
-    ]
+    assert result["plan_id"] == plan_made["plan_id"]
+    assert set(statuses(result)) == {op["id"] for op in plan_made["operations"]}
+    assert [(op["status"], op["reason"]) for op in result["operations"]] == [
+        ("applied", None)
+    ] * len(plan_made["operations"])
 
 
 def test_a_plan_applied_twice_is_refused_the_second_time_as_its_state_has_moved_on(
     tmp_path: Path,
 ) -> None:
-    runner, live, out = repo(tmp_path)
-    plan(runner, live, out)
-    run_apply(out, runner=runner, live=LiveStateFile(live))
+    made = repo(tmp_path)
+    plan(made)
+    apply(made)
     with pytest.raises(BootstrapError, match="another live state"):
-        run_apply(out, runner=runner, live=LiveStateFile(live))
+        apply(made)
 
 
 def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path) -> None:
-    runner, live, out = repo(tmp_path)
-    plan(runner, live, out)
-    result = json.loads(out.read_text(encoding="utf-8"))
-    legacy = operation(result, "delete", "team", "legacy")
-    legacy["preconditions"]["privacy"] = "closed"  # as if legacy changed since
-    out.write_text(json.dumps(result), encoding="utf-8")
-    run = run_apply(out, runner=runner, live=LiveStateFile(live))
-    steps = [step.status.value for step in run.applied.steps]
-    at = result["operations"].index(legacy)
-    assert (steps.pop(at), set(steps)) == ("skipped", {"applied"})
+    made = repo(tmp_path)
+    plan(made)
+    changed = edited_plan(  # as if legacy changed since
+        made.plan,
+        lambda result: operation(result, "delete", "team", "legacy")["preconditions"].update(
+            privacy="closed"
+        ),
+    )
+    legacy = operation(changed, "delete", "team", "legacy")
+    run = apply(made)
+    done = statuses(apply_result(run))
+    assert (done.pop(legacy["id"]), set(done.values())) == ("skipped", {"applied"})
     assert [f.code.value for f in run.findings] == ["precondition_failed"]
 
 
 def test_a_refused_plan_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
-    runner, live, out = repo(tmp_path)
-    plan(runner, live, out)
-    live.write_text(LIVE + "# edited since\n", encoding="utf-8")
-    before = live.read_bytes()
+    made = repo(tmp_path)
+    plan(made)
+    made.live.write_text(LIVE + "# edited since\n", encoding="utf-8")
+    before = made.live.read_bytes()
     with pytest.raises(BootstrapError):
-        run_apply(out, runner=runner, live=LiveStateFile(live))
-    assert live.read_bytes() == before
+        apply(made)
+    assert made.live.read_bytes() == before
 
 
 def test_a_plan_that_changes_nothing_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
-    runner, live, out = repo(tmp_path)
-    plan(runner, live, out)
-    result = json.loads(out.read_text(encoding="utf-8"))
-    result["operations"] = []
-    out.write_text(json.dumps(result), encoding="utf-8")
-    before = live.read_bytes()
-    assert run_apply(out, runner=runner, live=LiveStateFile(live)).applied.complete
-    assert live.read_bytes() == before
+    made = repo(tmp_path)
+    plan(made)
+    edited_plan(made.plan, lambda result: result.update(operations=[]))
+    before = made.live.read_bytes()
+    assert apply(made).applied.complete
+    assert made.live.read_bytes() == before
 
 
 def test_a_runner_with_no_org_is_a_bootstrap_error_saying_why(tmp_path: Path) -> None:
-    runner, live, out = repo(tmp_path)
-    plan(runner, live, out)
-    (runner.parent / "org.yaml").write_text("kind: organization\nspec: [", encoding="utf-8")
+    made = repo(tmp_path)
+    plan(made)
+    (made.folder / "org.yaml").write_text("kind: organization\nspec: [", encoding="utf-8")
     with pytest.raises(BootstrapError, match="runner object can't be read"):
-        run_apply(out, runner=runner, live=LiveStateFile(live))
+        apply(made)
 
 
-INLINE = (
-    "kind: runner\nhandle: acme-runner\nspec:\n  tree: '812044'\n%s  top:"
-    " {kind: organization,"
-    " handle: acme, spec: {github: {login: acme, owners: [will], members: [will]},"
-    " break_glass: [will], people: {kind: people, handle: acme-people, spec:"
-    " {accounts: [{kind: account, handle: will,"
-    " spec: {host: github.com, id: 1}}]}}}}\n"
-)
-PAT = (
-    "  credential: {kind: credential/fine_grained_pat, spec: {account: bot, keys:"
-    " [{from: {kind: runner_secret/environment_secret, spec: {secret: KEY}}}]}}\n"
-)
-
-
-def inline(tmp_path: Path, credential: str = "") -> Path:
-    runner = tmp_path / "acme-runner" / ".treepos" / "runner.yaml"
-    runner.parent.mkdir(parents=True)
-    runner.write_text(INLINE % credential, encoding="utf-8")
-    return runner
+PAT = pat("bot", "KEY")
 
 
 @pytest.mark.parametrize(
     ("live", "credential", "says"),
     [
         (LiveGitHub("env:KEY"), PAT, "never a token"),
-        (LiveGitHub("runner"), "", "credential, which it doesn't declare"),
+        (LiveGitHub("runner"), None, "credential, which it doesn't declare"),
     ],
     ids=["a raw token", "no credential"],
 )
 def test_applying_to_github_is_refused_before_signing_in_without_what_it_needs(
-    tmp_path: Path, live: LiveGitHub, credential: str, says: str
+    tmp_path: Path, live: LiveGitHub, credential: Any, says: str
 ) -> None:
+    made = runner_repo(tmp_path, runner=runner(acme(), credential=credential))
     with pytest.raises(BootstrapError, match=says):
-        run_apply(tmp_path / "plan.json", runner=inline(tmp_path, credential), live=live)
+        run_apply(made.plan, runner=made.runner, live=live)
 
 
 BOT = Account(99, "treepos-bot")
@@ -189,44 +143,50 @@ def github_with_bot() -> MemoryGitHub:
     return github
 
 
-def planned_against(runner: Path, services: Services, out: Path) -> list[str]:
-    result = plan_result(run_plan(runner, live=LiveGitHub("runner"), services=services))
-    out.write_text(json.dumps(result), encoding="utf-8")
-    return [op["op"] for op in result["operations"]]  # type: ignore[index, union-attr]
+def signing_in(tmp_path: Path) -> RunnerRepo:
+    """The runner repo declaring a team, whose runner signs in with a credential."""
+    devs = written("team", "devs", github={"name": "devs"})
+    return runner_repo(tmp_path, org=acme(teams=[devs]), runner=runner(ORG_REF, credential=PAT))
+
+
+def plan_against(made: RunnerRepo, services: Services) -> Any:
+    """Plan against GitHub, write the plan to where `apply` reads it, and return it."""
+    result = plan_result(run_plan(made.runner, live=LiveGitHub("runner"), services=services))
+    made.plan.write_text(json.dumps(result), encoding="utf-8")
+    return result
 
 
 def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
     tmp_path: Path,
 ) -> None:
-    runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
+    made = signing_in(tmp_path)
     services = signed_in_as(github_with_bot(), BOT)
-    assert planned_against(runner, services, out) != []
-    run = run_apply(out, runner=runner, live=LiveGitHub("runner"), services=services)
+    assert plan_against(made, services)["operations"] != []
+    run = run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=services)
     assert (run.findings, run.applied.complete, run.identity) == ((), True, BOT)
-    assert planned_against(runner, services, out) == []
+    assert plan_against(made, services)["operations"] == []
 
 
 def test_a_plan_made_as_another_account_is_refused_before_anything_is_written(
     tmp_path: Path,
 ) -> None:
-    runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
+    made = signing_in(tmp_path)
     github = github_with_bot()
-    planned_against(runner, signed_in_as(github, BOT), out)
+    assert ("create", "team") in planned(plan_against(made, signed_in_as(github, BOT)))
     other = signed_in_as(github, Account(98, "someone-else"))
     with pytest.raises(BootstrapError, match="planned as account 99"):
-        run_apply(out, runner=runner, live=LiveGitHub("runner"), services=other)
-    assert not github.properties("acme")
+        run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=other)
+    assert github.teams("acme") == {}  # the team the plan creates isn't there
 
 
 def test_an_orgs_settings_planned_against_github_are_applied_as_the_runners_account(
     tmp_path: Path,
 ) -> None:
-    runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
+    made = signing_in(tmp_path)
     github = MemoryGitHub(orgs=["acme"])  # as GitHub makes an org, unsettled
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(BOT.id, "member")])
     services = signed_in_as(github, BOT)
-    planned_against(runner, services, out)
-    assert ("update", "organization") in planned(json.loads(out.read_text(encoding="utf-8")))
-    run = run_apply(out, runner=runner, live=LiveGitHub("runner"), services=services)
+    assert ("update", "organization") in planned(plan_against(made, services))
+    run = run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=services)
     assert (run.findings, run.applied.complete) == ((), True)
     assert github.settings("acme")["default_repository_permission"] == "none"

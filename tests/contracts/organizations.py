@@ -4,10 +4,14 @@ The contract's org is on GitHub Free, as the sandbox's is. A sandbox's run chang
 settings, so each test that does sets back what it changed.
 """
 
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+
 import pytest
 
 from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.organization.operations import UpdateOrg
+from treepos.github.organization.settings import value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
@@ -32,26 +36,26 @@ class OrganizationsContract:
         with pytest.raises(ReadError):
             reader.read(f"{self.org}-none-such-0d6e")
 
-    def test_an_orgs_settings_are_changed_and_read_back(self) -> None:
-        reader, writer = self.make()
+    @contextmanager
+    def changed(
+        self, reader: Reader[Org], writer: Writer[UpdateOrg], changes: Mapping[str, object]
+    ) -> Generator[Org]:
+        """The org as it reads once `changes` are written, and written back as they were on the
+        way out, since a sandbox's org is kept."""
         before = self.read(reader)
-        changes = {"web_commit_signoff_required": True, "default_repository_permission": "none"}
         writer.run(self.org, UpdateOrg(changes, {}))
         try:
-            read = self.read(reader)
-            assert (
-                read.provider.web_commit_signoff_required,
-                read.default_repository_permission,
-            ) == (
-                True,
-                "none",
-            )
+            yield self.read(reader)
         finally:
-            back = {
-                "web_commit_signoff_required": before.provider.web_commit_signoff_required,
-                "default_repository_permission": before.default_repository_permission,
-            }
-            writer.run(self.org, UpdateOrg({k: v for k, v in back.items() if v is not None}, {}))
+            was = {name: value(before, name) for name in changes}
+            writer.run(self.org, UpdateOrg({k: v for k, v in was.items() if v is not None}, {}))
+
+    def test_an_orgs_settings_are_changed_and_read_back(self) -> None:
+        reader, writer = self.make()
+        changes = {"web_commit_signoff_required": True, "default_repository_permission": "none"}
+        with self.changed(reader, writer, changes) as read:
+            signoff = read.provider.web_commit_signoff_required
+            assert (signoff, read.default_repository_permission) == (True, "none")
 
     def test_a_value_the_org_cant_hold_is_refused(self) -> None:
         _, writer = self.make()

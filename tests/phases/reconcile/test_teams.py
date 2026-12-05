@@ -1,10 +1,11 @@
 """Reconciling teams against the in-memory GitHub: a plan run in its order converges.
 
-Each plan is run as apply will run it, checking each operation's `expect` against what GitHub has
-first. Then a second reconcile plans nothing.
+Each plan is applied by the apply phase, which checks each operation's `expect` against what
+GitHub has first. Then a second reconcile plans nothing.
 """
 
 import pytest
+from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
@@ -12,7 +13,7 @@ from treepos.core.paths import NodePath
 from treepos.framework.tree import Wanted
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
-from treepos.github.team.operations import CreateTeam
+from treepos.phases.apply.runner import apply
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
@@ -20,11 +21,11 @@ from treepos.phases.reconcile.runner import reconcile
 ACME = NodePath(("acme",))
 
 
-def team(name: str, parent: str | None = None, *, former: tuple[str, ...] = ()) -> Wanted[Team]:
-    return Wanted(TEAM_TYPE, Team(name=name, privacy="closed", parent=parent), ACME, former)
+def want(name: str, parent: str | None = None, *, former: tuple[str, ...] = ()) -> Wanted[Team]:
+    return wanted_team(name, ACME, parent=parent, former=former)
 
 
-def planned(github: MemoryGitHub, wanted: list[Wanted[Team]]) -> Plan:
+def plan_for(github: MemoryGitHub, wanted: list[Wanted[Team]]) -> Plan:
     snapshot = Snapshot("acme", {"team": TeamsReader(github).read("acme")})
     outcome = reconcile(tuple(wanted), snapshot, {"team": TEAM_TYPE})
     assert outcome.findings == ()
@@ -32,39 +33,44 @@ def planned(github: MemoryGitHub, wanted: list[Wanted[Team]]) -> Plan:
 
 
 def run(github: MemoryGitHub, plan: Plan) -> None:
-    for each in plan.operations:
-        operation = each.operation
-        if not isinstance(operation, CreateTeam):
-            live = github.teams("acme")[operation.slug]
-            assert {k: getattr(live, k) for k in operation.expect} == operation.expect
-        TeamsWriter(github).run("acme", operation)
+    outcome = apply(
+        plan,
+        {"team": TEAM_TYPE},
+        {"team": TeamsReader(github)},
+        {"team": TeamsWriter(github)},
+        root=ACME,
+    )
+    assert (outcome.findings, outcome.value.complete) == ((), True)
 
 
-ENG = Team(name="eng", privacy="closed", id=1)
-DEVS = Team(name="devs", privacy="closed", parent="eng", id=2)
+ENG = team_model("eng", id=1)
+DEVS = team_model("devs", parent="eng", id=2)
 
 CASES: dict[str, tuple[tuple[Team, ...], list[Wanted[Team]]]] = {
     "a nested tree made from nothing, children first": (
         (),
-        [team("web", "devs"), team("devs", "eng"), team("eng")],
+        [want("web", "devs"), want("devs", "eng"), want("eng")],
     ),
     "a parent renamed under its children": (
         (ENG, DEVS),
-        [team("Engineering Org", former=("eng",)), team("devs", "engineering-org")],
+        [
+            want("Engineering Org", former=("eng",)),
+            want("devs", "engineering-org"),
+        ],
     ),
     "a parent removed with its children": ((ENG, DEVS), []),
-    "a child moved out of a parent that's removed": ((ENG, DEVS), [team("devs")]),
+    "a child moved out of a parent that's removed": ((ENG, DEVS), [want("devs")]),
     "a child moved out of a parent that's renamed, the child first": (
         (ENG, DEVS),
-        [team("devs"), team("Engineering Org", former=("eng",))],
+        [want("devs"), want("Engineering Org", former=("eng",))],
     ),
     "a team removed under a parent that's renamed": (
         (ENG, DEVS),
-        [team("Engineering Org", former=("eng",))],
+        [want("Engineering Org", former=("eng",))],
     ),
     "a child moved under a new parent": (
         (ENG, DEVS),
-        [team("eng"), team("devs", "ops"), team("ops")],
+        [want("eng"), want("devs", "ops"), want("ops")],
     ),
 }
 
@@ -75,7 +81,7 @@ def test_a_plan_run_in_order_leaves_nothing_to_plan(
 ) -> None:
     github = MemoryGitHub(orgs=["acme"])
     github.seed_teams("acme", seeded)
-    run(github, planned(github, wanted))
-    assert planned(github, wanted).operations == ()
+    run(github, plan_for(github, wanted))
+    assert plan_for(github, wanted).operations == ()
     slugs = {w.model.slug: w.model.parent for w in wanted}
     assert {slug: t.parent for slug, t in github.teams("acme").items()} == slugs

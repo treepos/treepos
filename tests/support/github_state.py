@@ -1,7 +1,8 @@
 """GitHub as a test starts from it: each org settled, its settings as treepos keeps them unless a
-tree writes otherwise, so a test that isn't about an org's settings plans none, and says only what
-it is about. What's settled is read from the `organization` kind itself, so a setting treepos
-comes to keep is settled here too, with no test changed."""
+tree writes otherwise, and the custom properties treepos marks repos with defined, so a test that
+isn't about an org's settings or its properties plans none of them, and says only what it is
+about. What's settled is read from the `organization` kind itself, so a setting treepos comes to
+keep is settled here too, with no test changed."""
 
 import json
 from collections.abc import Mapping
@@ -9,15 +10,17 @@ from functools import cache
 from typing import Any
 
 from tests.support.org import organization
+from tests.support.people import WILL
 from tests.support.walk import built
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.framework.tree import TreeContext
 from treepos.github.organization.model import Org
 from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.organization.settings import SETTINGS, value
+from treepos.github.repository.marks import PROPERTIES
 from treepos.kinds.organization.desired import desired
 
-OWNER: dict[str, Any] = {"id": 1, "role": "owner"}  # an owner, the account people tests name `will`
+OWNER: dict[str, Any] = {"id": WILL, "role": "owner"}  # `will`, as a live org's owner
 
 
 @cache
@@ -32,14 +35,17 @@ def settled() -> dict[str, object]:
 
 def live_state(**orgs: Mapping[str, Any]) -> str:
     """A live-state file's text: each org named, settled, holding what the test gives it, such as
-    its `members` or `teams`, which may also unsettle a setting."""
-    state = {"orgs": {name: settled() | dict(held) for name, held in orgs.items()}}
+    its `members` or `teams`, which may also unsettle a setting or leave the properties undefined
+    (`custom_properties=[]`)."""
+    settled_org = settled() | {"custom_properties": sorted(PROPERTIES)}
+    state = {"orgs": {name: settled_org | dict(held) for name, held in orgs.items()}}
     return json.dumps(state, indent=2) + "\n"  # JSON, which a live-state file reads as YAML
 
 
 def settled_github(*orgs: str) -> MemoryGitHub:
-    """The in-memory GitHub with these orgs, each settled."""
+    """The in-memory GitHub with these orgs, each settled and with its properties defined."""
     github = MemoryGitHub(orgs=orgs)
     for each in orgs:
         github.settings(each).update(settled())
+        github.properties(each).update(PROPERTIES)
     return github

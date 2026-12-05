@@ -10,8 +10,8 @@ byte, and it deletes none; `pytest --update-golden` rewrites them instead, for t
 reviewed.
 
 A plan's ID and the time it was planned are fixed, so a case gives the same bytes every run; by
-hand, each plan draws its own. The engine's version, and the snapshot of the live state the case
-read, are masked, as docs/contributing/testing.md says.
+hand, each plan draws its own. The engine's version, the result format's version and the snapshot
+of the live state the case read are masked, as docs/contributing/testing.md says.
 
 Every plan case whose run writes a plan is held to an invariant too: the plan, applied to the live
 state it was made from, leaves nothing to plan.
@@ -30,6 +30,7 @@ import pytest
 from treepos.adapters.renderer_none.parse import parse
 from treepos.cli.main import main
 from treepos.pipeline.plan.stamp import Stamp
+from treepos.pipeline.result.header import RESULT
 from treepos.pipeline.services import Services
 
 CASES = Path(__file__).parent / "cases"
@@ -40,8 +41,7 @@ STAMP = Stamp("00000000-0000-4000-8000-000000000001", "2026-11-28T00:00:00Z")
 FIXED = Services(stamp=lambda: STAMP)
 ENGINE_VERSION = version("treepos")
 ENGINE = re.compile(rb'("engine": \{\s*"version": ")([^"]*)(")')
-
-
+FORMAT = re.compile(rb'(^  "result": ")([^"]*)(")', re.MULTILINE)
 SNAPSHOT = re.compile(rb'("snapshot": ")([^"]*)(")')
 
 
@@ -51,21 +51,35 @@ def digest(live: bytes | None) -> bytes | None:
 
 
 def masked(data: bytes, live: bytes | None = None) -> bytes:
-    """`data` with the engine's version as `[VERSION]`, where it's this treepos's own, and the
-    snapshot as `[SNAPSHOT]`, where it's that of `live`, the live state the case read."""
-    own, read = ENGINE_VERSION.encode(), digest(live)
-    data = ENGINE.sub(lambda m: m[1] + (b"[VERSION]" if m[2] == own else m[2]) + m[3], data)
-    return SNAPSHOT.sub(lambda m: m[1] + (b"[SNAPSHOT]" if m[2] == read else m[2]) + m[3], data)
+    """`data` with the engine's version as `[VERSION]`, the result format's version as `[RESULT]`
+    and the snapshot as `[SNAPSHOT]`, each where it's this treepos's own, or, for the snapshot,
+    that of `live`, the live state the case read."""
+    for pattern, own, token in _masks(live):
+        data = _swapped(data, pattern, own, token)
+    return data
 
 
 def unmasked(data: bytes, live: bytes | None = None) -> bytes:
-    """`data` with a masked engine version and snapshot given back, for a case that reads it;
-    `live` is the live state the snapshot was taken of."""
-    own, read = ENGINE_VERSION.encode(), digest(live)
-    data = ENGINE.sub(lambda m: m[1] + (own if m[2] == b"[VERSION]" else m[2]) + m[3], data)
-    if read is None:
-        return data
-    return SNAPSHOT.sub(lambda m: m[1] + (read if m[2] == b"[SNAPSHOT]" else m[2]) + m[3], data)
+    """`data` with a masked version, format version and snapshot given back, for a case that
+    reads it; `live` is the live state the snapshot was taken of."""
+    for pattern, own, token in _masks(live):
+        data = _swapped(data, pattern, token, own)
+    return data
+
+
+def _swapped(data: bytes, field: re.Pattern[bytes], old: bytes, new: bytes) -> bytes:
+    """`data` with `field`'s value `old` written `new`, and any other value kept."""
+    return field.sub(lambda m: m[1] + (new if m[2] == old else m[2]) + m[3], data)
+
+
+def _masks(live: bytes | None) -> list[tuple[re.Pattern[bytes], bytes, bytes]]:
+    """Each field masked: where to find it, the value that's masked, and what it's masked as."""
+    masks = [
+        (ENGINE, ENGINE_VERSION.encode(), b"[VERSION]"),
+        (FORMAT, RESULT.encode(), b"[RESULT]"),
+    ]
+    read = digest(live)
+    return masks if read is None else [*masks, (SNAPSHOT, read, b"[SNAPSHOT]")]
 
 
 def read_live_state(case: Path, folder: Path) -> bytes | None:
@@ -114,6 +128,23 @@ def test_a_masked_version_is_unmasked_for_a_case_that_reads_it() -> None:
 def test_unmasking_keeps_any_other_engine_version() -> None:
     data = b'{"engine": {"version": "9.9.9"}}'
     assert unmasked(data) == data
+
+
+def test_the_result_format_version_is_masked_where_it_is_this_treepos_and_given_back() -> None:
+    data = f'{{\n  "result": "{RESULT}",\n  "command": "plan"\n}}'.encode()
+    assert masked(data) == b'{\n  "result": "[RESULT]",\n  "command": "plan"\n}'
+    assert unmasked(masked(data)) == data
+
+
+def test_any_other_result_format_version_is_kept_so_it_fails() -> None:
+    data = b'{\n  "result": "9.9.9"\n}'
+    assert masked(data) == data
+    assert unmasked(data) == data
+
+
+def test_only_the_results_own_format_field_is_masked() -> None:
+    data = f'{{"nested": {{\n    "result": "{RESULT}"\n  }}}}'.encode()
+    assert masked(data) == data
 
 
 def test_the_snapshot_is_masked_where_it_is_of_the_live_state_read_and_given_back() -> None:
