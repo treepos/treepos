@@ -22,3 +22,7 @@ def test_a_starting_state_github_couldnt_hold_is_refused(teams: list[Team], prob
 
 def test_a_new_org_has_every_setting_an_org_has() -> None:
     assert set(NEW_ORG) == set(SETTINGS)
+
+
+def test_a_new_org_has_repository_projects_on_as_github_gives_one() -> None:
+    assert NEW_ORG["has_repository_projects"] is True
