@@ -50,6 +50,7 @@ class Code(StrEnum):
     REPO_CLAIMED = "repo_claimed"
     REPO_REPLACED = "repo_replaced"
     RUNNER_REPO_UNNAMED = "runner_repo_unnamed"
+    SETTING_UNREAD = "setting_unread"
     NODE_HELD = "node_held"
     RUNNER_OBJECT_INVALID = "runner_object_invalid"
     PRECONDITION_FAILED = "precondition_failed"
@@ -124,6 +125,11 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.REPORT,
     ),
     Code.RUNNER_OBJECT_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
+    Code.SETTING_UNREAD: CodeInfo(
+        "the {type}'s {settings} can't be read by the account reading it, so they aren't planned",
+        Severity.ERROR,
+        Effect.CHANGE,
+    ),
     Code.PRECONDITION_FAILED: CodeInfo(
         "operation {operation} was skipped: {reason}", Severity.WARNING, Effect.REPORT
     ),

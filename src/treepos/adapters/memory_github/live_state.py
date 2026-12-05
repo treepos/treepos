@@ -1,27 +1,27 @@
 """A live-state file: the in-memory GitHub's starting state, for tests and previews.
 
 Interim, and GitHub-shaped: each org by login, with its plan, GitHub Free unless written, or null
-where the account can't see it, its teams as GitHub keeps them, a parent written before its children
-and each with its members, the org's members and invitees, each by account ID, its repos, each with
-its ID, settings, provider settings and marks, and the custom properties it defines. A repo's ID is
-written, since marks name a node by its repo's ID; a team's isn't. Each team is made through the
-in-memory GitHub's own writer, so a state GitHub couldn't hold is refused, and given GitHub's next
-ID, as GitHub would; an account listed twice in the org or in a team, or in a team and not the org,
-is refused too, and so are two repos with one name or ID. A state is written back in the same form,
-from the same models, each value as JSON that YAML reads as written, so applying a plan to the file
-it was made from leaves the file as GitHub would be. The form `import` writes, objects of the kinds,
-replaces it.
+where the account can't see it, its settings, GitHub's for a new org unless written, its teams as
+GitHub keeps them, a parent written before its children and each with its members, the org's members
+and invitees, each by account ID, its repos, each with its ID, settings, provider settings and
+marks, and the custom properties it defines. A repo's ID is written, since marks name a node by its
+repo's ID; a team's isn't. Each team is made through the in-memory GitHub's own writer, so a state
+GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would; an account listed
+twice in the org or in a team, or in a team and not the org, is refused too, and so are two repos
+with one name or ID. A state is written back in the same form, from the same models, each value as
+JSON that YAML reads as written, so applying a plan to the file it was made from leaves the file as
+GitHub would be. The form `import` writes, objects of the kinds, replaces it.
 """
 
 import json
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import asdict
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
-from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.store import NEW_ORG, MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import NOTIFIED, TeamsWriter
 from treepos.adapters.renderer_none.parse import parse
@@ -30,7 +30,9 @@ from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import STRICT
 from treepos.github.org_member.model import OrgMember, Role
-from treepos.github.organization.model import FREE
+from treepos.github.organization.model import FREE, Permission
+from treepos.github.organization.provider import OrgProviderSettings
+from treepos.github.organization.settings import SETTINGS
 from treepos.github.repository.marks import Marks, Status
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
@@ -97,9 +99,19 @@ class _Repo(ProviderSettings, _RepoOwn):
     where it's unset."""
 
 
-class _Org(BaseModel):
+class _OrgOwn(BaseModel):
     model_config = STRICT
     plan: str | None = FREE  # as GitHub names it, such as free or team
+    default_repository_permission: Permission | None = None
+    members_can_create_repositories: bool | None = None
+    members_can_create_public_repositories: bool | None = None
+    members_can_create_private_repositories: bool | None = None
+
+
+class _Org(OrgProviderSettings, _OrgOwn):
+    """An org: its plan, its settings under GitHub's names, each left out where it's as GitHub
+    gives a new org, then its teams, members, repos and custom properties."""
+
     teams: Many[_Team] = ()
     members: Many[_Member] = ()
     repos: Many[_Repo] = ()
@@ -161,6 +173,8 @@ def load(text: str, *, file: str) -> MemoryGitHub:
             github.seed_repos(org, repos)
             github.properties(org).update(settings.custom_properties)
             github.plans[org] = settings.plan
+            written = {name: getattr(settings, name) for name in SETTINGS}
+            github.settings(org).update({k: v for k, v in written.items() if v is not None})
         except ValueError as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
@@ -196,6 +210,7 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
     in_teams = TeamMembersReader(github).read(org).values()
     return _Org(
         plan=github.plan(org),
+        **_settings_of(github, org),
         teams=tuple(
             _Team(
                 name=team.name,
@@ -225,6 +240,11 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
         ),
         custom_properties=tuple(sorted(github.properties(org))),
     )
+
+
+def _settings_of(github: MemoryGitHub, org: str) -> dict[str, Any]:
+    """The org's settings that aren't as GitHub gives a new org, the only ones written."""
+    return {k: v for k, v in github.settings(org).items() if v != NEW_ORG[k]}
 
 
 def _members_of(team: Team, in_teams: Iterable[TeamMember]) -> tuple[_TeamMember, ...]:

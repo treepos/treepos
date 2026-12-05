@@ -1,8 +1,10 @@
 """`organization`: the org's own settings, its break-glass owners, its teams and repositories,
 and the people registry its handles are read through.
 
-The org's roles and variables arrive with their kinds; until then, they're refused as unknown
-fields. So are its provider fields, which come with the provider's schema.
+Beside its base permission and who may create repos, which default to none and no one, an org's
+provider settings are GitHub's own, under GitHub's names, each left as GitHub has it unless
+written. The org's roles and variables arrive with their kinds; until then, they're refused as
+unknown fields.
 
 `hand_grants: report` is refused until reporting hand grants is built. Of the rules on owners,
 this checks that a break-glass owner is in `owners`; that they're current
@@ -13,7 +15,7 @@ of GitHub is planned.
 
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from treepos.framework.account_id import AccountId
 from treepos.framework.handle import Handle
@@ -22,6 +24,8 @@ from treepos.framework.login import Login
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
+from treepos.github.organization.model import WRITTEN, Permission
+from treepos.github.organization.provider import OrgProviderSettings
 
 
 class Oidc(Spec):
@@ -32,12 +36,18 @@ class Actions(Spec):
     oidc: Oidc = Oidc()
 
 
-class OrganizationGitHub(Spec):
+def _written(permission: Permission) -> Permission:
+    if permission not in WRITTEN:
+        raise ValueError(f"an org's base permission is none or read, not {permission}")
+    return permission
+
+
+class OrganizationGitHub(OrgProviderSettings):
     login: Login
     owners: Set[Handle] = ()
     members: Set[Handle] = ()
     exclude_members: Set[Handle] = ()
-    base_permission: Literal["none", "read"] = "none"
+    base_permission: Annotated[Permission, AfterValidator(_written)] = "none"
     members_can_create_repositories: bool = False
     actions: Actions = Actions()
 

@@ -42,7 +42,8 @@ def repo(tmp_path: Path, *, runner: str = RUNNER, org: str = ORG) -> list[str]:
     treepos.mkdir(parents=True)
     (treepos / "runner.yaml").write_text(runner, encoding="utf-8")
     (treepos / "org.yaml").write_text(org, encoding="utf-8")
-    live = "orgs: {acme: {members: [{id: 1, role: owner}]}}\n"
+    settings = ", ".join(f"{k}: {str(v).lower()}" for k, v in TREEPOS_DEFAULTS.items())
+    live = f"orgs: {{acme: {{members: [{{id: 1, role: owner}}], {settings}}}}}\n"
     (tmp_path / "github.yaml").write_text(live, encoding="utf-8")
     return [
         "plan",
@@ -131,6 +132,14 @@ def test_without_a_live_state_file_plan_reads_github_with_the_runners_credential
     assert "env:<VAR>, file:<path>, stdin or gh" in capsys.readouterr().err
 
 
+TREEPOS_DEFAULTS = {
+    "default_repository_permission": "none",
+    "members_can_create_repositories": False,
+    "members_can_create_public_repositories": False,
+    "members_can_create_private_repositories": False,
+}  # an org's settings as treepos sets them unless written, so nothing plans them
+
+
 def members(*, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None = None) -> None:
     """Answer the org's members, owners and plain, and its invitations, of which it has none."""
     for role, users in (("admin", admin), ("member", member or [])):
@@ -146,7 +155,8 @@ def repos(*, status: int = 200) -> None:
     answer: Any = [] if status == 200 else {"message": "Bad credentials"}
     for path in ("repos", "properties/values", "properties/schema"):
         respx.get(f"{API}/orgs/acme/{path}").mock(return_value=httpx.Response(status, json=answer))
-    org: Any = {"login": "acme", "plan": {"name": "free"}} if status == 200 else answer
+    org: Any = {"login": "acme", "plan": {"name": "free"}} | TREEPOS_DEFAULTS
+    org = org if status == 200 else answer
     respx.get(f"{API}/orgs/acme").mock(return_value=httpx.Response(status, json=org))
 
 

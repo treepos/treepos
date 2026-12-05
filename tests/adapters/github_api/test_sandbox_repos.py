@@ -29,7 +29,7 @@ from tests.support.sandbox import (
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
-from treepos.adapters.github_api.organization import OrgReader
+from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.github_api.repos import ReposReader, ReposWriter
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import MarkProperties
@@ -94,6 +94,6 @@ class TestSandboxMarkProperties(MarkPropertiesContract):
 class TestSandboxOrganizations(OrganizationsContract):
     org = ORG or "unset"
 
-    def reader(self) -> OrgReader:
+    def make(self) -> tuple[OrgReader, OrgWriter]:
         api, _ = sandbox()
-        return OrgReader(api)
+        return OrgReader(api), OrgWriter(api)

@@ -122,7 +122,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
 def _writers(api: GithubkitApi, alone: AloneReads) -> Mapping[str, Writer[Any]]:
     return {
         MARK_PROPERTIES: MarkPropertiesWriter(api),
-        ORGANIZATION: OrgWriter(),
+        ORGANIZATION: OrgWriter(api),
         REPOSITORY: ReposWriter(api, alone=alone),
         TEAM: TeamsWriter(api),
         ORG_MEMBER: OrgMembersWriter(api),

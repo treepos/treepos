@@ -47,6 +47,10 @@ spec:
 
 LIVE = """orgs:
   acme:
+    default_repository_permission: none
+    members_can_create_repositories: false
+    members_can_create_public_repositories: false
+    members_can_create_private_repositories: false
     members:
       - {id: 1, role: owner}
     teams:
