@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.core.codes import Code
@@ -19,11 +20,7 @@ def team(name: str) -> dict[str, Any]:
 
 def checked(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
     org, findings = built(
-        written(
-            "organization",
-            "acme",
-            github={"login": "acme", "owners": ["will"]},
-            break_glass=["will"],
+        organization(
             teams=list(teams),
         )
     )
@@ -76,11 +73,7 @@ def test_a_policys_handle_is_unique_among_the_policies_of_its_node() -> None:
 
 def test_policies_are_found_in_the_tree_before_what_they_stand_around() -> None:
     org, _ = built(
-        written(
-            "organization",
-            "acme",
-            github={"login": "acme", "owners": ["will"]},
-            break_glass=["will"],
+        organization(
             teams=[policy("p", team("devs"))],
         )
     )

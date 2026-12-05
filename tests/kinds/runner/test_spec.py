@@ -1,6 +1,7 @@
 """`runner`: `top` and the credential so far, and every setting not built yet refused."""
 
 import pytest
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.catalogue import CATALOGUE
@@ -36,9 +37,7 @@ def test_the_runner_holds_the_trees_credential_with_its_keys() -> None:
         keys=[{"from": secret("TREEPOS_TOKEN")}, {"from": secret("TREEPOS_BACKUP")}],
         account="acme-treepos",
     )
-    top = written(
-        "organization", "acme", github={"login": "acme", "owners": ["will"]}, break_glass=["will"]
-    )
+    top = organization()
     runner, findings = built(
         written("runner", "acme-runner", tree="812044", top=top, credential=credential)
     )

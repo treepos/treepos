@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.adapters.github_api.api import Account
@@ -72,9 +73,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
     )
     key = {"from": written("runner_secret/environment_secret", secret="TREEPOS_KEY")}
     pat = written("credential/fine_grained_pat", keys=[key], account="acme-treepos")
-    top = written(
-        "organization", "acme", github={"login": "acme", "owners": ["will"]}, break_glass=["will"]
-    )
+    top = organization()
     runner, _ = built(written("runner", "acme-runner", tree="812044", top=top, credential=pat))
     live = open_live(LiveGitHub("runner"), folder=FOLDER, runner=runner)
     assert set(live.read(TREE)) == set(OBJECT_TYPES)

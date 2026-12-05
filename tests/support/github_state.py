@@ -1,0 +1,45 @@
+"""GitHub as a test starts from it: each org settled, its settings as treepos keeps them unless a
+tree writes otherwise, so a test that isn't about an org's settings plans none, and says only what
+it is about. What's settled is read from the `organization` kind itself, so a setting treepos
+comes to keep is settled here too, with no test changed."""
+
+import json
+from collections.abc import Mapping
+from functools import cache
+from typing import Any
+
+from tests.support.org import organization
+from tests.support.walk import built
+from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.framework.tree import TreeContext
+from treepos.github.organization.model import Org
+from treepos.github.organization.object_type import ORG_TYPE
+from treepos.github.organization.settings import SETTINGS, value
+from treepos.kinds.organization.desired import desired
+
+OWNER: dict[str, Any] = {"id": 1, "role": "owner"}  # an owner, the account people tests name `will`
+
+
+@cache
+def settled() -> dict[str, object]:
+    """The settings a tree that writes none of them wants of its org."""
+    tree, _ = built(organization())
+    assert tree is not None, "the org a test writes builds"
+    [wanted] = [w.model for w in desired(tree, TreeContext(tree=tree)) if w.type is ORG_TYPE]
+    assert isinstance(wanted, Org)
+    return {name: v for name in SETTINGS if (v := value(wanted, name)) is not None}
+
+
+def live_state(**orgs: Mapping[str, Any]) -> str:
+    """A live-state file's text: each org named, settled, holding what the test gives it, such as
+    its `members` or `teams`, which may also unsettle a setting."""
+    state = {"orgs": {name: settled() | dict(held) for name, held in orgs.items()}}
+    return json.dumps(state, indent=2) + "\n"  # JSON, which a live-state file reads as YAML
+
+
+def settled_github(*orgs: str) -> MemoryGitHub:
+    """The in-memory GitHub with these orgs, each settled."""
+    github = MemoryGitHub(orgs=orgs)
+    for each in orgs:
+        github.settings(each).update(settled())
+    return github

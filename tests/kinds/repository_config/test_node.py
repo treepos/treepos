@@ -4,6 +4,7 @@ from a file of its own; otherwise it's content of the node whose file holds it."
 import json
 from typing import Any
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.adapters.memory_source import MemorySource
@@ -18,11 +19,7 @@ ACME = NodePath(("acme",))
 
 
 def org(*repositories: dict[str, Any]) -> dict[str, Any]:
-    return written(
-        "organization",
-        "acme",
-        github={"login": "acme", "owners": ["will"]},
-        break_glass=["will"],
+    return organization(
         repositories=list(repositories),
     )
 

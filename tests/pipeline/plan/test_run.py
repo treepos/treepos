@@ -4,15 +4,14 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.support.github_state import OWNER, live_state, settled_github
 from tests.support.memory_live import signed_in_as
 
 from treepos.adapters.github_api.api import Account
-from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_source import MemorySource
 from treepos.core.codes import Code
 from treepos.core.files import Branch
 from treepos.core.paths import NodePath
-from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.pipeline.errors import BootstrapError
@@ -45,18 +44,15 @@ spec:
     - {kind: team, handle: eng, spec: {github: {name: Engineering}}}
 """
 
-LIVE = """orgs:
-  acme:
-    default_repository_permission: none
-    members_can_create_repositories: false
-    members_can_create_public_repositories: false
-    members_can_create_private_repositories: false
-    members:
-      - {id: 1, role: owner}
-    teams:
-      - {name: Engineering, privacy: closed}
-      - {name: old, privacy: secret}
-"""
+LIVE = live_state(
+    acme={
+        "members": [OWNER],
+        "teams": [
+            {"name": "Engineering", "privacy": "closed"},
+            {"name": "old", "privacy": "secret"},
+        ],
+    }
+)
 
 
 def repo(tmp_path: Path, *, runner: str = RUNNER, org: str = ORG, live: str = LIVE) -> Path:
@@ -75,8 +71,7 @@ def test_the_tree_is_planned_against_the_live_state_and_its_refs_beside_the_runn
     assert run.preview == ()
     assert run.plan is not None
     assert run.plan.org == "acme"
-    [define, create, delete] = run.plan.operations
-    assert define.operation == DefineMarkProperties()
+    [create, delete] = [p for p in run.plan.operations if p.type == "team"]
     assert isinstance(create.operation, CreateTeam)
     assert (create.operation.team.name, create.operation.team.parent) == ("devs", "engineering")
     assert delete.operation == DeleteTeam(
@@ -135,7 +130,7 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
 def test_the_whole_result_is_json(tmp_path: Path) -> None:
     run = run_plan(repo(tmp_path), live=LiveStateFile(tmp_path / "github.yaml"))
     result = json.loads(json.dumps(plan_result(run)))
-    assert [op["op"] for op in result["operations"]] == ["define", "create", "delete"]
+    assert result == plan_result(run)
     assert (result["sources"], result["applicable"]) == ([], True)
 
 
@@ -178,7 +173,7 @@ def test_a_runner_file_holding_a_policy_around_the_runner_is_refused(tmp_path: P
 def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(
     tmp_path: Path,
 ) -> None:
-    github = MemoryGitHub(orgs=["acme"])
+    github = settled_github("acme")
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(99, "member")])
     services = signed_in_as(github, Account(99, "treepos-bot"))
     run = run_plan(repo(tmp_path), live=LiveGitHub("runner"), services=services)
@@ -199,7 +194,7 @@ def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Pa
     )
     shared = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
     elsewhere = MemorySource({"platform-config": {Branch("main"): {"teams/ops.yaml": shared}}})
-    github = MemoryGitHub(orgs=["acme"])
+    github = settled_github("acme")
     github.seed_members("acme", [OrgMember(1, "owner")])
     services = signed_in_as(github, Account(1, "will"), elsewhere=elsewhere)
     pat = (

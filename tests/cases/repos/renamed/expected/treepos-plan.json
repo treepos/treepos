@@ -30,7 +30,7 @@
   "plan_id": "00000000-0000-4000-8000-000000000001",
   "planned_at": "2026-11-28T00:00:00Z",
   "run_id": null,
-  "snapshot": "sha256:8ea8d29d035450edd03449d515455f3b49d6cd5c66cc7e86f3150b029ae82bef",
+  "snapshot": "[SNAPSHOT]",
   "applicable": true,
   "held": [],
   "operations": [

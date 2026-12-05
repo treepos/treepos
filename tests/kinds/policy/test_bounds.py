@@ -5,6 +5,7 @@ Each case wraps the org's teams in policies and runs every pass-through's bounds
 
 from typing import Any
 
+from tests.support.org import organization
 from tests.support.walk import built, written
 
 from treepos.core.codes import Code
@@ -23,11 +24,7 @@ def team(name: str, **github: Any) -> dict[str, Any]:
 
 def verdict(*teams: dict[str, Any]) -> list[tuple[str, str]]:
     org, findings = built(
-        written(
-            "organization",
-            "acme",
-            github={"login": "acme", "owners": ["will"]},
-            break_glass=["will"],
+        organization(
             teams=list(teams),
         )
     )
