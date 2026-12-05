@@ -52,14 +52,16 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | Module | Gives |
 |---|---|
 | `org.py`, `people.py`, `trees.py`, `runner.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)`, `runner(...)` and its credentials |
-| `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, and `compiled(...)` |
+| `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `read_files(...)` and `compiled(...)` |
 | `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
 | `github_state.py` | `live_state(acme={...})` and `settled_github("acme")`, each org settled |
-| `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)` |
+| `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; the tree's ID and marks |
+| `repo_operations.py` | Each repo operation and how the plan format writes it, which describe's and read_back's tests share |
 | `github_answers.py`, `api_errors.py` | GitHub's answers, for respx, and the client's errors |
-| `fake_github_api.py` | A fake of the GitHub client, over the in-memory GitHub |
+| `fake_github_api.py` | A fake of the GitHub client, through the in-memory GitHub |
+| `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup; a key to sign with |
 | `toy_type.py` | A toy object type, with inert hooks but those a test gives |
-| `plans.py` | A plan's operations by what each is, never by where it is: `planned`, `operation`, `statuses`, `edited_plan` |
+| `plans.py` | A plan's operations by what each is, never by where it is (`planned`, `operation`), an apply's `statuses`, and `edited_plan` to change a plan file |
 
 - **A settled org is as treepos keeps one unless written**, read from the `organization` kind
   itself, so a test that isn't about an org's settings plans none. A test about them starts from
@@ -81,7 +83,8 @@ so a test passes it plain values and checks what comes back.
 
 **A test replaces a port with a fake: a real, simple implementation**, such as the in-memory source
 in `src/treepos/adapters/memory_source/`. Fakes live with the adapters, not in the tests, since
-previews use them too.
+previews use them too; a fake only tests need, such as the GitHub client's below, lives in
+`tests/support/`.
 
 **A run reaches the world only through the `Services` it's given**, which
 `src/treepos/pipeline/services.py` lists. The command line gives the real ones; a pipeline test
@@ -101,10 +104,12 @@ So a fake can't drift from the real adapter: if one behaved differently, the sam
 for it. An adapter's own test file adds only what's particular to it.
 
 **The GitHub adapter runs its contract suites over a fake of the GitHub client**, in every run:
-`tests/support/fake_github_api.py`, which keeps GitHub's rules by holding the in-memory GitHub, so
-the adapter's readers and writers are held to the same contracts as the fake they stand beside. A
-test checks the calls it sends only where what isn't sent, the order, or what a read costs is the
-behaviour. **It runs them against a sandbox org too**, marked `sandbox`, and only where
+`tests/support/fake_github_api.py`, which writes and reads through the in-memory GitHub, so GitHub's
+rules are kept in one place and the adapter's readers and writers are held to the same contracts as
+the fake they stand beside. The fake owns only what GitHub's API shows that the in-memory GitHub has
+no place for, such as slugs and how a listing reports a team's members, and its docstring names
+each. A test checks the calls it sends only where what isn't sent, the order, or what a read costs
+is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, and only where
 `TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it in
 `TREEPOS_SANDBOX_TOKEN`; never in CI, and never against an org anyone uses. The client itself is
 tested by replaying GitHub's answers with respx, built in `tests/support/github_answers.py` from
