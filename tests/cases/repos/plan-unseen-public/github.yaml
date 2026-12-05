@@ -1,0 +1,12 @@
+orgs:
+  acme:
+    default_repository_permission: none
+    members_can_create_repositories: false
+    members_can_create_public_repositories: false
+    members_can_create_private_repositories: false
+    plan: null
+    members:
+      - {id: 1, role: owner}
+    custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]
+    repos:
+      - {id: 812044, name: acme-runner}

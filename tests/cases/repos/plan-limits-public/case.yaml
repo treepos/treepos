@@ -1,0 +1,3 @@
+# On GitHub Free, a public repo may have a wiki: site is made with its wiki.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0

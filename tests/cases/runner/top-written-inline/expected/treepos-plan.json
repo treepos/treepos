@@ -24,15 +24,19 @@
   "operations": [
     {
       "id": 1,
-      "op": "define",
+      "op": "create",
       "target": {
-        "kind": "mark_properties",
-        "org": "acme"
+        "kind": "team",
+        "org": "acme",
+        "name": "devs"
       },
       "preconditions": {
         "absent": true
       },
-      "changes": {},
+      "changes": {
+        "privacy": "secret",
+        "parent": null
+      },
       "needs": []
     }
   ]

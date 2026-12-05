@@ -5,4 +5,4 @@ spec:
   top:
     kind: organization
     handle: acme
-    spec: {github: {login: acme, owners: [will], members: [will]}, break_glass: [will], people: {kind: people, handle: acme-people, spec: {accounts: [{kind: account, handle: will, spec: {host: github.com, id: 1}}]}}}
+    spec: {github: {login: acme, owners: [will], members: [will]}, break_glass: [will], people: {kind: people, handle: acme-people, spec: {accounts: [{kind: account, handle: will, spec: {host: github.com, id: 1}}]}}, teams: [{kind: team, handle: devs, spec: {github: {name: devs}}}]}

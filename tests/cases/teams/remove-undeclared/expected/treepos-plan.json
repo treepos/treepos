@@ -24,19 +24,6 @@
   "operations": [
     {
       "id": 1,
-      "op": "define",
-      "target": {
-        "kind": "mark_properties",
-        "org": "acme"
-      },
-      "preconditions": {
-        "absent": true
-      },
-      "changes": {},
-      "needs": []
-    },
-    {
-      "id": 2,
       "op": "delete",
       "target": {
         "kind": "team",
@@ -51,9 +38,7 @@
         "notification_setting": "notifications_enabled"
       },
       "changes": {},
-      "needs": [
-        1
-      ]
+      "needs": []
     }
   ]
 }

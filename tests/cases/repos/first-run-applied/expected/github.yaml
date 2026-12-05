@@ -8,9 +8,7 @@
       - {"id": 1, "role": "owner"}
     "repos":
       - {"id": 812044, "name": "acme-runner"}
-      - {"id": 20, "name": "Web", "marks": {"tree": "812044", "node": "812044", "handle": "web"}}
-      - {"id": 21, "name": "stray", "archived": true, "marks": {"tree": "812044", "node": "812044", "handle": "repo-21", "status": "removed"}}
-      - {"id": 812045, "name": "api", "topics": ["config", "service"], "marks": {"tree": "812044", "node": "812044", "handle": "api"}}
+      - {"id": 812045, "name": "api", "marks": {"tree": "812044", "node": "812044", "handle": "api"}}
     "custom_properties":
       - "treepos_handle"
       - "treepos_marks"

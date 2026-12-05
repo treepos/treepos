@@ -9,3 +9,4 @@ orgs:
     teams:
       - {name: eng, privacy: closed}
       - {name: devs, privacy: closed, parent: eng}
+    custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]

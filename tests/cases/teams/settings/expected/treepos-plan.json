@@ -41,24 +41,6 @@
         "description": "The devs"
       },
       "needs": []
-    },
-    {
-      "id": 2,
-      "op": "create",
-      "target": {
-        "kind": "team",
-        "org": "acme",
-        "name": "ops"
-      },
-      "preconditions": {
-        "absent": true
-      },
-      "changes": {
-        "privacy": "secret",
-        "parent": null,
-        "notification_setting": "notifications_disabled"
-      },
-      "needs": []
     }
   ]
 }

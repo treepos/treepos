@@ -1,0 +1,80 @@
+{
+  "result": "[RESULT]",
+  "command": "plan",
+  "engine": {
+    "version": "[VERSION]"
+  },
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 1,
+    "info": 0
+  },
+  "tree_id": "812044",
+  "identity": null,
+  "sources": [],
+  "preview": [],
+  "findings": [
+    {
+      "code": "repo_claimed",
+      "level": "warning",
+      "node": "acme",
+      "summary": "repo web, which this tree didn't mark, is claimed: the plan sets every setting",
+      "location": null,
+      "params": {
+        "name": "web"
+      }
+    }
+  ],
+  "plan_id": "00000000-0000-4000-8000-000000000001",
+  "planned_at": "2026-11-28T00:00:00Z",
+  "run_id": null,
+  "snapshot": "[SNAPSHOT]",
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "mark",
+      "target": {
+        "kind": "repository",
+        "repo_id": 20,
+        "name": "web"
+      },
+      "preconditions": {
+        "marks": null
+      },
+      "changes": {
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "web",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "update",
+      "target": {
+        "kind": "repository",
+        "repo_id": 20,
+        "name": "web"
+      },
+      "preconditions": {
+        "name": "web",
+        "visibility": "public",
+        "topics": []
+      },
+      "changes": {
+        "name": "Web",
+        "visibility": "private"
+      },
+      "needs": [
+        1
+      ]
+    }
+  ]
+}

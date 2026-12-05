@@ -1,0 +1,44 @@
+{
+  "result": "[RESULT]",
+  "command": "plan",
+  "engine": {
+    "version": "[VERSION]"
+  },
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "tree_id": "812044",
+  "identity": null,
+  "sources": [],
+  "preview": [],
+  "findings": [],
+  "plan_id": "00000000-0000-4000-8000-000000000001",
+  "planned_at": "2026-11-28T00:00:00Z",
+  "run_id": null,
+  "snapshot": "[SNAPSHOT]",
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "team",
+        "org": "acme",
+        "name": "ops"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "privacy": "secret",
+        "parent": null,
+        "notification_setting": "notifications_disabled"
+      },
+      "needs": []
+    }
+  ]
+}

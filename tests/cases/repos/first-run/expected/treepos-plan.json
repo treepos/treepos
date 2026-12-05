@@ -7,25 +7,14 @@
   "ok": true,
   "counts": {
     "error": 0,
-    "warning": 1,
+    "warning": 0,
     "info": 0
   },
   "tree_id": "812044",
   "identity": null,
   "sources": [],
   "preview": [],
-  "findings": [
-    {
-      "code": "repo_claimed",
-      "level": "warning",
-      "node": "acme",
-      "summary": "repo web, which this tree didn't mark, is claimed: the plan sets every setting",
-      "location": null,
-      "params": {
-        "name": "web"
-      }
-    }
-  ],
+  "findings": [],
   "plan_id": "00000000-0000-4000-8000-000000000001",
   "planned_at": "2026-11-28T00:00:00Z",
   "run_id": null,
@@ -59,10 +48,7 @@
       },
       "changes": {
         "visibility": "private",
-        "topics": [
-          "config",
-          "service"
-        ],
+        "topics": [],
         "marks": {
           "treepos_tree": "812044",
           "treepos_node": "812044",
@@ -73,79 +59,6 @@
       },
       "needs": [
         1
-      ]
-    },
-    {
-      "id": 3,
-      "op": "mark",
-      "target": {
-        "kind": "repository",
-        "repo_id": 20,
-        "name": "web"
-      },
-      "preconditions": {
-        "marks": null
-      },
-      "changes": {
-        "marks": {
-          "treepos_tree": "812044",
-          "treepos_node": "812044",
-          "treepos_handle": "web",
-          "treepos_status": "managed",
-          "treepos_marks": "1"
-        }
-      },
-      "needs": [
-        1
-      ]
-    },
-    {
-      "id": 4,
-      "op": "update",
-      "target": {
-        "kind": "repository",
-        "repo_id": 20,
-        "name": "web"
-      },
-      "preconditions": {
-        "name": "web",
-        "visibility": "public",
-        "topics": []
-      },
-      "changes": {
-        "name": "Web",
-        "visibility": "private"
-      },
-      "needs": [
-        3
-      ]
-    },
-    {
-      "id": 5,
-      "op": "archive",
-      "target": {
-        "kind": "repository",
-        "repo_id": 21,
-        "name": "stray"
-      },
-      "preconditions": {
-        "marks": null,
-        "archived": false
-      },
-      "changes": {
-        "marks": {
-          "treepos_tree": "812044",
-          "treepos_node": "812044",
-          "treepos_handle": "repo-21",
-          "treepos_status": "removed",
-          "treepos_marks": "1"
-        }
-      },
-      "needs": [
-        1,
-        2,
-        3,
-        4
       ]
     }
   ]

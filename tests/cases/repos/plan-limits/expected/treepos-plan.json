@@ -46,31 +46,5 @@
   "snapshot": "[SNAPSHOT]",
   "applicable": true,
   "held": [],
-  "operations": [
-    {
-      "id": 1,
-      "op": "create",
-      "target": {
-        "kind": "repository",
-        "org": "acme",
-        "name": "site"
-      },
-      "preconditions": {
-        "absent": true
-      },
-      "changes": {
-        "visibility": "public",
-        "topics": [],
-        "has_wiki": true,
-        "marks": {
-          "treepos_tree": "812044",
-          "treepos_node": "812044",
-          "treepos_handle": "site",
-          "treepos_status": "managed",
-          "treepos_marks": "1"
-        }
-      },
-      "needs": []
-    }
-  ]
+  "operations": []
 }

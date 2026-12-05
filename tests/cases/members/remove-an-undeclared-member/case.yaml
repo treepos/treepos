@@ -1,0 +1,4 @@
+# A member nobody declares is removed from the org, and with her goes her place in a team:
+# carol, who is in devs.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml]
+exit: 0
