@@ -19,7 +19,6 @@ from typing import Any, assert_never
 from pydantic import ValidationError
 
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.core.live import Unknown
 from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
 from treepos.github.repository.marks import PROPERTIES, Marks
 from treepos.github.repository.model import Placing, Repo
@@ -129,7 +128,7 @@ def _markable(properties: set[str], marks: Marks | None) -> None:
 def _offered(plan: str | None, repo: Repo, before: ProviderSettings) -> Repo:
     """`repo`, as it is once changed, with each setting its org's plan doesn't give it left off
     where it wasn't on `before`: turning one on is taken and ignored, as GitHub does."""
-    if offered(Unknown("not seen") if plan is None else plan, repo.visibility):
+    if offered(plan, repo.visibility):
         return repo
     off = {
         name: False

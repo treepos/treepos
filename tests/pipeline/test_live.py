@@ -10,16 +10,16 @@ from tests.support.walk import built, written
 from treepos.adapters.github_api.api import Account
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.org_members import OrgMembersReader as GitHubOrgMembers
-from treepos.adapters.github_api.plan import PlanReader as GitHubPlan
+from treepos.adapters.github_api.organization import OrgReader as GitHubOrg
 from treepos.adapters.github_api.team_members import TeamMembersReader as GitHubTeamMembers
 from treepos.adapters.github_api.teams import TeamsReader as GitHubTeams
 from treepos.adapters.memory_github.org_members import OrgMembersReader as MemoryOrgMembers
-from treepos.adapters.memory_github.plan import PlanReader as MemoryPlan
-from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.organization import OrgReader as MemoryOrg
 from treepos.adapters.memory_github.team_members import TeamMembersReader as MemoryTeamMembers
 from treepos.adapters.memory_github.teams import TeamsReader as MemoryTeams
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.files import Checkout, FileAt
+from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.repository.model import Placing
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import Live, LiveGitHub, LiveStateFile, open_live
@@ -34,7 +34,8 @@ def test_a_live_state_file_is_read_by_the_in_memory_github_and_snapshotted(
 ) -> None:
     (tmp_path / "github.yaml").write_text("orgs: {acme: {plan: team}}\n", encoding="utf-8")
     live = open_live(LiveStateFile(tmp_path / "github.yaml"), folder=FOLDER)
-    assert live.plan.plan("acme") == "team"
+    assert isinstance(live.read(TREE)["organization"], MemoryOrg)
+    assert live.read(TREE)["organization"].read("acme") == {ADDRESS: Org(plan="team")}
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
     assert isinstance(live.read(TREE)["team"], MemoryTeams)
     assert isinstance(live.read(TREE)["org_member"], MemoryOrgMembers)
@@ -57,7 +58,7 @@ def test_live_github_is_read_through_the_api_with_a_raw_token_so_is_a_preview(
     assert isinstance(live.read(TREE)["team"], GitHubTeams)
     assert isinstance(live.read(TREE)["org_member"], GitHubOrgMembers)
     assert isinstance(live.read(TREE)["team_member"], GitHubTeamMembers)
-    assert isinstance(live.plan, GitHubPlan)
+    assert isinstance(live.read(TREE)["organization"], GitHubOrg)
     assert (live.snapshot, live.preview, live.account) == (None, ("raw_token",), Account(7, "bot"))
 
 
@@ -77,7 +78,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
     runner, _ = built(written("runner", "acme-runner", tree="812044", top=top, credential=pat))
     live = open_live(LiveGitHub("runner"), folder=FOLDER, runner=runner)
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
-    assert isinstance(live.plan, GitHubPlan)
+    assert isinstance(live.read(TREE)["organization"], GitHubOrg)
     assert (live.snapshot, live.preview, live.account) == (None, (), Account(42, "acme-treepos"))
 
 
@@ -89,4 +90,4 @@ def test_live_github_is_written_with_a_writer_for_each_type_but_never_read_with_
 
     assert set(_writers(GithubkitApi(client("t0k")), AloneReads())) == set(OBJECT_TYPES)
     with pytest.raises(BootstrapError, match="never written to"):
-        Live(lambda _: {}, None, (), plan=MemoryPlan(MemoryGitHub(orgs=["acme"]))).write()
+        Live(lambda _: {}, None, ()).write()

@@ -10,11 +10,11 @@ off a parent being removed, keeps anything from being removed. Nothing is remove
 in the tree is held: a held node could want anything. A type GitHub couldn't be read for plans
 nothing. A wanted object whose name its type says is taken, such as a repo's another repo has,
 holds its node; what a type says about a pairing, such as a claim, is a finding beside the plan.
-A wanted object asking for what the org's plan doesn't offer, such as a wiki on a private repo on
-GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
-removed, but none of its operations is planned, nor is its rename followed or its pairing told;
-an operation of another object that needs what a left-out one provides is left out too, an error
-of its own.
+A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
+repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
+removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
+operation of another object that needs what a left-out one provides is left out too, an error of its
+own.
 What GitHub makes by itself as the plan runs, as the account it's applied as, such as a team's
 creator, is live too, once the operation that makes it has run, and is changed or removed.
 """
@@ -26,7 +26,7 @@ from typing import Any
 
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
-from treepos.core.live import OrgPlan, Unknown
+from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
 from treepos.framework.object_type import Key, ObjectType, Renames
 from treepos.framework.tree import Wanted
@@ -54,16 +54,11 @@ def reconcile(
     claims = claimed_twice(wanted)
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     known = [w for w in wanted if w.type.name in live]
-    limited = [
-        Finding(notice.code, w.node, notice.params)
-        for w in known
-        for notice in w.type.limits(w.model, snapshot.plan)
-    ]
     clashes: list[Finding] = []
     while True:  # a clash holds its node, which pairs nothing, so the rest are paired again
         holds = held((*findings, *claims, *clashes))
         planning = [w for w in known if not is_held(w.node, holds)]
-        renames = _renames(planning, _pair(planning, live, _owned(known, live)), snapshot.plan)
+        renames = _renames(planning, _pair(planning, live, _owned(known, live)), live)
         followed = _followed(live, types, renames)
         paired = _pair(planning, followed, _owned(known, followed))
         found = _clashes(planning, paired, followed)
@@ -71,18 +66,23 @@ def reconcile(
             break
         clashes += found
     if account is not None:
-        diffs, _ = _diffs(planning, paired, followed, snapshot.plan)
+        diffs, _ = _diffs(planning, paired, followed, live)
         made = _made(planning, diffs, account, followed, types)
         if made is not followed:
             followed = made
             paired = _pair(planning, followed, _owned(known, followed))
+    limited = [
+        Finding(notice.code, w.node, notice.params)
+        for w in planning
+        for notice in w.type.limits(w.model, live)
+    ]
     notices = [
         Finding(notice.code, w.node, notice.params)
         for w, at in zip(planning, paired, strict=True)
-        if not _refused(w, snapshot.plan)
+        if not _refused(w, live)
         for notice in w.type.notice(w.model, None if at is None else followed[w.type.name][at])
     ]
-    diffs, waiting = _diffs(planning, paired, followed, snapshot.plan)
+    diffs, waiting = _diffs(planning, paired, followed, live)
     chains = [
         [step(w.type, Planned(w.type.name, op, w.node)) for op in ops]
         for w, ops in zip(planning, diffs, strict=True)
@@ -95,22 +95,24 @@ def reconcile(
     return Outcome(plan, (*claims, *clashes, *limited, *waiting, *notices, *reported(holds)))
 
 
-def _refused(w: Wanted[Any], plan: OrgPlan) -> bool:
-    """Whether `w` asks for what `plan` doesn't offer it, so nothing of it is planned."""
-    return bool(w.type.limits(w.model, plan))
+def _refused(w: Wanted[Any], live: Live) -> bool:
+    """Whether `w` asks for what the org, of whose live objects `live` holds each type read,
+    doesn't offer it, so nothing of it is planned."""
+    return bool(w.type.limits(w.model, live))
 
 
 def _diffs(
-    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live, plan: OrgPlan
+    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live, read: Live
 ) -> tuple[list[tuple[Any, ...]], list[Finding]]:
     """Each wanted object's operations, against the live one it's paired with, if any: none for
-    one asking for what `plan` doesn't offer, and none that needs what one of those, or of the
-    operations left out for it, provides; and an error for each other object that loses one."""
+    one asking for what the org, as `read`, doesn't offer, and none that needs what one of those,
+    or of the operations left out for it, provides; and an error for each other object that loses
+    one."""
     found = [
         w.type.diff(w.model, None if at is None else live[w.type.name][at])
         for w, at in zip(planning, paired, strict=True)
     ]
-    refused = [_refused(w, plan) for w in planning]
+    refused = [_refused(w, read) for w in planning]
     kept = [[not no] * len(ops) for ops, no in zip(found, refused, strict=True)]
     missing: set[Key] = set()
     while True:  # what a left-out operation provides leaves out what needs it, in turn
@@ -224,14 +226,12 @@ def _followed(live: Live, types: Mapping[str, ObjectType[Any, Any]], renames: Re
     return followed
 
 
-def _renames(
-    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], plan: OrgPlan
-) -> Renames:
-    """Each type's planned renames, old address to new: none of an object `plan` refuses."""
+def _renames(planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live) -> Renames:
+    """Each type's planned renames, old address to new: none of an object the org refuses."""
     renames: dict[str, dict[str, str]] = {w.type.name: {} for w in planning}
     for w, at in zip(planning, paired, strict=True):
         address = w.type.address(w.model)
-        if at is not None and at != address and not _refused(w, plan):
+        if at is not None and at != address and not _refused(w, live):
             renames[w.type.name][at] = address
     return renames
 

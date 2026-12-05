@@ -1,5 +1,5 @@
-"""The GitHub adapter against a sandbox org: the repos, mark properties and plan contracts, as
-GitHub itself keeps them.
+"""The GitHub adapter against a sandbox org: the repos, mark properties and organizations
+contracts, as GitHub itself keeps them.
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its repos and custom properties. Each repos test starts by deleting every repo in the org, and
@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from githubkit import GitHub
 from tests.contracts.mark_properties import MarkPropertiesContract
-from tests.contracts.plan import PlanContract
+from tests.contracts.organizations import OrganizationsContract
 from tests.contracts.repos import PLACING, ReposContract
 from tests.support.sandbox import (
     MARKS,
@@ -29,7 +29,7 @@ from tests.support.sandbox import (
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
-from treepos.adapters.github_api.plan import PlanReader
+from treepos.adapters.github_api.organization import OrgReader
 from treepos.adapters.github_api.repos import ReposReader, ReposWriter
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import MarkProperties
@@ -91,9 +91,9 @@ class TestSandboxMarkProperties(MarkPropertiesContract):
         return MarkPropertiesReader(api), MarkPropertiesWriter(api)
 
 
-class TestSandboxPlan(PlanContract):
+class TestSandboxOrganizations(OrganizationsContract):
     org = ORG or "unset"
 
-    def reader(self) -> PlanReader:
+    def reader(self) -> OrgReader:
         api, _ = sandbox()
-        return PlanReader(api)
+        return OrgReader(api)

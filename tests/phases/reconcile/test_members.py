@@ -27,7 +27,7 @@ from treepos.phases.apply.runner import apply
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
-from treepos.pipeline.memory_github import plan_reader, readers, writers
+from treepos.pipeline.memory_github import readers, writers
 
 ACME = NodePath(("acme",))
 TREE = Placing("812044", "812044")
@@ -52,7 +52,7 @@ def in_team(slug: str, account: int) -> Wanted[Any]:
 
 
 def planned(github: MemoryGitHub, wanted: list[Wanted[Any]], *, account: int | None = None) -> Plan:
-    snapshot = observe("acme", readers(github, TREE), plan_reader(github), root=ACME)
+    snapshot = observe("acme", readers(github, TREE), root=ACME)
     assert snapshot.findings == ()
     outcome = reconcile(tuple(wanted), snapshot.value, OBJECT_TYPES, account=account)
     assert outcome.findings == ()

@@ -16,19 +16,19 @@ from treepos.adapters.memory_github.mark_properties import (
     MarkPropertiesWriter,
 )
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
-from treepos.adapters.memory_github.plan import PlanReader
+from treepos.adapters.memory_github.organization import OrgReader, OrgWriter
 from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
 from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
+from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
 from treepos.github.repository.model import Placing
 from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline.errors import BootstrapError
-from treepos.ports.github import PlanReader as PlanPort
 from treepos.ports.github import Reader, Writer
 
 
@@ -71,6 +71,7 @@ def readers(github: MemoryGitHub, placing: Placing) -> Mapping[str, Reader[Any]]
     `placing` names."""
     return {
         MARK_PROPERTIES: MarkPropertiesReader(github),
+        ORGANIZATION: OrgReader(github),
         REPOSITORY: ReposReader(github, placing),
         TEAM: TeamsReader(github),
         ORG_MEMBER: OrgMembersReader(github),
@@ -78,15 +79,11 @@ def readers(github: MemoryGitHub, placing: Placing) -> Mapping[str, Reader[Any]]
     }
 
 
-def plan_reader(github: MemoryGitHub) -> PlanPort:
-    """The reader of each org's plan."""
-    return PlanReader(github)
-
-
 def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
     """A writer for each object type the catalogue holds; only apply is given them."""
     return {
         MARK_PROPERTIES: MarkPropertiesWriter(github),
+        ORGANIZATION: OrgWriter(),
         REPOSITORY: ReposWriter(github),
         TEAM: TeamsWriter(github),
         ORG_MEMBER: OrgMembersWriter(github),

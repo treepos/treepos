@@ -1,0 +1,9 @@
+orgs:
+  acme:
+    plan: null
+    members:
+      - {id: 1, role: owner}
+    custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]
+    repos:
+      - {id: 812044, name: acme-runner}
+      - {id: 30, name: docs, marks: {tree: "812044", node: "812044", handle: docs}, has_wiki: false}

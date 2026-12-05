@@ -10,6 +10,8 @@ from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
+from treepos.github.organization.model import Org
+from treepos.github.organization.object_type import ORG_TYPE
 from treepos.kinds.organization.desired import desired
 
 
@@ -64,7 +66,7 @@ def test_with_no_registry_nothing_is_wanted_as_its_errors_hold_the_org() -> None
     assert wanted(people=None) == []
 
 
-def test_the_org_wants_treeposs_mark_properties_defined_once_in_its_node() -> None:
+def test_the_org_wants_itself_and_treeposs_mark_properties_in_its_node() -> None:
     tree, _ = built(
         written(
             "organization",
@@ -77,3 +79,5 @@ def test_the_org_wants_treeposs_mark_properties_defined_once_in_its_node() -> No
     assert tree is not None
     wanted = [w for w in desired(tree, TreeContext(tree=tree)) if w.type is MARK_PROPERTIES_TYPE]
     assert wanted == [Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), NodePath(("acme",)))]
+    orgs = [w for w in desired(tree, TreeContext(tree=tree)) if w.type is ORG_TYPE]
+    assert orgs == [Wanted(ORG_TYPE, Org(), NodePath(("acme",)))]

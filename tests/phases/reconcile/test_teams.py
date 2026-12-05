@@ -25,7 +25,7 @@ def team(name: str, parent: str | None = None, *, former: tuple[str, ...] = ()) 
 
 
 def planned(github: MemoryGitHub, wanted: list[Wanted[Team]]) -> Plan:
-    snapshot = Snapshot("acme", {"team": TeamsReader(github).read("acme")}, "free")
+    snapshot = Snapshot("acme", {"team": TeamsReader(github).read("acme")})
     outcome = reconcile(tuple(wanted), snapshot, {"team": TEAM_TYPE})
     assert outcome.findings == ()
     return outcome.value
