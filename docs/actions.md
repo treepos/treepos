@@ -41,7 +41,8 @@ because `secrets: inherit` passes nothing to a workflow in another organization.
 The pointer's `version` is the treepos that runs, from PyPI, and the first line of each job's log
 and the job summary name it. To upgrade, change `version` and `dependencies-as-of` together, to
 the new release's. A release whose notes say it changes the jobs also needs that change made to
-your `build.yml`.
+your `build.yml`. PyPI can take a few minutes to list a release it has just taken, so a run started
+straight after one is uploaded may not find it; run it again.
 
 ## The credential
 
