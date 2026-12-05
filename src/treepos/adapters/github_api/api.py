@@ -170,6 +170,12 @@ class ReposApi(Protocol):
     def set_properties(self, org: str, name: str, values: Mapping[str, str]) -> None: ...
 
 
+class PlanApi(Protocol):
+    def plan(self, org: str) -> str | None:
+        """The org's plan, as GitHub names it; none where the signed-in account can't see it."""
+        ...
+
+
 class MarkPropertiesApi(Protocol):
     def property_definitions(self, org: str) -> list[Definition]: ...
 

@@ -555,3 +555,23 @@ def test_a_repos_default_branch_is_read_from_the_repo(api: GithubkitApi) -> None
         return_value=httpx.Response(200, json={"id": 2, "default_branch": "trunk"})
     )
     assert api.default_branch("acme", "org-tree") == "trunk"
+
+
+@respx.mock
+def test_an_orgs_plan_is_read_by_its_name_or_none_where_github_shows_none(
+    api: GithubkitApi,
+) -> None:
+    route = respx.get(f"{API}/orgs/acme")
+    route.mock(return_value=httpx.Response(200, json={"login": "acme", "plan": {"name": "free"}}))
+    assert api.plan("acme") == "free"
+    route.mock(return_value=httpx.Response(200, json={"login": "acme"}))
+    assert api.plan("acme") is None
+
+
+@respx.mock
+def test_a_plan_without_its_name_is_an_api_error(api: GithubkitApi) -> None:
+    respx.get(f"{API}/orgs/acme").mock(
+        return_value=httpx.Response(200, json={"login": "acme", "plan": {"seats": 0}})
+    )
+    with pytest.raises(ApiError, match="names a plan without its name"):
+        api.plan("acme")

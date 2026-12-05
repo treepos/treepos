@@ -1,0 +1,30 @@
+kind: organization
+handle: acme
+spec:
+  github: {login: acme, owners: [will], members: [will]}
+  break_glass: [will]
+  people:
+    kind: people
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
+  repositories:
+    - kind: repository
+      handle: docs
+      spec:
+        github: {name: docs}
+        config:
+          kind: repository_config
+          handle: docs
+          spec:
+            github: {has_wiki: true, allow_auto_merge: true, delete_branch_on_merge: true}
+    - kind: repository
+      handle: site
+      spec:
+        github: {name: site}
+        config:
+          kind: repository_config
+          handle: site
+          spec:
+            github: {visibility: public, has_wiki: true}

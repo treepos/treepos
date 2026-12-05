@@ -46,6 +46,7 @@ class Code(StrEnum):
     LIVE_UNREADABLE = "live_unreadable"
     NAME_CLAIMED_TWICE = "name_claimed_twice"
     NAME_TAKEN_LIVE = "name_taken_live"
+    PLAN_LIMITATION = "plan_limitation"
     REPO_CLAIMED = "repo_claimed"
     REPO_REPLACED = "repo_replaced"
     RUNNER_REPO_UNNAMED = "runner_repo_unnamed"
@@ -96,6 +97,9 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "{type} {address} is claimed here and by {other}: one must go", Severity.ERROR, Effect.NODE
     ),
     Code.NAME_TAKEN_LIVE: CodeInfo("{type} {problem}", Severity.ERROR, Effect.NODE),
+    Code.PLAN_LIMITATION: CodeInfo(
+        "{setting} isn't planned: {problem}", Severity.ERROR, Effect.CHANGE
+    ),
     Code.REPO_CLAIMED: CodeInfo(
         "repo {name}, which this tree didn't mark, is claimed: the plan sets every setting",
         Severity.WARNING,

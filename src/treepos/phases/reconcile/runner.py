@@ -10,6 +10,9 @@ off a parent being removed, keeps anything from being removed. Nothing is remove
 in the tree is held: a held node could want anything. A type GitHub couldn't be read for plans
 nothing. A wanted object whose name its type says is taken, such as a repo's another repo has,
 holds its node; what a type says about a pairing, such as a claim, is a finding beside the plan.
+What the org's plan doesn't offer a wanted object, such as a wiki on a private repo on GitHub
+Free, is left out of it before anything is paired: each setting left out is an error, and the rest
+of the object is planned.
 What GitHub makes by itself as the plan runs, as the account it's applied as, such as a team's
 creator, is live too, once the operation that makes it has run, and is changed or removed.
 """
@@ -21,7 +24,7 @@ from typing import Any
 
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
-from treepos.core.live import Unknown
+from treepos.core.live import OrgPlan, Unknown
 from treepos.core.outcome import Outcome
 from treepos.framework.object_type import Key, ObjectType, Renames
 from treepos.framework.tree import Wanted
@@ -48,7 +51,7 @@ def reconcile(
     own account; `account` is the one the plan is applied as, if it's one."""
     claims = claimed_twice(wanted)
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
-    known = [w for w in wanted if w.type.name in live]
+    known, limited = _limited([w for w in wanted if w.type.name in live], snapshot.plan)
     clashes: list[Finding] = []
     while True:  # a clash holds its node, which pairs nothing, so the rest are paired again
         holds = held((*findings, *claims, *clashes))
@@ -79,7 +82,21 @@ def reconcile(
     everything = tuple(range(len(changes)))
     removals = () if holds else _removals(followed, kept | spared, types)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
-    return Outcome(plan, (*claims, *clashes, *notices, *reported(holds)))
+    return Outcome(plan, (*claims, *clashes, *limited, *notices, *reported(holds)))
+
+
+def _limited(
+    known: Sequence[Wanted[Any]], plan: OrgPlan
+) -> tuple[list[Wanted[Any]], list[Finding]]:
+    """Each wanted object with what `plan` doesn't offer it left out, and a finding for each
+    setting left out."""
+    kept: list[Wanted[Any]] = []
+    found: list[Finding] = []
+    for w in known:
+        model, notices = w.type.limits(w.model, plan)
+        kept.append(w if model is w.model else replace(w, model=model))
+        found += (Finding(notice.code, w.node, notice.params) for notice in notices)
+    return kept, found
 
 
 def _diffs(

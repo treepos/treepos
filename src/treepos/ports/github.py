@@ -1,7 +1,8 @@
 """The GitHub ports: a reader and a writer for each object type, filled in with its own types.
 
 `Reader[Team]` reads an org's teams, and `Writer[TeamOperation]` runs one team operation, so a
-phase names only these, never a team. Only apply is given writers.
+phase names only these, never a team. Only apply is given writers. Beside them, the org's plan
+has a reader of its own, for observe.
 """
 
 from collections.abc import Mapping
@@ -20,6 +21,13 @@ class Reader[M](Protocol):
     def read(self, org: str) -> Mapping[str, M]:
         """Every one of the org's objects of this type, by address; a `ReadError` if any page
         of it can't be read."""
+        ...
+
+
+class PlanReader(Protocol):
+    def plan(self, org: str) -> str | None:
+        """The org's GitHub plan, such as `free` or `team`; none where the account reading can't
+        see it; a `ReadError` if it can't be read."""
         ...
 
 

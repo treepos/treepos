@@ -8,3 +8,6 @@ class Unknown:
     """Live state a read couldn't get, and why. Nothing is planned from it, removals least."""
 
     reason: str
+
+
+type OrgPlan = str | Unknown  # the org's GitHub plan, such as `free` or `team`, or why it's unknown

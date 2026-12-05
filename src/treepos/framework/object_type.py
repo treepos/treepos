@@ -28,6 +28,11 @@ if it can: such as a repo's name another repo
 has. It holds the node that wants it. `notice` is what a wanted object's pairing is worth telling
 whoever reads the plan, such as a claim.
 
+`limits` is a wanted object with what the org's plan doesn't offer it left out, and a notice for
+each setting left out, given the plan, which may be unknown: such as a wiki on a private repo on
+GitHub Free. Its notices are errors, so nothing is silently unenforced (I10), and they keep only
+that setting from being planned.
+
 `alongside` is what GitHub makes by itself when an operation runs as an account, each with its
 type's name, given the live objects by type: such as a team's creator, made its maintainer. The
 reconciler takes it as live, so it's changed or removed like anything else GitHub has.
@@ -36,6 +41,7 @@ reconciler takes it as live, so it's changed or removed like anything else GitHu
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
+from treepos.core.live import OrgPlan
 from treepos.framework.described import Described
 from treepos.framework.notice import Notice
 
@@ -66,6 +72,10 @@ def _nothing_to_say(desired: object, live: object) -> tuple[Notice, ...]:
 type Seen = Mapping[str, Mapping[str, object]]  # the live objects of each type, by address
 
 
+def _no_limits[M](desired: M, plan: OrgPlan) -> tuple[M, tuple[Notice, ...]]:
+    return desired, ()
+
+
 def _nothing_made(operation: object, account: int, live: Seen) -> tuple[tuple[str, object], ...]:
     return ()
 
@@ -86,4 +96,5 @@ class ObjectType[M, Op]:
     within: Callable[[M], tuple[Key, ...]] = _nowhere
     clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
     notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say
+    limits: Callable[[M, OrgPlan], tuple[M, tuple[Notice, ...]]] = _no_limits
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made

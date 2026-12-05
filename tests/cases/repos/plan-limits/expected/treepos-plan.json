@@ -1,0 +1,92 @@
+{
+  "result": "0.2.0",
+  "command": "plan",
+  "engine": {
+    "version": "[VERSION]"
+  },
+  "ok": false,
+  "counts": {
+    "error": 2,
+    "warning": 0,
+    "info": 0
+  },
+  "tree_id": "812044",
+  "identity": null,
+  "sources": [],
+  "preview": [],
+  "findings": [
+    {
+      "code": "plan_limitation",
+      "level": "error",
+      "node": "acme",
+      "summary": "has_wiki isn't planned: a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave has_wiki out",
+      "location": null,
+      "params": {
+        "setting": "has_wiki",
+        "problem": "a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave has_wiki out"
+      }
+    },
+    {
+      "code": "plan_limitation",
+      "level": "error",
+      "node": "acme",
+      "summary": "allow_auto_merge isn't planned: a repo that isn't public can't have auto-merge on GitHub Free: make it public, or leave allow_auto_merge out",
+      "location": null,
+      "params": {
+        "setting": "allow_auto_merge",
+        "problem": "a repo that isn't public can't have auto-merge on GitHub Free: make it public, or leave allow_auto_merge out"
+      }
+    }
+  ],
+  "plan_id": "00000000-0000-4000-8000-000000000001",
+  "planned_at": "2026-11-28T00:00:00Z",
+  "run_id": null,
+  "snapshot": "sha256:557ef5cfa935253207128401786c9f1503a5a7f0567c0d2d26273863248a494d",
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "update",
+      "target": {
+        "kind": "repository",
+        "repo_id": 30,
+        "name": "docs"
+      },
+      "preconditions": {
+        "name": "docs",
+        "visibility": "private",
+        "topics": []
+      },
+      "changes": {
+        "delete_branch_on_merge": true
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "site"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "public",
+        "topics": [],
+        "has_wiki": true,
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "site",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    }
+  ]
+}
