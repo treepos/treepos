@@ -45,9 +45,10 @@ no node declares is kept with a warning to declare it. The marks name the tree b
 `tree`.
 
 To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
-object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, whose
-keys it reads from the secrets they name: in Actions from `TREEPOS_SECRETS`, the job's secrets as
-JSON, and otherwise from environment variables of those names. Or name where a raw token that
+object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, with
+the permissions [docs/actions.md](docs/actions.md#the-credential) lists, whose keys it reads from
+the secrets they name: in Actions from `TREEPOS_SECRETS`, the job's secrets as JSON, and
+otherwise from environment variables of those names. Or name where a raw token that
 can read the org is, never the token itself: `--credential env:GITHUB_TOKEN`, `file:<path>`,
 `stdin` or `gh`, for `gh auth token`. A plan read with a raw token is a preview, so it's never applied.
 

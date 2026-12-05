@@ -31,7 +31,7 @@ because `secrets: inherit` passes nothing to a workflow in another organization.
      | jq -r '.urls[].upload_time_iso_8601' | sort | tail -1
    ```
 
-3. Make the environment, as [below](#the-environment) says.
+3. Make the [credential](#the-credential) and the [environment](#the-environment).
 4. Adjust the rest of the pointer: its triggers, the environment's name, and `apply`, which stays
    `false` until plans are trusted. `build.yml` also takes `runner`, the runner file, which is
    `.treepos/runner.yaml` unless you say otherwise.
@@ -42,6 +42,31 @@ The pointer's `version` is the treepos that runs, from PyPI, and the first line 
 and the job summary name it. To upgrade, change `version` and `dependencies-as-of` together, to
 the new release's. A release whose notes say it changes the jobs also needs that change made to
 your `build.yml`.
+
+## The credential
+
+The runner file's `credential` is what a run signs in as: a fine-grained personal access token
+(`credential/fine_grained_pat`) or a GitHub App installation (`credential/app_installation`).
+Either needs access to **all the org's repositories**, so it can read and mark every one,
+including the runner repo and the repos treepos makes, and these permissions. A token's resource
+owner is the org, and its account an owner of the org, since a token can do no more than its
+account can. The table is what a sandbox run proved for a token; an App's permissions go by the
+same names, though no run has tried one yet.
+
+| Permission | Access | What treepos does with it |
+|---|---|---|
+| Organization: Administration | Read and write | Reads and sets the org's settings, such as its base permission and who may create repos |
+| Organization: Members | Read and write | Reads and sets the org's members, their invitations and its teams |
+| Organization: Custom properties | Admin | Defines the properties that mark each repo as the tree's |
+| Repository: Administration | Read and write | Makes, updates and archives repos |
+| Repository: Custom properties | Read and write | Writes each repo's marks |
+| Repository: Contents | Read | Reads a ref's file, branch and commits in another repo |
+| Repository: Metadata | Read | Lists repos; GitHub grants it with any other |
+
+A permission left out never makes a blind write: what the credential can't read is a finding,
+and nothing that needs it is planned. An org setting it can't read is `setting_unread`; a whole
+kind of object it can't read, such as the repos or the members, is `live_unreadable`, which holds
+the tree; a ref's file is `ref_unreadable`; and a write GitHub refuses is an `apply_error`.
 
 ## The environment
 
