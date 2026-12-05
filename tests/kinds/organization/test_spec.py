@@ -61,7 +61,7 @@ def test_an_org_has_at_least_one_break_glass_owner() -> None:
     ("fields", "problem"),
     [
         ({"github": {"login": "a b"}}, "isn't a GitHub login"),
-        ({"github": {"base_permission": "write"}}, "'none' or 'read'"),
+        ({"github": {"base_permission": "write"}}, "none or read, not write"),
         ({"github": {"actions": {"oidc": {"include_claim_keys": ["a", "a"]}}}}, "written twice"),
         ({"untracked": "ignore"}, "'allow' or 'warn'"),
         ({"hand_grants": "keep"}, "'revert' or 'report'"),

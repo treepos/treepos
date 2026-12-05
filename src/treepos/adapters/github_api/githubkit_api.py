@@ -25,11 +25,13 @@ from treepos.adapters.github_api.api import (
     ApiError,
     FileData,
     InvitationData,
+    OrgData,
     RepoData,
     TeamData,
     TeamMemberData,
 )
 from treepos.github.mark_properties.definitions import Definition
+from treepos.github.organization.settings import SETTINGS
 from treepos.github.repository.provider import LISTED, PROVIDER
 from treepos.github.team.model import PRIVACIES, Privacy
 
@@ -90,15 +92,23 @@ class GithubkitApi:
         apps = self._github.rest.apps
         self._call(lambda: apps.list_repos_accessible_to_installation(per_page=1))
 
-    def plan(self, org: str) -> str | None:
-        answer = self._call(lambda: self._github.rest.orgs.get(org).json())
-        plan = _field(answer, "plan")
+    def org(self, org: str) -> OrgData:
+        answer = cast(object, self._call(lambda: self._github.rest.orgs.get(org).json()))
+        if not isinstance(answer, dict):
+            raise ApiError(f"GitHub's answer for {org} isn't an org")
+        found = cast(dict[str, object], answer)
+        settings = {k: v for k, v in found.items() if k in SETTINGS}
+        plan = found.get("plan")
         if plan is None:  # GitHub shows an org's plan only to an account that may see it
-            return None
+            return OrgData(None, settings)
         name = _field(plan, "name")
         if not isinstance(name, str):
             raise ApiError(f"GitHub's answer for {org} names a plan without its name")
-        return name
+        return OrgData(name, settings)
+
+    def update_org(self, org: str, changes: Mapping[str, object]) -> None:
+        body = dict(changes)
+        self._call(lambda: self._github.rest.orgs.update(org, data=cast(Any, body)))
 
     def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
         rest = self._github.rest

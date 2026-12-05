@@ -21,6 +21,7 @@ from treepos.adapters.github_api.api import (
     ApiError,
     FileData,
     InvitationData,
+    OrgData,
     RepoData,
     TeamData,
     TeamMemberData,
@@ -558,14 +559,21 @@ def test_a_repos_default_branch_is_read_from_the_repo(api: GithubkitApi) -> None
 
 
 @respx.mock
-def test_an_orgs_plan_is_read_by_its_name_or_none_where_github_shows_none(
+def test_an_org_is_read_with_its_plan_by_name_and_its_settings_but_nothing_else(
     api: GithubkitApi,
 ) -> None:
+    answer = {
+        "login": "acme",
+        "plan": {"name": "free"},
+        "blog": None,
+        "web_commit_signoff_required": True,
+    }
     route = respx.get(f"{API}/orgs/acme")
-    route.mock(return_value=httpx.Response(200, json={"login": "acme", "plan": {"name": "free"}}))
-    assert api.plan("acme") == "free"
+    route.mock(return_value=httpx.Response(200, json=answer))
+    settings: dict[str, object] = {"blog": None, "web_commit_signoff_required": True}
+    assert api.org("acme") == OrgData("free", settings)
     route.mock(return_value=httpx.Response(200, json={"login": "acme"}))
-    assert api.plan("acme") is None
+    assert api.org("acme") == OrgData(None, {})  # GitHub shows the plan only to some
 
 
 @respx.mock
@@ -574,4 +582,14 @@ def test_a_plan_without_its_name_is_an_api_error(api: GithubkitApi) -> None:
         return_value=httpx.Response(200, json={"login": "acme", "plan": {"seats": 0}})
     )
     with pytest.raises(ApiError, match="names a plan without its name"):
-        api.plan("acme")
+        api.org("acme")
+
+
+@respx.mock
+def test_an_org_update_sends_only_what_changes(api: GithubkitApi) -> None:
+    route = respx.patch(f"{API}/orgs/acme").mock(
+        return_value=httpx.Response(200, json={"login": "acme"})
+    )
+    api.update_org("acme", {"default_repository_permission": "none", "blog": ""})
+    body = json.loads(route.calls.last.request.content)
+    assert body == {"default_repository_permission": "none", "blog": ""}

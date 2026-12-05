@@ -1,6 +1,7 @@
 """The in-memory GitHub's store: each org's plan, teams, members, team members, repos and custom
 property definitions, and the IDs GitHub would give. An org is on GitHub Free, as a new one is,
-unless it's given another plan, or none, as for an account that can't see it. A team keeps its
+unless it's given another plan, or none, as for an account that can't see it, and has GitHub's
+settings for a new org unless given others. A team keeps its
 members by its ID, so a renamed team keeps them and a deleted one's are gone; someone who leaves the
 org leaves its teams. It's written to as `creator`, the account GitHub makes a maintainer of each
 team it creates, or as none, as by an App's installation, or when loading a live-state file.
@@ -12,11 +13,27 @@ from itertools import count
 
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.model import FREE
+from treepos.github.organization.provider import TEXT
 from treepos.github.repository.model import Repo
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import ReadError
+
+NEW_ORG: dict[str, object] = {
+    "default_repository_permission": "read",
+    "members_can_create_repositories": True,
+    "members_can_create_public_repositories": True,
+    "members_can_create_private_repositories": True,
+    "has_organization_projects": True,
+    "has_repository_projects": True,
+    "members_can_create_pages": True,
+    "members_can_create_public_pages": True,
+    "members_can_fork_private_repositories": False,
+    "web_commit_signoff_required": False,
+    **dict.fromkeys(TEXT),
+}
+"""An org's settings as GitHub gives a new one, as the sandbox's showed: its text settings empty."""
 
 
 class MemoryGitHub:
@@ -28,6 +45,7 @@ class MemoryGitHub:
         self._repos: dict[str, dict[int, Repo]] = {org: {} for org in self._teams}
         self._properties: dict[str, set[str]] = {org: set() for org in self._teams}
         self.plans: dict[str, str | None] = dict.fromkeys(self._teams, FREE)
+        self._settings: dict[str, dict[str, object]] = {o: dict(NEW_ORG) for o in self._teams}
         self._ids = count(1)
         self._repo_ids = count(1)  # GitHub numbers repos apart from teams
 
@@ -98,6 +116,11 @@ class MemoryGitHub:
         """The org's plan, or none where it can't be seen."""
         self.members(org)
         return self.plans[org]
+
+    def settings(self, org: str) -> dict[str, object]:
+        """The org's settings by GitHub's name, for its readers and writers to change."""
+        self.members(org)
+        return self._settings[org]
 
     def properties(self, org: str) -> set[str]:
         """The custom properties the org defines, by name, for its writers to add to."""

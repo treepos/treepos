@@ -311,3 +311,17 @@ def test_a_teams_provider_settings_are_read_and_written_back_githubs_own_left_ou
     assert "notifications_enabled" not in written
     assert "The devs" in written
     assert load(written, file="github.yaml").teams("acme") == github.teams("acme")
+
+
+def test_an_orgs_settings_are_read_and_written_back_githubs_for_a_new_org_left_out() -> None:
+    text = "orgs:\n  acme:\n    default_repository_permission: none\n    blog: https://acme.test\n"
+    github = load(text, file="github.yaml")
+    settings = github.settings("acme")
+    assert (settings["default_repository_permission"], settings["blog"]) == (
+        "none",
+        "https://acme.test",
+    )
+    assert settings["has_repository_projects"] is True  # as GitHub gives a new org
+    written = dump(github)
+    assert "has_repository_projects" not in written
+    assert load(written, file="github.yaml").settings("acme") == settings

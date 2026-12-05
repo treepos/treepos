@@ -12,6 +12,7 @@ from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.organization.model import Org
 from treepos.github.organization.object_type import ORG_TYPE
+from treepos.github.organization.provider import OrgProviderSettings
 from treepos.kinds.organization.desired import desired
 
 
@@ -80,4 +81,38 @@ def test_the_org_wants_itself_and_treeposs_mark_properties_in_its_node() -> None
     wanted = [w for w in desired(tree, TreeContext(tree=tree)) if w.type is MARK_PROPERTIES_TYPE]
     assert wanted == [Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), NodePath(("acme",)))]
     orgs = [w for w in desired(tree, TreeContext(tree=tree)) if w.type is ORG_TYPE]
-    assert orgs == [Wanted(ORG_TYPE, Org(), NodePath(("acme",)))]
+    assert orgs == [Wanted(ORG_TYPE, NONE_BY_DEFAULT, NodePath(("acme",)))]
+
+
+# An org that writes neither has base permission none and nobody creating repos, in any visibility.
+NONE_BY_DEFAULT = Org(
+    default_repository_permission="none",
+    members_can_create_repositories=False,
+    members_can_create_public_repositories=False,
+    members_can_create_private_repositories=False,
+)
+
+
+def test_the_org_wants_what_it_writes_and_leaves_its_other_settings_as_github_has_them() -> None:
+    tree, _ = built(
+        written(
+            "organization",
+            "acme",
+            github={
+                "login": "acme",
+                "owners": ["will"],
+                "base_permission": "read",
+                "members_can_create_repositories": True,
+                "blog": "https://acme.test",
+            },
+            break_glass=["will"],
+            people=PEOPLE,
+        )
+    )
+    assert tree is not None
+    [org] = [w.model for w in desired(tree, TreeContext(tree=tree)) if w.type is ORG_TYPE]
+    assert (org.default_repository_permission, org.members_can_create_private_repositories) == (
+        "read",
+        True,
+    )
+    assert org.provider == OrgProviderSettings(blog="https://acme.test")

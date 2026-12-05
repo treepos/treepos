@@ -19,7 +19,7 @@ from treepos.adapters.memory_github.team_members import TeamMembersReader as Mem
 from treepos.adapters.memory_github.teams import TeamsReader as MemoryTeams
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.files import Checkout, FileAt
-from treepos.github.organization.model import ADDRESS, Org
+from treepos.github.organization.model import ADDRESS
 from treepos.github.repository.model import Placing
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import Live, LiveGitHub, LiveStateFile, open_live
@@ -35,7 +35,7 @@ def test_a_live_state_file_is_read_by_the_in_memory_github_and_snapshotted(
     (tmp_path / "github.yaml").write_text("orgs: {acme: {plan: team}}\n", encoding="utf-8")
     live = open_live(LiveStateFile(tmp_path / "github.yaml"), folder=FOLDER)
     assert isinstance(live.read(TREE)["organization"], MemoryOrg)
-    assert live.read(TREE)["organization"].read("acme") == {ADDRESS: Org(plan="team")}
+    assert live.read(TREE)["organization"].read("acme")[ADDRESS].plan == "team"
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
     assert isinstance(live.read(TREE)["team"], MemoryTeams)
     assert isinstance(live.read(TREE)["org_member"], MemoryOrgMembers)

@@ -1,5 +1,6 @@
-"""What an org wants of GitHub: the org itself, treepos's mark properties, defined on its first
-apply, and its members, each an owner or a plain member.
+"""What an org wants of GitHub: the org itself, with its base permission, who may create repos, in
+every visibility at once, and its provider settings; treepos's mark properties, defined on its
+first apply; and its members, each an owner or a plain member.
 
 Its members are those `members` names, by account, but for those it excludes or suspends, in the
 order first named; an owner among them is an owner. With no registry built, no member is read, and
@@ -17,6 +18,7 @@ from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.organization.model import Org
 from treepos.github.organization.object_type import ORG_TYPE
+from treepos.github.organization.provider import PROVIDER, OrgProviderSettings
 from treepos.kinds.organization.people import member_accounts, org_registry
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.people.resolve import accounts, in_order
@@ -24,7 +26,7 @@ from treepos.kinds.people.resolve import accounts, in_order
 
 def desired(org: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     spec: OrganizationSpec = org.placed.spec
-    yield Wanted(ORG_TYPE, Org(), org.node)
+    yield Wanted(ORG_TYPE, _org(spec), org.node)
     yield Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), org.node)
     names = org_registry(org)
     if names is None:
@@ -33,3 +35,14 @@ def desired(org: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     for account in in_order(names, spec.github.members, member_accounts(org, names)):
         member = OrgMember(account, "owner" if account in owners else "member")
         yield Wanted(ORG_MEMBER_TYPE, member, org.node)
+
+
+def _org(spec: OrganizationSpec) -> Org:
+    github, creating = spec.github, spec.github.members_can_create_repositories
+    return Org(
+        default_repository_permission=github.base_permission,
+        members_can_create_repositories=creating,
+        members_can_create_public_repositories=creating,
+        members_can_create_private_repositories=creating,
+        provider=OrgProviderSettings(**{name: getattr(github, name) for name in PROVIDER}),
+    )

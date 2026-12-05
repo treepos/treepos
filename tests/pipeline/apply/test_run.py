@@ -44,6 +44,10 @@ spec:
 
 LIVE = """orgs:
   acme:
+    default_repository_permission: none
+    members_can_create_repositories: false
+    members_can_create_public_repositories: false
+    members_can_create_private_repositories: false
     members:
       - {id: 1, role: owner}
     teams:
@@ -202,7 +206,8 @@ def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
 ) -> None:
     runner, out = inline(tmp_path, PAT), tmp_path / "plan.json"
     services = signed_in_as(github_with_bot(), BOT)
-    assert planned_against(runner, services, out) == ["define"]
+    # A new org's base permission and repo creation are set to treepos's, beside the marks defined.
+    assert planned_against(runner, services, out) == ["update", "define"]
     run = run_apply(out, runner=runner, live=LiveGitHub("runner"), services=services)
     assert (run.findings, run.applied.complete, run.identity) == ((), True, BOT)
     assert planned_against(runner, services, out) == []

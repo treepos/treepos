@@ -2,7 +2,8 @@
 
 import pytest
 
-from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.store import NEW_ORG, MemoryGitHub
+from treepos.github.organization.settings import SETTINGS
 from treepos.github.team.model import Team
 
 
@@ -17,3 +18,7 @@ from treepos.github.team.model import Team
 def test_a_starting_state_github_couldnt_hold_is_refused(teams: list[Team], problem: str) -> None:
     with pytest.raises(ValueError, match=problem):
         MemoryGitHub(orgs=["acme"]).seed_teams("acme", teams)
+
+
+def test_a_new_org_has_every_setting_an_org_has() -> None:
+    assert set(NEW_ORG) == set(SETTINGS)

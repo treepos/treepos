@@ -83,7 +83,7 @@ def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
     """A writer for each object type the catalogue holds; only apply is given them."""
     return {
         MARK_PROPERTIES: MarkPropertiesWriter(github),
-        ORGANIZATION: OrgWriter(),
+        ORGANIZATION: OrgWriter(github),
         REPOSITORY: ReposWriter(github),
         TEAM: TeamsWriter(github),
         ORG_MEMBER: OrgMembersWriter(github),
