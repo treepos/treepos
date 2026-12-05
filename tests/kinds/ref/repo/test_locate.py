@@ -3,7 +3,7 @@
 from typing import Any
 
 import pytest
-from tests.support.walk import built, written
+from tests.support.walk import built, built_ok, written
 
 from treepos.core.files import Branch, Commit, FileAt
 from treepos.framework.parts import LocateError
@@ -27,9 +27,7 @@ def repo_ref(at: dict[str, Any]) -> Any:
 def test_it_points_at_its_path_in_its_repo_at_its_revision(
     at: dict[str, Any], revision: Branch | Commit
 ) -> None:
-    ref, findings = built(repo_ref(at))
-    assert findings == []
-    assert ref is not None
+    ref = built_ok(repo_ref(at))
     assert locate(ref, WITHIN) == FileAt("platform-config", revision, "repos/web.yaml")
 
 

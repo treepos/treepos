@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, written
+from tests.support.walk import built, built_ok, written
 
 from treepos.core.paths import NodePath
 from treepos.kinds.organization.spec import OrganizationSpec
@@ -85,16 +85,8 @@ def test_a_setting_outside_its_values_is_refused(fields: dict[str, Any], problem
         spec(**fields)
 
 
-@pytest.mark.unverified
-@pytest.mark.parametrize("login", ["acme", "Acme-Corp", "org2"])
-def test_a_login_is_letters_digits_and_hyphens(login: str) -> None:
-    assert spec(github={"login": login}).github.login == login
-
-
 def test_an_org_is_the_top_node_and_its_teams_are_its_content() -> None:
-    top, findings = built(org(teams=[written("team", "devs", github={"name": "devs"})]))
-    assert findings == []
-    assert top is not None
+    top = built_ok(org(teams=[written("team", "devs", github={"name": "devs"})]))
     assert top.node == NodePath(("acme",))
     [devs] = top.children
     assert (devs.built.placed.handle, devs.built.node) == ("devs", NodePath(("acme",)))

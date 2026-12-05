@@ -5,15 +5,11 @@ import json
 from typing import Any
 
 from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.trees import team
+from tests.support.walk import built, built_ok, compiled, written
 
-from treepos.adapters.memory_source import MemorySource
-from treepos.adapters.renderer_none.renderer import NoneRenderer
-from treepos.catalogue import CATALOGUE
 from treepos.core.files import Branch, FileAt
 from treepos.core.paths import NodePath
-from treepos.phases.compile.reading import Reading
-from treepos.phases.compile.tree import compile_tree
 
 ACME = NodePath(("acme",))
 
@@ -34,10 +30,7 @@ def repo(handle: str, **config: Any) -> dict[str, Any]:
 
 
 def test_a_config_declaring_teams_is_a_node_named_by_the_repos_handle() -> None:
-    team = written("team", "devs", github={"name": "devs"})
-    tree, findings = built(org(repo("platform", teams=[team])))
-    assert findings == []
-    assert tree is not None
+    tree = built_ok(org(repo("platform", teams=[team("devs")])))
     [repository] = tree.children
     config = repository.built.children[0].built
     assert (repository.built.node, config.node, config.children[0].built.node) == (
@@ -48,8 +41,7 @@ def test_a_config_declaring_teams_is_a_node_named_by_the_repos_handle() -> None:
 
 
 def test_a_config_declaring_nothing_is_content_of_the_node_whose_file_holds_it() -> None:
-    tree, _ = built(org(repo("docs", github={"topics": ["docs"]})))
-    assert tree is not None
+    tree = built_ok(org(repo("docs", github={"topics": ["docs"]})))
     assert tree.children[0].built.children[0].built.node == ACME
 
 
@@ -61,12 +53,7 @@ def test_a_config_a_ref_brings_in_from_its_own_file_is_a_node_whatever_it_declar
         top.path: json.dumps(org(docs)),
         ".treepos/docs.yaml": json.dumps(written("repository_config", "docs")),
     }
-    reading = Reading(
-        catalogue=CATALOGUE,
-        source=MemorySource({top.repo: {top.revision: files}}),
-        renderers={"renderer/none": NoneRenderer()},
-    )
-    tree = compile_tree(top, reading, file_node=NodePath()).value
+    tree = compiled({top.repo: {top.revision: files}}, top).value
     assert tree is not None
     config = tree.children[0].built.children[0].built
     assert (config.node, config.file_node) == (ACME.child("docs"), ACME.child("docs"))

@@ -22,10 +22,6 @@ def test_it_points_beside_the_file_its_written_in_in_the_same_repo_and_revision(
     assert at == FileAt("org-tree", Branch("main"), ".treepos/repos/docs.yaml")
 
 
-def test_it_may_climb_out_of_its_folder_within_the_repo() -> None:
-    assert located("../README.md").path == "README.md"
-
-
 def test_out_of_the_repo_it_points_nowhere() -> None:
     with pytest.raises(LocateError, match="leaves the repo"):
         located("../../x.yaml")

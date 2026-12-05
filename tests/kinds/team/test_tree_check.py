@@ -3,14 +3,11 @@
 from typing import Any
 
 from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.trees import team
+from tests.support.walk import built_ok, written
 
 from treepos.framework.tree import TreeContext
 from treepos.kinds.team.tree_check import tree_check
-
-
-def team(name: str, **github: Any) -> dict[str, Any]:
-    return written("team", name.lower(), github={"name": name} | github)
 
 
 def repo(handle: str, *teams: dict[str, Any]) -> dict[str, Any]:
@@ -25,9 +22,7 @@ def problems(
         teams=list(teams),
         repositories=list(repos),
     )
-    tree, findings = built(org)
-    assert (findings, tree is not None) == ([], True)
-    assert tree is not None
+    tree = built_ok(org)
     ctx = TreeContext(tree=tree)
     return [
         (str(t.placed.handle), str(p.at), p.code.value)

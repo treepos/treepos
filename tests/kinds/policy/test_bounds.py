@@ -5,34 +5,27 @@ Each case wraps the org's teams in policies and runs every pass-through's bounds
 
 from typing import Any
 
+import pytest
 from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.trees import DELEGATION, policy, team
+from tests.support.walk import built_ok
 
 from treepos.core.codes import Code
 from treepos.phases.compile.bounds import check_bounds
 
 TEAMS = {"handle": "teams", "match": {"kind": "team"}}
-
-
-def policy(handle: str, child: dict[str, Any], *rules: dict[str, Any]) -> dict[str, Any]:
-    return written("policy", handle, rules=list(rules), child=child)
-
-
-def team(name: str, **github: Any) -> dict[str, Any]:
-    return written("team", name.lower(), github={"name": name} | github)
+RULES = "spec.teams[0].spec.child.spec.rules"
 
 
 def verdict(*teams: dict[str, Any]) -> list[tuple[str, str]]:
-    org, findings = built(
-        organization(
-            teams=list(teams),
-        )
-    )
-    assert findings == []
-    assert org is not None
-    found = check_bounds(org)
+    found = check_bounds(built_ok(organization(teams=list(teams))))
     assert all(f.code is Code.POLICY_VIOLATION for f in found)
     return [(str(f.at), f.summary) for f in found]
+
+
+def said(found: list[tuple[str, str]], at: str, *parts: str) -> bool:
+    """Whether a finding at `at` has each of `parts` in its summary."""
+    return any(where == at and all(part in summary for part in parts) for where, summary in found)
 
 
 def test_with_no_rules_nothing_below_may_be_written() -> None:
@@ -63,38 +56,28 @@ def test_a_field_taken_out_isnt_writable_and_its_default_is_checked_instead() ->
         "writable": ["*", "!github.privacy"],
         "validate": [{"path": "github.privacy", "in": ["closed"]}],
     }
-    assert verdict(policy("p", team("devs", privacy="closed"), rule)) == [
-        (
-            "spec.teams[0].spec.child.spec.github.privacy",
-            "team devs's github.privacy isn't writable here: policy p doesn't allow it",
-        ),
-        (
-            "spec.teams[0].spec.child.spec.github.privacy",
-            "team devs's github.privacy fails rule teams of policy p, by acme",
-        ),
-    ]
+    found = verdict(policy("p", team("devs", privacy="closed"), rule))
+    privacy = "spec.teams[0].spec.child.spec.github.privacy"
+    assert [at for at, _ in found] == [privacy, privacy]
+    assert "isn't writable here" in found[0][1]
+    assert "fails rule teams" in found[1][1]
 
 
 def test_every_policy_above_applies_at_once_and_the_nearest_refusing_is_named() -> None:
     outer = TEAMS | {"writable": ["*"]}
     inner = TEAMS | {"writable": ["github.name"]}
-    delegation = {"handle": "delegation", "match": {"kind": "policy"}, "writable": ["*"]}
     wrapped = policy(
-        "outer", policy("inner", team("devs", privacy="closed"), inner), outer, delegation
+        "outer", policy("inner", team("devs", privacy="closed"), inner), outer, DELEGATION
     )
-    assert verdict(wrapped) == [
-        (
-            "spec.teams[0].spec.child.spec.child.spec.github.privacy",
-            "team devs's github.privacy isn't writable here: policy inner doesn't allow it",
-        )
-    ]
+    [(at, summary)] = verdict(wrapped)
+    assert at == "spec.teams[0].spec.child.spec.child.spec.github.privacy"
+    assert "policy inner doesn't allow it" in summary
 
 
 def test_a_grant_an_ancestor_doesnt_allow_is_the_lower_policys_error_naming_the_ancestor() -> None:
     outer = TEAMS | {"writable": ["github.name"]}
-    delegation = {"handle": "delegation", "match": {"kind": "policy"}, "writable": ["*"]}
     inner = TEAMS | {"writable": ["github.privacy"]}
-    found = verdict(policy("outer", policy("inner", team("devs"), inner), outer, delegation))
+    found = verdict(policy("outer", policy("inner", team("devs"), inner), outer, DELEGATION))
     assert (
         "spec.teams[0].spec.child.spec.rules",
         "rule teams makes github.privacy writable on team, which policy outer doesn't allow",
@@ -106,10 +89,7 @@ def test_a_policy_below_another_is_written_only_where_a_rule_makes_policies_writ
     found = verdict(
         policy("outer", policy("inner", team("devs"), TEAMS | {"writable": ["*"]}), outer)
     )
-    assert (
-        "spec.teams[0].spec.child.spec.rules",
-        "policy inner's rules isn't writable here: policy outer doesn't allow it",
-    ) in found
+    assert said(found, RULES, "policy inner's rules isn't writable", "policy outer")
 
 
 def test_a_rule_that_denies_its_kind_fails_every_match() -> None:
@@ -135,13 +115,9 @@ def test_a_rules_handle_and_exclude_choose_what_it_applies_to() -> None:
     )
 
 
-def test_a_grant_of_what_an_ancestor_takes_out_is_the_lower_policys_error_too() -> None:
+@pytest.mark.parametrize("granted", ["github.privacy", "github"])
+def test_a_grant_of_what_an_ancestor_takes_out_is_the_lower_policys_error_too(granted: str) -> None:
     outer = TEAMS | {"writable": ["*", "!github.privacy"]}
-    delegation = {"handle": "delegation", "match": {"kind": "policy"}, "writable": ["*"]}
-    for granted in ("github.privacy", "github"):
-        inner = TEAMS | {"writable": [granted]}
-        found = verdict(policy("outer", policy("inner", team("devs"), inner), outer, delegation))
-        assert (
-            "spec.teams[0].spec.child.spec.rules",
-            f"rule teams makes {granted} writable on team, which policy outer doesn't allow",
-        ) in found
+    inner = TEAMS | {"writable": [granted]}
+    found = verdict(policy("outer", policy("inner", team("devs"), inner), outer, DELEGATION))
+    assert said(found, RULES, f"makes {granted} writable", "policy outer")

@@ -2,7 +2,7 @@
 
 import pytest
 from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.walk import built, built_ok, written
 
 from treepos.catalogue import CATALOGUE
 
@@ -38,11 +38,9 @@ def test_the_runner_holds_the_trees_credential_with_its_keys() -> None:
         account="acme-treepos",
     )
     top = organization()
-    runner, findings = built(
+    runner = built_ok(
         written("runner", "acme-runner", tree="812044", top=top, credential=credential)
     )
-    assert findings == []
-    assert runner is not None
     [held] = [child for child in runner.children if str(child.at) == "credential"]
     keys = [str(child.at) for child in held.built.children]
     assert keys == ["keys[0].from", "keys[1].from"]
