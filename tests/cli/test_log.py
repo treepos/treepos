@@ -15,13 +15,13 @@ def test_a_finding_in_a_file_says_where_and_which_field() -> None:
     finding = Finding(
         Code.UNKNOWN_FIELD,
         NodePath(("acme",)),
-        {"kind": "team", "line": "0.1"},
+        {"kind": "team"},
         FieldPath(("spec", "colour")),
         ORG,
         9,
     )
     assert line(finding) == (
-        "error unknown_field acme: isn't a field of team 0.1"
+        "error unknown_field acme: isn't a field of team"
         " (acme-runner@local:.treepos/org.yaml:9, spec.colour)"
     )
 

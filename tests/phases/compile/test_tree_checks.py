@@ -13,7 +13,7 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
-from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
@@ -57,22 +57,19 @@ CATALOGUE = Catalogue.build(
         Kind(
             name="realm",
             role=Role.OBJECT,
-            model=Realm,
+            spec=Realm,
             node=True,
-            versions=(Version(line="0.1", spec=Realm, accepts={"lamps": {"lamp": ("0.1",)}}),),
         ),
         Kind(
             name="lamp",
             role=Role.OBJECT,
-            model=Lamp,
-            versions=(Version(line="0.1", spec=Lamp),),
+            spec=Lamp,
             tree_check=one_lit,
         ),
         Kind(
             name="shade",
             role=Role.PASS_THROUGH,
-            model=Shade,
-            versions=(Version(line="0.1", spec=Shade),),
+            spec=Shade,
             tree_check=always,
         ),
     ]
@@ -90,20 +87,19 @@ def compiled(text: str) -> tuple[Built | None, list[Any]]:
 
 
 REALM = """kind: realm
-version: 0.1.0
 handle: acme
 spec:
   lamps:
-    - {kind: lamp, version: 0.1.0, handle: a, spec: {lit: true}}
-    - {kind: lamp, version: 0.1.0, handle: b, spec: {lit: %s}}
+    - {kind: lamp, handle: a, spec: {lit: true}}
+    - {kind: lamp, handle: b, spec: {lit: %s}}
 """
 
 
 def test_a_tree_check_finds_what_only_the_whole_tree_shows_where_it_was_written() -> None:
     _, findings = compiled(REALM % "true")
     assert [(f.code, str(f.at), f.file, f.line, f.node) for f in findings] == [
-        (Code.SCHEMA_INVALID, "spec.lamps[0].spec.lit", TOP, 6, NodePath(("acme",))),
-        (Code.SCHEMA_INVALID, "spec.lamps[1].spec.lit", TOP, 7, NodePath(("acme",))),
+        (Code.SCHEMA_INVALID, "spec.lamps[0].spec.lit", TOP, 5, NodePath(("acme",))),
+        (Code.SCHEMA_INVALID, "spec.lamps[1].spec.lit", TOP, 6, NodePath(("acme",))),
     ]
 
 
@@ -113,19 +109,17 @@ def test_a_tree_that_passes_its_checks_has_no_findings() -> None:
 
 
 SHADED = """kind: realm
-version: 0.1.0
 handle: acme
 spec:
   lamps:
     - kind: shade
-      version: 0.1.0
       handle: s
-      spec: {child: {kind: lamp, version: 0.1.0, handle: a, spec: {}}}
+      spec: {child: {kind: lamp, handle: a, spec: {}}}
 """
 
 
 def test_a_pass_throughs_own_tree_check_runs_where_it_was_written() -> None:
     _, findings = compiled(SHADED)
     assert [(f.code, str(f.at), f.line) for f in findings] == [
-        (Code.SCHEMA_INVALID, "spec.lamps[0].handle", 8)
+        (Code.SCHEMA_INVALID, "spec.lamps[0].handle", 6)
     ]

@@ -1,4 +1,4 @@
-"""`account` 0.1: a handle bound to one account, by GitHub's ID, on one host."""
+"""`account`: a handle bound to one account, by GitHub's ID, on one host."""
 
 from typing import Any
 

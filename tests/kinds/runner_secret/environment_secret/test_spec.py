@@ -1,4 +1,4 @@
-"""`runner_secret/environment_secret` 0.1: a secret on the runner repo, by name."""
+"""`runner_secret/environment_secret`: a secret on the runner repo, by name."""
 
 from treepos.kinds.runner_secret.environment_secret.spec import EnvironmentSecretSpec
 

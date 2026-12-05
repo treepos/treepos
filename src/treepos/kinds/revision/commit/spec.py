@@ -1,4 +1,4 @@
-"""`revision/commit` 0.1: one commit, pinned by its full SHA."""
+"""`revision/commit`: one commit, pinned by its full SHA."""
 
 import re
 from typing import Annotated

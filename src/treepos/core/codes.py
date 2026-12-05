@@ -36,7 +36,6 @@ class Code(StrEnum):
     SCHEMA_INVALID = "schema_invalid"
     UNKNOWN_FIELD = "unknown_field"
     DUPLICATE_ENTRY = "duplicate_entry"
-    VERSION_NOT_ACCEPTED = "version_not_accepted"
     TEAM_DIRECTION = "team_direction"
     REF_UNREADABLE = "ref_unreadable"
     RENDER_ERROR = "render_error"
@@ -77,12 +76,7 @@ class Code(StrEnum):
 _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.SCHEMA_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.DUPLICATE_ENTRY: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
-    Code.UNKNOWN_FIELD: CodeInfo("isn't a field of {kind} {line}", Severity.ERROR, Effect.NODE),
-    Code.VERSION_NOT_ACCEPTED: CodeInfo(
-        "{holder} {holder_line} accepts {kind} {accepted} here, not {written}",
-        Severity.ERROR,
-        Effect.NODE,
-    ),
+    Code.UNKNOWN_FIELD: CodeInfo("isn't a field of {kind}", Severity.ERROR, Effect.NODE),
     Code.TEAM_DIRECTION: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.REF_UNREADABLE: CodeInfo("{file} can't be read: {problem}", Severity.ERROR, Effect.NODE),
     Code.RENDER_ERROR: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),

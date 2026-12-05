@@ -18,30 +18,26 @@ from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
 
 RUNNER = """kind: runner
-version: 0.1.0
 handle: acme-runner
 spec:
   tree: "812044"
-  top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
+  top: {kind: ref/file, handle: acme, spec: {file: org.yaml}}
 """
 
 ORG = """kind: organization
-version: 0.1.0
 handle: acme
 spec:
   github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
   people:
     kind: people
-    version: 0.1.0
     handle: acme-people
     spec:
       accounts:
-        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
-    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs, parent: Platform}}}
+    - {kind: team, handle: devs, spec: {github: {name: devs, parent: Platform}}}
     - kind: team
-      version: 0.1.0
       handle: platform
       spec: {github: {name: Platform}, previously: [eng]}
 """
@@ -151,16 +147,16 @@ def test_a_runner_with_no_org_is_a_bootstrap_error_saying_why(tmp_path: Path) ->
 
 
 INLINE = (
-    "kind: runner\nversion: 0.1.0\nhandle: acme-runner\nspec:\n  tree: '812044'\n%s  top:"
+    "kind: runner\nhandle: acme-runner\nspec:\n  tree: '812044'\n%s  top:"
     " {kind: organization,"
-    " version: 0.1.0, handle: acme, spec: {github: {login: acme, owners: [will], members: [will]},"
-    " break_glass: [will], people: {kind: people, version: 0.1.0, handle: acme-people, spec:"
-    " {accounts: [{kind: account, version: 0.1.0, handle: will,"
+    " handle: acme, spec: {github: {login: acme, owners: [will], members: [will]},"
+    " break_glass: [will], people: {kind: people, handle: acme-people, spec:"
+    " {accounts: [{kind: account, handle: will,"
     " spec: {host: github.com, id: 1}}]}}}}\n"
 )
 PAT = (
-    "  credential: {kind: credential/fine_grained_pat, version: 0.1.0, spec: {account: bot, keys:"
-    " [{from: {kind: runner_secret/environment_secret, version: 0.1.0, spec: {secret: KEY}}}]}}\n"
+    "  credential: {kind: credential/fine_grained_pat, spec: {account: bot, keys:"
+    " [{from: {kind: runner_secret/environment_secret, spec: {secret: KEY}}}]}}\n"
 )
 
 

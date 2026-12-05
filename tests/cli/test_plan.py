@@ -14,28 +14,25 @@ from treepos.cli.main import main
 from treepos.cli.plan import changes
 
 RUNNER = """kind: runner
-version: 0.1.0
 handle: acme-runner
 spec:
   tree: "812044"
-  top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
+  top: {kind: ref/file, handle: acme, spec: {file: org.yaml}}
 """
 
 ORG = """kind: organization
-version: 0.1.0
 handle: acme
 spec:
   github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
   people:
     kind: people
-    version: 0.1.0
     handle: acme-people
     spec:
       accounts:
-        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
-    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs}}}
+    - {kind: team, handle: devs, spec: {github: {name: devs}}}
 """
 
 
@@ -105,7 +102,7 @@ def test_error_findings_are_logged_written_and_exit_1(
     broken = ORG.replace("{github: {name: devs}}", "{github: {name: devs}, colour: red}")
     assert main(repo(tmp_path, org=broken)) == 1
     log = capsys.readouterr().err
-    assert "error unknown_field acme: isn't a field of team 0.1" in log
+    assert "error unknown_field acme: isn't a field of team" in log
     assert ".treepos@local:org.yaml:" in log
     assert written(tmp_path)["ok"] is False
 
@@ -233,7 +230,7 @@ def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
     assert "can't be written" in log
 
 
-SHARED = "kind: team\nversion: 0.1.0\nhandle: ops\nspec: {github: {name: ops}}\n"
+SHARED = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
 
 
 @respx.mock
@@ -256,8 +253,8 @@ def test_a_ref_into_another_repo_is_read_from_github_once_signed_in(
         )
     )
     ref = (
-        "{kind: ref/repo, version: 0.1.0, handle: ops, spec: {repo: platform-config,"
-        " path: teams/ops.yaml, at: {kind: revision/branch, version: 0.1.0, spec: {name: main}}}}"
+        "{kind: ref/repo, handle: ops, spec: {repo: platform-config,"
+        " path: teams/ops.yaml, at: {kind: revision/branch, spec: {name: main}}}}"
     )
     org = ORG.replace("{github: {name: devs}}}", "{github: {name: devs}}}\n    - " + ref)
     arguments = repo(tmp_path, org=org)
@@ -274,8 +271,8 @@ def test_a_ref_into_another_repo_is_unresolved_against_a_live_state_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     ref = (
-        "{kind: ref/repo, version: 0.1.0, handle: ops, spec: {repo: platform-config,"
-        " path: teams/ops.yaml, at: {kind: revision/branch, version: 0.1.0, spec: {name: main}}}}"
+        "{kind: ref/repo, handle: ops, spec: {repo: platform-config,"
+        " path: teams/ops.yaml, at: {kind: revision/branch, spec: {name: main}}}}"
     )
     org = ORG.replace("{github: {name: devs}}}", "{github: {name: devs}}}\n    - " + ref)
     assert main(repo(tmp_path, org=org)) == 1

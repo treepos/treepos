@@ -5,9 +5,8 @@ structure of its own, under GitHub's names (research's feature map, rows `repo-p
 A setting that's none is left as GitHub has it: in a declaration, it's unmanaged, whether it's
 left out or written as null; in a live repo, it wasn't read. GitHub writes an empty description or
 homepage as null, which is read as the empty string, as a declaration writes it. The org's listing
-reads some, as the sandbox's listing showed; the rest are read only from the repo alone. A kind
-line's spec builds on these settings, so one added here is in every line built on them, which the
-snapshots refuse once a line is released: a new setting comes with a class of its own then.
+reads some, as the sandbox's listing showed; the rest are read only from the repo alone. A kind's
+spec builds on these settings, so one added here is one more optional field there.
 `default_branch` waits for branch rules, which it needs the branch of, and
 `use_squash_pr_title_as_default` is one GitHub is retiring.
 """

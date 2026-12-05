@@ -13,40 +13,37 @@ from treepos.phases.compile.tree import compile_tree
 RUNNER = FileAt("acme-runner", Branch("main"), ".treepos/runner.yaml")
 
 ORG = """kind: organization
-version: 0.1.0
 handle: acme
 spec:
   github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
   people:
     kind: people
-    version: 0.1.0
     handle: acme-people
     spec:
       accounts:
-        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
-    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs}}}
+    - {kind: team, handle: devs, spec: {github: {name: devs}}}
 """
 
 RUNNER_TEXT = """kind: runner
-version: 0.1.0
 handle: acme-runner
 spec:
   tree: "812044"
   top: %s
 """
 
-TO_ORG = "{kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}"
+TO_ORG = "{kind: ref/file, handle: acme, spec: {file: org.yaml}}"
 INLINE = (
-    "{kind: organization, version: 0.1.0, handle: acme,"
+    "{kind: organization, handle: acme,"
     " spec: {github: {login: acme, owners: [will], members: [will]}, break_glass: [will],"
-    " people: {kind: people, version: 0.1.0, handle: acme-people, spec: {accounts:"
-    " [{kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}]}}}}"
+    " people: {kind: people, handle: acme-people, spec: {accounts:"
+    " [{kind: account, handle: will, spec: {host: github.com, id: 1}}]}}}}"
 )
 TO_REPO = (
-    "{kind: ref/repo, version: 0.1.0, handle: acme, spec: {repo: %s, path: %s,"
-    " at: {kind: revision/branch, version: 0.1.0, spec: {name: %s}}}}"
+    "{kind: ref/repo, handle: acme, spec: {repo: %s, path: %s,"
+    " at: {kind: revision/branch, spec: {name: %s}}}}"
 )
 
 

@@ -5,7 +5,6 @@ from typing import Any
 from tests.support.walk import built, written
 
 from treepos.catalogue import CATALOGUE
-from treepos.core.versions import SemVer
 from treepos.framework.tree import TreeContext
 from treepos.kinds.member_source.list.tree_check import tree_check
 
@@ -32,7 +31,6 @@ def problems(
 ) -> list[tuple[str, str, str]]:
     source = {
         "kind": "member_source/list",
-        "version": "0.1.0",
         "spec": {"members": members, "exclude": exclude or []},
     }
     team = written("team", "devs", github={"name": "devs", "members": source})
@@ -113,10 +111,7 @@ def test_an_org_with_no_registry_built_says_nothing_about_its_teams_lists() -> N
 
 
 def test_the_member_list_kind_runs_this_check() -> None:
-    assert (
-        CATALOGUE.definition("member_source/list", SemVer.parse("0.1.0")).kind.tree_check
-        is tree_check
-    )
+    assert CATALOGUE.definition("member_source/list").kind.tree_check is tree_check
 
 
 def test_a_suspended_member_is_dropped_with_a_warning_and_is_no_member_to_miss() -> None:

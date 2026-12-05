@@ -1,7 +1,7 @@
 """Walk a file's object and every object written inside it, into the built tree.
 
-Each object is validated against its own kind and version, and each held object against what the
-field it's written in accepts, in its holder's version. Every finding is about the node whose file
+Each object is validated against its own kind, and each held object against the kinds the field
+it's written in holds. Every finding is about the node whose file
 holds the object, since that node's writers are the ones who can fix it. A ref is resolved where
 it stands, and what its file holds is checked as if it had been written there. A pass-through,
 such as a policy, is checked as itself, then its child as if written in its place, which keeps
@@ -21,7 +21,6 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import FieldPath, NodePath
-from treepos.core.versions import SemVer, VersionError, accepted
 from treepos.framework.built import Built, Child
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds, held_in
@@ -151,13 +150,13 @@ class _Walk:
         within: NodePath,
         at: FieldPath,
     ) -> Built | None:
-        """A held object, once it's the kind and version its holder takes in `field`."""
+        """A held object, once it's a kind its holder takes in `field`."""
         definition = self._declared(document)
         if definition is not None and definition.kind.role is Role.REF:
             return self.ref(holder, document, field, holds, within=within, at=at)
         if definition is not None and definition.kind.role is Role.PASS_THROUGH:
             return self.pass_through(holder, document, field, holds, within=within, at=at)
-        if definition is not None and not self._takes(holder, field, holds, definition, at):
+        if definition is not None and not self._takes(holds, definition, at):
             return None
         return self.object(document, within=within, at=at)
 
@@ -221,7 +220,7 @@ class _Walk:
                 Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
             )
             return None
-        if not self._takes(holder, field, holds, target.placed.definition, at):
+        if not self._takes(holds, target.placed.definition, at):
             return None
         return target
 
@@ -246,42 +245,18 @@ class _Walk:
         kind = document.get("kind")
         if not isinstance(kind, str) or kind not in self.catalogue:
             return None
-        try:
-            return self.catalogue.definition(kind, SemVer.parse(document.get("version")))
-        except VersionError:
-            return None
+        return self.catalogue.definition(kind)
 
-    def _takes(
-        self,
-        holder: Placed[Any],
-        field: str,
-        holds: Holds,
-        definition: KindDef[Any],
-        at: FieldPath,
-    ) -> bool:
+    def _takes(self, holds: Holds, definition: KindDef[Any], at: FieldPath) -> bool:
         if definition.kind.role is Role.CONTRACT:
             return True  # never written as an object, which validating it reports
-        held_as, line, written = definition.name, definition.line, str(definition.line)
-        contract = definition.contract
-        if contract is not None and contract.kind in holds.kinds:
-            held_as, line = contract.kind, contract.line  # held by the contract it implements
-            written = f"{definition.name} {definition.line}, which implements {line}"
+        contract = definition.kind.implements
+        held_as = contract if contract in holds.kinds else definition.name  # held by its contract
         if held_as not in holds.kinds:
             problem = f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
             self.findings.append(
                 Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
             )
-            return False
-        lines = holder.definition.accepts[field][held_as]
-        if not accepted(line, lines):
-            params = {
-                "holder": holder.definition.name,
-                "holder_line": str(holder.definition.line),
-                "kind": held_as,
-                "accepted": ", ".join(map(str, sorted(lines))),
-                "written": written,
-            }
-            self.findings.append(Finding(Code.VERSION_NOT_ACCEPTED, self.file_node, params, at))
             return False
         return True
 
@@ -298,7 +273,7 @@ def _is_node(definition: KindDef[Any], spec: object, entry: bool) -> bool:
 
 
 def _spec(definition: KindDef[Any], document: Held) -> object:
-    """`document`'s spec, read by its version, or none if it isn't one: the walk reports why."""
+    """`document`'s spec, or none if it isn't one: the walk reports why."""
     try:
         return definition.spec.model_validate(document.get("spec", {}))
     except ValidationError:

@@ -1,4 +1,4 @@
-"""`credential/app_installation` 0.1: the App, its installation if it's given, and its keys."""
+"""`credential/app_installation`: the App, its installation if it's given, and its keys."""
 
 from typing import Any
 
@@ -7,9 +7,7 @@ from pydantic import ValidationError
 
 from treepos.kinds.credential.app_installation.spec import AppInstallationSpec
 
-KEY: dict[str, Any] = {
-    "from": {"kind": "runner_secret/environment_secret", "version": "0.1.0", "spec": {}}
-}
+KEY: dict[str, Any] = {"from": {"kind": "runner_secret/environment_secret", "spec": {}}}
 
 
 def spec(**fields: Any) -> AppInstallationSpec:

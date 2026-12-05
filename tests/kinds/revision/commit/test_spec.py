@@ -1,4 +1,4 @@
-"""`revision/commit` 0.1: one commit, by its full SHA."""
+"""`revision/commit`: one commit, by its full SHA."""
 
 import pytest
 from pydantic import ValidationError

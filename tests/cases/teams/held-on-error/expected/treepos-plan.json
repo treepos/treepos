@@ -29,17 +29,16 @@
       "code": "unknown_field",
       "level": "error",
       "node": "acme",
-      "summary": "isn't a field of team 0.1",
+      "summary": "isn't a field of team",
       "location": {
         "repo": ".treepos",
         "revision": "local",
         "file": "org.yaml",
-        "line": 15
+        "line": 13
       },
       "params": {
         "path": "spec.teams[0].spec.github.colour",
-        "kind": "team",
-        "line": "0.1"
+        "kind": "team"
       }
     }
   ],

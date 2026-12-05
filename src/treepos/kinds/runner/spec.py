@@ -1,4 +1,4 @@
-"""`runner` 0.1: the tree's ID, its identity, which every mark names; the top object, in place or
+"""`runner`: the tree's ID, its identity, which every mark names; the top object, in place or
 through a ref to its file in the runner repo; and the
 credential the runner signs in with, optional for now where the design requires it.
 

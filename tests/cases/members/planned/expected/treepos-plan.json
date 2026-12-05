@@ -24,7 +24,7 @@
         "repo": ".treepos",
         "revision": "local",
         "file": "org.yaml",
-        "line": 5
+        "line": 4
       },
       "params": {
         "path": "spec.github.members[2]",

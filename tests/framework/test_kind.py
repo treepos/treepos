@@ -2,7 +2,7 @@
 
 import pytest
 
-from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.kind import Kind, Role
 from treepos.framework.spec import Spec
 
 
@@ -26,6 +26,5 @@ def test_objects_and_refs_need_a_handle_and_nothing_else_does(role: Role, needs:
 def test_an_implementation_is_named_for_the_contract_it_fills(
     name: str, contract: str | None
 ) -> None:
-    version = Version[Spec, Spec](line="0.1", spec=Spec)
-    kind = Kind(name=name, role=Role.VALUE, model=Spec, versions=(version,))
+    kind = Kind(name=name, role=Role.VALUE, spec=Spec)
     assert kind.implements == contract

@@ -14,7 +14,7 @@ ORG = FileAt("acme-runner", Checkout(), ".treepos/org.yaml")
 WRONG = Finding(
     Code.UNKNOWN_FIELD,
     ACME,
-    {"kind": "team", "line": "0.1"},
+    {"kind": "team"},
     FieldPath(("spec", "teams", 0, "spec", "colour")),
     ORG,
     9,
@@ -61,14 +61,14 @@ def test_a_finding_says_its_code_level_node_summary_and_where_it_was_written() -
             "code": "unknown_field",
             "level": "error",
             "node": "acme",
-            "summary": "isn't a field of team 0.1",
+            "summary": "isn't a field of team",
             "location": {
                 "repo": "acme-runner",
                 "revision": "local",
                 "file": ".treepos/org.yaml",
                 "line": 9,
             },
-            "params": {"path": "spec.teams[0].spec.colour", "kind": "team", "line": "0.1"},
+            "params": {"path": "spec.teams[0].spec.colour", "kind": "team"},
         }
     ]
 
@@ -93,4 +93,4 @@ def test_findings_are_ordered_by_node_file_and_line() -> None:
     later = Finding(Code.RENDER_ERROR, ACME, {"problem": "x"}, file=ORG, line=20)
     root = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": "y"})
     nodes = [(f["node"], f["summary"]) for f in findings(later, WRONG, root) if isinstance(f, dict)]
-    assert nodes == [("", "y"), ("acme", "isn't a field of team 0.1"), ("acme", "x")]
+    assert nodes == [("", "y"), ("acme", "isn't a field of team"), ("acme", "x")]

@@ -1,4 +1,4 @@
-"""`ref/file` 0.1: a path relative to the file the ref is written in."""
+"""`ref/file`: a path relative to the file the ref is written in."""
 
 import pytest
 from pydantic import ValidationError

@@ -3,7 +3,7 @@
 Step 1: across the chain, the object's writers may write a path only where every policy allows
 it; a policy's explicit grant an ancestor doesn't allow is that policy's error, naming the
 ancestor. Step 2: a write that isn't writable is an error naming the nearest policy that doesn't
-allow it, and the value that ends up is the version's default. Step 3: every check of every rule
+allow it, and the value that ends up is its field's default. Step 3: every check of every rule
 matching the object runs on the values as they end up, and `deny` fails every match; each failure
 names the rule and the policy's owner. A policy's rules apply to its child and everything in it.
 """

@@ -1,4 +1,4 @@
-"""`organization` 0.1: the org's own settings, its break-glass owners, and its teams."""
+"""`organization`: the org's own settings, its break-glass owners, and its teams."""
 
 from typing import Any
 
@@ -118,4 +118,4 @@ def test_its_teams_hold_teams_and_nothing_else() -> None:
 )
 def test_what_isnt_built_yet_is_refused_as_unknown(fields: dict[str, Any], at: str) -> None:
     _, findings = built(org(**fields))
-    assert findings == [f"{at}: isn't a field of organization 0.1"]
+    assert findings == [f"{at}: isn't a field of organization"]

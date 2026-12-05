@@ -6,6 +6,6 @@ STRICT = ConfigDict(frozen=True, strict=True, extra="forbid")
 
 
 class Spec(BaseModel):
-    """A version's spec, or a kind's model."""
+    """A kind's spec, or a part of one."""
 
     model_config = STRICT

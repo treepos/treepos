@@ -2,7 +2,6 @@
 
 from typing import Annotated, Any
 
-from tests.support.accepts import accepting
 from tests.support.walk import built, written
 
 from treepos.core.codes import Code
@@ -10,7 +9,7 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
-from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
 from treepos.phases.compile.walk import build
@@ -36,27 +35,18 @@ CATALOGUE = Catalogue.build(
         Kind(
             name="realm",
             role=Role.OBJECT,
-            model=Realm,
+            spec=Realm,
             node=True,
-            versions=(
-                Version(
-                    line="0.1",
-                    spec=Realm,
-                    accepts=accepting(Realm, realm=("0.1",), widget=("0.1",)),
-                ),
-            ),
         ),
         Kind(
             name="widget",
             role=Role.OBJECT,
-            model=Widget,
-            versions=(Version(line="0.1", spec=Widget),),
+            spec=Widget,
         ),
         Kind(
             name="wrap",
             role=Role.PASS_THROUGH,
-            model=Wrap,
-            versions=(Version(line="0.1", spec=Wrap),),
+            spec=Wrap,
         ),
     ]
 )
@@ -64,7 +54,7 @@ FILE = NodePath(("acme",))
 
 
 def doc(kind: str, handle: str, **spec: Any) -> dict[str, Any]:
-    return {"kind": kind, "version": "0.1.0", "handle": handle, "spec": spec}
+    return {"kind": kind, "handle": handle, "spec": spec}
 
 
 def walked(document: object) -> tuple[Built | None, list[tuple[Code, str]]]:

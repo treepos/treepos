@@ -1,4 +1,4 @@
-"""`policy` 0.1: its rules, and the child it passes through, as research's example writes them."""
+"""`policy`: its rules, and the child it passes through, as research's example writes them."""
 
 from typing import Any
 
@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from treepos.kinds.policy.spec import PolicySpec
 
-CHILD: dict[str, Any] = {"kind": "ref/file", "version": "0.1.0", "spec": {"file": "data.yaml"}}
+CHILD: dict[str, Any] = {"kind": "ref/file", "spec": {"file": "data.yaml"}}
 
 
 def policy(*rules: dict[str, Any]) -> PolicySpec:
@@ -18,7 +18,7 @@ def test_research_example_reads_as_written() -> None:
     spec = policy(
         {
             "handle": "repositories",
-            "match": {"kind": "repository", "handle": "*", "version": "0.1.*", "depth": 1},
+            "match": {"kind": "repository", "handle": "*", "depth": 1},
             "exclude": {"handle": "platform-data-legacy"},
             "writable": ["*"],
             "validate": [{"path": "github.name", "glob": ["platform-data", "platform-data-*"]}],

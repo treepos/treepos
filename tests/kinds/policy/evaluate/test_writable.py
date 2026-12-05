@@ -11,7 +11,7 @@ from treepos.kinds.policy.evaluate.writable import writable
 from treepos.kinds.policy.rule import Rule
 from treepos.kinds.policy.spec import PolicySpec
 
-CHILD: dict[str, Any] = {"kind": "team", "version": "0.1.0", "handle": "x", "spec": {}}
+CHILD: dict[str, Any] = {"kind": "team", "handle": "x", "spec": {}}
 
 
 def team(handle: str = "devs") -> Target:
@@ -28,10 +28,10 @@ def rule(**fields: Any) -> Rule:
     return Rule.model_validate({"handle": "r", "match": {"kind": "team"}} | fields)
 
 
-def test_a_rule_matches_by_kind_handle_version_and_depth_less_its_exclude() -> None:
+def test_a_rule_matches_by_kind_handle_and_depth_less_its_exclude() -> None:
     devs = team()
     assert matches(rule(), devs)
-    assert matches(rule(match={"kind": "*", "handle": "d*", "version": "0.*", "depth": 0}), devs)
+    assert matches(rule(match={"kind": "*", "handle": "d*", "depth": 0}), devs)
     assert not matches(rule(match={"kind": "repository"}), devs)
     assert not matches(rule(match={"kind": "team", "handle": "ops"}), devs)
     assert not matches(rule(match={"kind": "team", "key": "main"}), devs)

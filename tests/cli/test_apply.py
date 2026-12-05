@@ -9,29 +9,26 @@ import pytest
 from treepos.cli.main import main
 
 RUNNER = """kind: runner
-version: 0.1.0
 handle: acme-runner
 spec:
   tree: "812044"
-  top: {kind: ref/file, version: 0.1.0, handle: acme, spec: {file: org.yaml}}
+  top: {kind: ref/file, handle: acme, spec: {file: org.yaml}}
 """
 
 ORG = """kind: organization
-version: 0.1.0
 handle: acme
 spec:
   github: {login: acme, owners: [will], members: [will]}
   break_glass: [will]
   people:
     kind: people
-    version: 0.1.0
     handle: acme-people
     spec:
       accounts:
-        - {kind: account, version: 0.1.0, handle: will, spec: {host: github.com, id: 1}}
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
   teams:
-    - {kind: team, version: 0.1.0, handle: devs, spec: {github: {name: devs, parent: eng}}}
-    - {kind: team, version: 0.1.0, handle: eng, spec: {github: {name: eng}}}
+    - {kind: team, handle: devs, spec: {github: {name: devs, parent: eng}}}
+    - {kind: team, handle: eng, spec: {github: {name: eng}}}
 """
 
 

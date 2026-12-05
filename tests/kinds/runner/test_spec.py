@@ -1,4 +1,4 @@
-"""`runner` 0.1: `top` and the credential so far, and every setting not built yet refused."""
+"""`runner`: `top` and the credential so far, and every setting not built yet refused."""
 
 import pytest
 from tests.support.walk import built, written

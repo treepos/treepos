@@ -1,4 +1,4 @@
-"""`team` 0.1: a GitHub team's name, parent, privacy and members."""
+"""`team`: a GitHub team's name, parent, privacy and members."""
 
 from typing import Any
 

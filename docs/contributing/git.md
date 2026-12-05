@@ -68,8 +68,9 @@ Refs: #42
   by hyphens. Scopes are the package's parts, plus `deps` and `docs`. The checker doesn't hold a
   fixed list, so a new part needs no change to it.
 - **Breaking changes** get a `!` before the colon (`feat(model)!: …`) and a `BREAKING CHANGE:`
-  footer that says what to do about them. Until 1.0, a breaking change is anything that changes
-  a published format, a finding code or a command-line option.
+  footer that says what to do about them. A breaking change is one to config that
+  [architecture.md](../architecture.md#how-a-kind-is-written) counts as breaking, or one that
+  changes a published format, a finding code or a command-line option.
 - **The body** says why. The diff already says what.
 - **Keep a branch's commits tidy**: one logical change each, with the tests that cover it. Their
   messages become the body of the commit on `main`, which is why CI checks them too.

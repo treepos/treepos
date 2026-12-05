@@ -1,4 +1,4 @@
-"""What every ref has, in the contract's 0.1: the renderer that reads its file."""
+"""What every ref has: the renderer that reads its file."""
 
 from typing import Annotated
 

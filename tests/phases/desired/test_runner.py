@@ -4,14 +4,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Annotated, Any
 
-from tests.support.accepts import accepting
-
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.described import Described
 from treepos.framework.holds import Held, Holds
-from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.object_type import ObjectType
 from treepos.framework.spec import Spec
@@ -58,19 +56,13 @@ CATALOGUE = Catalogue.build(
         Kind(
             name="realm",
             role=Role.OBJECT,
-            model=Realm,
+            spec=Realm,
             node=True,
-            versions=(
-                Version(
-                    line="0.1", spec=Realm, accepts=accepting(Realm, realm=("0.1",), lamp=("0.1",))
-                ),
-            ),
         ),
         Kind(
             name="lamp",
             role=Role.OBJECT,
-            model=Lamp,
-            versions=(Version(line="0.1", spec=Lamp),),
+            spec=Lamp,
             desired=lamp_light,
         ),
     ]
@@ -78,7 +70,7 @@ CATALOGUE = Catalogue.build(
 
 
 def thing(kind: str, handle: str, **spec: Any) -> dict[str, Any]:
-    return {"kind": kind, "version": "0.1.0", "handle": handle, "spec": spec}
+    return {"kind": kind, "handle": handle, "spec": spec}
 
 
 def test_each_object_says_what_it_wants_before_what_it_holds_in_its_fields_order() -> None:

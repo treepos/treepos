@@ -1,4 +1,4 @@
-"""`organization` 0.1: the org's own settings, its break-glass owners, its teams and repositories,
+"""`organization`: the org's own settings, its break-glass owners, its teams and repositories,
 and the people registry its handles are read through.
 
 The org's roles and variables arrive with their kinds; until then, they're refused as unknown

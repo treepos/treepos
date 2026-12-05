@@ -2,16 +2,13 @@
 
 from typing import Annotated, Any
 
-import pytest
-from tests.support.accepts import accepting
-
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
-from treepos.framework.kind import Kind, Role, Version
+from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
 from treepos.phases.compile.walk import build
@@ -40,32 +37,24 @@ CATALOGUE = Catalogue.build(
         Kind(
             name="realm",
             role=Role.OBJECT,
-            model=Realm,
+            spec=Realm,
             node=True,
-            versions=(
-                Version(
-                    line="0.1",
-                    spec=Realm,
-                    accepts=accepting(Realm, realm=("0.1",), widget=("0.1",)),
-                ),
-            ),
         ),
         Kind(
             name="widget",
             role=Role.OBJECT,
-            model=Widget,
-            versions=(Version(line="0.1", spec=Widget), Version(line="0.2", spec=Widget)),
+            spec=Widget,
         ),
     ]
 )
 
 
-def widget(handle: str, version: str = "0.1.0", **spec: Any) -> dict[str, Any]:
-    return {"kind": "widget", "version": version, "handle": handle, "spec": spec}
+def widget(handle: str, **spec: Any) -> dict[str, Any]:
+    return {"kind": "widget", "handle": handle, "spec": spec}
 
 
 def realm(handle: str, **spec: Any) -> dict[str, Any]:
-    return {"kind": "realm", "version": "0.1.0", "handle": handle, "spec": spec}
+    return {"kind": "realm", "handle": handle, "spec": spec}
 
 
 def walked(document: object) -> tuple[Built | None, list[Finding]]:
@@ -140,10 +129,11 @@ def test_a_field_holds_only_its_kinds() -> None:
     assert top.children == ()
 
 
-def test_a_held_object_must_be_at_a_version_its_holder_accepts() -> None:
-    _, findings = walked(realm("acme", widgets=[widget("w", version="0.2.0", size="big")]))
-    assert found(findings) == [(Code.VERSION_NOT_ACCEPTED, "spec.widgets[0]")]
-    assert findings[0].summary == "realm 0.1 accepts widget 0.1 here, not 0.2"
+def test_a_held_object_carrying_a_version_is_refused_saying_kinds_have_none() -> None:
+    _, findings = walked(realm("acme", widgets=[widget("w") | {"version": "0.1.0"}]))
+    assert [(str(f.at), f.summary) for f in findings] == [
+        ("spec.widgets[0].version", "kinds have no version: remove it")
+    ]
 
 
 def test_a_held_value_that_isnt_a_mapping_is_the_holders_error() -> None:
@@ -164,15 +154,16 @@ class GroupSource(Source):
     group: str
 
 
+class Badge(Spec):
+    pass
+
+
 class Club(Spec):
     source: Annotated[Held, Holds("source")]
 
 
-def implementation(name: str, model: type[Source], *lines: tuple[str, str]) -> Kind[Any]:
-    versions = tuple(
-        Version[Any, Any](line=line, spec=model, contract=contract) for line, contract in lines
-    )
-    return Kind(name=name, role=Role.VALUE, model=model, versions=versions)
+def implementation(name: str, spec: type[Source]) -> Kind[Any]:
+    return Kind(name=name, role=Role.VALUE, spec=spec)
 
 
 INTERFACES = Catalogue.build(
@@ -180,27 +171,26 @@ INTERFACES = Catalogue.build(
         Kind(
             name="club",
             role=Role.OBJECT,
-            model=Club,
-            versions=(Version(line="0.1", spec=Club, accepts={"source": {"source": ("0.1",)}}),),
+            spec=Club,
         ),
         Kind(
             name="source",
             role=Role.CONTRACT,
-            model=Source,
-            versions=(Version(line="0.1", spec=Source), Version(line="0.2", spec=Source)),
+            spec=Source,
         ),
-        implementation("source/list", ListSource, ("0.1", "0.1"), ("0.2", "0.1"), ("0.3", "0.2")),
-        implementation("source/group", GroupSource, ("0.1", "0.1")),
+        implementation("source/list", ListSource),
+        implementation("source/group", GroupSource),
+        Kind(name="badge", role=Role.CONTRACT, spec=Badge),
+        Kind(name="badge/gold", role=Role.VALUE, spec=Badge),
     ]
 )
 
 
 def club(source: dict[str, Any]) -> dict[str, Any]:
-    return {"kind": "club", "version": "0.1.0", "handle": "chess", "spec": {"source": source}}
+    return {"kind": "club", "handle": "chess", "spec": {"source": source}}
 
 
-def listed(version: str) -> dict[str, Any]:
-    return {"kind": "source/list", "version": version, "spec": {"members": ["alice"]}}
+LISTED = {"kind": "source/list", "spec": {"members": ["alice"]}}
 
 
 def built_club(source: dict[str, Any]) -> tuple[Built | None, list[str]]:
@@ -208,11 +198,10 @@ def built_club(source: dict[str, Any]) -> tuple[Built | None, list[str]]:
     return outcome.value, [f.summary for f in outcome.findings]
 
 
-def test_a_holder_takes_every_implementation_of_a_contract_line_it_accepts() -> None:
-    group = {"kind": "source/group", "version": "0.1.0", "spec": {"group": "eng"}}
+def test_a_holder_takes_every_implementation_of_a_contract_it_holds() -> None:
+    group = {"kind": "source/group", "spec": {"group": "eng"}}
     for source, model in (
-        (listed("0.1.0"), ListSource(members=("alice",))),
-        (listed("0.2.0"), ListSource(members=("alice",))),  # a newer line of contract 0.1
+        (LISTED, ListSource(members=("alice",))),
         (group, GroupSource(group="eng")),  # another implementation, which no holder names
     ):
         top, findings = built_club(source)
@@ -221,106 +210,11 @@ def test_a_holder_takes_every_implementation_of_a_contract_line_it_accepts() -> 
         assert top.children[0].built.placed.spec == model
 
 
-def test_an_implementation_of_a_contract_line_it_doesnt_accept_names_what_was_written() -> None:
-    _, findings = built_club(listed("0.3.0"))
-    assert findings == [
-        "club 0.1 accepts source 0.1 here, not source/list 0.3, which implements 0.2"
-    ]
+def test_an_implementation_of_a_contract_the_field_doesnt_hold_is_refused() -> None:
+    _, findings = built_club({"kind": "badge/gold", "spec": {}})
+    assert findings == ["this field holds source, not badge/gold"]
 
 
-@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "oops"])
-def test_a_contract_is_never_written_as_an_object(version: str) -> None:
-    _, findings = built_club({"kind": "source", "version": version, "spec": {}})
+def test_a_contract_is_never_written_as_an_object() -> None:
+    _, findings = built_club({"kind": "source", "spec": {}})
     assert findings == ["source is an interface: write one of source/group, source/list"]
-
-
-class Pair(Spec):
-    left: Annotated[Held | None, Holds("widget")] = None
-    right: Annotated[Held | None, Holds("widget")] = None
-
-
-PAIRS = Catalogue.build(
-    [
-        Kind(
-            name="pair",
-            role=Role.OBJECT,
-            model=Pair,
-            versions=(
-                Version(
-                    line="0.1",
-                    spec=Pair,
-                    accepts={"left": {"widget": ("0.1",)}, "right": {"widget": ("0.2",)}},
-                ),
-            ),
-        ),
-        Kind(
-            name="widget",
-            role=Role.OBJECT,
-            model=Widget,
-            versions=(Version(line="0.1", spec=Widget), Version(line="0.2", spec=Widget)),
-        ),
-    ]
-)
-
-
-def test_each_field_takes_the_lines_it_accepts_though_another_holds_the_same_kind() -> None:
-    pair = {
-        "kind": "pair",
-        "version": "0.1.0",
-        "handle": "p",
-        "spec": {"left": widget("a", "0.2.0"), "right": widget("b", "0.2.0")},
-    }
-    outcome = build(pair, catalogue=PAIRS, within=NodePath(), file_node=FILE)
-    assert [(f.code, str(f.at)) for f in outcome.findings] == [
-        (Code.VERSION_NOT_ACCEPTED, "spec.left")
-    ]
-
-
-class Box(Spec):
-    widgets: Annotated[Many[Held], Holds("widget")] = ()
-
-
-class Crate(Spec):
-    boxes: Many[Box] = ()
-    loose: Annotated[Held | None, Holds("widget")] = None
-
-
-CRATES = Catalogue.build(
-    [
-        Kind(
-            name="crate",
-            role=Role.OBJECT,
-            model=Crate,
-            versions=(
-                Version(
-                    line="0.1",
-                    spec=Crate,
-                    accepts={"boxes.widgets": {"widget": ("0.2",)}, "loose": {"widget": ("0.1",)}},
-                ),
-            ),
-        ),
-        Kind(
-            name="widget",
-            role=Role.OBJECT,
-            model=Widget,
-            versions=(Version(line="0.1", spec=Widget), Version(line="0.2", spec=Widget)),
-        ),
-    ]
-)
-
-
-def test_a_field_in_a_list_of_models_takes_what_its_path_accepts_whatever_the_index() -> None:
-    crate = {
-        "kind": "crate",
-        "version": "0.1.0",
-        "handle": "c",
-        "spec": {
-            "boxes": [{"widgets": [widget("a", "0.2.0")]}, {"widgets": [widget("b", "0.1.0")]}],
-            "loose": widget("c", "0.2.0"),
-        },
-    }
-    outcome = build(crate, catalogue=CRATES, within=NodePath(), file_node=FILE)
-    assert [(f.code, str(f.at)) for f in outcome.findings] == [
-        (Code.VERSION_NOT_ACCEPTED, "spec.boxes[1].widgets[0]"),
-        (Code.VERSION_NOT_ACCEPTED, "spec.loose"),
-    ]

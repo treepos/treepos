@@ -1,4 +1,4 @@
-"""The `ref` contract 0.1: what every ref has, its renderer."""
+"""The `ref` contract: what every ref has, its renderer."""
 
 from tests.support.walk import built, written
 

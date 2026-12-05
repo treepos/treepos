@@ -1,5 +1,4 @@
-"""`repository_config`'s model, and its 0.2 spec: a repo's settings, and the teams and repos it
-declares.
+"""`repository_config`: a repo's settings, and the teams and repos it declares.
 
 It holds no name or existence field, which are its entry's. Beside its visibility and topics, a
 repo's provider settings are GitHub's own, under GitHub's names, each left as GitHub has it unless
@@ -9,7 +8,7 @@ features and OIDC claims. A bundle, a config with no `github` standing in a list
 comes with splicing lists.
 """
 
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -32,13 +31,6 @@ class RepositoryConfigSpec(Spec):
     repositories: Annotated[Many[Held], Holds("repository")] = ()
 
 
-class _Declaring(Protocol):
-    @property
-    def teams(self) -> tuple[Held, ...]: ...
-    @property
-    def repositories(self) -> tuple[Held, ...]: ...
-
-
-def declares(spec: _Declaring) -> bool:
-    """Whether a config, of any version, declares repos or teams, which makes it a node."""
+def declares(spec: RepositoryConfigSpec) -> bool:
+    """Whether a config declares repos or teams, which makes it a node."""
     return bool(spec.teams or spec.repositories)

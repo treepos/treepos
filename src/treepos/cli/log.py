@@ -14,7 +14,7 @@ def log(findings: Iterable[Finding]) -> None:
 
 
 def line(finding: Finding) -> str:
-    """`error unknown_field acme: isn't a field of team 0.1 (repo@rev:path:9, spec.colour)`."""
+    """`error unknown_field acme: isn't a field of team (repo@rev:path:9, spec.colour)`."""
     where: list[str] = []
     if finding.file is not None:
         where.append(str(finding.file) + ("" if finding.line is None else f":{finding.line}"))

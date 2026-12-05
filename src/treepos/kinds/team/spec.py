@@ -1,4 +1,4 @@
-"""`team` 0.1: a GitHub team's name, parent, privacy and members.
+"""`team`: a GitHub team's name, parent, privacy and members.
 
 Teams are told apart by slug, as GitHub tells them apart, so names are compared by slug too. The
 team's other GitHub settings, such as its description, are provider fields, which come with the
@@ -30,7 +30,7 @@ type TeamName = Annotated[str, AfterValidator(_team_name)]
 
 def _no_members() -> Held:
     """An empty list, which writes nothing: a default is never what a team's writers wrote."""
-    return {"kind": "member_source/list", "version": "0.1.0", "spec": {}}
+    return {"kind": "member_source/list", "spec": {}}
 
 
 class TeamGitHub(Spec):
