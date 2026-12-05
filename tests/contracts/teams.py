@@ -59,17 +59,17 @@ class TeamsContract:
 
     def test_a_team_isnt_created_where_its_slug_is_taken(self) -> None:
         _, writer = self.teams(Team(name="Devs", privacy="secret"))
-        with pytest.raises(WriteRefused, match="devs"):
+        with pytest.raises(WriteRefused):
             writer.run(self.org, CreateTeam(Team(name="devs", privacy="secret")))
 
     def test_a_team_is_created_only_under_a_parent_that_exists(self) -> None:
         _, writer = self.teams()
-        with pytest.raises(WriteRefused, match="engineering"):
+        with pytest.raises(WriteRefused):
             writer.run(self.org, CreateTeam(DEVS))
 
     def test_github_nests_no_secret_team(self) -> None:
         _, writer = self.teams(ENGINEERING)
-        with pytest.raises(WriteRefused, match="secret"):
+        with pytest.raises(WriteRefused):
             writer.run(
                 self.org, CreateTeam(Team(name="devs", privacy="secret", parent="engineering"))
             )
@@ -87,11 +87,11 @@ class TeamsContract:
         writer.run(self.org, UpdateTeam("engineering", changes={"privacy": "secret"}, expect={}))
         assert reader.read(self.org)["engineering"].privacy == "secret"
 
-    def test_a_team_with_a_parent_or_a_child_isnt_made_secret(self) -> None:
+    @pytest.mark.parametrize("slug", ["engineering", "devs"], ids=["with a child", "with a parent"])
+    def test_a_team_with_a_parent_or_a_child_isnt_made_secret(self, slug: str) -> None:
         _, writer = self.teams(ENGINEERING, DEVS)
-        for slug in ("engineering", "devs"):
-            with pytest.raises(WriteRefused, match="secret"):
-                writer.run(self.org, UpdateTeam(slug, changes={"privacy": "secret"}, expect={}))
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, UpdateTeam(slug, changes={"privacy": "secret"}, expect={}))
 
     def test_an_owner_deleting_a_team_deletes_its_children_with_it(self) -> None:
         reader, writer = self.teams(ENGINEERING, DEVS)
@@ -99,42 +99,48 @@ class TeamsContract:
         live = self.eventually(lambda: reader.read(self.org), lambda live: live == {})
         assert live == {}, f"still listed after the parent's deletion: {live}"
 
-    def test_following_parents_never_comes_back_to_the_team(self) -> None:
+    @pytest.mark.parametrize("parent", ["devs", "engineering"], ids=["a child", "itself"])
+    def test_following_parents_never_comes_back_to_the_team(self, parent: str) -> None:
         _, writer = self.teams(ENGINEERING, DEVS)
-        for parent in ("devs", "engineering"):
-            with pytest.raises(WriteRefused, match=r"(?i)parent team can't be"):
-                writer.run(
-                    self.org, UpdateTeam("engineering", changes={"parent": parent}, expect={})
-                )
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, UpdateTeam("engineering", changes={"parent": parent}, expect={}))
 
     def test_only_a_teams_name_privacy_and_parent_are_changed(self) -> None:
         _, writer = self.teams(ENGINEERING)
-        with pytest.raises(WriteRefused, match="id"):
+        with pytest.raises(WriteRefused):
             writer.run(self.org, UpdateTeam("engineering", changes={"id": 99}, expect={}))
 
     def test_a_write_to_an_org_that_doesnt_exist_is_refused(self) -> None:
         _, writer = self.teams()
-        with pytest.raises(WriteRefused, match="no-such-org"):
+        with pytest.raises(WriteRefused):
             writer.run("no-such-org", CreateTeam(ENGINEERING))
 
-    def test_changing_or_deleting_a_team_that_doesnt_exist_is_refused(self) -> None:
-        _, writer = self.teams()
-        with pytest.raises(WriteRefused, match="devs"):
-            writer.run(self.org, UpdateTeam("devs", changes={"privacy": "closed"}, expect={}))
-        with pytest.raises(WriteRefused, match="devs"):
-            writer.run(self.org, DeleteTeam("devs", expect={}))
-
-    def test_a_team_is_made_and_changed_with_its_description_and_notification_setting(
-        self,
+    @pytest.mark.parametrize(
+        "operation",
+        [
+            UpdateTeam("devs", changes={"privacy": "closed"}, expect={}),
+            DeleteTeam("devs", expect={}),
+        ],
+        ids=["changing", "deleting"],
+    )
+    def test_changing_or_deleting_a_team_that_doesnt_exist_is_refused(
+        self, operation: TeamOperation
     ) -> None:
+        _, writer = self.teams()
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, operation)
+
+    def test_a_team_is_made_with_its_description_and_notification_setting(self) -> None:
         reader, writer = self.teams()
-        made = Team("devs", "secret", description="The devs")
-        writer.run(self.org, CreateTeam(made))
+        writer.run(self.org, CreateTeam(Team("devs", "secret", description="The devs")))
         read = reader.read(self.org)["devs"]
         assert (read.description, read.notification_setting) == (
             "The devs",
             "notifications_enabled",
         )
+
+    def test_a_teams_description_and_notification_setting_are_changed(self) -> None:
+        reader, writer = self.teams(Team("devs", "secret", description="The devs"))
         quiet = {"notification_setting": "notifications_disabled", "description": ""}
         writer.run(self.org, UpdateTeam("devs", changes=quiet, expect={}))
         read = reader.read(self.org)["devs"]

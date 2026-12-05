@@ -67,11 +67,17 @@ class TeamMembersContract:
         writer.run(self.org, Remove("devs", 7, expect={}))
         assert set(reader.read(self.org)) == {"devs/8"}
 
-    def test_changing_or_removing_someone_not_in_the_team_is_refused(self) -> None:
+    @pytest.mark.parametrize(
+        "operation",
+        [Demote("devs", 7, expect={}), Remove("devs", 7, expect={})],
+        ids=["changing", "removing"],
+    )
+    def test_changing_or_removing_someone_not_in_the_team_is_refused(
+        self, operation: TeamMemberOperation
+    ) -> None:
         _, writer = self.devs()
-        for operation in (Demote("devs", 7, expect={}), Remove("devs", 7, expect={})):
-            with pytest.raises(WriteRefused):
-                writer.run(self.org, operation)
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, operation)
 
     def test_adding_to_a_team_that_isnt_there_is_refused(self) -> None:
         _, writer = self.devs()

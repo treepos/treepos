@@ -122,16 +122,20 @@ class ReposContract:
         with pytest.raises(WriteRefused):
             writer.run(self.org, UpdateRepo("api", changes={"visibility": "public"}, expect={}))
 
-    def test_a_write_to_a_repo_that_isnt_there_is_refused(self) -> None:
-        _, writer = self.make([])
-        for operation in (
+    @pytest.mark.parametrize(
+        "operation",
+        [
             UpdateRepo("api", changes={"visibility": "public"}, expect={}),
             SetMarks("api", MARKS, expect={}),
             ArchiveRepo("api", REMOVED, expect={}),
             RestoreRepo("api", expect={}),
-        ):
-            with pytest.raises(WriteRefused):
-                writer.run(self.org, operation)
+        ],
+        ids=["update", "set marks", "archive", "restore"],
+    )
+    def test_a_write_to_a_repo_that_isnt_there_is_refused(self, operation: RepoOperation) -> None:
+        _, writer = self.make([])
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, operation)
 
     def test_a_repo_is_made_with_its_provider_settings(self) -> None:
         reader, writer = self.make([])

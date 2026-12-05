@@ -42,11 +42,11 @@ class OrgMembersContract:
         writer.run(self.org, Invite(9, "owner"))
         assert reader.read(self.org) == {"9": OrgMember(account=9, role="owner", pending=True)}
 
-    def test_someone_in_the_org_or_invited_already_isnt_invited_again(self) -> None:
+    @pytest.mark.parametrize("account", [7, 9], ids=["a member", "invited"])
+    def test_someone_in_the_org_or_invited_already_isnt_invited_again(self, account: int) -> None:
         _, writer = self.members(ALICE, OrgMember(account=9, role="member", pending=True))
-        for account in (7, 9):
-            with pytest.raises(WriteRefused):
-                writer.run(self.org, Invite(account, "member"))
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, Invite(account, "member"))
 
     def test_a_members_role_is_set(self) -> None:
         reader, writer = self.members(ALICE)
@@ -59,17 +59,27 @@ class OrgMembersContract:
         with pytest.raises(WriteRefused):
             writer.run(self.org, SetRole(9, "owner", expect={}))
 
-    def test_a_member_is_removed_and_an_invitation_cancelled(self) -> None:
-        reader, writer = self.members(ALICE, OrgMember(account=9, role="member", pending=True))
+    def test_a_member_is_removed(self) -> None:
+        reader, writer = self.members(ALICE)
         writer.run(self.org, Remove(7, expect={}))
+        assert reader.read(self.org) == {}
+
+    def test_an_invitation_is_cancelled(self) -> None:
+        reader, writer = self.members(OrgMember(account=9, role="member", pending=True))
         writer.run(self.org, Remove(9, expect={}))
         assert reader.read(self.org) == {}
 
-    def test_changing_or_removing_someone_not_in_the_org_is_refused(self) -> None:
+    @pytest.mark.parametrize(
+        "operation",
+        [SetRole(7, "owner", expect={}), Remove(7, expect={})],
+        ids=["changing", "removing"],
+    )
+    def test_changing_or_removing_someone_not_in_the_org_is_refused(
+        self, operation: OrgMemberOperation
+    ) -> None:
         _, writer = self.members()
-        for operation in (SetRole(7, "owner", expect={}), Remove(7, expect={})):
-            with pytest.raises(WriteRefused):
-                writer.run(self.org, operation)
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, operation)
 
     def test_a_write_to_an_org_that_cant_be_read_is_refused(self) -> None:
         _, writer = self.members()

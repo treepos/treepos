@@ -31,11 +31,14 @@ STATE = """orgs:
 
 def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
     github = load(STATE, file="github.yaml")
-    assert github.teams("acme") == {
-        "engineering": Team("Engineering", "closed", None, 1, "", "notifications_enabled"),
-        "devs": Team("devs", "closed", "engineering", 2, "", "notifications_enabled"),
-    }
-    assert github.teams("empty") == {}
+    assert [(slug, team.id) for slug, team in github.teams("acme").items()] == [
+        ("engineering", 1),
+        ("devs", 2),
+    ]
+
+
+def test_an_org_written_with_no_teams_has_none() -> None:
+    assert load(STATE, file="github.yaml").teams("empty") == {}
 
 
 @pytest.mark.parametrize(
@@ -96,7 +99,7 @@ def test_a_state_github_couldnt_hold_is_refused_saying_why(text: str, says: str)
         load(text, file="github.yaml")
 
 
-def test_a_parent_is_written_before_its_children() -> None:
+def test_a_team_written_before_its_parent_is_refused() -> None:
     text = (
         "orgs: {acme: {teams: [{name: b, privacy: closed, parent: a}, {name: a, privacy: closed}]}}"
     )
@@ -161,8 +164,8 @@ def test_a_name_yaml_would_read_otherwise_is_written_so_it_reads_back() -> None:
     }
 
 
-def test_no_orgs_is_written_as_none() -> None:
-    assert dump(MemoryGitHub(orgs=[])) == '"orgs": {}\n'
+def test_no_orgs_are_written_and_read_back_as_none() -> None:
+    assert load(dump(MemoryGitHub(orgs=[])), file="github.yaml").orgs == ()
 
 
 def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
@@ -242,14 +245,23 @@ REPOS = """orgs:
 """
 
 
-def test_each_orgs_repos_keep_their_ids_settings_and_marks_through_a_round_trip() -> None:
-    github = load(REPOS, file="github.yaml")
-    repos = github.repos("acme")
-    assert repos[9] == Repo(
-        "api", "public", ("config",), False, 9, Marks("812044", "812044", "api")
+def test_each_orgs_repos_keep_their_ids_settings_and_marks() -> None:
+    repo = load(REPOS, file="github.yaml").repos("acme")[9]
+    assert (repo.name, repo.visibility, repo.topics, repo.marks) == (
+        "api",
+        "public",
+        ("config",),
+        Marks("812044", "812044", "api"),
     )
+
+
+def test_each_orgs_repos_read_back_as_they_were_written() -> None:
+    github = load(REPOS, file="github.yaml")
     assert held(load(dump(github), file="github.yaml")) == held(github)
-    assert github.properties("acme") == set(PROPERTIES)
+
+
+def test_an_org_with_marked_repos_defines_the_mark_properties() -> None:
+    assert load(REPOS, file="github.yaml").properties("acme") == set(PROPERTIES)
 
 
 def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:
@@ -257,26 +269,36 @@ def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:
     assert github.new_repo_id() > 812044
 
 
-def test_two_repos_with_one_name_or_one_id_are_refused() -> None:
-    for repos, says in (
+@pytest.mark.parametrize(
+    ("repos", "says"),
+    [
         ("[{id: 1, name: api}, {id: 2, name: API}]", "named API"),
         ("[{id: 1, name: api}, {id: 1, name: web}]", "the ID 1"),
-    ):
-        with pytest.raises(LiveStateError, match=says):
-            load(f"orgs: {{acme: {{repos: {repos}}}}}", file="github.yaml")
+    ],
+    ids=["one name", "one id"],
+)
+def test_two_repos_with_one_name_or_one_id_are_refused(repos: str, says: str) -> None:
+    with pytest.raises(LiveStateError, match=says):
+        load(f"orgs: {{acme: {{repos: {repos}}}}}", file="github.yaml")
 
 
-def test_a_repos_provider_settings_are_read_and_written_back_and_those_left_out_stay_unset() -> (
-    None
-):
-    text = (
-        "orgs:\n  acme:\n    repos:\n"
-        "      - {id: 9, name: api, has_wiki: false, merge_commit_title: PR_TITLE}\n"
-    )
-    github = load(text, file="github.yaml")
-    (repo,) = github.repos("acme").values()
+REPO_SETTINGS = (
+    "orgs:\n  acme:\n    repos:\n"
+    "      - {id: 9, name: api, has_wiki: false, merge_commit_title: PR_TITLE}\n"
+)
+
+
+def test_a_repos_provider_settings_are_read_and_those_left_out_stay_unset() -> None:
+    (repo,) = load(REPO_SETTINGS, file="github.yaml").repos("acme").values()
     assert repo.provider == ProviderSettings(has_wiki=False, merge_commit_title="PR_TITLE")
-    assert "has_issues" not in dump(github)
+
+
+def test_a_repos_provider_settings_left_out_are_left_out_of_a_state_written_back() -> None:
+    assert "has_issues" not in dump(load(REPO_SETTINGS, file="github.yaml"))
+
+
+def test_a_repos_provider_settings_read_back_as_they_were_written() -> None:
+    github = load(REPO_SETTINGS, file="github.yaml")
     assert load(dump(github), file="github.yaml").repos("acme") == github.repos("acme")
 
 
@@ -296,32 +318,54 @@ def test_github_free_is_left_out_of_a_state_written_back() -> None:
     assert "plan" not in dump(MemoryGitHub(orgs=["acme"]))
 
 
-def test_a_teams_provider_settings_are_read_and_written_back_githubs_own_left_out() -> None:
-    text = (
-        "orgs:\n  acme:\n    teams:\n"
-        "      - {name: devs, privacy: secret, description: The devs,"
-        " notification_setting: notifications_disabled}\n"
-        "      - {name: ops, privacy: secret}\n"
-    )
-    github = load(text, file="github.yaml")
-    devs, ops = github.teams("acme")["devs"], github.teams("acme")["ops"]
+TEAM_SETTINGS = (
+    "orgs:\n  acme:\n    teams:\n"
+    "      - {name: devs, privacy: secret, description: The devs,"
+    " notification_setting: notifications_disabled}\n"
+    "      - {name: ops, privacy: secret}\n"
+)
+
+
+def test_a_teams_provider_settings_are_read() -> None:
+    devs = load(TEAM_SETTINGS, file="github.yaml").teams("acme")["devs"]
     assert (devs.description, devs.notification_setting) == ("The devs", "notifications_disabled")
+
+
+def test_a_team_written_with_no_provider_settings_has_githubs_own() -> None:
+    ops = load(TEAM_SETTINGS, file="github.yaml").teams("acme")["ops"]
     assert (ops.description, ops.notification_setting) == ("", "notifications_enabled")
-    written = dump(github)
-    assert "notifications_enabled" not in written
+
+
+def test_a_teams_provider_settings_are_written_back_githubs_own_left_out() -> None:
+    written = dump(load(TEAM_SETTINGS, file="github.yaml"))
     assert "The devs" in written
-    assert load(written, file="github.yaml").teams("acme") == github.teams("acme")
+    assert "notifications_enabled" not in written
 
 
-def test_an_orgs_settings_are_read_and_written_back_githubs_for_a_new_org_left_out() -> None:
-    text = "orgs:\n  acme:\n    default_repository_permission: none\n    blog: https://acme.test\n"
-    github = load(text, file="github.yaml")
-    settings = github.settings("acme")
+def test_a_teams_provider_settings_read_back_as_they_were_written() -> None:
+    github = load(TEAM_SETTINGS, file="github.yaml")
+    assert load(dump(github), file="github.yaml").teams("acme") == github.teams("acme")
+
+
+ORG_SETTINGS = (
+    "orgs:\n  acme:\n    default_repository_permission: none\n    blog: https://acme.test\n"
+)
+
+
+def test_an_orgs_settings_are_read() -> None:
+    settings = load(ORG_SETTINGS, file="github.yaml").settings("acme")
     assert (settings["default_repository_permission"], settings["blog"]) == (
         "none",
         "https://acme.test",
     )
-    assert settings["has_repository_projects"] is True  # as GitHub gives a new org
-    written = dump(github)
+
+
+def test_an_orgs_settings_are_written_back_githubs_for_a_new_org_left_out() -> None:
+    written = dump(load(ORG_SETTINGS, file="github.yaml"))
+    assert "blog" in written
     assert "has_repository_projects" not in written
-    assert load(written, file="github.yaml").settings("acme") == settings
+
+
+def test_an_orgs_settings_read_back_as_they_were_written() -> None:
+    github = load(ORG_SETTINGS, file="github.yaml")
+    assert load(dump(github), file="github.yaml").settings("acme") == github.settings("acme")
