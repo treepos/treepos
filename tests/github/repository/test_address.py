@@ -17,7 +17,7 @@ def test_a_repo_the_tree_manages_is_where_its_marks_put_it_whatever_its_name() -
 def test_a_repo_with_none_of_the_trees_marks_or_marked_removed_is_under_its_name() -> None:
     assert address(replace(API, marks=None)) == "name:api"
     assert address(replace(API, marks=Marks("99", "99", "api"))) == "name:api"
-    assert address(replace(API, marks=Marks("812044", "812044", "api", "removed"))) == "name:api"
+    assert address(replace(API, marks=replace(MARKS, status="removed"))) == "name:api"
     assert address(replace(API, placing=None)) == "name:api"
 
 

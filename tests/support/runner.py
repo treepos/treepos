@@ -3,10 +3,11 @@ it needs and nothing else, so a test passes only the account and the secrets it'
 
 from typing import Any
 
+from tests.support.repo import TREE_ID
 from tests.support.walk import written
 
 
-def runner(top: Any, *, credential: Any = None, tree: str = "812044") -> dict[str, Any]:
+def runner(top: Any, *, credential: Any = None, tree: str = TREE_ID) -> dict[str, Any]:
     """A written `runner` named `acme-runner` that reads tree `tree`, whose top is `top` written
     in place, or a ref to it, signing in with `credential` if it's given."""
     fields = {"tree": tree, "top": top} | ({} if credential is None else {"credential": credential})

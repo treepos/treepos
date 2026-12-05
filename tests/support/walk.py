@@ -1,4 +1,5 @@
-"""Building one object, and what's written inside it, as the walk does, and compiling files."""
+"""Building one object, and what's written inside it, as the walk does, and reading and compiling
+files."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -11,9 +12,12 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
+from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.phases.compile.walk import build
+
+ACME = NodePath(("acme",))  # the node a test org's file is
 
 
 def built(document: object, catalogue: Catalogue = CATALOGUE) -> tuple[Built | None, list[str]]:
@@ -28,6 +32,26 @@ def built_ok(document: object, catalogue: Catalogue = CATALOGUE) -> Built:
     assert findings == []
     assert tree is not None
     return tree
+
+
+def read_files(
+    files: Mapping[FileAt, str],
+    top: FileAt,
+    *,
+    catalogue: Catalogue = CATALOGUE,
+    file_node: NodePath = ACME,
+) -> Outcome[Built | None]:
+    """`top` read as a node's file would be, its refs read from `files`, each the text at its
+    place, with the `none` renderer."""
+    repos: dict[str, dict[Any, dict[str, str]]] = {}
+    for at, text in files.items():
+        repos.setdefault(at.repo, {}).setdefault(at.revision, {})[at.path] = text
+    reading = Reading(
+        catalogue=catalogue,
+        source=MemorySource(repos),
+        renderers={"renderer/none": NoneRenderer()},
+    )
+    return read_file(top, reading, renderer="renderer/none", within=NodePath(), file_node=file_node)
 
 
 def written(kind: str, handle: str | None = None, **spec: Any) -> dict[str, Any]:

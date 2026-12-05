@@ -10,6 +10,7 @@ from functools import cache
 from typing import Any
 
 from tests.support.org import organization
+from tests.support.people import WILL
 from tests.support.walk import built
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.framework.tree import TreeContext
@@ -19,7 +20,7 @@ from treepos.github.organization.settings import SETTINGS, value
 from treepos.github.repository.marks import PROPERTIES
 from treepos.kinds.organization.desired import desired
 
-OWNER: dict[str, Any] = {"id": 1, "role": "owner"}  # an owner, the account people tests name `will`
+OWNER: dict[str, Any] = {"id": WILL, "role": "owner"}  # `will`, as a live org's owner
 
 
 @cache

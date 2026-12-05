@@ -11,6 +11,7 @@ import respx
 from tests.support.github_answers import API, user
 from tests.support.github_state import settled
 from tests.support.plans import planned
+from tests.support.repo import TREE_ID
 from tests.support.runner_repo import RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
@@ -56,7 +57,7 @@ def test_a_runner_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: 
     arguments = ["plan", "--runner", str(work / "acme.yaml"), *repo.live_option]
     assert main([*arguments, *repo.plan_out_option]) == 0
     made = plan_of(repo)
-    assert made["tree_id"] == "812044"
+    assert made["tree_id"] == TREE_ID
     assert ("create", "team") in planned(made)  # the team org.yaml, beside it, declares
 
 

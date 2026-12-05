@@ -8,7 +8,7 @@ import pytest
 
 from tests.support.org import organization
 from tests.support.people import people
-from tests.support.walk import built, built_ok, compiled, written
+from tests.support.walk import built, built_ok, compiled, read_files, written
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt, Revision
 
@@ -58,3 +58,9 @@ def test_a_tree_is_compiled_from_the_files_it_is_given() -> None:
 def test_a_file_that_cant_be_read_is_a_finding_of_the_compile() -> None:
     outcome = compiled({"tree": {Branch("main"): {}}}, TOP)
     assert (outcome.value, [f.code for f in outcome.findings]) == (None, [Code.REF_UNREADABLE])
+
+
+def test_a_file_is_read_with_its_refs_from_the_files_given() -> None:
+    org = FileAt("tree", Branch("main"), "org.yaml")
+    outcome = read_files({org: json.dumps(ORG)}, org)
+    assert (outcome.findings, outcome.value is not None) == ((), True)

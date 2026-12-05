@@ -1,10 +1,11 @@
 """Each repo operation, and how the plan format writes it: shared by describe's and read_back's
 tests, which check one is the other's inverse."""
 
+from dataclasses import replace
+
 from tests.support.repo import MARKS, repo
 from treepos.core.json import JSON
 from treepos.framework.described import Described
-from treepos.github.repository.marks import Marks
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -22,7 +23,7 @@ VALUES: dict[str, JSON] = {
     "treepos_status": "managed",
     "treepos_marks": "1",
 }
-REMOVED = Marks("812044", "812044", "api", "removed")
+REMOVED = replace(MARKS, status="removed")
 REMOVED_VALUES: dict[str, JSON] = VALUES | {"treepos_status": "removed"}
 BY_ID: dict[str, JSON] = {"kind": "repository", "repo_id": 9, "name": "api"}
 SEEN = {"id": 9, "name": "api", "visibility": "private", "topics": ("config",)}

@@ -5,14 +5,11 @@ import json
 from functools import partial
 from typing import Annotated, Any
 
-from tests.support.walk import written
+from tests.support.walk import read_files, written
 
-from treepos.adapters.memory_source import MemorySource
-from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt
 from treepos.core.findings import Finding
-from treepos.core.paths import NodePath
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
@@ -23,8 +20,6 @@ from treepos.kinds.ref import REF
 from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.renderer import RENDERER
 from treepos.kinds.renderer.none import RENDERER_NONE
-from treepos.phases.compile.read import read_file
-from treepos.phases.compile.reading import Reading
 
 BASE = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
 DOCS = BASE.beside("widgets/docs.yaml")
@@ -60,18 +55,8 @@ def file_ref(handle: str, file: str) -> dict[str, Any]:
 
 def read(files: dict[FileAt, dict[str, Any]]) -> list[Finding]:
     """The findings of reading `BASE`, with `files` for the refs to read."""
-    repos: dict[str, dict[Any, dict[str, str]]] = {}
-    for at, content in files.items():
-        repos.setdefault(at.repo, {}).setdefault(at.revision, {})[at.path] = json.dumps(content)
-    reading = Reading(
-        catalogue=CATALOGUE,
-        source=MemorySource(repos),
-        renderers={"renderer/none": NoneRenderer()},
-    )
-    outcome = read_file(
-        BASE, reading, renderer="renderer/none", within=NodePath(), file_node=NodePath(("acme",))
-    )
-    return list(outcome.findings)
+    texts = {at: json.dumps(content) for at, content in files.items()}
+    return list(read_files(texts, BASE, catalogue=CATALOGUE).findings)
 
 
 def refused(findings: list[Finding]) -> list[tuple[Code, FileAt | None, str]]:

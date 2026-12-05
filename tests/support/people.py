@@ -6,6 +6,8 @@ from typing import Any
 
 from tests.support.walk import written
 
+WILL = 1  # `will`'s account ID, the owner every test org has
+
 
 def account(handle: str, id: int, **spec: Any) -> dict[str, Any]:
     """A written `account` on github.com, with `spec` over its host and the rest."""
@@ -22,7 +24,7 @@ def people(
         accounts
         if accounts is not None
         else [
-            account("will", 1),
+            account("will", WILL),
             account("alice", 2, aliases=["ally"]),
             account("bob", 3),
         ]

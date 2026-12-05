@@ -5,8 +5,9 @@ from typing import Any
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Placing, Repo
 
-TREE = Placing("812044", "812044")
-MARKS = Marks("812044", "812044", "api")  # the marks the tree puts on its repo `api`
+TREE_ID = "812044"  # the tree's ID, as a runner object declares it
+TREE = Placing(TREE_ID, TREE_ID)
+MARKS = Marks(TREE_ID, TREE_ID, "api")  # the marks the tree puts on its repo `api`
 
 
 def repo(name: str = "api", **fields: Any) -> Repo:

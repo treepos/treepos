@@ -5,10 +5,8 @@ from collections.abc import Iterator, Sequence
 from functools import partial
 from typing import Annotated, Any
 
-from tests.support.walk import written
+from tests.support.walk import read_files, written
 
-from treepos.adapters.memory_source import MemorySource
-from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt
 from treepos.core.findings import Finding
@@ -30,8 +28,7 @@ from treepos.kinds.renderer.spec import RendererSpec
 from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
-from treepos.phases.compile.read import MAX_HOPS, read_file
-from treepos.phases.compile.reading import Reading
+from treepos.phases.compile.read import MAX_HOPS
 
 MAIN = Branch("main")
 BASE = FileAt("org-tree", MAIN, ".treepos/base.yaml")
@@ -101,16 +98,8 @@ def yaml(document: dict[str, Any]) -> str:
 
 
 def read(files: dict[FileAt, dict[str, Any] | str]) -> tuple[Built | None, list[Finding]]:
-    repos: dict[str, dict[Any, dict[str, str]]] = {}
-    for at, content in files.items():
-        text = content if isinstance(content, str) else yaml(content)
-        repos.setdefault(at.repo, {}).setdefault(at.revision, {})[at.path] = text
-    reading = Reading(
-        catalogue=CATALOGUE,
-        source=MemorySource(repos),
-        renderers={"renderer/none": NoneRenderer()},
-    )
-    outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=ACME)
+    texts = {at: c if isinstance(c, str) else yaml(c) for at, c in files.items()}
+    outcome = read_files(texts, BASE, catalogue=CATALOGUE, file_node=ACME)
     return outcome.value, list(outcome.findings)
 
 

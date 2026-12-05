@@ -15,7 +15,7 @@ from typing import Any
 
 from tests.support.github_state import OWNER, live_state
 from tests.support.org import organization
-from tests.support.people import account, people
+from tests.support.people import WILL, account, people
 from tests.support.runner import runner as runner_object
 from tests.support.walk import written
 
@@ -25,7 +25,7 @@ ORG_REF = written("ref/file", "acme", file="org.yaml")  # a runner's top: the or
 def acme(**spec: Any) -> dict[str, Any]:
     """An `organization` as `organization()` writes it, with `will`, account 1, declared in its
     people and one of its members, as the owner every test org has, and `spec` over the rest."""
-    registry = people([account("will", 1)], retired=[])
+    registry = people([account("will", WILL)], retired=[])
     return organization(github={"members": ["will"]}, people=registry, **spec)
 
 
