@@ -10,7 +10,7 @@ off a parent being removed, keeps anything from being removed. Nothing is remove
 in the tree is held: a held node could want anything. A type GitHub couldn't be read for plans
 nothing. A wanted object whose name its type says is taken, such as a repo's another repo has,
 holds its node; what a type says about a pairing, such as a claim, is a finding beside the plan.
-A wanted object asking for what the org doesn't offer, such as a wiki on a private
+A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
 repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
 removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
 operation of another object that needs what a left-out one provides is left out too, an error of its
@@ -54,11 +54,6 @@ def reconcile(
     claims = claimed_twice(wanted)
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     known = [w for w in wanted if w.type.name in live]
-    limited = [
-        Finding(notice.code, w.node, notice.params)
-        for w in known
-        for notice in w.type.limits(w.model, live)
-    ]
     clashes: list[Finding] = []
     while True:  # a clash holds its node, which pairs nothing, so the rest are paired again
         holds = held((*findings, *claims, *clashes))
@@ -76,6 +71,11 @@ def reconcile(
         if made is not followed:
             followed = made
             paired = _pair(planning, followed, _owned(known, followed))
+    limited = [
+        Finding(notice.code, w.node, notice.params)
+        for w in planning
+        for notice in w.type.limits(w.model, live)
+    ]
     notices = [
         Finding(notice.code, w.node, notice.params)
         for w, at in zip(planning, paired, strict=True)

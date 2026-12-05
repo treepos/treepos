@@ -421,6 +421,13 @@ def test_the_rename_of_what_isnt_planned_isnt_followed() -> None:
     assert [f.params["name"] for f in outcome.findings] == ["new"]
 
 
+def test_what_a_hold_keeps_from_planning_isnt_limited_too() -> None:
+    held = [Finding(Code.SCHEMA_INVALID, SUB, {"problem": "x"})]
+    wanted = [Wanted(LIMITED, Dir("a", size=9), SUB)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": {}}), {"dir": LIMITED}, findings=held)
+    assert [f.code for f in outcome.findings] == [Code.NODE_HELD]
+
+
 def test_what_the_live_objects_allow_limits_nothing() -> None:
     wanted = [Wanted(LIMITED, Dir("big"), ACME), Wanted(LIMITED, Dir("b", size=9), ACME)]
     outcome = reconcile(wanted, Snapshot("acme", {"dir": {"big": Dir("big")}}), {"dir": LIMITED})
