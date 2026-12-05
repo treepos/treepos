@@ -1,6 +1,9 @@
 """Walking a file's object and every object written inside it."""
 
+from functools import partial
 from typing import Annotated, Any
+
+from tests.support.walk import written
 
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
@@ -49,12 +52,7 @@ CATALOGUE = Catalogue.build(
 )
 
 
-def widget(handle: str, **spec: Any) -> dict[str, Any]:
-    return {"kind": "widget", "handle": handle, "spec": spec}
-
-
-def realm(handle: str, **spec: Any) -> dict[str, Any]:
-    return {"kind": "realm", "handle": handle, "spec": spec}
+widget, realm = partial(written, "widget"), partial(written, "realm")
 
 
 def walked(document: object) -> tuple[Built | None, list[Finding]]:
@@ -180,10 +178,10 @@ INTERFACES = Catalogue.build(
 
 
 def club(source: dict[str, Any]) -> dict[str, Any]:
-    return {"kind": "club", "handle": "chess", "spec": {"source": source}}
+    return written("club", "chess", source=source)
 
 
-LISTED = {"kind": "source/list", "spec": {"members": ["alice"]}}
+LISTED = written("source/list", members=["alice"])
 
 
 def built_club(source: dict[str, Any]) -> tuple[Built | None, list[str]]:
@@ -192,7 +190,7 @@ def built_club(source: dict[str, Any]) -> tuple[Built | None, list[str]]:
 
 
 def test_a_holder_takes_every_implementation_of_a_contract_it_holds() -> None:
-    group = {"kind": "source/group", "spec": {"group": "eng"}}
+    group = written("source/group", group="eng")
     for source, model in (
         (LISTED, ListSource(members=("alice",))),
         (group, GroupSource(group="eng")),  # another implementation, which no holder names
@@ -204,10 +202,10 @@ def test_a_holder_takes_every_implementation_of_a_contract_it_holds() -> None:
 
 
 def test_an_implementation_of_a_contract_the_field_doesnt_hold_is_refused() -> None:
-    _, findings = built_club({"kind": "badge/gold", "spec": {}})
+    _, findings = built_club(written("badge/gold"))
     assert findings == ["this field holds source, not badge/gold"]
 
 
 def test_a_contract_is_never_written_as_an_object() -> None:
-    _, findings = built_club({"kind": "source", "spec": {}})
+    _, findings = built_club(written("source"))
     assert findings == ["source is an interface: write one of source/group, source/list"]

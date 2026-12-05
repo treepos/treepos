@@ -1,6 +1,8 @@
 """Refs in the walk: a ref's file is read where the ref stands, as if written there."""
 
 import json
+from collections.abc import Iterator, Sequence
+from functools import partial
 from typing import Annotated, Any
 
 from tests.support.walk import written
@@ -16,8 +18,9 @@ from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
+from treepos.framework.pass_through import Wrapping
+from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
-from treepos.kinds.policy import POLICY
 from treepos.kinds.ref import REF
 from treepos.kinds.ref.file import REF_FILE
 from treepos.kinds.ref.repo import REF_REPO
@@ -48,9 +51,22 @@ class Widget(Spec):
     size: int = 1
 
 
+class Wrap(Spec):
+    """A pass-through that refuses the ref below it with the handle it's told to."""
+
+    refuses: str | None = None
+    child: Held
+
+
+def refusing(chain: Sequence[Wrapping], ref: Built) -> Iterator[Problem]:
+    for wrapping in chain:
+        if wrapping.wrapper.placed.spec.refuses == ref.placed.handle:
+            yield Problem(Code.POLICY_VIOLATION, {"problem": "no refs here"})
+
+
 CATALOGUE = Catalogue.build(
     [
-        POLICY,
+        Kind(name="wrap", role=Role.PASS_THROUGH, spec=Wrap, admits=refusing),
         REF,
         REF_FILE,
         REF_REPO,
@@ -98,12 +114,7 @@ def read(files: dict[FileAt, dict[str, Any] | str]) -> tuple[Built | None, list[
     return outcome.value, list(outcome.findings)
 
 
-def realm(handle: str, **spec: Any) -> dict[str, Any]:
-    return written("realm", handle, **spec)
-
-
-def widget(handle: str, **spec: Any) -> dict[str, Any]:
-    return written("widget", handle, **spec)
+realm, widget, wrap = (partial(written, kind) for kind in ("realm", "widget", "wrap"))
 
 
 def file_ref(handle: str, file: str) -> dict[str, Any]:
@@ -185,21 +196,9 @@ def test_a_refs_file_must_hold_an_object_with_the_refs_handle() -> None:
         FieldPath(("spec", "widgets", 0)),
         BASE,
     )
-    assert finding.summary == "the ref's file holds other, not docs"
+    assert "holds other, not docs" in finding.summary  # which handle it held is what's reported
     assert top is not None
     assert top.children == ()
-
-
-def test_a_refs_file_must_hold_a_kind_the_field_holds() -> None:
-    _, findings = read(
-        {
-            BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
-            DOCS: realm("docs"),
-        }
-    )
-    assert [(f.code, f.summary) for f in findings] == [
-        (Code.SCHEMA_INVALID, "this field holds widget, not realm")
-    ]
 
 
 def test_a_refs_file_that_cant_be_read_is_reported_at_the_ref_for_its_node() -> None:
@@ -210,7 +209,7 @@ def test_a_refs_file_that_cant_be_read_is_reported_at_the_ref_for_its_node() -> 
         BASE,  # the error goes to the file holding the ref, whose writers wrote it
         FieldPath(("spec", "widgets", 0)),
     )
-    assert finding.summary.startswith(f"{DOCS} can't be read")
+    assert finding.params["file"] == str(DOCS)
     assert top is not None
     assert top.children == ()
 
@@ -230,17 +229,15 @@ def test_a_refs_file_that_isnt_yaml_is_a_render_error_in_that_file() -> None:
     )
 
 
-def test_a_refs_file_must_hold_the_kind_its_field_holds() -> None:
-    _, findings = read(
+def test_a_refs_file_is_held_to_what_the_field_holds_at_the_ref() -> None:
+    top, findings = read(
         {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: realm("docs")}
     )
-    assert [(f.code, f.at, f.summary) for f in findings] == [
-        (
-            Code.SCHEMA_INVALID,
-            FieldPath(("spec", "widgets", 0)),
-            "this field holds widget, not realm",
-        )
+    assert [(f.code, f.at, f.file) for f in findings] == [
+        (Code.SCHEMA_INVALID, FieldPath(("spec", "widgets", 0)), BASE)
     ]
+    assert top is not None
+    assert top.children == ()
 
 
 def test_a_file_holds_an_object_never_a_ref_to_one() -> None:
@@ -250,32 +247,28 @@ def test_a_file_holds_an_object_never_a_ref_to_one() -> None:
             DOCS: file_ref("docs", "x.yaml"),
         }
     )
-    assert [(f.code, f.file, f.summary) for f in findings] == [
-        (Code.SCHEMA_INVALID, DOCS, "a file holds an object, never a ref to one")
-    ]
+    assert [(f.code, f.file) for f in findings] == [(Code.SCHEMA_INVALID, DOCS)]
+    assert "never a ref" in findings[0].summary
 
 
 def test_a_refs_own_fields_are_never_refs() -> None:
     ref = written("ref/file", "docs", file="widgets/docs.yaml", renderer=file_ref("r", "r.yaml"))
     _, findings = read({BASE: realm("acme", widgets=[ref]), DOCS: widget("docs")})
-    assert [(f.code, f.at, f.summary) for f in findings] == [
-        (
-            Code.SCHEMA_INVALID,
-            FieldPath(("spec", "widgets", 0, "spec", "renderer")),
-            "a ref's own fields are never refs",
-        )
+    assert [(f.code, f.at) for f in findings] == [
+        (Code.SCHEMA_INVALID, FieldPath(("spec", "widgets", 0, "spec", "renderer")))
     ]
+    assert "never refs" in findings[0].summary
 
 
 def test_a_renderer_with_nothing_to_run_it_is_not_allowed() -> None:
     renderer = written("renderer/fancy")
     ref = written("ref/file", "docs", file="widgets/docs.yaml", renderer=renderer)
     _, findings = read({BASE: realm("acme", widgets=[ref]), DOCS: widget("docs")})
-    assert [(f.code, f.at, f.summary) for f in findings] == [
+    assert [(f.code, f.at, dict(f.params)) for f in findings] == [
         (
             Code.RENDERER_NOT_ALLOWED,
             FieldPath(("spec", "widgets", 0)),
-            "renderer/fancy isn't a renderer this runner runs",
+            {"renderer": "renderer/fancy"},
         )
     ]
 
@@ -310,7 +303,11 @@ def test_a_ref_back_to_a_file_on_its_own_line_is_a_cycle_naming_every_step() -> 
         b,
         FieldPath(("spec", "realms", 0)),
     )
-    assert cycle.summary == f"{b} refs {a}, already read on this line: {BASE} → {a} → {b} → {a}"
+    assert dict(cycle.params) == {
+        "file": str(b),
+        "target": str(a),
+        "steps": f"{BASE} → {a} → {b} → {a}",  # every file on the line, then the repeat
+    }
 
 
 def test_the_same_file_on_two_separate_lines_is_no_cycle() -> None:
@@ -342,108 +339,61 @@ def test_a_line_deeper_than_the_engines_cap_is_refused_at_the_ref_too_far() -> N
     # the top file is hop 1, so the last file read is r{MAX_HOPS - 1}, and its ref is one too many
     chain = tuple(f"r{hop}" for hop in range(1, MAX_HOPS))
     assert (deep.file, deep.node) == (realm_file(chain[-1]), NodePath(("acme", *chain)))
-    hops = f"hop {MAX_HOPS + 1} on its line, past the cap of {MAX_HOPS}"
-    assert deep.summary == f"this ref would be {hops}"
+    assert dict(deep.params) == {"hop": str(MAX_HOPS + 1), "cap": str(MAX_HOPS)}
 
 
-def test_a_policys_child_may_be_a_ref_whose_file_is_read_in_the_policys_place() -> None:
-    policy = written("policy", "docs-policy", child=file_ref("docs", "widgets/docs.yaml"))
-    top, findings = read({BASE: realm("acme", widgets=[policy]), DOCS: widget("docs", size=2)})
+def test_a_pass_throughs_child_may_be_a_ref_whose_file_is_read_in_the_pass_throughs_place() -> None:
+    wrapper = wrap("docs-wrap", child=file_ref("docs", "widgets/docs.yaml"))
+    top, findings = read({BASE: realm("acme", widgets=[wrapper]), DOCS: widget("docs", size=2)})
     assert findings == []
     assert top is not None
     [held] = top.children
     assert (held.at, held.built.placed.spec) == (FieldPath(("widgets", 0)), Widget(size=2))
-    assert [(w.placed.handle, w.file) for w in held.built.wrapped_by] == [("docs-policy", BASE)]
-    assert held.built.wrapped_by[0].lines  # so a finding about the policy names its line
+    assert [(w.placed.handle, w.file) for w in held.built.wrapped_by] == [("docs-wrap", BASE)]
+    assert held.built.wrapped_by[0].lines  # so a finding about the pass-through names its line
 
 
-def test_a_file_a_ref_brings_in_may_hold_a_policy_whose_child_the_ref_takes() -> None:
-    policy = written("policy", "docs-policy", child=widget("docs", size=2))
+def test_a_file_a_ref_brings_in_may_hold_a_pass_through_whose_child_the_ref_takes() -> None:
+    wrapper = wrap("docs-wrap", child=widget("docs", size=2))
     top, findings = read(
-        {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: policy}
+        {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: wrapper}
     )
     assert findings == []
     assert top is not None
     [held] = top.children
     assert (held.built.placed.handle, held.built.file) == ("docs", DOCS)
-    assert [(w.placed.handle, w.file) for w in held.built.wrapped_by] == [("docs-policy", DOCS)]
+    assert [(w.placed.handle, w.file) for w in held.built.wrapped_by] == [("docs-wrap", DOCS)]
 
 
-def test_a_policy_in_a_refs_file_around_what_the_field_doesnt_take_is_refused() -> None:
-    policy = written("policy", "docs-policy", child=realm("docs"))
+def test_a_pass_through_in_a_refs_file_around_what_the_field_doesnt_take_is_refused() -> None:
+    wrapper = wrap("docs-wrap", child=realm("docs"))
     _, findings = read(
-        {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: policy}
+        {BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]), DOCS: wrapper}
     )
-    assert [f.summary for f in findings] == ["this field holds widget, not realm"]
+    assert [(f.code, f.at, f.file) for f in findings] == [
+        (Code.SCHEMA_INVALID, FieldPath(("spec", "widgets", 0)), BASE)
+    ]
 
 
-DENY_REFS = {"handle": "no-refs", "match": {"kind": "ref/*"}, "deny": True}
-
-
-def test_a_ref_a_policy_above_refuses_is_never_fetched() -> None:
-    policy = written("policy", "p", rules=[DENY_REFS], child=file_ref("docs", "widgets/docs.yaml"))
-    top, findings = read({BASE: realm("acme", widgets=[policy])})  # docs.yaml isn't there
-    assert [(f.code, str(f.at), f.summary) for f in findings] == [
-        (
-            Code.POLICY_VIOLATION,
-            "spec.widgets[0].spec.child",
-            "rule no-refs of policy p, by acme, denies ref/file docs",
-        )
+def test_a_ref_a_pass_through_above_refuses_is_never_fetched() -> None:
+    wrapper = wrap("p", refuses="docs", child=file_ref("docs", "widgets/docs.yaml"))
+    top, findings = read({BASE: realm("acme", widgets=[wrapper])})  # docs.yaml isn't there
+    assert [(f.code, f.at) for f in findings] == [
+        (Code.POLICY_VIOLATION, FieldPath(("spec", "widgets", 0, "spec", "child")))
     ]
     assert top is not None
     assert top.children == ()
 
 
-def test_a_rules_checks_run_on_a_refs_own_fields_before_its_fetched() -> None:
-    only_widgets = {
-        "handle": "widget-files",
-        "match": {"kind": "ref/file"},
-        "validate": [{"path": "file", "glob": ["widgets/*"]}],
-    }
-    docs = written("policy", "p", rules=[only_widgets], child=file_ref("docs", "widgets/docs.yaml"))
-    _, findings = read({BASE: realm("acme", widgets=[docs]), DOCS: widget("docs")})
-    assert [f.code for f in findings if f.code is Code.POLICY_VIOLATION] == []
-    elsewhere = written("policy", "p", rules=[only_widgets], child=file_ref("docs", "docs.yaml"))
-    _, findings = read({BASE: realm("acme", widgets=[elsewhere])})
-    assert [f.summary for f in findings] == [
-        "ref/file docs's file fails rule widget-files of policy p, by acme"
-    ]
-
-
-def test_a_ref_in_a_file_a_policys_child_brings_in_is_below_the_policy_too() -> None:
-    inner_only = DENY_REFS | {"match": {"kind": "ref/*", "handle": "inner"}}
+def test_a_pass_through_above_also_gates_a_ref_in_a_file_a_ref_below_it_brings_in() -> None:
+    wrapper = wrap("p", refuses="inner", child=file_ref("sub", "sub.yaml"))
     sub = BASE.beside("sub.yaml")
-    policy = written("policy", "p", rules=[inner_only], child=file_ref("sub", "sub.yaml"))
-    files: dict[FileAt, dict[str, Any] | str] = {
-        BASE: realm("acme", realms=[policy]),
-        sub: realm("sub", widgets=[file_ref("inner", "widgets/docs.yaml")]),
-        DOCS: widget("inner"),
-    }
-    _, findings = read(files)
-    assert [f.summary for f in findings] == [
-        "rule no-refs of policy p, by acme, denies ref/file inner"
-    ]
-
-
-def test_a_ref_in_the_file_of_a_node_a_policys_ref_brings_in_is_at_depth_0() -> None:
-    at_the_child = DENY_REFS | {"match": {"kind": "ref/*", "handle": "inner", "depth": 0}}
-    sub = BASE.beside("sub.yaml")
-    policy = written("policy", "p", rules=[at_the_child], child=file_ref("sub", "sub.yaml"))
-    files: dict[FileAt, dict[str, Any] | str] = {
-        BASE: realm("acme", realms=[policy]),
-        sub: realm("sub", widgets=[file_ref("inner", "widgets/docs.yaml")]),
-        DOCS: widget("inner"),
-    }
-    _, findings = read(files)
-    assert [f.summary for f in findings] == [
-        "rule no-refs of policy p, by acme, denies ref/file inner"
-    ]
-
-
-def test_the_ref_a_policys_child_is_is_the_childs_own_at_depth_0() -> None:
-    own = DENY_REFS | {"match": {"kind": "ref/*", "depth": 0}}
-    policy = written("policy", "p", rules=[own], child=file_ref("sub", "sub.yaml"))
-    _, findings = read({BASE: realm("acme", realms=[policy])})
-    assert [f.summary for f in findings] == [
-        "rule no-refs of policy p, by acme, denies ref/file sub"
+    _, findings = read(
+        {
+            BASE: realm("acme", realms=[wrapper]),
+            sub: realm("sub", widgets=[file_ref("inner", "widgets/docs.yaml")]),
+        }
+    )
+    assert [(f.code, f.file, f.at) for f in findings] == [
+        (Code.POLICY_VIOLATION, sub, FieldPath(("spec", "widgets", 0)))
     ]
