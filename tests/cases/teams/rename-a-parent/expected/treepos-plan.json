@@ -46,7 +46,9 @@
       "preconditions": {
         "name": "eng",
         "privacy": "closed",
-        "parent": null
+        "parent": null,
+        "description": "",
+        "notification_setting": "notifications_enabled"
       },
       "changes": {
         "name": "Platform Engineering"

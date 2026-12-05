@@ -123,3 +123,19 @@ class TeamsContract:
             writer.run(self.org, UpdateTeam("devs", changes={"privacy": "closed"}, expect={}))
         with pytest.raises(WriteRefused, match="devs"):
             writer.run(self.org, DeleteTeam("devs", expect={}))
+
+    def test_a_team_is_made_and_changed_with_its_description_and_notification_setting(
+        self,
+    ) -> None:
+        reader, writer = self.teams()
+        made = Team("devs", "secret", description="The devs")
+        writer.run(self.org, CreateTeam(made))
+        read = reader.read(self.org)["devs"]
+        assert (read.description, read.notification_setting) == (
+            "The devs",
+            "notifications_enabled",
+        )
+        quiet = {"notification_setting": "notifications_disabled", "description": ""}
+        writer.run(self.org, UpdateTeam("devs", changes=quiet, expect={}))
+        read = reader.read(self.org)["devs"]
+        assert (read.description, read.notification_setting) == ("", "notifications_disabled")

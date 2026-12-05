@@ -17,6 +17,7 @@ from treepos.framework.built import Built
 from treepos.framework.tree import TreeContext, Wanted
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
+from treepos.github.team.provider import PROVIDER
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
@@ -39,7 +40,8 @@ def desired(team: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
         for other in ctx.of_kind("team")
     )
     privacy = github.privacy or ("closed" if parent is not None or has_child else "secret")
-    model = Team(name=github.name, privacy=privacy, parent=parent)
+    provider = {name: getattr(github, name) for name in PROVIDER}
+    model = Team(name=github.name, privacy=privacy, parent=parent, **provider)
     yield Wanted(TEAM_TYPE, model, team.node, former=tuple(slug(name) for name in spec.previously))
     yield from _members(team, model.slug, ctx)
 

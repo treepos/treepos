@@ -1,0 +1,5 @@
+# Team settings: devs has no description and is notified, as GitHub makes a team; it declares a
+# description, so that's set, expecting what was read, and its notifications are left as they are.
+# ops, made, is made with the notification setting it declares.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0

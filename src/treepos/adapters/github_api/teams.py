@@ -11,15 +11,18 @@ the next plan reads what's there.
 """
 
 from collections.abc import Callable, Mapping
-from typing import assert_never
+from typing import assert_never, cast, get_args
 
 from treepos.adapters.github_api.api import ApiError, TeamData, TeamsApi
 from treepos.adapters.github_api.team_names import TeamsClash, by_name
 from treepos.github.team.model import PRIVACIES, Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.provider import PROVIDER, Notification
 from treepos.github.team.settings import SETTINGS
 from treepos.github.team.slug import slug
 from treepos.ports.github import ReadError, WriteRefused
+
+NOTIFICATIONS: tuple[str, ...] = get_args(Notification.__value__)
 
 
 class TeamsReader:
@@ -38,7 +41,14 @@ class TeamsReader:
             if each.privacy not in PRIVACIES:
                 raise ReadError(f"{org}'s team {each.slug} has a privacy treepos doesn't know")
             parent = None if each.parent is None else slug(each.parent)
-            teams[at] = Team(each.name, each.privacy, parent, each.id)
+            if each.notification_setting not in (None, *NOTIFICATIONS):
+                raise ReadError(
+                    f"{org}'s team {each.slug} has a notification setting treepos doesn't know"
+                )
+            notification = cast(Notification | None, each.notification_setting)
+            teams[at] = Team(
+                each.name, each.privacy, parent, each.id, each.description or "", notification
+            )
         return teams
 
 
@@ -54,7 +64,11 @@ class TeamsWriter:
                     org,
                     team.slug,
                     lambda: self._api.create_team(
-                        org, name=team.name, privacy=team.privacy, parent_id=parent
+                        org,
+                        name=team.name,
+                        privacy=team.privacy,
+                        parent_id=parent,
+                        provider={f: v for f in PROVIDER if (v := getattr(team, f)) is not None},
                     ),
                 )
             case UpdateTeam(slug=at, changes=changes):

@@ -3,7 +3,8 @@
 The rules are the teams contract's (tests/contracts/teams.py), which this keeps for tests and the
 dry run: a slug names one team, a parent exists and never leads back, a nested team is closed, a
 rename keeps the team, and deleting a team deletes its children. The account a team is created
-as is made its maintainer.
+as is made its maintainer. A team made with no description has an empty one, and one made with
+no notification setting is notified, as GitHub makes them.
 """
 
 from collections.abc import Mapping, Sequence
@@ -13,9 +14,12 @@ from typing import Any, assert_never
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.provider import Notification
 from treepos.github.team.settings import SETTINGS
 from treepos.github.team_member.read_as import read_as
 from treepos.ports.github import ReadError, WriteRefused
+
+NOTIFIED: Notification = "notifications_enabled"  # a new team's, as GitHub makes one
 
 
 class TeamsReader:
@@ -37,7 +41,12 @@ class TeamsWriter:
             raise WriteRefused(str(error)) from error
         match operation:
             case CreateTeam(team=team):
-                made = replace(team, id=self._github.new_id())
+                made = replace(
+                    team,
+                    id=self._github.new_id(),
+                    description=team.description or "",
+                    notification_setting=team.notification_setting or NOTIFIED,
+                )
                 _create(teams, made)
                 self._creator_joins(org, made)
             case UpdateTeam(slug=slug, changes=changes):

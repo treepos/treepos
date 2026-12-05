@@ -76,7 +76,15 @@ def test_the_tree_is_planned_against_the_live_state_and_its_refs_beside_the_runn
     assert isinstance(create.operation, CreateTeam)
     assert (create.operation.team.name, create.operation.team.parent) == ("devs", "engineering")
     assert delete.operation == DeleteTeam(
-        "old", expect={"id": 2, "name": "old", "privacy": "secret", "parent": None}
+        "old",
+        expect={
+            "id": 2,
+            "name": "old",
+            "privacy": "secret",
+            "parent": None,
+            "description": "",
+            "notification_setting": "notifications_enabled",
+        },
     )
 
 

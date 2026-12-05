@@ -113,3 +113,26 @@ def test_what_isnt_a_team_operation_in_the_org_is_refused_saying_why(
 ) -> None:
     with pytest.raises(PlanError, match=says):
         read_back(described, "acme")
+
+
+def test_a_create_and_an_update_read_back_with_their_provider_settings() -> None:
+    seen = {"id": 7, "name": "devs", "privacy": "secret", "parent": None, "description": ""}
+    for operation in (
+        CreateTeam(Team("devs", "secret", notification_setting="notifications_disabled")),
+        UpdateTeam("devs", changes={"description": "The devs"}, expect=seen),
+    ):
+        assert read_back(describe(operation, "acme"), "acme") == operation
+
+
+def test_a_notification_setting_github_doesnt_have_is_a_plan_error() -> None:
+    target = {"kind": "team", "org": "acme", "name": "devs"}
+    changes = {"privacy": "secret", "parent": None, "notification_setting": "loud"}
+    with pytest.raises(PlanError, match="notification_setting can't be 'loud'"):
+        read_back(Described("create", target, {"absent": True}, changes), "acme")
+
+
+def test_a_provider_setting_written_as_null_is_a_plan_error() -> None:
+    target = {"kind": "team", "org": "acme", "name": "devs"}
+    changes = {"privacy": "secret", "parent": None, "description": None}
+    with pytest.raises(PlanError, match="description is written only with a value"):
+        read_back(Described("create", target, {"absent": True}, changes), "acme")

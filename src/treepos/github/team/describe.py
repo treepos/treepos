@@ -10,7 +10,8 @@ from collections.abc import Mapping
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
-from treepos.github.team.settings import SETTINGS
+from treepos.github.team.provider import PROVIDER
+from treepos.github.team.settings import OWN
 from treepos.github.team.type_name import TYPE_NAME
 
 
@@ -18,7 +19,8 @@ def describe(operation: TeamOperation, org: str) -> Described:
     match operation:
         case CreateTeam(team=team):
             target: dict[str, JSON] = {"kind": TYPE_NAME, "org": org, "name": team.name}
-            settings = {f: getattr(team, f) for f in SETTINGS if f != "name"}  # named in target
+            settings = {f: getattr(team, f) for f in OWN if f != "name"}  # named in target
+            settings |= {f: v for f in PROVIDER if (v := getattr(team, f)) is not None}
             return Described("create", target, {"absent": True}, _json(settings))
         case UpdateTeam(slug=slug, changes=changes, expect=expect):
             return Described("update", _by_id(slug, expect), _preconditions(expect), _json(changes))

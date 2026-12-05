@@ -18,7 +18,8 @@ from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
-from treepos.github.team.settings import SETTINGS
+from treepos.github.team.provider import PROVIDER
+from treepos.github.team.settings import OWN, SETTINGS
 from treepos.github.team.type_name import TYPE_NAME
 
 _BY_ID = {"kind", "team_id", "slug"}
@@ -52,8 +53,10 @@ def _create(described: Described, org: str) -> CreateTeam:
         raise PlanError(f"a team's create names the org {target['org']}, not {org}")
     if dict(described.preconditions) != {"absent": True}:
         raise PlanError("a team's create expects it absent, and only that")
-    _keys("a team's create sets", described.changes, set(SETTINGS) - {"name"})
-    settings = _settings({"name": target["name"], **described.changes}, keys=set(SETTINGS))
+    _keys("a team's create sets", described.changes, set(OWN) - {"name"}, set(PROVIDER))
+    settings = _settings(
+        {"name": target["name"], **described.changes}, keys=set(described.changes) | {"name"}
+    )
     return CreateTeam(_adapter(Team).validate_python(settings))  # each value checked strictly
 
 
@@ -66,7 +69,8 @@ def _by_id(described: Described) -> tuple[str, int]:
 
 
 def _expect(described: Described, team_id: int) -> dict[str, object]:
-    return {"id": team_id} | _settings(described.preconditions, keys=set(SETTINGS))
+    _keys(f"a team's {described.op} expects", described.preconditions, set(OWN), set(PROVIDER))
+    return {"id": team_id} | _settings(described.preconditions, keys=set(described.preconditions))
 
 
 def _settings(values: Mapping[str, JSON], *, keys: Set[str]) -> dict[str, object]:
@@ -77,6 +81,8 @@ def _settings(values: Mapping[str, JSON], *, keys: Set[str]) -> dict[str, object
         raise PlanError(f"{', '.join(sorted(unknown))} isn't a setting of a team")
     hints = get_type_hints(Team)
     for name, value in values.items():
+        if name in PROVIDER and value is None:
+            raise PlanError(f"a team's {name} is written only with a value")
         try:
             _adapter(hints[name]).validate_python(value, strict=True)
         except ValidationError as error:
@@ -84,8 +90,11 @@ def _settings(values: Mapping[str, JSON], *, keys: Set[str]) -> dict[str, object
     return dict(values)
 
 
-def _keys(what: str, values: Mapping[str, JSON], expected: Set[str]) -> None:
-    if set(values) != expected:
+def _keys(
+    what: str, values: Mapping[str, JSON], expected: Set[str], optional: Set[str] = frozenset()
+) -> None:
+    """`values` has every `expected` key and some `optional` ones, and nothing else."""
+    if not expected <= set(values) <= expected | optional:
         raise PlanError(f"{what} {', '.join(sorted(expected))}, not {', '.join(sorted(values))}")
 
 
