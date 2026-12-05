@@ -8,5 +8,5 @@ orgs:
       - {id: 1, role: owner}
     custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]
     repos:
-      - {id: 812044, name: acme-runner}
+      - {id: 812044, name: acme-runner, marks: {tree: "812044", node: "812044", handle: acme-runner}}
       - {id: 20, name: web, visibility: public}

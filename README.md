@@ -40,8 +40,9 @@ treepos plan --runner .treepos/runner.yaml --live-state github.yaml --out -  # n
 [live_state.py](https://github.com/treepos/treepos/blob/main/src/treepos/adapters/memory_github/live_state.py)
 reads. `plan` writes the plan to `treepos-plan.json`, and `apply` applies it to the same file,
 rewriting it to the state it leaves; any comments in it are lost. Results go to `--out`, and
-findings to stderr. Without `--runner-repo-id`, a warning says no repo is spared. The marks name
-the tree by its declared `tree`.
+findings to stderr. Without `--runner-repo-id`, a warning says no repo is spared, and a runner repo
+no node declares is kept with a warning to declare it. The marks name the tree by its declared
+`tree`.
 
 To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
 object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, whose

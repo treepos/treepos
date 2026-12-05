@@ -9,3 +9,8 @@ spec:
     spec:
       accounts:
         - {kind: account, handle: will, spec: {host: github.com, id: 1}}
+  repositories:
+    - kind: repository
+      handle: acme-runner
+      spec:
+        github: {name: acme-runner}

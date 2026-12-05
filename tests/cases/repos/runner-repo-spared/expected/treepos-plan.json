@@ -7,14 +7,25 @@
   "ok": true,
   "counts": {
     "error": 0,
-    "warning": 0,
+    "warning": 1,
     "info": 0
   },
   "tree_id": "812044",
   "identity": null,
   "sources": [],
   "preview": [],
-  "findings": [],
+  "findings": [
+    {
+      "code": "runner_repo_undeclared",
+      "level": "warning",
+      "node": "acme",
+      "summary": "repo acme-runner is kept as the runner repo though no node declares it, so treepos neither manages nor checks its settings: declare it",
+      "location": null,
+      "params": {
+        "name": "acme-runner"
+      }
+    }
+  ],
   "plan_id": "00000000-0000-4000-8000-000000000001",
   "planned_at": "2026-11-28T00:00:00Z",
   "run_id": null,

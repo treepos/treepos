@@ -1,4 +1,4 @@
 # A first run: the mark properties are defined, then api, which GitHub lacks, is made and
-# marked. The runner repo is the only one there.
+# marked, and the runner repo, the only one there, which the tree declares, is claimed.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 0
