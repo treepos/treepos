@@ -330,24 +330,42 @@ class GithubkitApi:
                 slug=team.slug,
                 privacy=team.privacy if isinstance(team.privacy, str) else "",
                 parent=None if team.parent is None else team.parent.name,
+                description=team.description,
+                notification_setting=(
+                    team.notification_setting
+                    if isinstance(team.notification_setting, str)
+                    else None
+                ),
             )
             for team in listed
         ]
 
-    def create_team(self, org: str, *, name: str, privacy: str, parent_id: int | None) -> None:
-        teams = self._github.rest.teams
+    def create_team(
+        self,
+        org: str,
+        *,
+        name: str,
+        privacy: str,
+        parent_id: int | None,
+        provider: Mapping[str, object] | None = None,
+    ) -> None:
+        teams, settings = self._github.rest.teams, dict(provider or {})
         self._call(
             lambda: teams.create(
                 org,
                 name=name,
                 privacy=_privacy(privacy),
                 parent_team_id=UNSET if parent_id is None else parent_id,
+                description=cast(Any, settings.get("description", UNSET)),
+                notification_setting=cast(Any, settings.get("notification_setting", UNSET)),
             )
         )
 
     def update_team(self, org: str, slug: str, changes: Mapping[str, object]) -> None:
         name, privacy = changes.get("name", UNSET), changes.get("privacy", UNSET)
         parent = changes.get("parent_team_id", UNSET)
+        description = changes.get("description", UNSET)
+        notification = changes.get("notification_setting", UNSET)
         teams = self._github.rest.teams
         self._call(
             lambda: teams.update_in_org(
@@ -356,6 +374,8 @@ class GithubkitApi:
                 name=UNSET if name is UNSET else str(name),
                 privacy=UNSET if privacy is UNSET else _privacy(str(privacy)),
                 parent_team_id=UNSET if parent is UNSET else cast(int | None, parent),
+                description=cast(Any, description),
+                notification_setting=cast(Any, notification),
             )
         )
 

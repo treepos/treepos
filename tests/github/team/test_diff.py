@@ -46,3 +46,15 @@ def test_an_id_is_githubs_and_never_a_change() -> None:
 
 def test_a_teams_slug_is_derived_from_its_name() -> None:
     assert Team(name="Platform Security", privacy="secret").slug == "platform-security"
+
+
+def test_a_provider_setting_is_changed_only_where_its_declared_and_differs() -> None:
+    live = Team(
+        "devs", "secret", id=7, description="", notification_setting="notifications_enabled"
+    )
+    declared = Team("devs", "secret", description="The devs")  # notifications left as they are
+    [update] = diff(declared, live)
+    assert isinstance(update, UpdateTeam)
+    assert update.changes == {"description": "The devs"}
+    assert update.expect["description"] == ""
+    assert diff(Team("devs", "secret"), live) == ()

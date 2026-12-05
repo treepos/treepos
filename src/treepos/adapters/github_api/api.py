@@ -39,6 +39,8 @@ class TeamData:
     slug: str
     privacy: str
     parent: str | None  # the parent's name
+    description: str | None = None  # GitHub's null where it's empty
+    notification_setting: str | None = None
 
 
 class TeamsApi(Protocol):
@@ -46,10 +48,21 @@ class TeamsApi(Protocol):
         """Every team in `org`, every page of them."""
         ...
 
-    def create_team(self, org: str, *, name: str, privacy: str, parent_id: int | None) -> None: ...
+    def create_team(
+        self,
+        org: str,
+        *,
+        name: str,
+        privacy: str,
+        parent_id: int | None,
+        provider: Mapping[str, object] | None = None,
+    ) -> None:
+        """Make a team, with any provider settings, its `description` and `notification_setting`."""
+        ...
 
     def update_team(self, org: str, slug: str, changes: Mapping[str, object]) -> None:
-        """Change a team's `name`, `privacy` or `parent_team_id`, which none clears."""
+        """Change a team's `name`, `privacy`, `parent_team_id`, which none clears, or provider
+        settings."""
         ...
 
     def delete_team(self, org: str, slug: str) -> None: ...

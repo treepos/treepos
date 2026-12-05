@@ -32,8 +32,8 @@ STATE = """orgs:
 def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
     github = load(STATE, file="github.yaml")
     assert github.teams("acme") == {
-        "engineering": Team(name="Engineering", privacy="closed", id=1),
-        "devs": Team(name="devs", privacy="closed", parent="engineering", id=2),
+        "engineering": Team("Engineering", "closed", None, 1, "", "notifications_enabled"),
+        "devs": Team("devs", "closed", "engineering", 2, "", "notifications_enabled"),
     }
     assert github.teams("empty") == {}
 
@@ -294,3 +294,20 @@ def test_an_orgs_plan_is_github_free_unless_written_and_reads_back_as_it_was(
 
 def test_github_free_is_left_out_of_a_state_written_back() -> None:
     assert "plan" not in dump(MemoryGitHub(orgs=["acme"]))
+
+
+def test_a_teams_provider_settings_are_read_and_written_back_githubs_own_left_out() -> None:
+    text = (
+        "orgs:\n  acme:\n    teams:\n"
+        "      - {name: devs, privacy: secret, description: The devs,"
+        " notification_setting: notifications_disabled}\n"
+        "      - {name: ops, privacy: secret}\n"
+    )
+    github = load(text, file="github.yaml")
+    devs, ops = github.teams("acme")["devs"], github.teams("acme")["ops"]
+    assert (devs.description, devs.notification_setting) == ("The devs", "notifications_disabled")
+    assert (ops.description, ops.notification_setting) == ("", "notifications_enabled")
+    written = dump(github)
+    assert "notifications_enabled" not in written
+    assert "The devs" in written
+    assert load(written, file="github.yaml").teams("acme") == github.teams("acme")

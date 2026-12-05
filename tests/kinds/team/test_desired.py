@@ -76,6 +76,11 @@ def test_a_privacy_written_is_kept() -> None:
     assert only.model.privacy == "closed"
 
 
+def test_a_teams_provider_settings_are_wanted_as_written_and_the_rest_left_alone() -> None:
+    [only] = wanted(team("devs", description="The devs"))
+    assert (only.model.description, only.model.notification_setting) == ("The devs", None)
+
+
 def test_a_team_with_no_former_names_is_under_none() -> None:
     [only] = wanted(team("devs"))
     assert only.former == ()

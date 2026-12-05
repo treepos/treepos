@@ -1,8 +1,8 @@
-"""`team`: a GitHub team's name, parent, privacy and members.
+"""`team`: a GitHub team's name, parent, privacy and members, and its provider settings, each left
+as GitHub has it unless written.
 
-Teams are told apart by slug, as GitHub tells them apart, so names are compared by slug too. The
-team's other GitHub settings, such as its description, are provider fields, which come with the
-provider's schema; until then, a setting not named here is refused as unknown.
+Teams are told apart by slug, as GitHub tells them apart, so names are compared by slug too. A
+setting that's neither the team's own nor a provider setting is refused as unknown.
 """
 
 from typing import Annotated, Literal, Self
@@ -13,6 +13,7 @@ from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.sets import written_twice
 from treepos.framework.spec import Spec
+from treepos.github.team.provider import TeamProviderSettings
 from treepos.github.team.slug import slug
 
 
@@ -33,7 +34,7 @@ def _no_members() -> Held:
     return {"kind": "member_source/list", "spec": {}}
 
 
-class TeamGitHub(Spec):
+class TeamGitHub(TeamProviderSettings):
     name: TeamName
     parent: TeamName | None = None
     privacy: Literal["secret", "closed"] | None = None  # GitHub's default when left out

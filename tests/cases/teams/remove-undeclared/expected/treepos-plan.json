@@ -46,7 +46,9 @@
       "preconditions": {
         "name": "legacy",
         "privacy": "closed",
-        "parent": null
+        "parent": null,
+        "description": "",
+        "notification_setting": "notifications_enabled"
       },
       "changes": {},
       "needs": [

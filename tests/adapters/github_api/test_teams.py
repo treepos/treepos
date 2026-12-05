@@ -25,9 +25,18 @@ class Recorded:
         self._answer()
         return self.listed
 
-    def create_team(self, org: str, *, name: str, privacy: str, parent_id: int | None) -> None:
+    def create_team(
+        self,
+        org: str,
+        *,
+        name: str,
+        privacy: str,
+        parent_id: int | None,
+        provider: Mapping[str, object] | None = None,
+    ) -> None:
         self._answer()
-        self.calls.append(("create", org, name, privacy, parent_id))
+        call = ("create", org, name, privacy, parent_id)
+        self.calls.append(call if not provider else (*call, dict(provider)))
 
     def update_team(self, org: str, slug: str, changes: Mapping[str, object]) -> None:
         self._answer()
@@ -44,8 +53,8 @@ ENG = TeamData(1, "Eng", "eng", "closed", None)
 def test_teams_are_read_by_slug_as_the_model_holds_them() -> None:
     reader = TeamsReader(Recorded(ENG, TeamData(2, "devs", "devs", "secret", "Eng")))
     assert reader.read("acme") == {
-        "eng": Team("Eng", "closed", None, 1),
-        "devs": Team("devs", "secret", "eng", 2),
+        "eng": Team("Eng", "closed", None, 1, ""),  # a description GitHub has as null is empty
+        "devs": Team("devs", "secret", "eng", 2, ""),
     }
 
 
@@ -144,3 +153,13 @@ def test_a_write_where_two_teams_give_one_slug_is_refused_before_it_is_made() ->
     with pytest.raises(WriteRefused, match="both engineering"):
         TeamsWriter(clash).run("acme", DeleteTeam("engineering", expect={}))
     assert clash.calls == []
+
+
+def test_a_team_is_created_with_the_provider_settings_it_declares() -> None:
+    api = Recorded()
+    made = Team(
+        "ops", "secret", description="On call", notification_setting="notifications_disabled"
+    )
+    TeamsWriter(api).run("acme", CreateTeam(made))
+    settings = {"description": "On call", "notification_setting": "notifications_disabled"}
+    assert api.calls == [("create", "acme", "ops", "secret", None, settings)]

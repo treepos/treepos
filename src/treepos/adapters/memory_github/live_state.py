@@ -23,7 +23,7 @@ from pydantic_core import ErrorDetails
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader
-from treepos.adapters.memory_github.teams import TeamsWriter
+from treepos.adapters.memory_github.teams import NOTIFIED, TeamsWriter
 from treepos.adapters.renderer_none.parse import parse
 from treepos.core.paths import FieldPath
 from treepos.framework.many import Many
@@ -36,6 +36,7 @@ from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
+from treepos.github.team.provider import Notification
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
@@ -61,6 +62,8 @@ class _Team(BaseModel):
     name: str
     privacy: Privacy
     parent: str | None = None  # the parent's slug
+    description: str = ""
+    notification_setting: Notification = NOTIFIED
     members: Many[_TeamMember] = ()
 
 
@@ -124,7 +127,14 @@ def load(text: str, *, file: str) -> MemoryGitHub:
     for org, settings in state.orgs.items():
         for team in settings.teams:
             try:
-                writer.run(org, CreateTeam(Team(team.name, team.privacy, team.parent)))
+                made = Team(
+                    team.name,
+                    team.privacy,
+                    team.parent,
+                    description=team.description,
+                    notification_setting=team.notification_setting,
+                )
+                writer.run(org, CreateTeam(made))
             except WriteRefused as error:
                 raise LiveStateError(f"{file}: {org}: team {team.name}: {error}") from error
         members = [OrgMember(m.id, m.role, m.pending) for m in settings.members]
@@ -191,6 +201,8 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
                 name=team.name,
                 privacy=team.privacy,
                 parent=team.parent,
+                description=team.description or "",
+                notification_setting=team.notification_setting or NOTIFIED,
                 members=_members_of(team, in_teams),
             )
             for team in _parents_first(org, github.teams(org).values())
