@@ -10,8 +10,8 @@ phase never edits every kind.
 ```
 compile    files -> each object validated, policies checked, refs rendered -> the built tree
 desired    the built tree -> the GitHub objects it describes, each with its node and former addresses
-observe    GitHub -> each object type's live objects, by address, and the org's plan; what it
-           couldn't read is unknown
+observe    GitHub -> each object type's live objects, by address, the org itself among them; a type
+           it couldn't read is unknown
 reconcile  desired + observed -> plan limits, holds, linking, diff, order -> the plan
 apply      the plan -> each operation re-checked, then written
 ```
@@ -86,8 +86,8 @@ WIDGET = Kind(
 
 ## How a GitHub object is written
 
-**A GitHub object type models GitHub, not config.** Each object treepos writes, such as a team or
-a team's member, has a package in `github/` holding pure parts, each in a file of its own:
+**A GitHub object type models GitHub, not config.** Each object treepos reads or writes, such as a
+team or a team's member, has a package in `github/` holding pure parts, each in a file of its own:
 
 - **Its model**: plain frozen data in GitHub's shape, with GitHub's field names and IDs. A kind's
   `desired` part turns config into these models, so a kind never knows GitHub's API.
@@ -107,18 +107,18 @@ a team's member, has a package in `github/` holding pure parts, each in a file o
 - **Its clash**: why a wanted object can't have the name it wants, such as a repo's another repo
   has, which holds the node that wants it; and **its notice**, what a pairing is worth telling
   whoever reads the plan, such as a claim.
-- **Its limits**: what the org's plan doesn't offer a wanted object, such as a wiki on a private
-  repo on GitHub Free, each setting an error, so nothing is silently unenforced. Nothing of that
-  object is planned, nor what needs it, an error too, since only its author can say which half of
-  what it asks for was meant; it's still paired, so its live object isn't removed.
+- **Its limits**: what the org doesn't offer a wanted object, given every live object, such as a
+  wiki on a private repo when the org's live object says it's on GitHub Free, each setting an error,
+  so nothing is silently unenforced. Nothing of that object is planned, nor what needs it, an error
+  too, since only its author can say which half of what it asks for was meant; it's still paired, so
+  its live object isn't removed.
 - **What GitHub makes alongside** an operation run as an account, such as a team's creator, made
   its maintainer, which the plan then changes or removes like anything else live.
 
 **Every read and write goes through a reader and a writer for the object type**, two generic
 protocols in `ports/github.py` that each type fills in with its own models and operations:
 `Reader[Team]` reads an org's teams, and `Writer[TeamOperation]` runs one team operation. So a
-phase names only the generic protocols, never a team, as the layers require. The org's plan,
-which no type owns, has a reader of its own beside them, `PlanReader`, which observe is given too.
+phase names only the generic protocols, never a team, as the layers require.
 
 - **The pipeline builds them and hands each phase only what it may use**: observe and apply's
   re-reads get readers, and only apply gets writers. Planning holds no writer, so it can't write,
@@ -151,9 +151,9 @@ authority; this table says what each layer holds.
 | `catalogue` | The list of every kind and object type the engine ships |
 | `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
 | `kinds` | One package per kind: its spec and its logic. It may import the object types it produces |
-| `github` | One package per GitHub object treepos writes: its model in GitHub's shape, its diff and its operations, all pure. It never imports a kind |
+| `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure. It never imports a kind |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type |
-| `ports` | The interfaces to the outside world: reading files, rendering them, a reader and a writer for each GitHub object type, and the org's plan's reader |
+| `ports` | The interfaces to the outside world: reading files, rendering them, and a reader and a writer for each GitHub object type |
 | `core` | Values every layer shares: paths, findings, JSON values |
 
 A layer is a package even before it holds code, so where new code goes is never a question.

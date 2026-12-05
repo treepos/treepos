@@ -109,6 +109,7 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
     )
     assert [(f.code, f.node, f.params.get("type")) for f in run.findings] == [
         (Code.LIVE_UNREADABLE, ACME, "mark_properties"),
+        (Code.LIVE_UNREADABLE, ACME, "organization"),
         (Code.LIVE_UNREADABLE, ACME, "repository"),
         (Code.LIVE_UNREADABLE, ACME, "team"),
         (Code.LIVE_UNREADABLE, ACME, "org_member"),

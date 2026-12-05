@@ -30,7 +30,7 @@ from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import STRICT
 from treepos.github.org_member.model import OrgMember, Role
-from treepos.github.repository.limits import FREE
+from treepos.github.organization.model import FREE
 from treepos.github.repository.marks import Marks, Status
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PROVIDER, ProviderSettings

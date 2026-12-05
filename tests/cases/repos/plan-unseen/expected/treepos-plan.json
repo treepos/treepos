@@ -1,0 +1,76 @@
+{
+  "result": "0.2.0",
+  "command": "plan",
+  "engine": {
+    "version": "[VERSION]"
+  },
+  "ok": false,
+  "counts": {
+    "error": 2,
+    "warning": 0,
+    "info": 0
+  },
+  "tree_id": "812044",
+  "identity": null,
+  "sources": [],
+  "preview": [],
+  "findings": [
+    {
+      "code": "plan_limitation",
+      "level": "error",
+      "node": "acme",
+      "summary": "repo docs isn't planned: a repo that isn't public has a wiki only on a paid plan, and the account reading can't see its plan",
+      "location": null,
+      "params": {
+        "type": "repo",
+        "name": "docs",
+        "problem": "a repo that isn't public has a wiki only on a paid plan, and the account reading can't see its plan"
+      }
+    },
+    {
+      "code": "plan_limitation",
+      "level": "error",
+      "node": "acme",
+      "summary": "repo docs isn't planned: a repo that isn't public has auto-merge only on a paid plan, and the account reading can't see its plan",
+      "location": null,
+      "params": {
+        "type": "repo",
+        "name": "docs",
+        "problem": "a repo that isn't public has auto-merge only on a paid plan, and the account reading can't see its plan"
+      }
+    }
+  ],
+  "plan_id": "00000000-0000-4000-8000-000000000001",
+  "planned_at": "2026-11-28T00:00:00Z",
+  "run_id": null,
+  "snapshot": "sha256:a6f67074b9ca843e35d04bd8f2f6dea87d85f645f7df832a6c77e56e5c580e73",
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "site"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "public",
+        "topics": [],
+        "has_wiki": true,
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "site",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    }
+  ]
+}

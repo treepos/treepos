@@ -124,9 +124,10 @@ def test_an_operation_its_type_cant_read_back_is_refused(tmp_path: Path) -> None
     [
         ([{"id": 2}], "ids"),
         ([{"id": 1, "op": "create", "target": {"kind": "secret"}}], "secret"),
+        ([{"id": 1, "op": "update", "target": {"kind": "organization"}}], "on the org"),
         ([{"id": 1, "needs": [1]}], "needs"),
     ],
-    ids=["ids out of order", "a type it doesn't know", "a need not before it"],
+    ids=["ids out of order", "a type it doesn't know", "an org operation", "a need not before it"],
 )
 def test_operations_that_arent_a_plan_are_refused(
     tmp_path: Path, operations: list[dict[str, Any]], says: str

@@ -89,7 +89,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "{renderer} isn't a renderer this runner runs", Severity.ERROR, Effect.NODE
     ),
     Code.LIVE_UNREADABLE: CodeInfo(
-        "the org's {type}s couldn't be read, so none is planned: {reason}",
+        "type {type} couldn't be read, so nothing of it is planned: {reason}",
         Severity.ERROR,
         Effect.NODE,
     ),

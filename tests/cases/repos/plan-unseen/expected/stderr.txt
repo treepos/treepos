@@ -1,0 +1,2 @@
+error plan_limitation acme: repo docs isn't planned: a repo that isn't public has a wiki only on a paid plan, and the account reading can't see its plan
+error plan_limitation acme: repo docs isn't planned: a repo that isn't public has auto-merge only on a paid plan, and the account reading can't see its plan

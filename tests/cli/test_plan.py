@@ -141,11 +141,13 @@ def members(*, admin: list[dict[str, Any]], member: list[dict[str, Any]] | None 
 
 
 def repos(*, status: int = 200) -> None:
-    """The org's repos, their custom property values and definitions: none, or each answering
-    `status`."""
+    """The org itself, on GitHub Free, and its repos, their custom property values and
+    definitions: none, or each answering `status`."""
     answer: Any = [] if status == 200 else {"message": "Bad credentials"}
     for path in ("repos", "properties/values", "properties/schema"):
         respx.get(f"{API}/orgs/acme/{path}").mock(return_value=httpx.Response(status, json=answer))
+    org: Any = {"login": "acme", "plan": {"name": "free"}} if status == 200 else answer
+    respx.get(f"{API}/orgs/acme").mock(return_value=httpx.Response(status, json=org))
 
 
 @respx.mock
@@ -192,6 +194,7 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     unreadable = [(f["code"], f["params"]["type"]) for f in result["findings"][:-1]]
     assert unreadable == [
         ("live_unreadable", "mark_properties"),
+        ("live_unreadable", "organization"),
         ("live_unreadable", "repository"),
         ("live_unreadable", "team"),
         ("live_unreadable", "team_member"),

@@ -11,7 +11,7 @@ from dataclasses import replace
 from itertools import count
 
 from treepos.github.org_member.model import OrgMember
-from treepos.github.repository.limits import FREE
+from treepos.github.organization.model import FREE
 from treepos.github.repository.model import Repo
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import Role as TeamRole

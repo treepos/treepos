@@ -12,7 +12,7 @@ from treepos.adapters.github_api.api import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.framework.built import Built
 from treepos.pipeline.live import Live, LiveGitHub, LiveSource
-from treepos.pipeline.memory_github import plan_reader, readers, writers
+from treepos.pipeline.memory_github import readers, writers
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.services import Services
 from treepos.ports.source import Source
@@ -32,7 +32,6 @@ def signed_in_as(
             account,
             write=lambda: writers(github),
             source=None if elsewhere is None else _reading(elsewhere),
-            plan=plan_reader(github),
         )
 
     return Services(open_live=opened)

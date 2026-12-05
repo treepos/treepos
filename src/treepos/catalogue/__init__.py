@@ -7,6 +7,7 @@ from treepos.framework.catalogue import Catalogue
 from treepos.framework.object_type import ObjectType
 from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
+from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
@@ -66,6 +67,7 @@ OBJECT_TYPES: Mapping[str, ObjectType[Any, Any]] = {
     each.name: each
     for each in (
         MARK_PROPERTIES_TYPE,
+        ORG_TYPE,
         REPOSITORY_TYPE,
         TEAM_TYPE,
         ORG_MEMBER_TYPE,

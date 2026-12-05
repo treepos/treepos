@@ -1,0 +1,21 @@
+"""The org as an object type: one per org, read for what GitHub says of it, such as its plan,
+and never changed or removed, as no org setting is managed yet."""
+
+from treepos.framework.object_type import ObjectType
+from treepos.github.organization.describe import describe
+from treepos.github.organization.diff import diff, remove
+from treepos.github.organization.model import ADDRESS, Org
+from treepos.github.organization.operations import OrgOperation
+from treepos.github.organization.precondition import unmet
+from treepos.github.organization.read_back import read_back
+from treepos.github.organization.type_name import TYPE_NAME
+
+ORG_TYPE = ObjectType[Org, OrgOperation](
+    name=TYPE_NAME,
+    address=lambda _: ADDRESS,
+    diff=diff,
+    remove=remove,
+    describe=describe,
+    read_back=read_back,
+    unmet=unmet,
+)

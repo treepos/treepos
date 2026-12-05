@@ -28,11 +28,11 @@ if it can: such as a repo's name another repo
 has. It holds the node that wants it. `notice` is what a wanted object's pairing is worth telling
 whoever reads the plan, such as a claim.
 
-`limits` is what the org's plan doesn't offer a wanted object, given the plan, which may be unknown:
-a notice for each setting, such as a wiki on a private repo on GitHub Free, none if the plan offers
-all it asks for. Its notices are errors, so nothing is silently unenforced (I10), and the object
-isn't planned, nor what needs it, an error too: which half of what it asks for was meant is for its
-author to say, never the reconciler.
+`limits` is what the org doesn't offer a wanted object, given every live object by type, as
+`alongside` is: a notice for each setting, such as a wiki on a private repo on GitHub Free, whose
+plan is the org's live object's, none if the org offers all it asks for. Its notices are errors, so
+nothing is silently unenforced (I10), and the object isn't planned, nor what needs it, an error too:
+which half of what it asks for was meant is for its author to say, never the reconciler.
 
 `alongside` is what GitHub makes by itself when an operation runs as an account, each with its
 type's name, given the live objects by type: such as a team's creator, made its maintainer. The
@@ -42,7 +42,6 @@ reconciler takes it as live, so it's changed or removed like anything else GitHu
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from treepos.core.live import OrgPlan
 from treepos.framework.described import Described
 from treepos.framework.notice import Notice
 
@@ -73,7 +72,7 @@ def _nothing_to_say(desired: object, live: object) -> tuple[Notice, ...]:
 type Seen = Mapping[str, Mapping[str, object]]  # the live objects of each type, by address
 
 
-def _no_limits(desired: object, plan: OrgPlan) -> tuple[Notice, ...]:
+def _no_limits(desired: object, live: Seen) -> tuple[Notice, ...]:
     return ()
 
 
@@ -97,5 +96,5 @@ class ObjectType[M, Op]:
     within: Callable[[M], tuple[Key, ...]] = _nowhere
     clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
     notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say
-    limits: Callable[[M, OrgPlan], tuple[Notice, ...]] = _no_limits
+    limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made

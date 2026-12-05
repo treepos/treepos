@@ -1,12 +1,14 @@
-"""What an org's plan doesn't offer a repo: a wiki or auto-merge on one that isn't public, on
-GitHub Free, or where the plan can't be read."""
+"""What an org doesn't offer a repo: a wiki or auto-merge on one that isn't public, on GitHub
+Free, where its plan can't be seen, or where the org wasn't read."""
 
 from dataclasses import replace
 
 import pytest
 
 from treepos.core.codes import Code
-from treepos.core.live import OrgPlan, Unknown
+from treepos.framework.object_type import Seen
+from treepos.github.organization.model import ADDRESS, Org
+from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
 from treepos.github.repository.limits import limits
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
@@ -15,8 +17,13 @@ WANTED = ProviderSettings(has_wiki=True, allow_auto_merge=True, delete_branch_on
 PRIVATE = Repo("api", "private", provider=WANTED)
 
 
+def on(plan: str | None) -> Seen:
+    """What's live where the org is on `plan`, none where it can't be seen."""
+    return {ORGANIZATION: {ADDRESS: Org(plan=plan)}}
+
+
 def test_a_private_repo_on_github_free_is_refused_for_each_of_its_wiki_and_auto_merge() -> None:
-    notices = limits(PRIVATE, "free")
+    notices = limits(PRIVATE, on("free"))
     assert [n.code for n in notices] == [Code.PLAN_LIMITATION, Code.PLAN_LIMITATION]
     assert dict(notices[0].params) == {
         "type": "repo",
@@ -26,24 +33,30 @@ def test_a_private_repo_on_github_free_is_refused_for_each_of_its_wiki_and_auto_
     }
 
 
-def test_a_plan_that_cant_be_read_can_be_told_to_offer_neither() -> None:
-    notices = limits(PRIVATE, Unknown("the account reading can't see it"))
+@pytest.mark.parametrize(
+    ("live", "why"),
+    [
+        (on(None), "the account reading can't see its plan"),
+        ({}, "the org wasn't read"),
+    ],
+)
+def test_a_plan_that_isnt_known_can_be_told_to_offer_neither(live: Seen, why: str) -> None:
+    notices = limits(PRIVATE, live)
     assert notices[1].params["problem"] == (
-        "a repo that isn't public has auto-merge only on a paid plan, and the org's plan can't be"
-        " read: the account reading can't see it"
+        f"a repo that isn't public has auto-merge only on a paid plan, and {why}"
     )
 
 
 @pytest.mark.parametrize(
-    ("repo", "plan"),
+    ("repo", "live"),
     [
-        (replace(PRIVATE, visibility="public"), "free"),  # a public repo needs no plan
-        (replace(PRIVATE, visibility="public"), Unknown("x")),
-        (PRIVATE, "team"),
-        (PRIVATE, "enterprise"),
-        (replace(PRIVATE, provider=ProviderSettings(has_wiki=False)), "free"),  # turned off
-        (replace(PRIVATE, provider=ProviderSettings()), Unknown("x")),  # left as GitHub has it
+        (replace(PRIVATE, visibility="public"), on("free")),  # a public repo needs no plan
+        (replace(PRIVATE, visibility="public"), {}),
+        (PRIVATE, on("team")),
+        (PRIVATE, on("enterprise")),
+        (replace(PRIVATE, provider=ProviderSettings(has_wiki=False)), on("free")),  # turned off
+        (replace(PRIVATE, provider=ProviderSettings()), on(None)),  # left as GitHub has it
     ],
 )
-def test_what_the_plan_offers_or_doesnt_need_is_refused_nothing(repo: Repo, plan: OrgPlan) -> None:
-    assert limits(repo, plan) == ()
+def test_what_the_org_offers_or_doesnt_need_is_refused_nothing(repo: Repo, live: Seen) -> None:
+    assert limits(repo, live) == ()
