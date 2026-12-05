@@ -1,18 +1,23 @@
 """A repository's config has the repo's own handle."""
 
-from tests.support.walk import built, written
+import pytest
+from tests.support.walk import built, built_ok, written
 
 from treepos.framework.tree import TreeContext
 from treepos.kinds.repository.tree_check import tree_check
 
 
-def test_a_config_with_another_handle_than_its_repos_is_refused() -> None:
-    for handle, problems in (("api", []), ("other", ["spec.config"])):
-        config = written("repository_config", handle)
-        repo, findings = built(written("repository", "api", github={"name": "api"}, config=config))
-        assert findings == []
-        assert repo is not None
-        assert [str(p.at) for p in tree_check(repo, TreeContext(tree=repo))] == problems
+@pytest.mark.parametrize(
+    ("handle", "problems"),
+    [("api", []), ("other", ["spec.config"])],
+    ids=["its repo's", "another"],
+)
+def test_a_config_with_another_handle_than_its_repos_is_refused(
+    handle: str, problems: list[str]
+) -> None:
+    config = written("repository_config", handle)
+    repo = built_ok(written("repository", "api", github={"name": "api"}, config=config))
+    assert [str(p.at) for p in tree_check(repo, TreeContext(tree=repo))] == problems
 
 
 def test_a_config_declaring_its_own_repo_is_refused_as_it_would_act_on_its_existence() -> None:

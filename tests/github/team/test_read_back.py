@@ -115,13 +115,21 @@ def test_what_isnt_a_team_operation_in_the_org_is_refused_saying_why(
         read_back(described, "acme")
 
 
-def test_a_create_and_an_update_read_back_with_their_provider_settings() -> None:
-    seen = {"id": 7, "name": "devs", "privacy": "secret", "parent": None, "description": ""}
-    for operation in (
+PROVIDER_SEEN = {"id": 7, "name": "devs", "privacy": "secret", "parent": None, "description": ""}
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
         CreateTeam(Team("devs", "secret", notification_setting="notifications_disabled")),
-        UpdateTeam("devs", changes={"description": "The devs"}, expect=seen),
-    ):
-        assert read_back(describe(operation, "acme"), "acme") == operation
+        UpdateTeam("devs", changes={"description": "The devs"}, expect=PROVIDER_SEEN),
+    ],
+    ids=["a create", "an update"],
+)
+def test_a_create_and_an_update_read_back_with_their_provider_settings(
+    operation: TeamOperation,
+) -> None:
+    assert read_back(describe(operation, "acme"), "acme") == operation
 
 
 def test_a_notification_setting_github_doesnt_have_is_a_plan_error() -> None:

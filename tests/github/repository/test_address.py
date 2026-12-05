@@ -2,12 +2,12 @@
 
 from dataclasses import replace
 
+from tests.support.repo import MARKS, TREE, repo
+
 from treepos.github.repository.address import address, former
 from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Placing, Repo
 
-TREE = Placing("812044", "812044")
-API = Repo("API", marks=Marks("812044", "812044", "api"), placing=TREE)
+API = repo("API", marks=MARKS, placing=TREE)
 
 
 def test_a_repo_the_tree_manages_is_where_its_marks_put_it_whatever_its_name() -> None:

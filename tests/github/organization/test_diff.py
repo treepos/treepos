@@ -39,11 +39,18 @@ def test_the_billing_email_is_changed_but_never_copied_into_what_a_plan_expects(
     assert diff(desired, LIVE) == (UpdateOrg({"billing_email": "money@acme.test"}, {}),)
 
 
-def test_what_a_tree_leaves_out_or_the_account_couldnt_see_is_never_planned() -> None:
+def test_what_a_tree_leaves_out_is_never_planned() -> None:
     assert diff(Org(), LIVE) == ()
+
+
+def test_what_the_account_couldnt_see_is_never_planned() -> None:
     unseen = Org(provider=OrgProviderSettings(company="Acme"))  # LIVE's company wasn't read
     assert diff(unseen, LIVE) == ()
 
 
-def test_an_org_unread_is_never_made_and_an_org_never_removed() -> None:
-    assert (diff(Org(), None), remove([LIVE])) == ((), ())
+def test_an_org_unread_is_never_made() -> None:
+    assert diff(Org(), None) == ()
+
+
+def test_an_org_is_never_removed() -> None:
+    assert remove([LIVE]) == ()

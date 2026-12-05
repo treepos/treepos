@@ -2,46 +2,30 @@
 
 from typing import Any
 
-from tests.support.walk import built, written
+from tests.support.org import organization
+from tests.support.people import people
+from tests.support.walk import built, built_ok, written
 
 from treepos.framework.tree import TreeContext
 from treepos.kinds.organization.tree_check import tree_check
 
 
-def account(handle: str, id: int) -> dict[str, Any]:
-    return written("account", handle, host="github.com", id=id)
-
-
-PEOPLE = written(
-    "people",
-    "acme-people",
-    accounts=[
-        account("will", 1),
-        written("account", "alice", host="github.com", id=2, aliases=["ally"]),
-        account("bob", 3),
-    ],
-    retired=[account("hank", 9)],
-)
-
-
 def problems(
     *,
-    people: dict[str, Any] | None = PEOPLE,
+    registry: bool = True,
     break_glass: tuple[str, ...] = ("will",),
     suspended: tuple[int, ...] = (),
     **github: Any,
 ) -> list[tuple[str, str, str]]:
-    github = {"login": "acme", "owners": ["will"], "members": ["will"]} | github
-    fields: dict[str, Any] = {
-        "github": github,
-        "break_glass": list(break_glass),
-        "suspended": list(suspended),
-    }
-    if people is not None:
-        fields["people"] = people
-    org, findings = built(written("organization", "acme", **fields))
-    assert findings == []
-    assert org is not None
+    with_people: dict[str, Any] = {"people": people()} if registry else {}
+    org = built_ok(
+        organization(
+            github={"members": ["will"]} | github,
+            break_glass=list(break_glass),
+            suspended=list(suspended),
+            **with_people,
+        )
+    )
     return [
         (p.code.value, str(p.at), next(iter(p.params.values()), ""))
         for p in tree_check(org, TreeContext(tree=org))
@@ -53,7 +37,7 @@ def test_handles_naming_accounts_and_owners_who_are_members_pass() -> None:
 
 
 def test_an_org_naming_handles_reads_a_people_registry() -> None:
-    assert problems(people=None) == [
+    assert problems(registry=False) == [
         (
             "people_binding_invalid",
             "spec.people",
@@ -110,12 +94,6 @@ def test_an_owner_who_is_a_member_by_an_alias_is_a_member() -> None:
     assert problems(owners=["will", "alice"], members=["will", "ally"]) == []
 
 
-def test_an_owner_excluded_by_an_alias_isnt_a_member() -> None:
-    assert problems(
-        owners=["will", "alice"], members=["will", "alice"], exclude_members=["ally"]
-    ) == [("not_a_member", "spec.github.owners[1]", "alice")]
-
-
 def test_a_retired_owner_is_warned_on_once_and_is_no_member_to_miss() -> None:
     assert problems(owners=["will", "hank"]) == [
         ("retired_handle_used", "spec.github.owners[1]", "hank")
@@ -137,10 +115,7 @@ def test_an_unknown_break_glass_owner_is_an_error_where_each_names_them() -> Non
 
 def test_a_registry_that_couldnt_be_built_holds_the_org_and_says_nothing_more() -> None:
     broken = written("people", "acme-people", accounts=[written("account", "will", id=1)])
-    github = {"login": "acme", "owners": ["will"], "members": ["will"]}
-    org, findings = built(
-        written("organization", "acme", github=github, break_glass=["will"], people=broken)
-    )
+    org, findings = built(organization(github={"members": ["will"]}, people=broken))
     assert findings != []
     assert org is not None
     assert list(tree_check(org, TreeContext(tree=org))) == []

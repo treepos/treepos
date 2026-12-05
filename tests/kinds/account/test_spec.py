@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, written
+from tests.support.walk import built_ok, written
 
 from treepos.kinds.account.spec import AccountSpec
 
@@ -56,7 +56,5 @@ def test_an_account_written_wrongly_is_refused(fields: dict[str, Any]) -> None:
 
 
 def test_an_account_is_an_object_with_a_handle() -> None:
-    account, findings = built(written("account", "alice", host="github.com", id=1000002))
-    assert findings == []
-    assert account is not None
+    account = built_ok(written("account", "alice", host="github.com", id=1000002))
     assert account.placed.handle == "alice"

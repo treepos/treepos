@@ -1,13 +1,11 @@
 """The `ref` contract: what every ref has, its renderer."""
 
-from tests.support.walk import built, written
+from tests.support.walk import built, built_ok, written
 
 
 def test_a_ref_may_name_its_renderer() -> None:
     renderer = written("renderer/none")
-    ref, findings = built(written("ref/file", "docs", file="docs.yaml", renderer=renderer))
-    assert findings == []
-    assert ref is not None
+    ref = built_ok(written("ref/file", "docs", file="docs.yaml", renderer=renderer))
     assert [c.built.placed.definition.name for c in ref.children] == ["renderer/none"]
 
 

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, written
+from tests.support.walk import built, built_ok, written
 
 from treepos.kinds.team.spec import TeamSpec
 
@@ -24,9 +24,7 @@ def test_only_a_name_is_required_and_the_rest_default() -> None:
 
 
 def test_its_members_default_to_an_empty_list() -> None:
-    team, findings = built(written("team", "devs", github={"name": "devs"}))
-    assert findings == []
-    assert team is not None
+    team = built_ok(written("team", "devs", github={"name": "devs"}))
     [members] = team.children
     assert members.built.placed.definition.name == "member_source/list"
     assert members.built.placed.spec.members == ()
@@ -34,9 +32,7 @@ def test_its_members_default_to_an_empty_list() -> None:
 
 def test_its_members_are_read_from_the_member_source_it_names() -> None:
     members = written("member_source/list", exclude=["alice"])
-    team, findings = built(written("team", "devs", github={"name": "devs", "members": members}))
-    assert findings == []
-    assert team is not None
+    team = built_ok(written("team", "devs", github={"name": "devs", "members": members}))
     assert team.children[0].built.placed.spec.exclude == ("alice",)
 
 

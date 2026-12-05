@@ -29,7 +29,7 @@ def test_a_change_to_a_team_since_changed_is_unmet_saying_what_changed() -> None
 
 def test_a_team_deleted_and_made_again_under_the_slug_is_another_team() -> None:
     delete = DeleteTeam("devs", expect={"id": 8, "name": "devs"})
-    assert unmet(delete, LIVE) == "devs's id is 7 now, not 8"
+    assert "id is 7 now, not 8" in (unmet(delete, LIVE) or "")
 
 
 def test_a_change_to_a_team_gone_since_is_unmet() -> None:

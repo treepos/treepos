@@ -3,29 +3,16 @@
 from typing import Any
 
 from tests.support.org import organization
-from tests.support.walk import built, written
+from tests.support.trees import policy, team
+from tests.support.walk import built_ok
 
 from treepos.core.codes import Code
 from treepos.framework.tree import TreeContext
 from treepos.phases.compile.tree import check_tree
 
 
-def policy(handle: str, child: dict[str, Any], *rules: dict[str, Any]) -> dict[str, Any]:
-    return written("policy", handle, rules=list(rules), child=child)
-
-
-def team(name: str) -> dict[str, Any]:
-    return written("team", name, github={"name": name})
-
-
 def checked(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
-    org, findings = built(
-        organization(
-            teams=list(teams),
-        )
-    )
-    assert findings == []
-    assert org is not None
+    org = built_ok(organization(teams=list(teams)))
     return [
         (f.code, str(f.at), f.summary)
         for f in check_tree(org)
@@ -72,10 +59,5 @@ def test_a_policys_handle_is_unique_among_the_policies_of_its_node() -> None:
 
 
 def test_policies_are_found_in_the_tree_before_what_they_stand_around() -> None:
-    org, _ = built(
-        organization(
-            teams=[policy("p", team("devs"))],
-        )
-    )
-    assert org is not None
+    org = built_ok(organization(teams=[policy("p", team("devs"))]))
     assert [b.placed.handle for b in TreeContext(tree=org).of_kind("policy")] == ["p"]

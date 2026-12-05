@@ -3,7 +3,7 @@ it declares."""
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, written
+from tests.support.walk import built, built_ok, written
 
 from treepos.kinds.repository_config.spec import RepositoryConfigSpec, declares
 
@@ -43,11 +43,9 @@ def test_a_repo_has_at_most_twenty_topics() -> None:
 
 
 def test_a_config_sets_provider_settings_under_githubs_names_leaving_the_rest_alone() -> None:
-    read, findings = built(
+    read = built_ok(
         written("repository_config", "api", github={"has_wiki": False, "allow_squash_merge": True})
     )
-    assert findings == []
-    assert read is not None
     github = read.placed.spec.github
     assert (github.has_wiki, github.allow_squash_merge) == (False, True)
     assert github.has_issues is None  # left out, so left as GitHub has it
