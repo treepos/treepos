@@ -82,7 +82,7 @@ def test_the_tree_is_planned_against_the_live_state_and_its_refs_beside_the_runn
 
 def test_a_broken_org_file_holds_the_org_so_nothing_is_planned(tmp_path: Path) -> None:
     run = run_plan(
-        repo(tmp_path, org="kind: organization\nversion: ["),
+        repo(tmp_path, org="kind: organization\nspec: ["),
         live=LiveStateFile(tmp_path / "github.yaml"),
     )
     assert [(f.code, f.node) for f in run.findings] == [(Code.RENDER_ERROR, ACME)]

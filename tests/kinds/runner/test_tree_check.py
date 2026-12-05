@@ -105,12 +105,12 @@ def test_top_through_a_ref_naming_the_runner_repo_at_its_own_revision_is_its_fil
 
 
 def test_an_org_file_that_fails_holds_the_org_and_the_runner_adds_nothing() -> None:
-    _, findings = compiled(TO_ORG, org="kind: organization\nversion: [")
+    _, findings = compiled(TO_ORG, org="kind: organization\nspec: [")
     assert [(code, node) for code, _, node in findings] == [
         (Code.RENDER_ERROR, NodePath(("acme",)))
     ]
 
 
 def test_a_runner_file_that_fails_is_about_the_root_so_holds_everything() -> None:
-    _, findings = compiled(TO_ORG, runner="kind: runner\nversion: [%s")
+    _, findings = compiled(TO_ORG, runner="kind: runner\nspec: [%s")
     assert [(code, node) for code, _, node in findings] == [(Code.RENDER_ERROR, ROOT)]

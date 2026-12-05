@@ -141,7 +141,7 @@ def test_a_plan_that_changes_nothing_leaves_the_live_state_as_it_was(tmp_path: P
 def test_a_runner_with_no_org_is_a_bootstrap_error_saying_why(tmp_path: Path) -> None:
     runner, live, out = repo(tmp_path)
     plan(runner, live, out)
-    (runner.parent / "org.yaml").write_text("kind: organization\nversion: [", encoding="utf-8")
+    (runner.parent / "org.yaml").write_text("kind: organization\nspec: [", encoding="utf-8")
     with pytest.raises(BootstrapError, match="runner object can't be read"):
         run_apply(out, runner=runner, live=LiveStateFile(live))
 

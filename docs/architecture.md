@@ -43,11 +43,11 @@ WIDGET = Kind(
 ```
 
 - **Config has no version of its own**: the release the runner pins is its version, so an object
-  carries none, and a `version` field is an error saying to remove it. Within a MAJOR a release only
-  adds: a field, a kind, a value. A field it adds is optional and changes no file that leaves it
-  out. Anything else, removing, renaming or tightening a field or changing a default, is breaking:
-  it waits for a MAJOR, its commit is marked as [git.md](contributing/git.md#commit-messages) says,
-  and its release notes say what to change. While MAJOR is 0, each MINOR counts as a MAJOR.
+  carries none. Within a MAJOR a release only adds: a field, a kind, a value. A field it adds is
+  optional and changes no file that leaves it out. Anything else, removing, renaming or tightening a
+  field or changing a default, is breaking: it waits for a MAJOR, its commit is marked as
+  [git.md](contributing/git.md#commit-messages) says, and its release notes say what to change.
+  While MAJOR is 0, each MINOR counts as a MAJOR.
 - **The rules every kind shares are written once**, in the framework: the envelope, the handle a
   role needs, strictness, and no field a spec doesn't define. A spec can't opt out: the catalogue
   refuses one that isn't strict, frozen and closed to unknown fields.

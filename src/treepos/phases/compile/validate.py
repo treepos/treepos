@@ -1,7 +1,6 @@
 """Validate one object: its envelope, and its spec against its kind's.
 
-The result is the object placed in the tree with its kind's spec. An object carries no version:
-the release that reads it is config's version, so a `version` field is refused, saying so.
+The result is the object placed in the tree with its kind's spec.
 """
 
 from collections.abc import Mapping
@@ -39,8 +38,6 @@ def validate(
     if catalogue.role(kind) is Role.CONTRACT:
         options = ", ".join(catalogue.implementations(kind))
         return invalid(f"{kind} is an interface: write one of {options}", "kind")
-    if "version" in fields:
-        return invalid("kinds have no version: remove it", "version")
     definition = catalogue.definition(kind)
     try:
         envelope = definition.envelope.model_validate(fields)

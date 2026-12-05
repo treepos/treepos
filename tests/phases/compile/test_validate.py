@@ -77,14 +77,6 @@ class TestInvalid:
         assert (code, at) == (Code.UNKNOWN_FIELD, "spec.width")
         assert summary == "isn't a field of widget"
 
-    def test_a_version_is_refused_saying_kinds_have_none(self) -> None:
-        [(code, at, summary)] = problems(document(version="0.1.0"))
-        assert (code, at, summary) == (
-            Code.SCHEMA_INVALID,
-            "version",
-            "kinds have no version: remove it",
-        )
-
     @pytest.mark.parametrize(
         ("doc", "at", "problem"),
         [

@@ -129,13 +129,6 @@ def test_a_field_holds_only_its_kinds() -> None:
     assert top.children == ()
 
 
-def test_a_held_object_carrying_a_version_is_refused_saying_kinds_have_none() -> None:
-    _, findings = walked(realm("acme", widgets=[widget("w") | {"version": "0.1.0"}]))
-    assert [(str(f.at), f.summary) for f in findings] == [
-        ("spec.widgets[0].version", "kinds have no version: remove it")
-    ]
-
-
 def test_a_held_value_that_isnt_a_mapping_is_the_holders_error() -> None:
     top, findings = walked(realm("acme", widgets=["w"]))
     assert found(findings) == [(Code.SCHEMA_INVALID, "spec.widgets[0]")]

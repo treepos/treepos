@@ -56,7 +56,7 @@ The commit types are also the branch prefixes:
 ```
 feat(compile): hold a node whose ref can't be read
 
-A ref that can't be fetched used to stop the whole build. Now its node and everything below it
+One ref that can't be fetched shouldn't stop the whole build: its node and everything below it
 is held, and the rest of the tree still builds.
 
 Refs: #42
@@ -70,7 +70,8 @@ Refs: #42
 - **Breaking changes** get a `!` before the colon (`feat(model)!: …`) and a `BREAKING CHANGE:`
   footer that says what to do about them. A breaking change is one to config that
   [architecture.md](../architecture.md#how-a-kind-is-written) counts as breaking, or one that
-  changes a published format, a finding code or a command-line option.
+  changes a format treepos writes (the result, plan or lock), a finding code or a command-line
+  option.
 - **The body** says why. The diff already says what.
 - **Keep a branch's commits tidy**: one logical change each, with the tests that cover it. Their
   messages become the body of the commit on `main`, which is why CI checks them too.
