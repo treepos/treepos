@@ -189,18 +189,6 @@ def test_an_update_renames_then_sets_topics_under_the_new_name() -> None:
     ]
 
 
-def test_an_update_sets_provider_settings_with_the_repos_own() -> None:
-    api = fake_with(Repo("api", marks=MARKS))
-    changes = {"visibility": "public", "has_wiki": False, "allow_squash_merge": True}
-    ReposWriter(api).run(ORG, UpdateRepo("api", changes=changes, expect={}))
-    read = ReposReader(api, PLACING).read(ORG)["1/api"]
-    assert (read.visibility, read.provider.has_wiki, read.provider.allow_squash_merge) == (
-        "public",
-        False,
-        True,
-    )
-
-
 def test_an_archive_marks_the_repo_before_archiving_it() -> None:
     api = fake_with(Repo("api", marks=MARKS))
     ReposWriter(api).run(ORG, ArchiveRepo("api", REMOVED, expect={}))

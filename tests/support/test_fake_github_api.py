@@ -372,12 +372,12 @@ def test_a_repo_is_unarchived() -> None:
 
 
 @pytest.mark.parametrize("given", [DEFINITIONS[:1], DEFINITIONS], ids=["one", "all"])
-def test_defining_the_properties_defines_every_one_the_in_memory_github_defines(
+def test_defining_properties_defines_those_sent_and_no_other_each_as_sent(
     given: tuple[Definition, ...],
 ) -> None:
     api = fake()
     api.define_properties(ORG, given)
-    assert [each.name for each in api.property_definitions(ORG)] == sorted(PROPERTIES)
+    assert api.property_definitions(ORG) == sorted(given, key=lambda d: d.name)
 
 
 def test_a_property_is_defined_as_the_definition_given_says() -> None:

@@ -3,11 +3,11 @@
 One `FakeGitHubApi` fills every client protocol of `treepos.adapters.github_api.api` (teams, org
 members, team members, repos, mark properties and the org), so the adapter's real readers and
 writers run against it with no HTTP. It keeps its state in the in-memory GitHub (`.github`), and
-what GitHub's rules say is that GitHub's: every write goes through its writers (an archive through
-`ArchiveRepo`, defining the mark properties through its `MarkPropertiesWriter`), and where its
-readers say who is in the org, who is in a team and which teams there are, the fake reads them
-there, so a rule changed in the in-memory GitHub is felt by every contract run over this fake. A
-write it refuses is a 422, and anything in an org that isn't there a 404, as GitHub answers.
+what GitHub's rules say is that GitHub's: every write but defining custom properties goes through
+its writers (an archive through `ArchiveRepo`, so a marked repo's archive is refused where the org
+doesn't define the marks, a state GitHub can't be in), and where its readers say who is in the
+org, who is in a team and which teams there are, the fake reads them there, so a rule changed in
+the in-memory GitHub is felt by every contract run over this fake.
 
 What the fake owns is how GitHub's REST API shows what the in-memory GitHub holds, which the
 in-memory GitHub, a model of GitHub's state and rules, has no place for:
@@ -21,7 +21,13 @@ in-memory GitHub, a model of GitHub's state and rules, has no place for:
   from the repo alone), an empty description or homepage as null, and a custom property's value
   only for a property the org defines, since GitHub holds no value of one it doesn't.
 - A custom property's definition as the org holds it, which the in-memory GitHub, defining the
-  names only, doesn't keep.
+  names only, doesn't keep: defining sets each definition sent, and only those, as GitHub's call
+  creates or updates each, so an adapter sending the wrong ones is read back as defined otherwise.
+  A property the in-memory GitHub was given by name reads as treepos defines it.
+- A role as GitHub names it: an owner `admin` and a member `member` in the org's listing, and an
+  invitee `admin` or `direct_member`; a membership's state `active` or `pending`.
+- GitHub's answers to what it refuses: a write the in-memory GitHub refuses is a 422, and anything
+  in an org or repo that isn't there a 404.
 - An account's login, which GitHub's API names by login and the in-memory GitHub by ID: a login is
   `user-<id>` unless given in `accounts`.
 
@@ -47,7 +53,6 @@ from treepos.adapters.github_api.api import (
     TeamData,
     TeamMemberData,
 )
-from treepos.adapters.memory_github.mark_properties import MarkPropertiesWriter
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.organization import OrgWriter
 from treepos.adapters.memory_github.repos import ReposWriter
@@ -55,7 +60,6 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
-from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.model import Role as OrgRole
 from treepos.github.org_member.operations import Invite, Remove, SetRole
@@ -479,8 +483,8 @@ class FakeGitHubApi:
     def define_properties(self, org: str, definitions: tuple[Definition, ...]) -> None:
         self._call("define_properties", org, definitions)
         self._known(org)
-        self._write(lambda: MarkPropertiesWriter(self.github).run(org, DefineMarkProperties()))
-        for definition in definitions:  # as GitHub's call creates or updates each
+        for definition in definitions:  # as GitHub's call creates or updates each, and no other
+            self.github.properties(org).add(definition.name)
             self._definitions[(org, definition.name)] = definition
 
     # -- the org -------------------------------------------------------------------------------
