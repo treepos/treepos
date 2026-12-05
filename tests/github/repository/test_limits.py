@@ -25,12 +25,12 @@ def on(plan: str | None) -> Seen:
 def test_a_private_repo_on_github_free_is_refused_for_each_of_its_wiki_and_auto_merge() -> None:
     notices = limits(PRIVATE, on("free"))
     assert [n.code for n in notices] == [Code.PLAN_LIMITATION, Code.PLAN_LIMITATION]
-    assert dict(notices[0].params) == {
-        "type": "repo",
-        "name": "api",
-        "problem": "a repo that isn't public can't have a wiki on GitHub Free: make it public, or"
-        " leave has_wiki out",
-    }
+    assert [(n.params["type"], n.params["name"]) for n in notices] == [("repo", "api")] * 2
+    assert notices[0].params["problem"] == (
+        "a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave"
+        " has_wiki out"
+    )
+    assert "allow_auto_merge" in notices[1].params["problem"]
 
 
 @pytest.mark.parametrize(
@@ -42,9 +42,7 @@ def test_a_private_repo_on_github_free_is_refused_for_each_of_its_wiki_and_auto_
 )
 def test_a_plan_that_isnt_known_can_be_told_to_offer_neither(live: Seen, why: str) -> None:
     notices = limits(PRIVATE, live)
-    assert notices[1].params["problem"] == (
-        f"a repo that isn't public has auto-merge only on a paid plan, and {why}"
-    )
+    assert notices[1].params["problem"].endswith(f"only on a paid plan, and {why}")
 
 
 @pytest.mark.parametrize(

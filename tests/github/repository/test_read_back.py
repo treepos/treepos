@@ -3,6 +3,7 @@
 import pytest
 from tests.support.repo_operations import BY_ID, CASES, IDS, VALUES
 
+from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.github.repository.operations import RepoOperation
@@ -18,51 +19,71 @@ def test_each_operation_as_written_is_read_back_as_itself(
     assert read_back(described, "acme") == operation
 
 
+UPDATING: dict[str, JSON] = {"name": "api", "visibility": "private", "topics": []}
+NOT_A_TOPIC: list[JSON] = [1]
+CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
+
+
 @pytest.mark.parametrize(
-    "described",
+    ("described", "says"),
     [
-        Described(
-            "create",
-            CREATE | {"org": "other"},
-            {"absent": True},
-            {"visibility": "public", "topics": []},
+        (
+            Described("create", CREATE | {"org": "other"}, {"absent": True}, CREATING),
+            "names the org other, not acme",
         ),
-        Described("create", CREATE, {"absent": True}, {"visibility": "secret", "topics": []}),
-        Described("create", CREATE, {"absent": True}, {"visibility": "public", "topics": [1]}),
-        Described(
-            "create",
-            CREATE,
-            {"absent": True},
-            {"visibility": "public", "topics": [], "archived": True},
+        (
+            Described("create", CREATE, {"absent": True}, CREATING | {"visibility": "secret"}),
+            "visibility can't be 'secret'",
         ),
-        Described("update", BY_ID, {"name": "api", "visibility": "private", "topics": []}, {}),
-        Described(
-            "update",
-            BY_ID,
-            {"name": "api", "visibility": "private", "topics": []},
-            {"has_wiki": "no"},
+        (
+            Described("create", CREATE, {"absent": True}, CREATING | {"topics": NOT_A_TOPIC}),
+            "topics are a list of strings",
         ),
-        Described(
-            "update",
-            BY_ID,
-            {"name": "api", "visibility": "private", "topics": []},
-            {"has_downloads": True},
+        (
+            Described("create", CREATE, {"absent": True}, CREATING | {"archived": True}),
+            "create sets topics, visibility, not",
         ),
-        Described(
-            "create",
-            CREATE,
-            {"absent": True},
-            {"visibility": "public", "topics": [], "merge_commit_message": "PR_BODY"},
+        (Described("update", BY_ID, UPDATING, {}), "changes nothing"),
+        (Described("update", BY_ID, UPDATING, {"has_wiki": "no"}), "has_wiki can't be 'no'"),
+        (
+            Described("update", BY_ID, UPDATING, {"has_downloads": True}),
+            "has_downloads isn't a setting",
         ),
-        Described("update", BY_ID, {"name": "api"}, {"name": "b"}),
-        Described("mark", BY_ID, {"marks": None}, {"marks": {"treepos_tree": "1"}}),
-        Described("mark", BY_ID, {"marks": None}, {"marks": VALUES | {"treepos_status": "lost"}}),
-        Described("mark", BY_ID, {}, {"marks": VALUES}),
-        Described("archive", BY_ID, {"marks": None, "archived": "no"}, {"marks": VALUES}),
-        Described("restore", BY_ID, {"archived": True}, {"marks": VALUES}),
-        Described("delete", BY_ID, {}, {}),
-        Described("mark", BY_ID | {"kind": "team"}, {"marks": None}, {"marks": VALUES}),
-        Described("mark", BY_ID | {"repo_id": "9"}, {"marks": None}, {"marks": VALUES}),
+        (
+            Described(
+                "create", CREATE, {"absent": True}, CREATING | {"merge_commit_message": "PR_BODY"}
+            ),
+            "merge_commit_message needs merge_commit_title",
+        ),
+        (
+            Described("update", BY_ID, {"name": "api"}, {"name": "b"}),
+            "update expects name, topics, visibility, not name",
+        ),
+        (
+            Described("mark", BY_ID, {"marks": None}, {"marks": {"treepos_tree": "1"}}),
+            "marks are its treepos_tree",
+        ),
+        (
+            Described(
+                "mark", BY_ID, {"marks": None}, {"marks": VALUES | {"treepos_status": "lost"}}
+            ),
+            "marks can't be read",
+        ),
+        (Described("mark", BY_ID, {}, {"marks": VALUES}), "mark expects marks"),
+        (
+            Described("archive", BY_ID, {"marks": None, "archived": "no"}, {"marks": VALUES}),
+            "archived is true or false",
+        ),
+        (Described("restore", BY_ID, {"archived": True}, {"marks": VALUES}), "changes nothing"),
+        (Described("delete", BY_ID, {}, {}), "delete isn't an operation"),
+        (
+            Described("mark", BY_ID | {"kind": "team"}, {"marks": None}, {"marks": VALUES}),
+            "targets a team, not a repo",
+        ),
+        (
+            Described("mark", BY_ID | {"repo_id": "9"}, {"marks": None}, {"marks": VALUES}),
+            "repo_id, a number",
+        ),
     ],
     ids=[
         "another org",
@@ -84,6 +105,6 @@ def test_each_operation_as_written_is_read_back_as_itself(
         "an ID that isn't a number",
     ],
 )
-def test_anything_else_is_refused(described: Described) -> None:
-    with pytest.raises(PlanError):
+def test_anything_else_is_refused_saying_why(described: Described, says: str) -> None:
+    with pytest.raises(PlanError, match=says):
         read_back(described, "acme")

@@ -1,5 +1,6 @@
 """An org member operation's precondition, re-checked against the org's members before writing."""
 
+from treepos.github.org_member.diff import seen
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.operations import Invite, Remove, SetRole
 from treepos.github.org_member.precondition import unmet
@@ -13,9 +14,9 @@ def test_an_invitation_needs_them_not_in_the_org_or_invited() -> None:
 
 
 def test_a_change_needs_them_as_seen() -> None:
-    seen = {"role": "member", "pending": False}
-    assert unmet(SetRole(7, "owner", expect=seen), LIVE) is None
-    assert unmet(Remove(7, expect={"role": "owner", "pending": False}), LIVE) == (
+    as_seen = seen(LIVE["7"])
+    assert unmet(SetRole(7, "owner", expect=as_seen), LIVE) is None
+    assert unmet(Remove(7, expect=as_seen | {"role": "owner"}), LIVE) == (
         "account 7's role is member now, not owner"
     )
-    assert unmet(Remove(9, expect=seen), LIVE) == "account 9 isn't a member, or invited, now"
+    assert unmet(Remove(9, expect=as_seen), LIVE) == "account 9 isn't a member, or invited, now"

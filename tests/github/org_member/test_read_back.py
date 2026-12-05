@@ -40,75 +40,45 @@ def test_an_operation_reads_back_as_it_was_described(operation: OrgMemberOperati
     assert read_back(describe(operation, "acme"), "acme") == operation
 
 
+INVITING = {"role": "member"}
+SEEN_MEMBER = {"role": "member", "pending": False}
+
+
 @pytest.mark.parametrize(
     ("described", "says"),
     [
         (
-            Described(
-                "invite",
-                {"kind": "org_member", "org": "other", "account_id": 7},
-                {"absent": True},
-                {"role": "member"},
-            ),
+            Described("invite", MEMBER | {"org": "other"}, {"absent": True}, INVITING),
             "other",
         ),
         (
-            Described(
-                "invite",
-                {"kind": "org_member", "org": "acme", "account_id": True},
-                {"absent": True},
-                {"role": "member"},
-            ),
+            Described("invite", MEMBER | {"account_id": True}, {"absent": True}, INVITING),
             "account_id",
         ),
         (
-            Described(
-                "invite",
-                {"kind": "org_member", "org": "acme", "account_id": 7},
-                {"absent": True},
-                {"role": "admin"},
-            ),
+            Described("invite", MEMBER, {"absent": True}, {"role": "admin"}),
             "role",
         ),
+        (Described("remove", MEMBER, {}, {}), "pending"),
+        (Described("rename", MEMBER, {}, {}), "rename"),
         (
-            Described("remove", {"kind": "org_member", "org": "acme", "account_id": 7}, {}, {}),
-            "pending",
-        ),
-        (
-            Described("rename", {"kind": "org_member", "org": "acme", "account_id": 7}, {}, {}),
-            "rename",
-        ),
-        (
-            Described("update", MEMBER, {"role": "owner", "pending": False}, {"role": "owner"}),
+            Described("update", MEMBER, SEEN_MEMBER | {"role": "owner"}, {"role": "owner"}),
             "other role",
         ),
         (
-            Described(
-                "update",
-                MEMBER,
-                {"role": "owner", "pending": False},
-                {"role": "member", "pending": True},
-            ),
+            Described("update", MEMBER, SEEN_MEMBER, {"role": "owner", "pending": True}),
             "sets role",
         ),
         (
-            Described("update", MEMBER, {"role": "member", "pending": True}, {"role": "owner"}),
+            Described("update", MEMBER, SEEN_MEMBER | {"pending": True}, {"role": "owner"}),
             "accepted",
         ),
+        (Described("remove", MEMBER, SEEN_MEMBER, {"role": "owner"}), "changes nothing"),
         (
-            Described("remove", MEMBER, {"role": "member", "pending": False}, {"role": "owner"}),
-            "changes nothing",
-        ),
-        (
-            Described(
-                "update",
-                {**MEMBER, "kind": "org_owner"},
-                {"role": "member", "pending": False},
-                {"role": "owner"},
-            ),
+            Described("update", MEMBER | {"kind": "org_owner"}, SEEN_MEMBER, {"role": "owner"}),
             "targets a org_owner",
         ),
-        (Described("invite", MEMBER, {"absent": 1}, {"role": "member"}), "absent"),
+        (Described("invite", MEMBER, {"absent": 1}, INVITING), "absent"),
     ],
     ids=[
         "another org",
