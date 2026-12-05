@@ -1,8 +1,13 @@
 """The plan's result: the header, then the plan in the plan format, each operation described."""
 
+import pytest
+from tests.support.toy_type import toy_type
+
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
+from treepos.framework.described import Described
+from treepos.framework.object_type import ObjectType
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam
 from treepos.github.team.type_name import TYPE_NAME
@@ -95,3 +100,36 @@ def test_with_no_plan_the_nodes_held_are_still_listed() -> None:
 def test_the_plan_names_the_live_state_snapshot_it_was_made_against() -> None:
     run = PlanRun((), Plan("acme", ()), ("sources",), snapshot="sha256:abc")
     assert plan_result(run)["snapshot"] == "sha256:abc"
+
+
+def _nothing(desired: str, live: str | None) -> tuple[str, ...]:
+    return ()
+
+
+def labelled(name: str, kind: str) -> ObjectType[str, str]:
+    """A toy type `name`, which describes each operation as made on a `kind`."""
+
+    def describe(operation: str, org: str) -> Described:
+        return Described("make", {"kind": kind}, {}, {})
+
+    return toy_type(name, address=str, diff=_nothing, describe=describe)
+
+
+def test_an_operation_its_type_describes_as_its_own_kind_is_written() -> None:
+    run = PlanRun((), Plan("acme", (Planned("widget", "w", ACME),)), ())
+    assert plan_result(run, types={"widget": labelled("widget", "widget")})["operations"] == [
+        {
+            "id": 1,
+            "op": "make",
+            "target": {"kind": "widget"},
+            "preconditions": {},
+            "changes": {},
+            "needs": [],
+        }
+    ]
+
+
+def test_an_operation_its_type_describes_as_another_kind_is_a_bug_that_stops_the_result() -> None:
+    run = PlanRun((), Plan("acme", (Planned("widget", "w", ACME),)), ())
+    with pytest.raises(ValueError, match="a widget operation is described as a gadget"):
+        plan_result(run, types={"widget": labelled("widget", "gadget")})
