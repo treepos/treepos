@@ -1,8 +1,9 @@
-"""The in-memory GitHub's store: each org's teams, members, team members, repos and custom
-property definitions, and the IDs GitHub would give. A team keeps its members by its ID, so a
-renamed team keeps them and a deleted one's are gone; someone who leaves the org leaves its teams.
-It's written to as `creator`, the account GitHub makes a maintainer of each team it creates, or
-as none, as by an App's installation, or when loading a live-state file.
+"""The in-memory GitHub's store: each org's plan, teams, members, team members, repos and custom
+property definitions, and the IDs GitHub would give. An org is on GitHub Free, as a new one is,
+unless it's given another plan, or none, as for an account that can't see it. A team keeps its
+members by its ID, so a renamed team keeps them and a deleted one's are gone; someone who leaves the
+org leaves its teams. It's written to as `creator`, the account GitHub makes a maintainer of each
+team it creates, or as none, as by an App's installation, or when loading a live-state file.
 """
 
 from collections.abc import Iterable
@@ -10,6 +11,7 @@ from dataclasses import replace
 from itertools import count
 
 from treepos.github.org_member.model import OrgMember
+from treepos.github.repository.limits import FREE
 from treepos.github.repository.model import Repo
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import Role as TeamRole
@@ -25,6 +27,7 @@ class MemoryGitHub:
         self._in_teams: dict[str, dict[tuple[int, int], TeamRole]] = {o: {} for o in self._teams}
         self._repos: dict[str, dict[int, Repo]] = {org: {} for org in self._teams}
         self._properties: dict[str, set[str]] = {org: set() for org in self._teams}
+        self.plans: dict[str, str | None] = dict.fromkeys(self._teams, FREE)
         self._ids = count(1)
         self._repo_ids = count(1)  # GitHub numbers repos apart from teams
 
@@ -90,6 +93,11 @@ class MemoryGitHub:
         """The org's repos by ID, archived ones too, for its readers and writers to change."""
         self.members(org)  # an org there's none of is a read error
         return self._repos[org]
+
+    def plan(self, org: str) -> str | None:
+        """The org's plan, or none where it can't be seen."""
+        self.members(org)
+        return self.plans[org]
 
     def properties(self, org: str) -> set[str]:
         """The custom properties the org defines, by name, for its writers to add to."""

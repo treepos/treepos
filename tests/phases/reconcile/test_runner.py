@@ -8,7 +8,7 @@ import pytest
 
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
-from treepos.core.live import Unknown
+from treepos.core.live import OrgPlan, Unknown
 from treepos.core.paths import NodePath
 from treepos.framework.described import Described
 from treepos.framework.notice import Notice
@@ -110,7 +110,7 @@ def plan(
     findings: tuple[Finding, ...] = (),
 ) -> tuple[list[Any], list[tuple[Code, NodePath]]]:
     outcome = reconcile(
-        tuple(wanted), Snapshot("acme", {"dir": live}), {"dir": DIRS}, findings=findings
+        tuple(wanted), Snapshot("acme", {"dir": live}, "free"), {"dir": DIRS}, findings=findings
     )
     ops = [p.operation for p in outcome.value.operations]
     assert all(isinstance(p, Planned) and p.type == "dir" for p in outcome.value.operations)
@@ -134,7 +134,7 @@ def test_a_live_object_nobody_wants_is_removed_after_everything_else() -> None:
 
 def test_a_removal_waits_for_every_change_so_one_failing_keeps_it_from_removing_anything() -> None:
     wanted = (want("a", size=1), want("b", size=1))
-    snapshot = Snapshot("acme", {"dir": {"gone": Dir("gone"), "x": Dir("x")}})
+    snapshot = Snapshot("acme", {"dir": {"gone": Dir("gone"), "x": Dir("x")}}, "free")
     outcome = reconcile(wanted, snapshot, {"dir": DIRS})
     assert [p.needs for p in outcome.value.operations] == [(), (), (0, 1), (0, 1)]
 
@@ -157,7 +157,7 @@ def test_two_objects_wanting_one_address_are_both_errors_and_both_held() -> None
 
 def test_a_claim_twice_names_the_other_claimant() -> None:
     outcome = reconcile(
-        (want("a", SUB), want("a", OTHER)), Snapshot("acme", {"dir": {}}), {"dir": DIRS}
+        (want("a", SUB), want("a", OTHER)), Snapshot("acme", {"dir": {}}, "free"), {"dir": DIRS}
     )
     assert outcome.findings[0].summary == "dir a is claimed here and by acme/other: one must go"
 
@@ -165,7 +165,7 @@ def test_a_claim_twice_names_the_other_claimant() -> None:
 def test_a_held_node_says_what_held_it_and_a_warning_holds_nothing() -> None:
     found = (Finding(Code.SCHEMA_INVALID, SUB), Finding(Code.NODE_HELD, OTHER))
     outcome = reconcile(
-        (want("b", OTHER),), Snapshot("acme", {"dir": {}}), {"dir": DIRS}, findings=found
+        (want("b", OTHER),), Snapshot("acme", {"dir": {}}, "free"), {"dir": DIRS}, findings=found
     )
     [held] = outcome.findings
     assert outcome.value.held == {SUB: (Code.SCHEMA_INVALID,)}
@@ -259,7 +259,7 @@ FILES = ObjectType[File, Any](
 
 
 def both(wanted: list[Wanted[Any]], dirs: dict[str, Dir], files: dict[str, File]) -> list[Any]:
-    snapshot = Snapshot("acme", {"dir": dirs, "file": files})
+    snapshot = Snapshot("acme", {"dir": dirs, "file": files}, "free")
     outcome = reconcile(tuple(wanted), snapshot, {"dir": DIRS, "file": FILES})
     return [p.operation for p in outcome.value.operations]
 
@@ -295,13 +295,13 @@ def all_to_z(live: Dir, renames: Mapping[str, Mapping[str, str]]) -> Dir:
 
 def test_two_live_objects_following_to_one_address_are_a_bug_in_their_type() -> None:
     buggy = replace(DIRS, follow=all_to_z)
-    snapshot = Snapshot("acme", {"dir": {"a": Dir("a"), "b": Dir("b")}})
+    snapshot = Snapshot("acme", {"dir": {"a": Dir("a"), "b": Dir("b")}}, "free")
     with pytest.raises(ValueError, match="both be at z"):
         reconcile((), snapshot, {"dir": buggy})
 
 
 def test_what_is_spared_is_never_removed_though_nobody_wants_it() -> None:
-    snapshot = Snapshot("acme", {"dir": {"runner": Dir("runner"), "gone": Dir("gone")}})
+    snapshot = Snapshot("acme", {"dir": {"runner": Dir("runner"), "gone": Dir("gone")}}, "free")
     outcome = reconcile((), snapshot, {"dir": DIRS}, spared=frozenset({("dir", "runner")}))
     assert [p.operation for p in outcome.value.operations] == [Drop("gone")]
 
@@ -319,7 +319,7 @@ def test_a_clash_holds_the_node_that_wants_it_so_nothing_is_removed() -> None:
     checking = replace(DIRS, clash=taken)
     live = {"taken": Dir("taken"), "gone": Dir("gone")}
     wanted = [Wanted(checking, Dir("big", size=9), SUB), Wanted(checking, Dir("fine"), ACME)]
-    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}), {"dir": checking})
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": checking})
     assert [p.operation for p in outcome.value.operations] == [Make(Dir("fine"))]
     assert [(f.code, f.node) for f in outcome.findings] == [
         (Code.NAME_TAKEN_LIVE, SUB),
@@ -332,9 +332,99 @@ def test_what_a_type_says_of_a_pairing_is_a_finding_beside_the_plan() -> None:
     telling = replace(DIRS, notice=told)
     live = {"a": Dir("a")}
     outcome = reconcile(
-        [Wanted(telling, Dir("a"), ACME)], Snapshot("acme", {"dir": live}), {"dir": telling}
+        [Wanted(telling, Dir("a"), ACME)], Snapshot("acme", {"dir": live}, "free"), {"dir": telling}
     )
     assert outcome.value.operations == ()
     assert [(f.code, f.node, dict(f.params)) for f in outcome.findings] == [
         (Code.REPO_CLAIMED, ACME, {"name": "a"})
     ]
+
+
+def capped(desired: Dir, plan: OrgPlan) -> tuple[Notice, ...]:
+    """A toy limit: on the free plan, or one unknown, a dir is never sized past 5."""
+    if (plan != "free" and not isinstance(plan, Unknown)) or desired.size <= 5:
+        return ()
+    return (Notice(Code.PLAN_LIMITATION, {"type": "dir", "name": desired.name, "problem": "x"}),)
+
+
+LIMITED = replace(DIRS, limits=capped)
+
+
+def test_what_asks_for_more_than_the_plan_offers_isnt_planned_but_still_isnt_removed() -> None:
+    live = {"a": Dir("a", size=1), "gone": Dir("gone")}
+    wanted = [Wanted(LIMITED, Dir("a", size=9), SUB), Wanted(LIMITED, Dir("b", size=3), ACME)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": LIMITED})
+    assert [p.operation for p in outcome.value.operations] == [
+        Make(Dir("b", size=3)),
+        Drop("gone"),  # a limit holds nothing, so what nobody wants is still removed
+    ]
+    assert [(f.code, f.node) for f in outcome.findings] == [(Code.PLAN_LIMITATION, SUB)]
+
+
+def test_what_needs_an_operation_left_out_is_left_out_too_in_turn_each_an_error() -> None:
+    wanted = [
+        Wanted(LIMITED, Dir("p", size=9), ACME),  # refused, so p isn't made
+        Wanted(LIMITED, Dir("c", parent="p"), ACME),  # made in p, so it goes
+        Wanted(LIMITED, Dir("g", parent="c"), ACME),  # made in c, so it goes too
+        Wanted(LIMITED, Dir("x"), ACME),
+    ]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": {}}, "free"), {"dir": LIMITED})
+    assert [p.operation for p in outcome.value.operations] == [Make(Dir("x"))]
+    assert [(f.params["name"], f.params["problem"]) for f in outcome.findings] == [
+        ("p", "x"),
+        ("c", "it needs dir p, which isn't planned"),
+        ("g", "it needs dir c, which isn't planned"),
+    ]
+
+
+def test_what_asks_for_more_is_refused_even_where_its_live_one_already_has_it() -> None:
+    live = {"a": Dir("a", size=9)}
+    wanted = [Wanted(LIMITED, Dir("a", size=9), ACME)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": LIMITED})
+    assert outcome.value.operations == ()  # nothing changes, and a isn't removed
+    assert [f.code for f in outcome.findings] == [Code.PLAN_LIMITATION]
+
+
+def test_nothing_is_told_of_the_pairing_of_what_isnt_planned() -> None:
+    telling = replace(LIMITED, notice=told)
+    live = {"a": Dir("a", size=1)}
+    outcome = reconcile(
+        [Wanted(telling, Dir("a", size=9), ACME)],
+        Snapshot("acme", {"dir": live}, "free"),
+        {"dir": telling},
+    )
+    assert [f.code for f in outcome.findings] == [Code.PLAN_LIMITATION]
+
+
+@dataclass(frozen=True)
+class Move:
+    name: str
+    parent: str | None
+
+
+def moving(desired: Dir, live: Dir | None) -> tuple[Any, ...]:
+    """The toy diff, and a move where the parent differs."""
+    moved = live is not None and desired.parent != live.parent
+    return (*diff(desired, live), *((Move(desired.name, desired.parent),) if moved else ()))
+
+
+def test_the_rename_of_what_isnt_planned_isnt_followed() -> None:
+    limited = replace(LIMITED, diff=moving)
+    live = {"old": Dir("old"), "kid": Dir("kid", parent="old")}
+    wanted = [
+        Wanted(limited, Dir("new", size=9), ACME, former=("old",)),  # refused: not renamed
+        Wanted(limited, Dir("kid", parent="new"), ACME),
+    ]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}, "free"), {"dir": limited})
+    # kid is still in old, as the rename it would follow isn't planned, so it's moved
+    assert [p.operation for p in outcome.value.operations] == [Move("kid", "new")]
+    assert [f.params["name"] for f in outcome.findings] == ["new"]
+
+
+def test_a_plan_the_type_finds_enough_limits_nothing() -> None:
+    wanted = [Wanted(LIMITED, Dir("b", size=9), ACME)]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": {}}, "team"), {"dir": LIMITED})
+    assert ([p.operation for p in outcome.value.operations], outcome.findings) == (
+        [Make(Dir("b", size=9))],
+        (),
+    )

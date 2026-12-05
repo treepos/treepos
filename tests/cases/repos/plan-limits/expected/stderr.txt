@@ -1,0 +1,2 @@
+error plan_limitation acme: repo docs isn't planned: a repo that isn't public can't have a wiki on GitHub Free: make it public, or leave has_wiki out
+error plan_limitation acme: repo docs isn't planned: a repo that isn't public can't have auto-merge on GitHub Free: make it public, or leave allow_auto_merge out

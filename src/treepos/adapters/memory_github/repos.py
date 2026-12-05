@@ -1,13 +1,15 @@
 """An org's repos in the in-memory GitHub, with GitHub's rules for them.
 
-The rules are the repos contract's (tests/contracts/repos.py), which a sandbox run confirmed
-against GitHub: a name names one repo, compared ignoring case; a rename keeps the repo and its ID;
-an archived repo is read-only, so changing one is refused, though it's still marked anew; and a
-repo is marked only with properties the org defines. Archiving marks the repo with the marks it's
-given, as treepos's removal does both, and restoring one unarchives it. A repo the tree doesn't
-mark managed is read as GitHub's listing of the org's repos shows it, without the provider settings
-only the repo read alone holds, which treepos reads only for the repos the tree manages; an empty
-description or homepage reads as GitHub's does. A commit message is set only with its title.
+The rules are the repos contract's (tests/contracts/repos.py), which a sandbox run confirmed against
+GitHub but for those it marks unverified: a name names one repo, compared ignoring case; a rename
+keeps the repo and its ID; an archived repo is read-only, so changing one is refused, though it's
+still marked anew; and a repo is marked only with properties the org defines. Archiving marks the
+repo with the marks it's given, as treepos's removal does both, and restoring one unarchives it. A
+repo the tree doesn't mark managed is read as GitHub's listing of the org's repos shows it, without
+the provider settings only the repo read alone holds, which treepos reads only for the repos the
+tree manages; an empty description or homepage reads as GitHub's does. A commit message is set only
+with its title. On GitHub Free, turning a wiki or auto-merge on for a repo that isn't public is
+taken and ignored.
 """
 
 from collections.abc import Mapping
@@ -17,6 +19,8 @@ from typing import Any, assert_never
 from pydantic import ValidationError
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.core.live import Unknown
+from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
 from treepos.github.repository.marks import PROPERTIES, Marks
 from treepos.github.repository.model import Placing, Repo
 from treepos.github.repository.operations import (
@@ -28,7 +32,7 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.placed import Unplaceable, placed
-from treepos.github.repository.provider import LISTED, PROVIDER, as_read
+from treepos.github.repository.provider import LISTED, PROVIDER, ProviderSettings, as_read
 from treepos.github.repository.settings import SETTINGS
 from treepos.ports.github import ReadError, WriteRefused
 
@@ -77,10 +81,12 @@ class ReposWriter:
                 _free(repos, repo.name)
                 _markable(properties, repo.marks)
                 made = replace(repo, id=self._github.new_repo_id(), archived=False)
-                repos[made.id or 0] = made
+                repos[made.id or 0] = _offered(self._github.plan(org), made, ProviderSettings())
             case UpdateRepo(name=name, changes=changes):
                 repo = _writable(repos, name)
                 _changed(repos, repo, changes)
+                changed = repos[repo.id or 0]
+                repos[repo.id or 0] = _offered(self._github.plan(org), changed, repo.provider)
             case SetMarks(name=name, marks=marks):
                 repo = _existing(repos, name)
                 _markable(properties, marks)
@@ -118,6 +124,19 @@ def _free(repos: Mapping[int, Repo], name: str) -> None:
 def _markable(properties: set[str], marks: Marks | None) -> None:
     if marks is not None and not set(PROPERTIES) <= properties:
         raise WriteRefused("the org doesn't define treepos's custom properties")
+
+
+def _offered(plan: str | None, repo: Repo, before: ProviderSettings) -> Repo:
+    """`repo`, as it is once changed, with each setting its org's plan doesn't give it left off
+    where it wasn't on `before`: turning one on is taken and ignored, as GitHub does."""
+    if offered(Unknown("not seen") if plan is None else plan, repo.visibility):
+        return repo
+    off = {
+        name: False
+        for name in PAID_WHEN_PRIVATE
+        if getattr(repo.provider, name) is True and getattr(before, name) is not True
+    }
+    return replace(repo, provider=repo.provider.model_copy(update=off)) if off else repo
 
 
 def _changed(repos: dict[int, Repo], repo: Repo, changes: Mapping[str, Any]) -> None:

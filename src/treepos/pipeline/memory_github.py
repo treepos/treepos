@@ -16,6 +16,7 @@ from treepos.adapters.memory_github.mark_properties import (
     MarkPropertiesWriter,
 )
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
+from treepos.adapters.memory_github.plan import PlanReader
 from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
@@ -27,6 +28,7 @@ from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline.errors import BootstrapError
+from treepos.ports.github import PlanReader as PlanPort
 from treepos.ports.github import Reader, Writer
 
 
@@ -74,6 +76,11 @@ def readers(github: MemoryGitHub, placing: Placing) -> Mapping[str, Reader[Any]]
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),
     }
+
+
+def plan_reader(github: MemoryGitHub) -> PlanPort:
+    """The reader of each org's plan."""
+    return PlanReader(github)
 
 
 def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:

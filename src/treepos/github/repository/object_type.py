@@ -1,11 +1,12 @@
-"""The GitHub repo as an object type: addressed by its marks or its name, diffed, ordered, and
-removed by archiving."""
+"""The GitHub repo as an object type: addressed by its marks or its name, diffed, ordered, limited
+by the org's plan, and removed by archiving."""
 
 from treepos.framework.object_type import ObjectType
 from treepos.github.repository.address import address
 from treepos.github.repository.clash import clash
 from treepos.github.repository.describe import describe
 from treepos.github.repository.diff import diff
+from treepos.github.repository.limits import limits
 from treepos.github.repository.model import Repo
 from treepos.github.repository.notice import notice
 from treepos.github.repository.operations import RepoOperation
@@ -26,4 +27,5 @@ REPOSITORY_TYPE = ObjectType[Repo, RepoOperation](
     needs=needs,
     clash=clash,
     notice=notice,
+    limits=limits,
 )

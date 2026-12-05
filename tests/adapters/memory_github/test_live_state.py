@@ -278,3 +278,19 @@ def test_a_repos_provider_settings_are_read_and_written_back_and_those_left_out_
     assert repo.provider == ProviderSettings(has_wiki=False, merge_commit_title="PR_TITLE")
     assert "has_issues" not in dump(github)
     assert load(dump(github), file="github.yaml").repos("acme") == github.repos("acme")
+
+
+@pytest.mark.parametrize(
+    ("org", "plan"),
+    [("{}", "free"), ("{plan: team}", "team"), ("{plan: null}", None)],
+)
+def test_an_orgs_plan_is_github_free_unless_written_and_reads_back_as_it_was(
+    org: str, plan: str | None
+) -> None:
+    github = load(f"orgs: {{acme: {org}}}", file="github.yaml")
+    assert github.plan("acme") == plan
+    assert load(dump(github), file="github.yaml").plan("acme") == plan
+
+
+def test_github_free_is_left_out_of_a_state_written_back() -> None:
+    assert "plan" not in dump(MemoryGitHub(orgs=["acme"]))

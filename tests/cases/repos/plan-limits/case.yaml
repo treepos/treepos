@@ -1,0 +1,5 @@
+# On GitHub Free, a private repo can't have a wiki or auto-merge: docs declares both on, so each is
+# an error, and nothing of docs is planned, its other setting neither, though it isn't archived.
+# site is public, so it's made with its wiki.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1

@@ -174,3 +174,29 @@ class ReposContract:
             writer.run(
                 self.org, UpdateRepo("api", changes={"merge_commit_message": "PR_BODY"}, expect={})
             )
+
+    # The contract's org is on GitHub Free, as the sandbox's is.
+    @pytest.mark.unverified  # seen in the sandbox on 2026-12-05, which research doesn't record yet
+    def test_on_github_free_a_private_repos_wiki_or_auto_merge_turned_on_is_left_off(
+        self,
+    ) -> None:
+        reader, writer = self.make([Repo("api", marks=MARKS)])
+        changes = {"has_wiki": True, "allow_auto_merge": True}
+        writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
+        read = self.by_name(reader)["api"].provider
+        assert (read.has_wiki, read.allow_auto_merge) == (False, False)
+
+    @pytest.mark.unverified  # as an update is, which the sandbox showed; a creation, not yet
+    def test_on_github_free_a_private_repo_is_made_without_a_wiki_or_auto_merge(self) -> None:
+        reader, writer = self.make([])
+        wanted = ProviderSettings(has_wiki=True, allow_auto_merge=True)
+        writer.run(self.org, CreateRepo(Repo("api", marks=MARKS, provider=wanted)))
+        read = self.by_name(reader)["api"].provider
+        assert (read.has_wiki, read.allow_auto_merge) == (False, False)
+
+    def test_a_public_repos_wiki_and_auto_merge_are_turned_on_even_on_github_free(self) -> None:
+        reader, writer = self.make([Repo("api", "public", marks=MARKS)])
+        changes = {"has_wiki": True, "allow_auto_merge": True}
+        writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
+        read = self.by_name(reader)["api"].provider
+        assert (read.has_wiki, read.allow_auto_merge) == (True, True)

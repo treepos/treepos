@@ -1,15 +1,16 @@
 """A live-state file: the in-memory GitHub's starting state, for tests and previews.
 
-Interim, and GitHub-shaped: each org by login, with its teams as GitHub keeps them, a parent
-written before its children and each with its members, the org's members and invitees, each by
-account ID, its repos, each with its ID, settings, provider settings and marks, and the custom
-properties it defines. A repo's ID is written, since marks name a node by its repo's ID; a team's
-isn't. Each team is made through the in-memory GitHub's own writer, so a state GitHub couldn't
-hold is refused, and given GitHub's next ID, as GitHub would; an account listed twice in the org
-or in a team, or in a team and not the org, is refused too, and so are two repos with one name or
-ID. A state is written back in the same form, from the same models, each value as JSON that YAML
-reads as written, so applying a plan to the file it was made from leaves the file as GitHub would
-be. The form `import` writes, objects of the kinds, replaces it.
+Interim, and GitHub-shaped: each org by login, with its plan, GitHub Free unless written, or null
+where the account can't see it, its teams as GitHub keeps them, a parent written before its children
+and each with its members, the org's members and invitees, each by account ID, its repos, each with
+its ID, settings, provider settings and marks, and the custom properties it defines. A repo's ID is
+written, since marks name a node by its repo's ID; a team's isn't. Each team is made through the
+in-memory GitHub's own writer, so a state GitHub couldn't hold is refused, and given GitHub's next
+ID, as GitHub would; an account listed twice in the org or in a team, or in a team and not the org,
+is refused too, and so are two repos with one name or ID. A state is written back in the same form,
+from the same models, each value as JSON that YAML reads as written, so applying a plan to the file
+it was made from leaves the file as GitHub would be. The form `import` writes, objects of the kinds,
+replaces it.
 """
 
 import json
@@ -29,6 +30,7 @@ from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import STRICT
 from treepos.github.org_member.model import OrgMember, Role
+from treepos.github.repository.limits import FREE
 from treepos.github.repository.marks import Marks, Status
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
@@ -94,6 +96,7 @@ class _Repo(ProviderSettings, _RepoOwn):
 
 class _Org(BaseModel):
     model_config = STRICT
+    plan: str | None = FREE  # as GitHub names it, such as free or team
     teams: Many[_Team] = ()
     members: Many[_Member] = ()
     repos: Many[_Repo] = ()
@@ -147,6 +150,7 @@ def load(text: str, *, file: str) -> MemoryGitHub:
             github.seed_team_members(org, in_teams)
             github.seed_repos(org, repos)
             github.properties(org).update(settings.custom_properties)
+            github.plans[org] = settings.plan
         except ValueError as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
@@ -167,9 +171,9 @@ def _at(file: str, line: int | None) -> str:
 
 
 def dump(github: MemoryGitHub) -> str:
-    """`github`'s state as a live-state file: each org's teams, a parent before its children,
-    each with its members, the org's members and invitees, its repos and the custom properties
-    it defines.
+    """`github`'s state as a live-state file: each org's plan where it isn't GitHub Free, its
+    teams, a parent before its children, each with its members, the org's members and invitees,
+    its repos and the custom properties it defines.
 
     A team's ID isn't written: loading gives each GitHub's next, in the order written. A repo's
     is, since marks name a node by its repo's ID.
@@ -181,6 +185,7 @@ def dump(github: MemoryGitHub) -> str:
 def _org(github: MemoryGitHub, org: str) -> _Org:
     in_teams = TeamMembersReader(github).read(org).values()
     return _Org(
+        plan=github.plan(org),
         teams=tuple(
             _Team(
                 name=team.name,

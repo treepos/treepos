@@ -90,6 +90,16 @@ class GithubkitApi:
         apps = self._github.rest.apps
         self._call(lambda: apps.list_repos_accessible_to_installation(per_page=1))
 
+    def plan(self, org: str) -> str | None:
+        answer = self._call(lambda: self._github.rest.orgs.get(org).json())
+        plan = _field(answer, "plan")
+        if plan is None:  # GitHub shows an org's plan only to an account that may see it
+            return None
+        name = _field(plan, "name")
+        if not isinstance(name, str):
+            raise ApiError(f"GitHub's answer for {org} names a plan without its name")
+        return name
+
     def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
         rest = self._github.rest
         listed = self._call(
