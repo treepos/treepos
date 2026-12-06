@@ -77,15 +77,6 @@ class ReposContract(Settles):
 
         self.settled(refused)
 
-    def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
-        reader, _ = self.make([Repo("api", marks=MARKS)], marked=False)
-
-        def refused() -> None:
-            with pytest.raises(ReadError, match="mark propert"):
-                reader.read(self.org)
-
-        self.settled(refused)
-
     def test_an_org_that_cant_be_read_is_a_read_error_never_an_org_with_no_repos(self) -> None:
         reader, _ = self.make([])
         with pytest.raises(ReadError):

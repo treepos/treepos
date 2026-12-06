@@ -37,9 +37,6 @@ class TestApiRepos(ReposContract):
         api = fake_with(*repos, marked=marked)
         return ReposReader(api, PLACING), ReposWriter(api)
 
-    def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
-        pytest.skip("GitHub holds no value of a property the org doesn't define, so none is read")
-
 
 # --- reading ----------------------------------------------------------------------------------
 

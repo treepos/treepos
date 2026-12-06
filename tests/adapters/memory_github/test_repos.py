@@ -10,7 +10,7 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.repository.marks import PROPERTIES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation, SetMarks
-from treepos.ports.github import Reader, Writer, WriteRefused
+from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 
 class TestMemoryRepos(ReposContract):
@@ -22,6 +22,13 @@ class TestMemoryRepos(ReposContract):
         if marked:
             github.properties(ORG).update(PROPERTIES)
         return ReposReader(github, PLACING), ReposWriter(github)
+
+
+def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error() -> None:
+    # A live-state file can hold this; GitHub can't, holding no value of a property not defined.
+    reader, _ = TestMemoryRepos().make([Repo("api", marks=MARKS)], marked=False)
+    with pytest.raises(ReadError, match="mark propert"):
+        reader.read(ORG)
 
 
 def test_a_repo_isnt_marked_where_the_org_doesnt_define_the_marks() -> None:

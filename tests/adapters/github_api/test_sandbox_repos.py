@@ -14,7 +14,6 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
-import pytest
 from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
@@ -106,9 +105,6 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
             except ApiError as error:
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
         return ReposReader(api, PLACING), _ArchiveSettling(writer, api)
-
-    def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
-        pytest.skip("GitHub holds no value of a property the org doesn't define")
 
 
 def _archive_settled(
