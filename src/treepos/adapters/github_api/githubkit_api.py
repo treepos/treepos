@@ -1,27 +1,32 @@
 """The client protocol over githubkit: GitHub's REST API, typed, every page of a list read.
 
-`client` builds the githubkit client treepos uses. It keeps no HTTP cache, since GitHub marks some
-answers cacheable for a minute, and apply's re-read before each write must see GitHub as it is. It
-retries nothing: a write GitHub made but answered with a 5xx, sent again, would be refused, and a
-run that fails is planned again by the next; the rate-limit budget brings retries that are safe.
+`client` and `app_client` build the githubkit clients treepos uses. Each keeps no HTTP cache, since
+GitHub marks some answers cacheable for a minute, and apply's re-read before each write must see
+GitHub as it is; has a timeout, where githubkit has none; and retries as the run's `Retrying` says
+(`retrying.py`), which a run gives every client it builds. An error says whether its request was
+tried again on an answer it may already have been carried out on (`ApiError.retried`), and a rate
+limit not waited out says when it resets.
 """
 
 import base64
 import binascii
 import json
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from urllib.parse import quote
 
+import httpx
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from githubkit import AppAuthStrategy, AppInstallationAuthStrategy, GitHub
-from githubkit.exception import GitHubException, RequestFailed
+from githubkit.exception import GitHubException, RateLimitExceeded, RequestFailed
 from githubkit.utils import UNSET
 from pydantic import ValidationError
 
 from treepos.adapters.github_api.api import (
+    NOT_FOUND,
     Account,
     ApiError,
     FileData,
@@ -31,6 +36,7 @@ from treepos.adapters.github_api.api import (
     TeamData,
     TeamMemberData,
 )
+from treepos.adapters.github_api.retrying import Retrying, unwrapped
 from treepos.github.mark_properties.definitions import Definition
 from treepos.github.organization.settings import SETTINGS
 from treepos.github.repository.provider import LISTED, PROVIDER
@@ -39,10 +45,13 @@ from treepos.github.team.model import PRIVACIES, Privacy
 PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
 
 
-def client(token: str, **settings: Any) -> GitHub[Any]:
-    """githubkit's client for `token`, keeping no cache and retrying nothing; `settings` are
-    githubkit's own."""
-    return GitHub(token, http_cache=False, auto_retry=False, **settings)
+TIMEOUT = httpx.Timeout(30.0, connect=10.0)  # seconds to connect, and to send or read
+
+
+def client(token: str, *, retrying: Retrying | None = None, **settings: Any) -> GitHub[Any]:
+    """githubkit's client for `token`, retrying as `retrying` says, a run's, or a policy of its
+    own; `settings` are githubkit's own."""
+    return GitHub(token, **_settings(retrying, settings))
 
 
 def signs(private_key: str) -> bool:
@@ -56,16 +65,27 @@ def signs(private_key: str) -> bool:
 
 
 def app_client(
-    app_id: int, private_key: str, installation_id: int | None = None, **settings: Any
+    app_id: int,
+    private_key: str,
+    installation_id: int | None = None,
+    *,
+    retrying: Retrying | None = None,
+    **settings: Any,
 ) -> GitHub[Any]:
     """githubkit's client for a GitHub App, signing its JWTs with `private_key`: as the App, or as
-    its installation `installation_id`, each keeping no cache and retrying nothing."""
+    its installation `installation_id`, retrying as `client`'s does."""
     auth = (
         AppAuthStrategy(app_id, private_key)
         if installation_id is None
         else AppInstallationAuthStrategy(app_id, private_key, installation_id)
     )
-    return GitHub(auth, http_cache=False, auto_retry=False, **settings)
+    return GitHub(auth, **_settings(retrying, settings))
+
+
+def _settings(retrying: Retrying | None, settings: dict[str, Any]) -> dict[str, Any]:
+    """Every client's settings, with `settings` over them."""
+    given = {"http_cache": False, "auto_retry": retrying or Retrying(), "timeout": TIMEOUT}
+    return given | settings
 
 
 class GithubkitApi:
@@ -161,7 +181,7 @@ class GithubkitApi:
         try:
             answer = self._call(read)
         except ApiError as error:
-            if error.status == 404:
+            if error.status == NOT_FOUND:
                 return None
             raise
         state = _field(answer, "state")
@@ -458,14 +478,34 @@ class GithubkitApi:
     def _call[T](self, call: Callable[[], T]) -> T:
         try:
             return call()
-        except RequestFailed as failed:
-            response = failed.response
-            raise ApiError(
+        except GitHubException as error:
+            raise self._refusal(unwrapped(error)) from error
+
+    def _refusal(self, failure: GitHubException) -> ApiError:
+        """`failure` as an `ApiError`: one getting an installation token, as itself."""
+        retried = self._retried()
+        if isinstance(failure, RateLimitExceeded):
+            resets = datetime.now(UTC) + failure.retry_after
+            said = _message(failure.response.text)
+            return ApiError(
+                f"GitHub rate limited it until {resets:%H:%M:%S} UTC: {said}",
+                status=failure.response.status_code,
+                retried=retried,
+            )
+        if isinstance(failure, RequestFailed):
+            response = failure.response
+            return ApiError(
                 f"GitHub answered {response.status_code}: {_message(response.text)}",
                 status=response.status_code,
-            ) from failed
-        except GitHubException as error:
-            raise ApiError(f"GitHub's answer never came: {error}") from error
+                retried=retried,
+            )
+        return ApiError(f"GitHub's answer never came: {failure}", retried=retried)
+
+    def _retried(self) -> bool:
+        """Whether the request that just failed was tried again on an answer it may already have
+        been carried out on, as the client's policy recorded it."""
+        policy = self._github.config.auto_retry
+        return isinstance(policy, Retrying) and policy.retried
 
 
 def _id(answer: object) -> object:

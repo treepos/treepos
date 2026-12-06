@@ -19,6 +19,7 @@ from githubkit.exception import RequestFailed
 
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.adapters.github_api.retrying import Retrying
 from treepos.ports.github import ReadError
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
@@ -34,10 +35,11 @@ MARKS = [
 
 
 def sandbox() -> tuple[GithubkitApi, GitHub[Any]]:
-    """The adapter's client over the sandbox, and githubkit's own, for what only a test does."""
+    """The adapter over the sandbox, with a retry policy of its own as a run has, and a client for
+    what only a test does, which tries nothing again, as a test does its own waiting."""
     refuse_unless_sandbox(ORG or "unset")
-    github = client(TOKEN or "")
-    return GithubkitApi(github), github
+    token = TOKEN or ""
+    return GithubkitApi(client(token)), client(token, retrying=Retrying(schedule=()))
 
 
 def refuse_unless_sandbox(org: str) -> None:

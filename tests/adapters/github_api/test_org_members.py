@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.org_members import ORG, OrgMembersContract
-from tests.support.api_errors import bad_gateway
+from tests.support.api_errors import bad_gateway, not_found, retried
 from tests.support.fake_github_api import FakeGitHubApi
 
 from treepos.adapters.github_api.api import InvitationData
@@ -90,3 +90,16 @@ def test_a_write_github_refuses_is_refused_naming_the_account() -> None:
     api.fail(bad_gateway(), on=["invite"])
     with pytest.raises(WriteRefused, match="account 2 in acme: GitHub answered 502"):
         OrgMembersWriter(api).run(ORG, Invite(2, "member"))
+
+
+def test_a_removal_tried_again_that_github_then_cant_find_was_carried_out() -> None:
+    api = fake_with(OrgMember(2, "member"))
+    api.fail(retried(404), on=["remove_membership"])
+    OrgMembersWriter(api).run(ORG, Remove(2, expect={}))
+
+
+def test_a_removal_github_cant_find_without_trying_it_again_is_refused() -> None:
+    api = fake_with(OrgMember(2, "member"))
+    api.fail(not_found(), on=["remove_membership"])
+    with pytest.raises(WriteRefused, match="404"):
+        OrgMembersWriter(api).run(ORG, Remove(2, expect={}))

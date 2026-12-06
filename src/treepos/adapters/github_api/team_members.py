@@ -14,15 +14,17 @@ Each team is known by the slug treepos derives from its name, and named to GitHu
 GitHub gave it, which a write reads first. GitHub names a member by login, so the login is looked
 up from the ID first. Adding someone and making a maintainer a plain member are one call, which
 sets them a plain member, and adds anyone not in the team: so a maintainer is made plain, or a
-member removed, only where GitHub has them in the team, as the contract says. A write GitHub
-refuses, or whose answer never came, is a `WriteRefused` naming the membership.
+member removed, only where GitHub has them in the team, as the contract says. A write is made as
+`writing.py` says, a refusal naming the membership.
 """
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import assert_never
 
 from treepos.adapters.github_api.api import ApiError, TeamMembersApi
 from treepos.adapters.github_api.team_names import TeamsClash, by_name
+from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.team_member.address import address
 from treepos.github.team_member.model import ROLES, TeamMember
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
@@ -79,9 +81,8 @@ class TeamMembersWriter:
             case Add() | Demote():
                 self._write(org, operation, lambda: self._api.set_team_membership(org, team, login))
             case Remove():
-                self._write(
-                    org, operation, lambda: self._api.remove_team_membership(org, team, login)
-                )
+                remove = partial(self._api.remove_team_membership, org, team, login)
+                self._write(org, operation, remove, done=gone)
             case _:
                 assert_never(operation)
 
@@ -108,10 +109,12 @@ class TeamMembersWriter:
                 f"account {operation.account} in {org}'s team {operation.team}: {error}"
             ) from error
 
-    def _write(self, org: str, operation: TeamMemberOperation, write: Callable[[], None]) -> None:
-        try:
-            write()
-        except ApiError as error:
-            raise WriteRefused(
-                f"account {operation.account} in {org}'s team {operation.team}: {error}"
-            ) from error
+    def _write(
+        self,
+        org: str,
+        operation: TeamMemberOperation,
+        call: Callable[[], None],
+        *,
+        done: Done | None = None,
+    ) -> None:
+        write(f"account {operation.account} in {org}'s team {operation.team}", call, done=done)

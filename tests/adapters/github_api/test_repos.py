@@ -5,11 +5,10 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.repos import MARKS, ORG, PLACING, REMOVED, ReposContract
-from tests.support.api_errors import bad_gateway, conflict, unprocessable
+from tests.support.api_errors import bad_gateway, retried, unprocessable
 from tests.support.fake_github_api import FakeGitHubApi
 
-from treepos.adapters.github_api.api import ApiError
-from treepos.adapters.github_api.repos import BUSY_FOR, AloneReads, ReposReader, ReposWriter
+from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
 from treepos.github.repository.marks import PROPERTIES, Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
@@ -37,24 +36,6 @@ class TestApiRepos(ReposContract):
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         api = fake_with(*repos, marked=marked)
         return ReposReader(api, PLACING), ReposWriter(api)
-
-    def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
-        pytest.skip("GitHub holds no value of a property the org doesn't define, so none is read")
-
-
-class Clock:
-    """Time that passes only when the writer waits."""
-
-    def __init__(self) -> None:
-        self.now, self.waits = 0.0, list[float]()
-
-    def wait(self, seconds: float) -> None:
-        self.waits.append(seconds)
-        self.now += seconds
-
-
-def writer_over(api: FakeGitHubApi, clock: Clock) -> ReposWriter:
-    return ReposWriter(api, wait=clock.wait, clock=lambda: clock.now)
 
 
 # --- reading ----------------------------------------------------------------------------------
@@ -205,43 +186,33 @@ def test_a_write_github_refuses_is_refused_naming_the_repo() -> None:
         ReposWriter(api).run(ORG, RestoreRepo("api", expect={}))
 
 
-# --- a repo that's busy -----------------------------------------------------------------------
+# --- a write tried again ------------------------------------------------------------------------
 
-STILL_CHANGING = (
-    "Failed to update visibility. A previous repository operation is still in progress."
-)
+RENAME = UpdateRepo("api", changes={"name": "platform-api"}, expect={})
 
 
-@pytest.mark.parametrize(
-    "busy", [unprocessable(STILL_CHANGING), conflict()], ids=["in progress", "409"]
-)
-def test_a_write_to_a_repo_github_is_still_changing_is_tried_again_until_it_is_made(
-    busy: ApiError,
-) -> None:
-    api, clock = fake_with(Repo("api", archived=True)), Clock()
-    api.fail(busy, on=["update_repo"], times=2)
-    writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
-    assert ReposReader(api, PLACING).read(ORG)["name:api"].archived is False
+def test_a_rename_tried_again_and_then_refused_is_done_where_the_new_name_reads() -> None:
+    api = fake_with(Repo("platform-api"))  # GitHub renamed it before answering 5xx
+    api.fail(retried(422), on=["update_repo"])
+    ReposWriter(api).run(ORG, RENAME)
 
 
-def test_a_busy_repo_is_waited_for_between_tries() -> None:
-    api, clock = fake_with(Repo("api", archived=True)), Clock()
-    api.fail(conflict(), on=["update_repo"], times=2)
-    writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
-    assert len(clock.waits) == 2
+def test_a_rename_tried_again_and_then_refused_is_refused_where_the_new_name_doesnt_read() -> None:
+    api = fake_with(Repo("api"))
+    api.fail(retried(502), on=["update_repo"])
+    with pytest.raises(WriteRefused, match="502"):
+        ReposWriter(api).run(ORG, RENAME)
 
 
-def test_a_repo_still_busy_after_the_wait_is_refused() -> None:
-    api, clock = fake_with(Repo("api", archived=True)), Clock()
-    api.fail(conflict(), on=["update_repo"])
-    with pytest.raises(WriteRefused, match="409"):
-        writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
-    assert clock.now == BUSY_FOR
+def test_a_rename_tried_again_and_then_refused_is_refused_where_only_the_old_case_reads() -> None:
+    api = fake_with(Repo("api"))
+    api.fail(retried(502), on=["update_repo"])
+    with pytest.raises(WriteRefused, match="502"):
+        ReposWriter(api).run(ORG, UpdateRepo("api", changes={"name": "API"}, expect={}))
 
 
-def test_any_other_refusal_is_refused_at_once() -> None:
-    api, clock = fake_with(Repo("api", archived=True)), Clock()
+def test_a_rename_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
+    api = fake_with(Repo("platform-api"))
     api.fail(unprocessable("Validation Failed: name already exists"), on=["update_repo"])
     with pytest.raises(WriteRefused, match="already exists"):
-        writer_over(api, clock).run(ORG, RestoreRepo("api", expect={}))
-    assert clock.waits == []
+        ReposWriter(api).run(ORG, RENAME)

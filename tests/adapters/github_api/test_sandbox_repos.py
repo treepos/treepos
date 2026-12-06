@@ -14,7 +14,6 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
-import pytest
 from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
@@ -64,8 +63,9 @@ def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterabl
 
 def _undefine(api: GithubkitApi, github: GitHub[Any], org: str, name: str) -> None:
     """A custom property no longer defined. GitHub can answer 500 while a repo holds the property
-    up, and take it away once the repo is gone, with no second delete, as sandbox runs found; so
-    until it's gone from the org's list, the delete is made again, taking a 5xx or 404 in stride."""
+    up, and take it away once the repo is gone, with no second delete, and go on answering 500 for
+    minutes meanwhile, as sandbox runs found; so the org's list is read after each delete, and
+    until it's gone from there, the delete is made again, taking a 5xx or 404 in stride."""
 
     def gone() -> bool:
         try:
@@ -107,17 +107,14 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
         return ReposReader(api, PLACING), _ArchiveSettling(writer, api)
 
-    def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
-        pytest.skip("GitHub holds no value of a property the org doesn't define")
-
 
 def _archive_settled(
     api: GithubkitApi, org: str, name: str, write: Callable[[], None], *, archived: bool
 ) -> None:
     """`write`, an archive or a restore of repo `name`, made until GitHub takes it, and then waited
     for until GitHub lists the repo as `archived` says. Moments after a repo is made GitHub refuses
-    either with a 422 or a 5xx, which the repos writer doesn't wait out (its module says why), and
-    it takes one before it shows it, as sandbox runs found."""
+    either with a bare 422, which the client's policy doesn't try again (`retrying.py` says why),
+    or a 5xx, which can outlast it, and it takes one before it shows it, as sandbox runs found."""
     if not eventually(partial(_took, write), bool):
         write()  # once more, for GitHub's own refusal
     if not eventually(partial(_listed_as, api, org, name, archived), bool):

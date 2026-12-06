@@ -11,14 +11,15 @@ a read is the org's whole. Any call failing is a `ReadError`, never an org with 
 
 GitHub names a member by login in a change or a removal, so the login is looked up from the ID
 first. A role is set only on someone who's accepted, as the contract says, where GitHub would
-invite anyone else. A write GitHub refuses, or whose answer never came, is a `WriteRefused` naming
-the account.
+invite anyone else. A write is made as `writing.py` says, a refusal naming the account.
 """
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Literal, assert_never
 
 from treepos.adapters.github_api.api import ApiError, OrgMembersApi
+from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
 from treepos.ports.github import ReadError, WriteRefused
@@ -77,7 +78,8 @@ class OrgMembersWriter:
                 )
             case Remove():
                 login = self._login(org, account)
-                self._write(org, account, lambda: self._api.remove_membership(org, login))
+                remove = partial(self._api.remove_membership, org, login)
+                self._write(org, account, remove, done=gone)
             case _:
                 assert_never(operation)
 
@@ -95,11 +97,15 @@ class OrgMembersWriter:
         except ApiError as error:
             raise WriteRefused(f"account {account} in {org}: {error}") from error
 
-    def _write(self, org: str, account: int, write: Callable[[], None]) -> None:
-        try:
-            write()
-        except ApiError as error:
-            raise WriteRefused(f"account {account} in {org}: {error}") from error
+    def _write(
+        self,
+        org: str,
+        account: int,
+        call: Callable[[], None],
+        *,
+        done: Done | None = None,
+    ) -> None:
+        write(f"account {account} in {org}", call, done=done)
 
 
 def _member(role: Role) -> Literal["admin", "member"]:
