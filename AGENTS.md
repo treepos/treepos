@@ -22,6 +22,10 @@ particular to working as an agent, and never repeats those rules.
   user once it passes.
 - **Read only what you need.** Start a doc at its lead paragraph, and stop once you have what you
   came for.
+- **You can't make the sandbox run a change to the boundary with GitHub needs**
+  ([testing.md](docs/contributing/testing.md#ports-fakes-and-contract-tests)): you hold no token
+  for it, so ask the user to make it, and put its result under *How it's tested* in the pull
+  request.
 - **Before you finish a turn that changed files, run the checks**
   ([CONTRIBUTING.md](CONTRIBUTING.md#checks-all-in-one-place)) and fix what they report. Never
   skip a hook or commit with `--no-verify`.

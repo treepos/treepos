@@ -59,7 +59,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `repo_operations.py` | Each repo operation and how the plan format writes it, which describe's and read_back's tests share |
 | `github_answers.py`, `api_errors.py` | GitHub's answers, for respx, and the client's errors |
 | `fake_github_api.py` | A fake of the GitHub client, through the in-memory GitHub |
-| `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup; a key to sign with |
+| `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, and waiting for GitHub to settle; a key to sign with |
 | `toy_type.py` | A toy object type, with inert hooks but those a test gives |
 | `plans.py` | A plan's operations by what each is, never by where it is (`planned`, `operation`), an apply's `statuses`, and `edited_plan` to change a plan file |
 
@@ -114,10 +114,32 @@ is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, 
 `TREEPOS_SANDBOX_TOKEN`, and never against an org anyone uses: in CI, nightly and by hand, in
 [sandbox.yml](../../.github/workflows/sandbox.yml), against the org its environment names
 ([github-setup.md](github-setup.md#7-make-the-sandbox-environment)), never for a pull request.
-The client itself is tested by replaying GitHub's answers with respx, built in `tests/support/github_answers.py` from
-GitHub's published schema until a sandbox run records real ones. A test that replays answers for a
-whole run, such as a command's, gives the ones it's about and answers every other read with one
-catch-all route, so a type that reads a new endpoint changes none of it.
+The client itself is tested by replaying GitHub's answers with respx, built in
+`tests/support/github_answers.py` from GitHub's published schema until a sandbox run records real
+ones. A test that replays answers for a whole run, such as a command's, gives the ones it's about
+and answers every other read with one catch-all route, so a type that reads a new endpoint changes
+none of it.
+
+**A change to the boundary with GitHub runs against the sandbox before it's merged**, as only
+GitHub shows whether it still holds. The boundary is what talks to GitHub and what stands in for
+it:
+
+- the GitHub adapter (`src/treepos/adapters/github_api/`), its port (`src/treepos/ports/github.py`),
+  and what signs in and makes its clients (`src/treepos/pipeline/live.py`,
+  `src/treepos/pipeline/sign_in/`);
+- the in-memory GitHub (`src/treepos/adapters/memory_github/`,
+  `src/treepos/pipeline/memory_github.py`);
+- the test doubles of GitHub (`tests/support/fake_github_api.py`, `github_answers.py`,
+  `api_errors.py`, `github_state.py`, `memory_live.py`), the contracts (`tests/contracts/`), and the
+  sandbox tests and their support (`tests/support/sandbox.py`);
+- githubkit, in `pyproject.toml` and `uv.lock`.
+
+A pull request that touches any of it has a passing sandbox run of its last commit before it's
+merged, and says so under *How it's tested*. The maintainer, who holds the CI org's token, makes
+the run with `pytest -m sandbox` against that org from a terminal, though not while the nightly run
+is running, as two runs undo each other's work. A failure GitHub's timing explains is run again,
+never merged past. The run signs in with a token, so a change to signing in as an App is also tried
+by hand, as no run signs in as one yet.
 
 **A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
 happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the
