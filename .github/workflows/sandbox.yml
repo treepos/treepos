@@ -1,0 +1,43 @@
+# Runs the sandbox tests (`pytest -m sandbox`, docs/contributing/testing.md) against the org the
+# `sandbox-ci-testing` environment names, a disposable org they may wipe, nightly and by hand. It
+# never runs for a pull request, so no fork's code reaches the environment's token, and a failure
+# blocks nothing: it's a finding to look at, as the tests hold the fakes to GitHub, and GitHub's
+# timing makes them flaky at times.
+name: sandbox
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sandbox # the tests share one org, so two runs would undo each other's work
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    environment: sandbox-ci-testing
+    timeout-minutes: 30
+    env:
+      TREEPOS_SANDBOX_ORG: ${{ vars.TREEPOS_SANDBOX_ORG }}
+    steps:
+      # Unset, every sandbox test would skip and the run pass having checked nothing.
+      - name: the environment names an org and its token
+        env:
+          TREEPOS_SANDBOX_TOKEN: ${{ secrets.TREEPOS_SANDBOX_TOKEN }}
+        run: test -n "$TREEPOS_SANDBOX_ORG" && test -n "$TREEPOS_SANDBOX_TOKEN"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false # a job holding an org owner's token reads no cache others wrote
+      - run: uv sync --locked # without the token, as it runs the packages' builds
+      - name: the sandbox tests
+        env:
+          TREEPOS_SANDBOX_TOKEN: ${{ secrets.TREEPOS_SANDBOX_TOKEN }}
+        run: uv run --frozen pytest -m sandbox -v
