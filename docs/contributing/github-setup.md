@@ -1,8 +1,9 @@
 # Setting up the repo on GitHub
 
 What to configure on GitHub so that `main` changes only through a pull request whose checks
-pass, as [git.md](git.md) says, and a release publishes only from a version tag a maintainer
-pushed and approved, as [releasing.md](releasing.md) says. A repo admin does it once. Setting up
+pass, as [git.md](git.md) says, a release publishes only from a version tag a maintainer pushed
+and approved, as [releasing.md](releasing.md) says, and the nightly sandbox run has the org and
+token it tests against. A repo admin does it once. Setting up
 a clone is in [CONTRIBUTING.md](../../CONTRIBUTING.md#set-up).
 
 The ruleset is a file, [`.github/rulesets/main.json`](../../.github/rulesets/main.json), so a
@@ -122,6 +123,23 @@ To apply a change to the file later, replace the ruleset with it:
 id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "release-tags") | .id')
 gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/release-tags.json
 ```
+
+## 7. Make the sandbox environment
+
+[sandbox.yml](../../.github/workflows/sandbox.yml) runs the sandbox tests nightly and by hand, in
+the environment `sandbox-ci-testing`, against a GitHub org made for nothing else, which every run
+may wipe: never an org anyone uses, nor one a runner runs in. The environment deploys only from
+`main`, and holds two values:
+
+- `TREEPOS_SANDBOX_ORG`, a variable: the org's name.
+- `TREEPOS_SANDBOX_TOKEN`, a secret: a fine-grained personal access token whose resource owner is
+  that org, with access to all its repositories and the permissions
+  [actions.md](../actions.md#the-credential) lists, but *Contents* read and write, since a test
+  writes a file. The tests read the token's account, so it's a person's token, not an App's. Note
+  when it expires: the run fails from then until it's replaced.
+
+In **Settings → Environments**, make `sandbox-ci-testing`, set *Deployment branches and tags* to
+the branch `main`, and add the variable and the secret.
 
 ## Merging a pull request
 

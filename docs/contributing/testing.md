@@ -111,8 +111,10 @@ no place for, such as slugs and how a listing reports a team's members, and its 
 each. A test checks the calls it sends only where what isn't sent, the order, or what a read costs
 is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, and only where
 `TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it in
-`TREEPOS_SANDBOX_TOKEN`; never in CI, and never against an org anyone uses. The client itself is
-tested by replaying GitHub's answers with respx, built in `tests/support/github_answers.py` from
+`TREEPOS_SANDBOX_TOKEN`, and never against an org anyone uses: in CI, nightly and by hand, in
+[sandbox.yml](../../.github/workflows/sandbox.yml), against the org its environment names
+([github-setup.md](github-setup.md#7-make-the-sandbox-environment)), never for a pull request.
+The client itself is tested by replaying GitHub's answers with respx, built in `tests/support/github_answers.py` from
 GitHub's published schema until a sandbox run records real ones. A test that replays answers for a
 whole run, such as a command's, gives the ones it's about and answers every other read with one
 catch-all route, so a type that reads a new endpoint changes none of it.
