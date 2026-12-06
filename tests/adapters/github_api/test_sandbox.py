@@ -78,5 +78,7 @@ def test_github_makes_the_account_that_creates_a_team_its_maintainer() -> None:
     clear(api, ORG or "unset")
     TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name="made-by", privacy="closed")))
     creator = api.identity().id
-    found = eventually(lambda: TeamMembersReader(api).read(ORG or "unset"), lambda read: bool(read))
-    assert found == {f"made-by/{creator}": TeamMember("made-by", creator, "maintainer")}
+    made = {f"made-by/{creator}": TeamMember("made-by", creator, "maintainer")}
+    # GitHub lists the creator as a member for a moment, before it makes it the maintainer
+    found = eventually(lambda: TeamMembersReader(api).read(ORG or "unset"), made.__eq__)
+    assert found == made
