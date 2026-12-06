@@ -15,7 +15,6 @@ OWN = (
     "members_can_create_private_repositories",
 )
 SETTINGS = (*OWN, *PROVIDER)
-PRIVATE = ("billing_email",)  # seen only by the org's owners, so never copied into a plan file
 
 
 def org_as_read(plan: str | None, values: Mapping[str, object]) -> Org:

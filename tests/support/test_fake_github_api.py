@@ -654,4 +654,15 @@ def test_the_org_is_given_with_its_plan_and_settings() -> None:
     api = fake()
     api.github.plans[ORG] = "team"
     answer = api.org(ORG)
-    assert (answer.plan, answer.settings["blog"]) == ("team", None)
+    assert (answer.plan, answer.settings["default_repository_permission"]) == ("team", "read")
+
+
+def test_an_empty_profile_setting_is_left_out_but_the_description_is_null() -> None:
+    settings = fake().org(ORG).settings
+    assert ("blog" in settings, settings["description"]) == (False, None)
+
+
+def test_a_profile_setting_that_holds_something_is_given() -> None:
+    api = fake()
+    api.update_org(ORG, {"blog": "https://acme.test"})
+    assert api.org(ORG).settings["blog"] == "https://acme.test"
