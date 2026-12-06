@@ -14,11 +14,10 @@ GitHub's case-sensitive on it (unverified). Any call failing is a `SourceError`,
 file.
 """
 
-from treepos.adapters.github_api.api import ApiError, SourceApi
+from treepos.adapters.github_api.api import NOT_FOUND, ApiError, SourceApi
 from treepos.core.files import Branch, Checkout, Commit, FileAt, PathError, repo_path
 from treepos.ports.source import SourceError
 
-NOT_FOUND = 404
 NO_COMPARISON = (404, 422)  # a commit GitHub doesn't know, or a branch with no history in common
 ON_THE_BRANCH = ("behind", "identical")  # a commit at or before a branch's head, by compare
 

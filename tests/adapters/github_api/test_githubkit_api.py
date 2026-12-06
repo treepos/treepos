@@ -28,6 +28,8 @@ from tests.support.github_answers import (
     user,
 )
 from tests.support.github_data import SHA, repo_data, team_data
+from tests.support.private_key import private_key
+from tests.support.retrying import quick
 
 from treepos.adapters.github_api.api import (
     Account,
@@ -37,7 +39,14 @@ from treepos.adapters.github_api.api import (
     OrgData,
     TeamMemberData,
 )
-from treepos.adapters.github_api.githubkit_api import GithubkitApi, client, signs
+from treepos.adapters.github_api.githubkit_api import (
+    TIMEOUT,
+    GithubkitApi,
+    app_client,
+    client,
+    signs,
+)
+from treepos.adapters.github_api.retrying import Retrying
 from treepos.github.mark_properties.definitions import Definition
 
 
@@ -48,7 +57,7 @@ def sent(route: respx.Route) -> Any:
 
 @pytest.fixture
 def api() -> GithubkitApi:
-    return GithubkitApi(client("token"))
+    return GithubkitApi(client("token", retrying=quick()))
 
 
 @respx.mock
@@ -105,7 +114,7 @@ def test_a_call_that_never_got_an_answer_is_an_api_error_with_no_status(api: Git
     respx.get(f"{API}/orgs/acme/teams").mock(side_effect=httpx.ConnectError("refused"))
     with pytest.raises(ApiError, match="answer never came") as raised:
         api.teams("acme")
-    assert raised.value.status is None
+    assert (raised.value.status, raised.value.retried) == (None, True)
 
 
 @respx.mock
@@ -141,6 +150,82 @@ def test_a_team_is_deleted_by_slug(api: GithubkitApi) -> None:
 def test_the_client_keeps_no_http_cache_so_each_read_asks_github_afresh() -> None:
     # GitHub marks some answers cacheable for a minute; apply's re-read must never get one.
     assert client("token").config.http_cache is False
+
+
+def test_the_client_retries_as_the_runs_policy_says_and_times_out() -> None:
+    policy = Retrying()
+    config = client("token", retrying=policy).config
+    settings: Any = config  # githubkit's settings, its timeout untyped
+    timeout: object = settings.timeout
+    assert (config.auto_retry, timeout) == (policy, TIMEOUT)
+
+
+@respx.mock
+def test_a_read_github_answers_5xx_is_tried_again_until_it_answers(api: GithubkitApi) -> None:
+    route = respx.get(f"{API}/orgs/acme/teams").mock(
+        side_effect=[httpx.Response(503), httpx.Response(200, json=[])]
+    )
+    assert api.teams("acme") == []
+    assert route.call_count == 2
+
+
+@respx.mock
+def test_a_create_github_answers_5xx_is_never_tried_again(api: GithubkitApi) -> None:
+    route = respx.post(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(503))
+    with pytest.raises(ApiError, match="503") as raised:
+        api.create_team("acme", name="devs", privacy="closed", parent_id=None)
+    assert (route.call_count, raised.value.retried) == (1, False)
+
+
+@respx.mock
+def test_a_write_github_says_is_still_changing_is_tried_again_until_it_takes(
+    api: GithubkitApi,
+) -> None:
+    route = respx.patch(f"{API}/orgs/acme/teams/devs").mock(
+        side_effect=[httpx.Response(409), httpx.Response(200, json={})]
+    )
+    api.update_team("acme", "devs", {"name": "Developers"})
+    assert route.call_count == 2
+
+
+@respx.mock
+def test_a_rate_limit_too_long_to_wait_out_says_when_it_resets(api: GithubkitApi) -> None:
+    limited = httpx.Response(403, headers={"retry-after": "3600"}, json={"message": "slow down"})
+    route = respx.get(f"{API}/orgs/acme/teams").mock(return_value=limited)
+    with pytest.raises(ApiError, match=r"rate limited it until \d\d:\d\d:\d\d UTC: slow down"):
+        api.teams("acme")
+    assert route.call_count == 1
+
+
+def as_installation(installation: int) -> GithubkitApi:
+    """An installation's client; each test's an installation of its own, since githubkit caches
+    an installation's token across clients."""
+    return GithubkitApi(app_client(123, private_key(), installation, retrying=quick()))
+
+
+def token(installation: int) -> str:
+    return f"{API}/app/installations/{installation}/access_tokens"
+
+
+MINTED = httpx.Response(201, json={"token": "t", "expires_at": "2099-01-01T00:00:00Z"})
+
+
+@respx.mock
+def test_a_refusal_of_an_installation_token_is_github_s_answer_to_it() -> None:
+    refused = httpx.Response(403, json={"message": "the App is suspended"})
+    respx.post(token(901)).mock(return_value=refused)
+    with pytest.raises(ApiError, match="GitHub answered 403: the App is suspended") as raised:
+        as_installation(901).installation_reads()
+    assert raised.value.status == 403
+
+
+@respx.mock
+def test_a_delete_tried_again_only_for_its_token_isnt_one_github_may_have_carried_out() -> None:
+    respx.post(token(902)).mock(side_effect=[httpx.Response(502), MINTED])
+    respx.delete(f"{API}/orgs/acme/teams/devs").mock(return_value=httpx.Response(404))
+    with pytest.raises(ApiError, match="404") as raised:
+        as_installation(902).delete_team("acme", "devs")
+    assert raised.value.retried is False
 
 
 @respx.mock

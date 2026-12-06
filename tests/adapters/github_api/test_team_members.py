@@ -6,7 +6,7 @@ from typing import Literal
 
 import pytest
 from tests.contracts.team_members import ORG, TeamMembersContract
-from tests.support.api_errors import bad_gateway, unprocessable
+from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
 from tests.support.fake_github_api import FakeGitHubApi
 from tests.support.github_data import team_data
 
@@ -154,3 +154,16 @@ def test_two_teams_that_give_one_slug_are_not_written() -> None:
     with pytest.raises(WriteRefused, match="both engineering"):
         TeamMembersWriter(api).run(ORG, Add("engineering", 3))
     assert api.writes == []
+
+
+def test_a_removal_tried_again_that_github_then_cant_find_was_carried_out() -> None:
+    api = fake_with(in_teams=[TeamMember("devs", 2)])
+    api.fail(retried(404), on=["remove_team_membership"])
+    TeamMembersWriter(api).run(ORG, Remove("devs", 2, expect={}))
+
+
+def test_a_removal_github_cant_find_without_trying_it_again_is_refused() -> None:
+    api = fake_with(in_teams=[TeamMember("devs", 2)])
+    api.fail(not_found(), on=["remove_team_membership"])
+    with pytest.raises(WriteRefused, match="404"):
+        TeamMembersWriter(api).run(ORG, Remove("devs", 2, expect={}))

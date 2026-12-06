@@ -5,9 +5,8 @@ credential is what ensures a read is the org's whole; its checks come with the c
 A failed read is a `ReadError`, never an org with no teams. Each team is known by the slug treepos
 derives from its name, a parent too, and named to GitHub by the slug GitHub gave it, so a write
 reads the teams first, each write afresh, since an earlier one may have made or renamed a team;
-GitHub names a parent by its ID, which the same read gives. A write GitHub refuses, or whose
-answer never came, so that it may or may not have been made, is a `WriteRefused` naming the team;
-the next plan reads what's there.
+GitHub names a parent by its ID, which the same read gives. A write is made as `writing.py` says,
+a refusal naming the team; a rename is read back by the team's new name.
 """
 
 from collections.abc import Callable, Mapping
@@ -15,6 +14,7 @@ from typing import assert_never, cast, get_args
 
 from treepos.adapters.github_api.api import ApiError, TeamData, TeamsApi
 from treepos.adapters.github_api.team_names import TeamsClash, by_name
+from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.team.model import PRIVACIES, Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.provider import PROVIDER, Notification
@@ -74,18 +74,31 @@ class TeamsWriter:
             case UpdateTeam(slug=at, changes=changes):
                 body = self._body(org, at, changes)
                 named = self._named(org, at)
-                self._write(org, at, lambda: self._api.update_team(org, named, body))
+                renamed = str(body["name"]) if "name" in body else None
+                done: Done | None = None if renamed is None else (lambda _: self._has(org, renamed))
+                self._write(org, at, lambda: self._api.update_team(org, named, body), done=done)
             case DeleteTeam(slug=at):
                 named = self._named(org, at)
-                self._write(org, at, lambda: self._api.delete_team(org, named))
+                self._write(org, at, lambda: self._api.delete_team(org, named), done=gone)
             case _:
                 assert_never(operation)
 
-    def _write(self, org: str, slug: str, write: Callable[[], None]) -> None:
+    def _write(
+        self,
+        org: str,
+        at: str,
+        call: Callable[[], None],
+        *,
+        done: Done | None = None,
+    ) -> None:
+        write(f"team {at} in {org}", call, done=done)
+
+    def _has(self, org: str, name: str) -> bool:
+        """Whether GitHub has a team named `name`, exactly."""
         try:
-            write()
-        except ApiError as error:
-            raise WriteRefused(f"team {slug} in {org}: {error}") from error
+            return any(team.name == name for team in self._api.teams(org))
+        except ApiError:
+            return False
 
     def _parent(self, org: str, at: str) -> int:
         found = self._teams(org, f"there's no parent team {at} in {org}").get(at)

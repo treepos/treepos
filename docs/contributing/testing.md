@@ -58,6 +58,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; the tree's ID and marks |
 | `repo_operations.py` | Each repo operation and how the plan format writes it, which describe's and read_back's tests share |
 | `github_answers.py`, `api_errors.py` | GitHub's answers, for respx, and the client's errors |
+| `retrying.py` | The run's retry policy with waits of a millisecond, for a test of what's tried again |
 | `fake_github_api.py` | A fake of the GitHub client, through the in-memory GitHub |
 | `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, and waiting for GitHub to settle; a key to sign with |
 | `toy_type.py` | A toy object type, with inert hooks but those a test gives |
@@ -133,8 +134,8 @@ it:
 - the in-memory GitHub (`src/treepos/adapters/memory_github/`,
   `src/treepos/pipeline/memory_github.py`);
 - the test doubles of GitHub (`tests/support/fake_github_api.py`, `github_answers.py`,
-  `api_errors.py`, `github_state.py`, `memory_live.py`), the contracts (`tests/contracts/`), and the
-  sandbox tests and their support (`tests/support/sandbox.py`);
+  `api_errors.py`, `github_state.py`, `memory_live.py`, `retrying.py`), the contracts
+  (`tests/contracts/`), and the sandbox tests and their support (`tests/support/sandbox.py`);
 - githubkit, in `pyproject.toml` and `uv.lock`.
 
 A pull request that touches any of it has a passing sandbox run of its last commit before it's

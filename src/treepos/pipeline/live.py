@@ -23,6 +23,7 @@ from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, Ma
 from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
+from treepos.adapters.github_api.retrying import Retrying
 from treepos.adapters.github_api.source import GitHubSource
 from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
@@ -83,7 +84,8 @@ class Opener(Protocol):
 
 def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None = None) -> Live:
     """Readers of `source`'s live state; a `BootstrapError` if it can't be read at all. `runner`
-    is the runner object, whose credential the form `runner` signs in with."""
+    is the runner object, whose credential the form `runner` signs in with. Live GitHub is read
+    and written through clients that share the run's one retry policy."""
     match source:
         case LiveStateFile(path=path):
             state = memory_github.from_live_state(path)
@@ -94,7 +96,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
                 (),
             )
         case LiveGitHub(credential=credential.RUNNER):
-            signed = signed_in(runner)
+            signed = signed_in(runner, retrying=Retrying())
             api, alone = signed.api, AloneReads()  # one read of each repo alone per run
             return Live(
                 lambda placing: _readers(api, placing, alone),
@@ -105,7 +107,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
                 source=lambda owner: GitHubSource(api, owner),
             )
         case LiveGitHub(credential=form):
-            api = GithubkitApi(client(read_token(form, repo=folder.path)))
+            api = GithubkitApi(client(read_token(form, repo=folder.path), retrying=Retrying()))
             try:
                 account = api.identity()
             except ApiError as error:

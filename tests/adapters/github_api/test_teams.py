@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.teams import ORG, TeamsContract
-from tests.support.api_errors import bad_gateway
+from tests.support.api_errors import bad_gateway, not_found, retried
 from tests.support.fake_github_api import FakeGitHubApi
 from tests.support.github_data import team_data
 
@@ -143,3 +143,36 @@ def test_a_team_is_created_with_the_provider_settings_it_declares() -> None:
     TeamsWriter(api).run(ORG, CreateTeam(made))
     read = TeamsReader(api).read(ORG)["ops"]
     assert (read.description, read.notification_setting) == ("On call", "notifications_disabled")
+
+
+def test_a_delete_tried_again_that_github_then_cant_find_was_carried_out() -> None:
+    api = fake_with(Team("devs", "closed"))
+    api.fail(retried(404), on=["delete_team"])
+    TeamsWriter(api).run(ORG, DeleteTeam("devs", expect={}))
+
+
+def test_a_delete_github_cant_find_without_trying_it_again_is_refused() -> None:
+    api = fake_with(Team("devs", "closed"))
+    api.fail(not_found(), on=["delete_team"])
+    with pytest.raises(WriteRefused, match="404"):
+        TeamsWriter(api).run(ORG, DeleteTeam("devs", expect={}))
+
+
+def test_a_rename_tried_again_and_then_refused_is_done_where_the_new_name_reads() -> None:
+    api = fake_with(Team("devs", "closed"), Team("Platform", "closed"))
+    api.fail(retried(404), on=["update_team"])
+    TeamsWriter(api).run(ORG, UpdateTeam("devs", changes={"name": "Platform"}, expect={}))
+
+
+def test_a_rename_tried_again_and_then_refused_is_refused_where_only_the_old_case_reads() -> None:
+    api = fake_with(Team("Devs", "closed"))
+    api.fail(retried(502), on=["update_team"])
+    with pytest.raises(WriteRefused, match="502"):
+        TeamsWriter(api).run(ORG, UpdateTeam("devs", changes={"name": "DEVS"}, expect={}))
+
+
+def test_a_rename_tried_again_and_then_refused_is_refused_where_the_new_name_doesnt_read() -> None:
+    api = fake_with(Team("devs", "closed"))
+    api.fail(retried(502), on=["update_team"])
+    with pytest.raises(WriteRefused, match="502"):
+        TeamsWriter(api).run(ORG, UpdateTeam("devs", changes={"name": "platform"}, expect={}))

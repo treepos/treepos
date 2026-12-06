@@ -19,11 +19,12 @@ def forbidden() -> ApiError:
     return ApiError("GitHub answered 403: Forbidden", status=403)
 
 
-def conflict() -> ApiError:
-    """A write to an object another operation is still changing."""
-    return ApiError("GitHub answered 409: Conflict", status=409)
-
-
 def unprocessable(reason: str = "Validation Failed") -> ApiError:
     """A write GitHub refuses, saying why."""
     return ApiError(f"GitHub answered 422: {reason}", status=422)
+
+
+def retried(status: int) -> ApiError:
+    """GitHub's answer to a write the client's policy tried again on a 5xx or a lost answer, so
+    one GitHub may already have carried out."""
+    return ApiError(f"GitHub answered {status}", status=status, retried=True)

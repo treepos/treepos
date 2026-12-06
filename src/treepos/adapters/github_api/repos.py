@@ -14,15 +14,11 @@ repos or none (I6).
 A new repo is made with its marks in the call that makes it, then given its provider settings, then
 its topics; an update renames or changes visibility and provider settings in one call, then sets
 topics; an archive writes its marks, then archives, since an archived repo is read-only; a restore
-unarchives. A repo is briefly busy after a change, and GitHub refuses a write to it meanwhile
-(research's 04, "A repo just changed"): a write it answers so, 409 or a 422 saying an operation is
-still in progress, is tried again for up to `BUSY_FOR` seconds. A bare 422, as GitHub gives an
-archive moments after a create, isn't: no plan archives a repo it made. A write GitHub refuses
-otherwise, or whose answer never came, is a `WriteRefused` naming the repo at once; the next plan
-reads what's there.
+unarchives. The client's retry policy waits out a repo GitHub says is still changing
+(`retrying.py`). A write is made as `writing.py` says, a refusal naming the repo; a rename is read
+back by the repo's new name in the org's list, since GitHub takes a name in any case.
 """
 
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import assert_never, cast, get_args
@@ -30,6 +26,7 @@ from typing import assert_never, cast, get_args
 from pydantic import ValidationError
 
 from treepos.adapters.github_api.api import ApiError, RepoData, ReposApi
+from treepos.adapters.github_api.writing import Done, write
 from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Placing, Repo, Visibility
 from treepos.github.repository.operations import (
@@ -123,20 +120,9 @@ def _provider(org: str, name: str, settings: Mapping[str, object]) -> ProviderSe
         ) from error
 
 
-BUSY_FOR = 30  # seconds a busy repo is waited for, which the sandbox saw clear within
-_RETRY_AFTER = 2  # seconds between tries
-
-
 class ReposWriter:
-    def __init__(
-        self,
-        api: ReposApi,
-        *,
-        wait: Callable[[float], None] = time.sleep,
-        clock: Callable[[], float] = time.monotonic,
-        alone: AloneReads | None = None,
-    ) -> None:
-        self._api, self._wait, self._clock = api, wait, clock
+    def __init__(self, api: ReposApi, *, alone: AloneReads | None = None) -> None:
+        self._api = api
         self._alone = AloneReads() if alone is None else alone
 
     def run(self, org: str, operation: RepoOperation) -> None:
@@ -157,8 +143,10 @@ class ReposWriter:
                     self._write(org, repo.name, lambda: api.set_topics(org, repo.name, repo.topics))
             case UpdateRepo(name=name, changes=changes):
                 body = {k: v for k, v in changes.items() if k in ("name", "visibility", *PROVIDER)}
+                renamed = str(body.get("name", name))
+                done: Done | None = (lambda _: self._has(org, renamed)) if renamed != name else None
                 if body:
-                    self._write(org, name, lambda: api.update_repo(org, name, body))
+                    self._write(org, name, lambda: api.update_repo(org, name, body), done=done)
                 if "topics" in changes:
                     now = str(body.get("name", name))
                     topics = tuple(str(t) for t in _topics(changes["topics"]))
@@ -176,22 +164,23 @@ class ReposWriter:
     def _mark(self, org: str, name: str, marks: Marks) -> None:
         self._write(org, name, lambda: self._api.set_properties(org, name, marks.values()))
 
-    def _write(self, org: str, name: str, write: Callable[[], None]) -> None:
+    def _write(
+        self,
+        org: str,
+        name: str,
+        call: Callable[[], None],
+        *,
+        done: Done | None = None,
+    ) -> None:
         self._alone.forget(org, name)
-        deadline = self._clock() + BUSY_FOR
-        while True:
-            try:
-                write()
-                return
-            except ApiError as error:
-                if not _busy(error) or self._clock() >= deadline:
-                    raise WriteRefused(f"repo {name} in {org}: {error}") from error
-            self._wait(_RETRY_AFTER)
+        write(f"repo {name} in {org}", call, done=done)
 
-
-def _busy(error: ApiError) -> bool:
-    """Whether GitHub refused a write only because the repo is still changing."""
-    return error.status == 409 or (error.status == 422 and "still in progress" in str(error))
+    def _has(self, org: str, name: str) -> bool:
+        """Whether GitHub lists a repo named `name`, exactly: it takes a name in any case."""
+        try:
+            return any(repo.name == name for repo in self._api.repos(org))
+        except ApiError:
+            return False
 
 
 def _topics(value: object) -> tuple[object, ...]:
