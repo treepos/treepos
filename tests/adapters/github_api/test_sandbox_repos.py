@@ -2,13 +2,14 @@
 contracts, as GitHub itself keeps them.
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
-its repos and custom properties. Each repos test starts by deleting every repo in the org, and
-waiting until GitHub lists none, and waits for each repo it makes to accept a change; each test,
-by deleting every custom property definition it doesn't want, treepos's or not. It's marked
-`sandbox`, and skipped wherever the sandbox is unset, CI included.
+its repos and custom properties. Each repos and mark properties test starts by deleting every repo
+in the org, and waiting until GitHub lists none, and every custom property definition it doesn't
+want, treepos's or not; each repos test waits for each repo it makes to accept a change. It's
+marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
+nightly sandbox workflow sets it.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from functools import partial
 from typing import Any
 
@@ -28,7 +29,7 @@ from tests.support.sandbox import (
     sandbox,
 )
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api import ApiError, OrgData
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
@@ -45,8 +46,10 @@ pytestmark = MARKS
 
 def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterable[str]) -> None:
     """The org defining exactly these custom properties: treepos's as `DEFINITIONS` says, any
-    other as a string."""
+    other as a string. Its repos go first, since GitHub won't take away a property a repo holds a
+    value of, as a sandbox run found."""
     refuse_unless_sandbox(org)
+    clear_repos(api, github, org)
     wanted = set(names)
     for each in api.property_definitions(org):
         if each.name not in wanted:
@@ -73,7 +76,6 @@ class TestSandboxRepos(ReposContract):
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         api, github = sandbox()
-        clear_repos(api, github, self.org)
         define_only(api, github, self.org, [d.name for d in DEFINITIONS] if marked else [])
         writer = ReposWriter(api)
         for repo in repos:
@@ -106,4 +108,18 @@ class TestSandboxOrganizations(OrganizationsContract):
 
     def make(self) -> tuple[OrgReader, OrgWriter]:
         api, _ = sandbox()
-        return OrgReader(api), OrgWriter(api)
+        return OrgReader(api), OrgWriter(_Settling(api))
+
+
+class _Settling:
+    """The adapter's client, an org update tried again while GitHub answers that another is still
+    being made (409), as the tests make several in a row; a refusal (422) is never tried again."""
+
+    def __init__(self, api: GithubkitApi) -> None:
+        self._api = api
+
+    def org(self, org: str) -> OrgData:
+        return self._api.org(org)
+
+    def update_org(self, org: str, changes: Mapping[str, object]) -> None:
+        once_settled(partial(self._api.update_org, org, changes), busy=(409,))

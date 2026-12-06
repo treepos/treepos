@@ -21,7 +21,9 @@ from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
 TOKEN = os.environ.get("TREEPOS_SANDBOX_TOKEN")
-SETTLES_WITHIN = 30  # seconds GitHub is given to finish what a write set off
+# Seconds GitHub is given to finish what a write set off, which can take minutes: a team's creator
+# shows as a member before it shows as the maintainer.
+SETTLES_WITHIN = 180
 
 MARKS = [
     pytest.mark.sandbox,
@@ -45,40 +47,48 @@ def refuse_unless_sandbox(org: str) -> None:
 BUSY = (409, 422)  # what GitHub answers a write to a repo another operation is still changing
 
 
-def once_settled(write: Callable[[], None]) -> None:
-    """`write`, tried again while GitHub answers that the repo is busy, as it does moments after
-    a repo is made ("A previous repository operation is still in progress"), or renamed or
-    archived before it's deleted, until `SETTLES_WITHIN` has passed."""
-    deadline = time.monotonic() + SETTLES_WITHIN
+def once_settled(write: Callable[[], None], *, busy: tuple[int, ...] = BUSY) -> None:
+    """`write`, tried again while GitHub answers that what it changes is busy, as it does moments
+    after a repo is made ("A previous repository operation is still in progress"), or renamed or
+    archived before it's deleted, or while an org update is still being made, until
+    `SETTLES_WITHIN` has passed."""
+    deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
     while True:
         try:
             write()
             return
         except ApiError as error:
-            if error.status not in BUSY or time.monotonic() > deadline:
+            if error.status not in busy or time.monotonic() > deadline:
                 raise
-        time.sleep(2)
+        pause = _waited(pause)
 
 
 def retried[T](call: Callable[[], T]) -> T:
     """`call`, tried again while GitHub answers with an error of its own (5xx), as it sometimes
     does deleting a custom property, until `SETTLES_WITHIN` has passed."""
-    deadline = time.monotonic() + SETTLES_WITHIN
+    deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
     while True:
         try:
             return call()
         except RequestFailed as failed:
             if failed.response.status_code < 500 or time.monotonic() > deadline:
                 raise
-        time.sleep(2)
+        pause = _waited(pause)
 
 
 def eventually[T](read: Callable[[], T], holds: Callable[[T], bool]) -> T:
     """`read` again until what it gives holds, or `SETTLES_WITHIN` has passed."""
-    deadline = time.monotonic() + SETTLES_WITHIN
+    deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
     while not holds(found := read()) and time.monotonic() < deadline:
-        time.sleep(1)
+        pause = _waited(pause)
     return found
+
+
+def _waited(pause: float) -> float:
+    """Wait `pause` seconds, and the next pause, half as long again, up to 10 seconds: quick while
+    GitHub is, sparing while it isn't."""
+    time.sleep(pause)
+    return min(pause * 1.5, 10.0)
 
 
 def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:

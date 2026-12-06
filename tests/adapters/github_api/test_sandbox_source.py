@@ -5,7 +5,8 @@ It runs only where `tests/support/sandbox.py` finds a sandbox org and a token th
 its repos and write their contents (Contents: read and write), deleting every repo in the org
 first. A branch is named to GitHub in full, so this is what confirms the contents API takes it,
 and a commit is checked to be on a branch through the compare API, which this confirms too.
-It's marked `sandbox`, and skipped wherever the sandbox is unset, CI included.
+It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
+nightly sandbox workflow sets it.
 """
 
 import base64

@@ -2,7 +2,8 @@
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its teams. Each test starts by deleting every team in the org, children first, and waiting until
-GitHub lists none. It's marked `sandbox`, and skipped wherever the sandbox is unset, CI included.
+GitHub lists none. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's
+checks; the nightly sandbox workflow sets it.
 
 The org members contract isn't run here yet: it needs test accounts the sandbox may invite and
 remove, and that accept their invitations, which the sandbox doesn't have yet.
@@ -79,6 +80,6 @@ def test_github_makes_the_account_that_creates_a_team_its_maintainer() -> None:
     TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name="made-by", privacy="closed")))
     creator = api.identity().id
     made = {f"made-by/{creator}": TeamMember("made-by", creator, "maintainer")}
-    # GitHub lists the creator as a member for a moment, before it makes it the maintainer
+    # GitHub lists the creator as a member first, and only in time, minutes even, as the maintainer
     found = eventually(lambda: TeamMembersReader(api).read(ORG or "unset"), made.__eq__)
     assert found == made
