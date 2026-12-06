@@ -18,6 +18,7 @@ from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
 from tests.contracts.organizations import OrganizationsContract
+from tests.contracts.repos import MARKS as MARKS_OF_API
 from tests.contracts.repos import PLACING, ReposContract
 from tests.support.sandbox import (
     MARKS,
@@ -40,7 +41,13 @@ from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.github.repository.model import Repo
-from treepos.github.repository.operations import ArchiveRepo, CreateRepo, RepoOperation, RestoreRepo
+from treepos.github.repository.operations import (
+    ArchiveRepo,
+    CreateRepo,
+    RepoOperation,
+    RestoreRepo,
+    UpdateRepo,
+)
 from treepos.ports.github import Reader, Writer, WriteRefused
 
 pytestmark = MARKS
@@ -105,7 +112,18 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
                 once_settled(partial(api.update_repo, self.org, repo.name, settled))
             except ApiError as error:
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
-        return ReposReader(api, PLACING), _ArchiveSettling(writer, api)
+        return _ReadingAfresh(api), _ArchiveSettling(writer, api)
+
+
+class _ReadingAfresh:
+    """The repos reader, each read by a new one: a reader keeps what it read of a repo alone until
+    the repo is written, so one that read it before a write showed would never see it show."""
+
+    def __init__(self, api: GithubkitApi) -> None:
+        self._api = api
+
+    def read(self, org: str) -> Mapping[str, Repo]:
+        return ReposReader(self._api, PLACING).read(org)
 
 
 def _archive_settled(
@@ -159,6 +177,25 @@ class _ArchiveSettling:
             _archive_settled(self._api, org, operation.name, write, archived=archived)
             return
         self._writer.run(org, operation)
+
+
+def test_a_private_repo_is_made_forkable_where_its_org_lets_private_repos_be_forked() -> None:
+    org = ORG or "unset"
+    reader, writer = TestSandboxRepos().make([Repo("api", marks=MARKS_OF_API)])
+    org_reader, org_writer = TestSandboxOrganizations().make()
+    policy = {"members_can_fork_private_repositories": True}
+    with TestSandboxOrganizations().changed(org_reader, org_writer, policy):
+        for wanted in (False, True):  # both, so one of them is a change
+
+            def takes(wanted: bool = wanted) -> None:
+                """The write too, as GitHub shows the org's policy before it holds repos to it."""
+                try:
+                    writer.run(org, UpdateRepo("api", changes={"allow_forking": wanted}, expect={}))
+                except WriteRefused as refused:
+                    raise AssertionError(str(refused)) from refused
+                assert TestSandboxRepos().by_name(reader)["api"].provider.allow_forking is wanted
+
+            TestSandboxRepos().settled(takes)
 
 
 class TestSandboxMarkProperties(SettlesInSandbox, MarkPropertiesContract):

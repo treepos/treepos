@@ -34,8 +34,8 @@ class TestApiRepos(ReposContract):
     def make(
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
-        api = fake_with(*repos, marked=marked)
-        return ReposReader(api, PLACING), ReposWriter(api)
+        api, alone = fake_with(*repos, marked=marked), AloneReads()  # shared, as a run's are
+        return ReposReader(api, PLACING, alone), ReposWriter(api, alone=alone)
 
 
 # --- reading ----------------------------------------------------------------------------------

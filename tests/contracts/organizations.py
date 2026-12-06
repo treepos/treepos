@@ -16,6 +16,32 @@ from treepos.github.organization.settings import value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
+CREATES_REPOS = (
+    "members_can_create_repositories",
+    "members_can_create_public_repositories",
+    "members_can_create_private_repositories",
+)
+CREATES_PAGES = ("members_can_create_pages", "members_can_create_public_pages")
+EACH: tuple[Mapping[str, tuple[object, object]], ...] = (
+    {"default_repository_permission": ("none", "read")},
+    dict.fromkeys(CREATES_REPOS, (True, False)),
+    {"name": ("Acme", "Acme Two")},
+    {"description": ("Makes everything", "Makes more")},
+    {"company": ("Acme Corp", "Acme Two Corp")},
+    {"email": ("acme@example.com", "two@example.com")},
+    {"blog": ("https://acme.test", "https://two.acme.test")},
+    {"location": ("The desert", "The sea")},
+    {"twitter_username": ("treepos_test_1", "treepos_test_2")},
+    {"has_organization_projects": (True, False)},
+    {"has_repository_projects": (True, False)},
+    dict.fromkeys(CREATES_PAGES, (True, False)),
+    {"members_can_fork_private_repositories": (True, False)},
+    {"web_commit_signoff_required": (True, False)},
+)
+"""Two values of each setting, the one an org doesn't have being what it's changed to, as a
+sandbox's org is kept with whatever it has. Settings that say one thing between them, which
+visibilities of repo or of Pages site members may create, are changed together."""
+NOT_IN_EACH = {"billing_email": "a sandbox's is a person's, whom GitHub writes to there"}
 
 
 class OrganizationsContract(Settles):
@@ -44,8 +70,8 @@ class OrganizationsContract(Settles):
         """`changes` written, and written back as they were on the way out, since a sandbox's org
         is kept."""
         before = self.read(reader)
-        writer.run(self.org, UpdateOrg(changes, {}))
         try:
+            writer.run(self.org, UpdateOrg(changes, {}))
             yield
         finally:
             was = {k: v for k, v in ((n, value(before, n)) for n in changes) if v is not None}
@@ -56,6 +82,23 @@ class OrganizationsContract(Settles):
                 assert {name: value(read, name) for name in was} == was
 
             self.settled(restored)  # so the next test reads the org as it was
+
+    @pytest.mark.parametrize("values", EACH, ids=[" ".join(each) for each in EACH])
+    def test_each_setting_is_changed_by_itself(
+        self, values: Mapping[str, tuple[object, object]]
+    ) -> None:
+        reader, writer = self.make()
+        before = self.read(reader)
+        first, (has, _) = next(iter(values.items()))
+        to = 1 if value(before, first) == has else 0  # one way for all, as they go together
+        changes = {name: each[to] for name, each in values.items()}
+        with self.changed(reader, writer, changes):
+
+            def shows() -> None:
+                read = self.read(reader)
+                assert {name: value(read, name) for name in changes} == changes
+
+            self.settled(shows)
 
     def test_an_orgs_settings_are_changed_and_read_back(self) -> None:
         reader, writer = self.make()

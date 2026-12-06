@@ -4,7 +4,7 @@ A test marked `unverified` states a rule research doesn't record from GitHub's d
 against a sandbox org; the rest are rules research records.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 import pytest
 
@@ -20,12 +20,45 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.provider import ProviderSettings
+from treepos.github.repository.settings import value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
 PLACING = Placing(tree="1", org_node="1")  # the tree a contract's reader reads for
 MARKS = Marks(tree="1", node="1", handle="api")
 REMOVED = Marks(tree="1", node="1", handle="api", status="removed")
+
+PRIVATE = Repo("api", marks=MARKS)
+PUBLIC = Repo("api", "public", marks=MARKS)  # so a wiki and auto-merge can be on, on GitHub Free
+EACH: tuple[tuple[Repo, Mapping[str, object]], ...] = (
+    (PRIVATE, {"visibility": "public"}),
+    (PUBLIC, {"visibility": "private"}),
+    (PRIVATE, {"topics": ("config",)}),
+    (Repo("api", topics=("config",), marks=MARKS), {"topics": ()}),
+    (PUBLIC, {"description": "the API"}),
+    (PUBLIC, {"homepage": "https://acme.test"}),
+    (PUBLIC, {"has_issues": False}),
+    (PUBLIC, {"has_projects": False}),
+    (PUBLIC, {"has_wiki": False}),
+    (PUBLIC, {"has_pull_requests": False}),
+    (PUBLIC, {"pull_request_creation_policy": "collaborators_only"}),
+    (PUBLIC, {"is_template": True}),
+    (PUBLIC, {"allow_squash_merge": False}),
+    (PUBLIC, {"allow_merge_commit": False}),
+    (PUBLIC, {"allow_rebase_merge": False}),
+    (PUBLIC, {"allow_auto_merge": True}),
+    (PUBLIC, {"allow_update_branch": True}),
+    (PUBLIC, {"delete_branch_on_merge": True}),
+    (PUBLIC, {"squash_merge_commit_title": "PR_TITLE", "squash_merge_commit_message": "PR_BODY"}),
+    (PUBLIC, {"merge_commit_title": "PR_TITLE", "merge_commit_message": "PR_BODY"}),
+    (PUBLIC, {"web_commit_signoff_required": True}),
+)
+"""A change to each setting, from a repo GitHub gives another value of it, or to those it sets
+only together."""
+NOT_IN_EACH = {
+    "name": "changed in a test of its own, as the repo is then found by another",
+    "allow_forking": "changed in the sandbox's tests, as its org has to allow it first",
+}
 
 
 class ReposContract(Settles):
@@ -108,6 +141,32 @@ class ReposContract(Settles):
         def shows() -> None:
             repo = self.by_name(reader)["api"]
             assert (repo.visibility, repo.topics) == ("public", ("x",))
+
+        self.settled(shows)
+
+    @pytest.mark.parametrize(
+        ("repo", "changes"),
+        EACH,
+        ids=[", ".join(f"{name} to {to}" for name, to in each.items()) for _, each in EACH],
+    )
+    def test_each_setting_is_changed_by_itself(
+        self, repo: Repo, changes: Mapping[str, object]
+    ) -> None:
+        reader, writer = self.make([repo])
+
+        def reads() -> dict[str, object]:
+            live = self.by_name(reader)["api"]
+            return {name: value(live, name) for name in changes}
+
+        def differs() -> None:
+            before = reads()
+            assert not [name for name in changes if before[name] == changes[name]]
+
+        self.settled(differs)  # else the change would show without being made
+        writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
+
+        def shows() -> None:
+            assert reads() == changes
 
         self.settled(shows)
 
