@@ -25,11 +25,6 @@ def test_the_org_is_read_with_no_plan_where_it_cant_be_seen() -> None:
     assert OrgReader(api).read(ORG)[ADDRESS].plan is None
 
 
-def test_an_empty_profile_setting_github_leaves_out_is_read_as_empty() -> None:
-    api = FakeGitHubApi(ORG)  # a new org's blog is empty, so left out
-    assert OrgReader(api).read(ORG)[ADDRESS].provider.blog == ""
-
-
 def test_a_failed_read_is_a_read_error_saying_why() -> None:
     api = FakeGitHubApi(ORG)
     api.fail(bad_gateway())

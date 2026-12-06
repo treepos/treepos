@@ -57,10 +57,11 @@ class OrganizationsContract:
             signoff = read.provider.web_commit_signoff_required
             assert (signoff, read.default_repository_permission) == (True, "none")
 
-    def test_an_empty_profile_setting_reads_as_empty_never_unread(self) -> None:
+    def test_a_profile_setting_cleared_reads_as_empty_never_unread(self) -> None:
         reader, writer = self.make()
-        with self.changed(reader, writer, {"blog": ""}) as read:
-            assert read.provider.blog == ""
+        with self.changed(reader, writer, {"blog": "https://acme.test"}):
+            writer.run(self.org, UpdateOrg({"blog": ""}, {}))
+            assert self.read(reader).provider.blog == ""
 
     def test_a_profile_setting_is_set_and_read_back(self) -> None:
         reader, writer = self.make()

@@ -14,6 +14,7 @@ from tests.support.repo import MARKS, repo
 from treepos.adapters.github_api.api import ApiError, InvitationData, RepoData, TeamMemberData
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.org_member.model import OrgMember
+from treepos.github.organization.provider import PRIVATE, PROFILE
 from treepos.github.repository.marks import PROPERTIES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
@@ -659,7 +660,13 @@ def test_the_org_is_given_with_its_plan_and_settings() -> None:
 
 def test_an_empty_profile_setting_is_left_out_but_the_description_is_null() -> None:
     settings = fake().org(ORG).settings
+    assert [name for name in PROFILE if settings.get(name) is not None] == []
     assert ("blog" in settings, settings["description"]) == (False, None)
+
+
+def test_an_empty_setting_only_owners_see_is_given_as_null() -> None:
+    settings = fake().org(ORG).settings
+    assert [(name, settings[name]) for name in PRIVATE] == [("billing_email", None)]
 
 
 def test_a_profile_setting_that_holds_something_is_given() -> None:
