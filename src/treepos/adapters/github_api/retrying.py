@@ -121,7 +121,9 @@ def _minting(request: httpx.Request) -> bool:
 
 
 def _busy(status: int, failure: RequestFailed) -> bool:
-    """Whether GitHub refused a write only because what it changes is still changing."""
+    """Whether GitHub refused a write only because what it changes is still changing. A bare 422,
+    as it gives an archive moments after a create, isn't taken so: no plan archives a repo it
+    made."""
     return status == 409 or (status == 422 and "still in progress" in failure.response.text)
 
 

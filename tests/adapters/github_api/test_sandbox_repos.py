@@ -112,8 +112,8 @@ def _archive_settled(
 ) -> None:
     """`write`, an archive or a restore of repo `name`, made until GitHub takes it, and then waited
     for until GitHub lists the repo as `archived` says. Moments after a repo is made GitHub refuses
-    either with a 422 or a 5xx, which the repos writer doesn't wait out (its module says why), and
-    it takes one before it shows it, as sandbox runs found."""
+    either with a bare 422, which the client's policy doesn't try again (`retrying.py` says why),
+    or a 5xx, which can outlast it, and it takes one before it shows it, as sandbox runs found."""
     if not eventually(partial(_took, write), bool):
         write()  # once more, for GitHub's own refusal
     if not eventually(partial(_listed_as, api, org, name, archived), bool):
