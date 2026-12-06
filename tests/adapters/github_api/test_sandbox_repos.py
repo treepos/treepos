@@ -5,11 +5,12 @@ It runs only where `tests/support/sandbox.py` finds a sandbox org and a token th
 its repos and custom properties. Each repos and mark properties test starts by deleting every repo
 in the org, and waiting until GitHub lists none, and every custom property definition it doesn't
 want, treepos's or not, waiting until each is gone; each repos test waits for each repo it makes to
-accept a change, and for GitHub to take an archive of one it just made. It's marked `sandbox`, and
-skipped wherever the sandbox is unset, as in CI's checks; the nightly sandbox workflow sets it.
+accept a change, and for GitHub to take, and then show, an archive or a restore of one it just
+made. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
+nightly sandbox workflow sets it.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
@@ -39,7 +40,7 @@ from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.github.repository.model import Repo
-from treepos.github.repository.operations import ArchiveRepo, CreateRepo, RepoOperation
+from treepos.github.repository.operations import ArchiveRepo, CreateRepo, RepoOperation, RestoreRepo
 from treepos.ports.github import Reader, Writer, WriteRefused
 
 pytestmark = MARKS
@@ -94,42 +95,72 @@ class TestSandboxRepos(ReposContract):
         for repo in repos:
             writer.run(self.org, CreateRepo(repo))
             # GitHub refuses a change to a repo made moments ago, so each is waited for.
-            settled = {"archived": True} if repo.archived else {"visibility": repo.visibility}
+            if repo.archived:
+                archive = partial(api.update_repo, self.org, repo.name, {"archived": True})
+                _archive_settled(api, self.org, repo.name, archive, archived=True)
+                continue
+            settled = {"visibility": repo.visibility}
             try:
                 once_settled(partial(api.update_repo, self.org, repo.name, settled))
             except ApiError as error:
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
-        return ReposReader(api, PLACING), _ArchiveSettling(writer)
+        return ReposReader(api, PLACING), _ArchiveSettling(writer, api)
 
     def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
         pytest.skip("GitHub holds no value of a property the org doesn't define")
 
 
-class _ArchiveSettling:
-    """The repos writer, an archive GitHub refuses with a 422 made again until it isn't: GitHub
-    refuses one moments after the repo is made, which the writer doesn't wait out (its module
-    says why), but the contract archives a repo it just made."""
+def _archive_settled(
+    api: GithubkitApi, org: str, name: str, write: Callable[[], None], *, archived: bool
+) -> None:
+    """`write`, an archive or a restore of repo `name`, made until GitHub takes it, and then waited
+    for until GitHub lists the repo as `archived` says. Moments after a repo is made GitHub refuses
+    either with a 422 or a 5xx, which the repos writer doesn't wait out (its module says why), and
+    it takes one before it shows it, as sandbox runs found."""
+    if not eventually(partial(_took, write), bool):
+        write()  # once more, for GitHub's own refusal
+    if not eventually(partial(_listed_as, api, org, name, archived), bool):
+        raise AssertionError(f"repo {name} in {org} never showed as archived={archived}")
 
-    def __init__(self, writer: ReposWriter) -> None:
-        self._writer = writer
+
+def _took(write: Callable[[], None]) -> bool:
+    """Whether GitHub took `write`, a 422 or a 5xx being a refusal it may yet take back."""
+    try:
+        write()
+    except (ApiError, WriteRefused) as error:
+        cause = error.__cause__ if isinstance(error, WriteRefused) else error
+        status = cause.status if isinstance(cause, ApiError) else None
+        if status is None or (status != 422 and status < 500):
+            raise
+        return False
+    return True
+
+
+def _listed_as(api: GithubkitApi, org: str, name: str, archived: bool) -> bool:
+    """Whether GitHub lists repo `name` as `archived` says; not yet where it answers a 5xx."""
+    try:
+        listed = api.repos(org)
+    except ApiError as error:
+        if error.status is None or error.status < 500:
+            raise
+        return False
+    return any(repo.name == name and repo.archived == archived for repo in listed)
+
+
+class _ArchiveSettling:
+    """The repos writer, each archive and restore made through `_archive_settled`, as the contract
+    archives and restores repos it just made."""
+
+    def __init__(self, writer: ReposWriter, api: GithubkitApi) -> None:
+        self._writer, self._api = writer, api
 
     def run(self, org: str, operation: RepoOperation) -> None:
-        if not isinstance(operation, ArchiveRepo):
-            self._writer.run(org, operation)
+        if isinstance(operation, ArchiveRepo | RestoreRepo):
+            write = partial(self._writer.run, org, operation)
+            archived = isinstance(operation, ArchiveRepo)
+            _archive_settled(self._api, org, operation.name, write, archived=archived)
             return
-
-        def archived() -> bool:
-            try:
-                self._writer.run(org, operation)
-            except WriteRefused as refused:
-                cause = refused.__cause__
-                if not (isinstance(cause, ApiError) and cause.status == 422):
-                    raise
-                return False
-            return True
-
-        if not eventually(archived, bool):
-            self._writer.run(org, operation)  # once more, for GitHub's own refusal
+        self._writer.run(org, operation)
 
 
 class TestSandboxMarkProperties(MarkPropertiesContract):
