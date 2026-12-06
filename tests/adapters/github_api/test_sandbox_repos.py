@@ -5,8 +5,8 @@ It runs only where `tests/support/sandbox.py` finds a sandbox org and a token th
 its repos and custom properties. Each repos and mark properties test starts by deleting every repo
 in the org, and waiting until GitHub lists none, and every custom property definition it doesn't
 want, treepos's or not, waiting until each is gone; each repos test waits for each repo it makes to
-accept a change. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's
-checks; the nightly sandbox workflow sets it.
+accept a change, and for GitHub to take an archive of one it just made. It's marked `sandbox`, and
+skipped wherever the sandbox is unset, as in CI's checks; the nightly sandbox workflow sets it.
 """
 
 from collections.abc import Iterable, Mapping
@@ -39,8 +39,8 @@ from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.github.repository.model import Repo
-from treepos.github.repository.operations import CreateRepo, RepoOperation
-from treepos.ports.github import Reader, Writer
+from treepos.github.repository.operations import ArchiveRepo, CreateRepo, RepoOperation
+from treepos.ports.github import Reader, Writer, WriteRefused
 
 pytestmark = MARKS
 
@@ -99,10 +99,37 @@ class TestSandboxRepos(ReposContract):
                 once_settled(partial(api.update_repo, self.org, repo.name, settled))
             except ApiError as error:
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
-        return ReposReader(api, PLACING), writer
+        return ReposReader(api, PLACING), _ArchiveSettling(writer)
 
     def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
         pytest.skip("GitHub holds no value of a property the org doesn't define")
+
+
+class _ArchiveSettling:
+    """The repos writer, an archive GitHub refuses with a 422 made again until it isn't: GitHub
+    refuses one moments after the repo is made, which the writer doesn't wait out (its module
+    says why), but the contract archives a repo it just made."""
+
+    def __init__(self, writer: ReposWriter) -> None:
+        self._writer = writer
+
+    def run(self, org: str, operation: RepoOperation) -> None:
+        if not isinstance(operation, ArchiveRepo):
+            self._writer.run(org, operation)
+            return
+
+        def archived() -> bool:
+            try:
+                self._writer.run(org, operation)
+            except WriteRefused as refused:
+                cause = refused.__cause__
+                if not (isinstance(cause, ApiError) and cause.status == 422):
+                    raise
+                return False
+            return True
+
+        if not eventually(archived, bool):
+            self._writer.run(org, operation)  # once more, for GitHub's own refusal
 
 
 class TestSandboxMarkProperties(MarkPropertiesContract):
