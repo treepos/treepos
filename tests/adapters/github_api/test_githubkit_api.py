@@ -613,6 +613,12 @@ def test_a_plan_without_its_name_is_an_api_error(api: GithubkitApi) -> None:
 
 
 @respx.mock
+def test_a_request_githubkit_refuses_before_sending_it_is_an_api_error(api: GithubkitApi) -> None:
+    with pytest.raises(ApiError, match="takes no 'maintain' for default_repository_permission"):
+        api.update_org("acme", {"default_repository_permission": "maintain"})
+
+
+@respx.mock
 def test_an_org_update_sends_only_what_changes(api: GithubkitApi) -> None:
     route = respx.patch(f"{API}/orgs/acme").mock(return_value=httpx.Response(200, json=org()))
     api.update_org("acme", {"default_repository_permission": "none", "blog": ""})

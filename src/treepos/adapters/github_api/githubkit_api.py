@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from githubkit import AppAuthStrategy, AppInstallationAuthStrategy, GitHub
 from githubkit.exception import GitHubException, RequestFailed
 from githubkit.utils import UNSET
+from pydantic import ValidationError
 
 from treepos.adapters.github_api.api import (
     Account,
@@ -108,7 +109,7 @@ class GithubkitApi:
 
     def update_org(self, org: str, changes: Mapping[str, object]) -> None:
         body = dict(changes)
-        self._call(lambda: self._github.rest.orgs.update(org, data=cast(Any, body)))
+        self._send(lambda: self._github.rest.orgs.update(org, data=cast(Any, body)))
 
     def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
         rest = self._github.rest
@@ -270,11 +271,11 @@ class GithubkitApi:
         body: dict[str, Any] = {"name": name, "visibility": visibility}
         if properties:
             body["custom_properties"] = dict(properties)
-        self._call(lambda: self._github.rest.repos.create_in_org(org, data=cast(Any, body)))
+        self._send(lambda: self._github.rest.repos.create_in_org(org, data=cast(Any, body)))
 
     def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
         body = dict(changes)
-        self._call(lambda: self._github.rest.repos.update(org, name, data=cast(Any, body)))
+        self._send(lambda: self._github.rest.repos.update(org, name, data=cast(Any, body)))
 
     def set_topics(self, org: str, name: str, topics: tuple[str, ...]) -> None:
         repos = self._github.rest.repos
@@ -360,7 +361,7 @@ class GithubkitApi:
         provider: Mapping[str, object] | None = None,
     ) -> None:
         teams, settings = self._github.rest.teams, dict(provider or {})
-        self._call(
+        self._send(
             lambda: teams.create(
                 org,
                 name=name,
@@ -377,7 +378,7 @@ class GithubkitApi:
         description = changes.get("description", UNSET)
         notification = changes.get("notification_setting", UNSET)
         teams = self._github.rest.teams
-        self._call(
+        self._send(
             lambda: teams.update_in_org(
                 org,
                 slug,
@@ -442,6 +443,17 @@ class GithubkitApi:
                 f"GitHub's comparison of {base} and {head} in {owner}/{repo} has no status"
             )
         return status
+
+    def _send(self, call: Callable[[], object]) -> None:
+        """A write whose answer isn't read: githubkit checks its body before sending it, and a
+        value the body can't hold is an `ApiError`, as a refusal of GitHub's own is."""
+        try:
+            self._call(call)
+        except ValidationError as error:
+            first = error.errors()[0]
+            raise ApiError(
+                f"GitHub's API takes no {first['input']!r} for {first['loc'][0]}"
+            ) from error
 
     def _call[T](self, call: Callable[[], T]) -> T:
         try:

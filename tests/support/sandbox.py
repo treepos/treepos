@@ -60,6 +60,19 @@ def once_settled(write: Callable[[], None]) -> None:
         time.sleep(2)
 
 
+def retried[T](call: Callable[[], T]) -> T:
+    """`call`, tried again while GitHub answers with an error of its own (5xx), as it sometimes
+    does deleting a custom property, until `SETTLES_WITHIN` has passed."""
+    deadline = time.monotonic() + SETTLES_WITHIN
+    while True:
+        try:
+            return call()
+        except RequestFailed as failed:
+            if failed.response.status_code < 500 or time.monotonic() > deadline:
+                raise
+        time.sleep(2)
+
+
 def eventually[T](read: Callable[[], T], holds: Callable[[T], bool]) -> T:
     """`read` again until what it gives holds, or `SETTLES_WITHIN` has passed."""
     deadline = time.monotonic() + SETTLES_WITHIN

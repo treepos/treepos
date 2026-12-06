@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from githubkit import GitHub
+from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
 from tests.contracts.organizations import OrganizationsContract
 from tests.contracts.repos import PLACING, ReposContract
@@ -23,6 +24,7 @@ from tests.support.sandbox import (
     clear_repos,
     once_settled,
     refuse_unless_sandbox,
+    retried,
     sandbox,
 )
 
@@ -46,14 +48,22 @@ def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterabl
     other as a string."""
     refuse_unless_sandbox(org)
     wanted = set(names)
-    orgs = github.rest.orgs
     for each in api.property_definitions(org):
         if each.name not in wanted:
-            orgs.custom_properties_for_repos_delete_organization_definition(org, each.name)
+            retried(partial(_undefine, github, org, each.name))
     ours = {d.name: d for d in DEFINITIONS}
     definitions = tuple(ours.get(name, Definition(name, "string")) for name in sorted(wanted))
     if definitions:
         api.define_properties(org, definitions)
+
+
+def _undefine(github: GitHub[Any], org: str, name: str) -> None:
+    """A custom property no longer defined, as a 404 says, after a 500 retried took it away too."""
+    try:
+        github.rest.orgs.custom_properties_for_repos_delete_organization_definition(org, name)
+    except RequestFailed as failed:
+        if failed.response.status_code != 404:
+            raise
 
 
 class TestSandboxRepos(ReposContract):
