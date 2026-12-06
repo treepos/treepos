@@ -24,6 +24,7 @@ from tests.support.sandbox import (
     MARKS,
     ORG,
     SETTLES_WITHIN,
+    SettlesInSandbox,
     clear_repos,
     eventually,
     once_settled,
@@ -83,7 +84,7 @@ def _undefine(api: GithubkitApi, github: GitHub[Any], org: str, name: str) -> No
         raise AssertionError(f"{org}'s property {name} is still defined {SETTLES_WITHIN}s on")
 
 
-class TestSandboxRepos(ReposContract):
+class TestSandboxRepos(SettlesInSandbox, ReposContract):
     org = ORG or "unset"
 
     def make(
@@ -163,7 +164,7 @@ class _ArchiveSettling:
         self._writer.run(org, operation)
 
 
-class TestSandboxMarkProperties(MarkPropertiesContract):
+class TestSandboxMarkProperties(SettlesInSandbox, MarkPropertiesContract):
     org = ORG or "unset"
 
     def make(
@@ -174,7 +175,7 @@ class TestSandboxMarkProperties(MarkPropertiesContract):
         return MarkPropertiesReader(api), MarkPropertiesWriter(api)
 
 
-class TestSandboxOrganizations(OrganizationsContract):
+class TestSandboxOrganizations(SettlesInSandbox, OrganizationsContract):
     org = ORG or "unset"
 
     def make(self) -> tuple[OrgReader, OrgWriter]:

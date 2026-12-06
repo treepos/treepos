@@ -9,7 +9,7 @@ The org members contract isn't run here yet: it needs test accounts the sandbox 
 remove, and that accept their invitations, which the sandbox doesn't have yet.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from functools import partial
 from typing import Any
 
@@ -20,6 +20,7 @@ from tests.support.sandbox import (
     MARKS,
     ORG,
     SETTLES_WITHIN,
+    SettlesInSandbox,
     eventually,
     refuse_unless_sandbox,
     sandbox,
@@ -63,18 +64,19 @@ def _depth(team: TeamData, names: dict[str, TeamData]) -> int:
     return len(seen)
 
 
-class TestSandboxTeams(TeamsContract):
+class TestSandboxTeams(SettlesInSandbox, TeamsContract):
     org = ORG or "unset"
-
-    def eventually[T](self, read: Callable[[], T], holds: Callable[[T], bool]) -> T:
-        return eventually(read, holds)
 
     def make(self, teams: Iterable[Team]) -> tuple[Reader[Team], Writer[TeamOperation]]:
         api, _ = sandbox()
         reader, writer = TeamsReader(api), TeamsWriter(api)
         clear(api, self.org)
+        made = [team.slug for team in teams]
         for team in teams:
             writer.run(self.org, CreateTeam(team))
+        # GitHub takes a team before it shows it, so a test's writes wait for every team to show.
+        if not eventually(lambda: reader.read(self.org), lambda live: set(made) <= set(live)):
+            raise AssertionError(f"{self.org}'s teams {made} never all showed")
         return reader, writer
 
 

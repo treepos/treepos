@@ -8,6 +8,7 @@ from collections.abc import Iterable
 
 import pytest
 
+from tests.contracts.settling import Settles
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Placing, Repo
 from treepos.github.repository.operations import (
@@ -27,7 +28,7 @@ MARKS = Marks(tree="1", node="1", handle="api")
 REMOVED = Marks(tree="1", node="1", handle="api", status="removed")
 
 
-class ReposContract:
+class ReposContract(Settles):
     org = ORG  # the org it's run in: a sandbox's run sets its own
 
     def make(
@@ -43,31 +44,47 @@ class ReposContract:
     def test_a_repo_is_made_with_its_settings_and_marks_and_given_an_id(self) -> None:
         reader, writer = self.make([])
         writer.run(self.org, CreateRepo(Repo("api", "public", ("config",), marks=MARKS)))
-        made = self.by_name(reader)["api"]
-        assert (made.visibility, made.topics, made.marks, made.archived) == (
-            "public",
-            ("config",),
-            MARKS,
-            False,
-        )
-        assert made.id is not None
+
+        def shows() -> None:
+            made = self.by_name(reader)["api"]
+            assert (made.visibility, made.topics, made.marks, made.archived) == (
+                "public",
+                ("config",),
+                MARKS,
+                False,
+            )
+            assert made.id is not None
+
+        self.settled(shows)
 
     def test_each_repo_is_read_placed_by_the_trees_marks_or_else_by_its_name(self) -> None:
         other = Marks(tree="2", node="2", handle="web")
         reader, _ = self.make([Repo("api", marks=MARKS), Repo("web", marks=other), Repo("Docs")])
-        live = reader.read(self.org)
-        assert set(live) == {"1/api", "name:web", "name:docs"}
-        assert all(repo.placing == PLACING for repo in live.values())
+
+        def shows() -> None:
+            live = reader.read(self.org)
+            assert set(live) == {"1/api", "name:web", "name:docs"}
+            assert all(repo.placing == PLACING for repo in live.values())
+
+        self.settled(shows)
 
     def test_two_repos_the_tree_marks_as_one_are_a_read_error_never_one_of_them(self) -> None:
         reader, _ = self.make([Repo("api", marks=MARKS), Repo("api-2", marks=MARKS)])
-        with pytest.raises(ReadError):
-            reader.read(self.org)
+
+        def refused() -> None:
+            with pytest.raises(ReadError, match="are both marked"):
+                reader.read(self.org)
+
+        self.settled(refused)
 
     def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
         reader, _ = self.make([Repo("api", marks=MARKS)], marked=False)
-        with pytest.raises(ReadError):
-            reader.read(self.org)
+
+        def refused() -> None:
+            with pytest.raises(ReadError, match="mark propert"):
+                reader.read(self.org)
+
+        self.settled(refused)
 
     def test_an_org_that_cant_be_read_is_a_read_error_never_an_org_with_no_repos(self) -> None:
         reader, _ = self.make([])
@@ -81,9 +98,14 @@ class ReposContract:
 
     def test_a_rename_keeps_the_repo_and_its_id(self) -> None:
         reader, writer = self.make([Repo("api")])
-        before = self.by_name(reader)["api"].id
+        before: list[int | None] = []
+        self.settled(lambda: before.append(self.by_name(reader)["api"].id))
         writer.run(self.org, UpdateRepo("api", changes={"name": "platform-api"}, expect={}))
-        assert self.by_name(reader)["platform-api"].id == before
+
+        def shows() -> None:
+            assert self.by_name(reader)["platform-api"].id == before[-1]
+
+        self.settled(shows)
 
     def test_a_repos_visibility_and_topics_are_changed(self) -> None:
         reader, writer = self.make([Repo("api")])
@@ -91,31 +113,51 @@ class ReposContract:
             self.org,
             UpdateRepo("api", changes={"visibility": "public", "topics": ["x"]}, expect={}),
         )
-        repo = self.by_name(reader)["api"]
-        assert (repo.visibility, repo.topics) == ("public", ("x",))
+
+        def shows() -> None:
+            repo = self.by_name(reader)["api"]
+            assert (repo.visibility, repo.topics) == ("public", ("x",))
+
+        self.settled(shows)
 
     def test_a_repo_is_marked_anew_where_the_org_defines_the_marks(self) -> None:
         reader, writer = self.make([Repo("api")])
         writer.run(self.org, SetMarks("api", MARKS, expect={}))
-        assert self.by_name(reader)["api"].marks == MARKS
+
+        def shows() -> None:
+            assert self.by_name(reader)["api"].marks == MARKS
+
+        self.settled(shows)
 
     def test_an_archived_repo_is_marked_as_its_archive_says_and_kept(self) -> None:
         reader, writer = self.make([Repo("api", marks=MARKS)])
         writer.run(self.org, ArchiveRepo("api", REMOVED, expect={}))
-        repo = self.by_name(reader)["api"]
-        assert (repo.archived, repo.marks) == (True, REMOVED)
+
+        def shows() -> None:
+            repo = self.by_name(reader)["api"]
+            assert (repo.archived, repo.marks) == (True, REMOVED)
+
+        self.settled(shows)
 
     def test_an_archived_repo_is_still_marked_anew(self) -> None:
         reader, writer = self.make([Repo("api", archived=True)])
         writer.run(self.org, SetMarks("api", REMOVED, expect={}))
-        assert self.by_name(reader)["api"].marks == REMOVED
+
+        def shows() -> None:
+            assert self.by_name(reader)["api"].marks == REMOVED
+
+        self.settled(shows)
 
     def test_a_restored_repo_is_unarchived_and_writable_again(self) -> None:
         reader, writer = self.make([Repo("api", archived=True, marks=REMOVED)])
         writer.run(self.org, RestoreRepo("api", expect={}))
         writer.run(self.org, UpdateRepo("api", changes={"visibility": "public"}, expect={}))
-        repo = self.by_name(reader)["api"]
-        assert (repo.archived, repo.visibility) == (False, "public")
+
+        def shows() -> None:
+            repo = self.by_name(reader)["api"]
+            assert (repo.archived, repo.visibility) == (False, "public")
+
+        self.settled(shows)
 
     def test_an_archived_repo_is_read_only(self) -> None:
         _, writer = self.make([Repo("api", archived=True)])
@@ -141,8 +183,12 @@ class ReposContract:
         reader, writer = self.make([])
         wanted = ProviderSettings(has_issues=False, delete_branch_on_merge=True)
         writer.run(self.org, CreateRepo(Repo("api", marks=MARKS, provider=wanted)))
-        made = self.by_name(reader)["api"].provider
-        assert (made.has_issues, made.delete_branch_on_merge) == (False, True)
+
+        def shows() -> None:
+            made = self.by_name(reader)["api"].provider
+            assert (made.has_issues, made.delete_branch_on_merge) == (False, True)
+
+        self.settled(shows)
 
     def test_a_repos_provider_settings_are_changed_and_read_back_where_the_tree_marks_it(
         self,
@@ -150,12 +196,16 @@ class ReposContract:
         reader, writer = self.make([Repo("api", marks=MARKS)])
         changes = {"has_wiki": False, "allow_squash_merge": False, "description": "the API"}
         writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
-        read = self.by_name(reader)["api"].provider
-        assert (read.has_wiki, read.allow_squash_merge, read.description) == (
-            False,
-            False,
-            "the API",
-        )
+
+        def shows() -> None:
+            read = self.by_name(reader)["api"].provider
+            assert (read.has_wiki, read.allow_squash_merge, read.description) == (
+                False,
+                False,
+                "the API",
+            )
+
+        self.settled(shows)
 
     @pytest.mark.unverified  # seen in the sandbox's listing, which research doesn't record yet
     def test_a_repo_the_tree_doesnt_mark_is_read_with_only_what_the_orgs_listing_holds(
@@ -164,13 +214,21 @@ class ReposContract:
         reader, writer = self.make([Repo("api")])
         changes = {"has_wiki": False, "allow_squash_merge": False}
         writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
-        read = self.by_name(reader)["api"].provider
-        assert (read.has_wiki, read.allow_squash_merge) == (False, None)
+
+        def shows() -> None:
+            read = self.by_name(reader)["api"].provider
+            assert (read.has_wiki, read.allow_squash_merge) == (False, None)
+
+        self.settled(shows)
 
     def test_a_repo_with_no_description_or_homepage_reads_them_as_empty(self) -> None:
         reader, _ = self.make([Repo("api", marks=MARKS)])
-        read = self.by_name(reader)["api"].provider
-        assert (read.description, read.homepage) == ("", "")
+
+        def shows() -> None:
+            read = self.by_name(reader)["api"].provider
+            assert (read.description, read.homepage) == ("", "")
+
+        self.settled(shows)
 
     def test_a_commit_message_without_its_title_is_refused(self) -> None:
         _, writer = self.make([Repo("api", marks=MARKS)])
@@ -185,22 +243,37 @@ class ReposContract:
         self,
     ) -> None:
         reader, writer = self.make([Repo("api", marks=MARKS)])
-        changes = {"has_wiki": True, "allow_auto_merge": True}
+        # The description shows the write was taken, as a wiki left off looks the same before.
+        changes = {"has_wiki": True, "allow_auto_merge": True, "description": "the API"}
         writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
-        read = self.by_name(reader)["api"].provider
-        assert (read.has_wiki, read.allow_auto_merge) == (False, False)
+
+        def shows() -> None:
+            read = self.by_name(reader)["api"].provider
+            assert read.description == "the API"
+            assert (read.has_wiki, read.allow_auto_merge) == (False, False)
+
+        self.settled(shows)
 
     @pytest.mark.unverified  # as an update is, which the sandbox showed; a creation, not yet
     def test_on_github_free_a_private_repo_is_made_without_a_wiki_or_auto_merge(self) -> None:
         reader, writer = self.make([])
-        wanted = ProviderSettings(has_wiki=True, allow_auto_merge=True)
+        wanted = ProviderSettings(has_wiki=True, allow_auto_merge=True, description="the API")
         writer.run(self.org, CreateRepo(Repo("api", marks=MARKS, provider=wanted)))
-        read = self.by_name(reader)["api"].provider
-        assert (read.has_wiki, read.allow_auto_merge) == (False, False)
+
+        def shows() -> None:
+            read = self.by_name(reader)["api"].provider
+            assert read.description == "the API"  # the repo as made, not as GitHub made it at first
+            assert (read.has_wiki, read.allow_auto_merge) == (False, False)
+
+        self.settled(shows)
 
     def test_a_public_repos_wiki_and_auto_merge_are_turned_on_even_on_github_free(self) -> None:
         reader, writer = self.make([Repo("api", "public", marks=MARKS)])
         changes = {"has_wiki": True, "allow_auto_merge": True}
         writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
-        read = self.by_name(reader)["api"].provider
-        assert (read.has_wiki, read.allow_auto_merge) == (True, True)
+
+        def shows() -> None:
+            read = self.by_name(reader)["api"].provider
+            assert (read.has_wiki, read.allow_auto_merge) == (True, True)
+
+        self.settled(shows)

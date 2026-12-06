@@ -1,6 +1,7 @@
 """What every sandbox test shares: the org and token it runs with, the marks that skip it where
-they're unset, a client that refuses an org not named as a sandbox, and waiting for GitHub to
-finish what a write set off, and clearing the org's repos.
+they're unset, a client that refuses an org not named as a sandbox, waiting for GitHub to finish
+what a write set off, with a contract's `settled` for the sandbox (`SettlesInSandbox`), and
+clearing the org's repos.
 
 A sandbox test deletes what it finds in the org, so it refuses an org without `sandbox` in its
 name, which a mistyped name of a real org won't have.
@@ -18,6 +19,7 @@ from githubkit.exception import RequestFailed
 
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.ports.github import ReadError
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
 TOKEN = os.environ.get("TREEPOS_SANDBOX_TOKEN")
@@ -99,3 +101,21 @@ def _delete(github: GitHub[Any], org: str, name: str) -> None:
         raise ApiError(
             f"GitHub answered {status}: {failed.response.text}", status=status
         ) from failed
+
+
+class SettlesInSandbox:
+    """A contract's `settled` (`tests/contracts/settling.py`) for the sandbox: the check again,
+    while it fails, until it holds or `SETTLES_WITHIN` has passed, when its failure is raised. A
+    read error is tried again too, as a write half shown can read as one (some mark properties
+    defined, the rest not yet)."""
+
+    def settled(self, check: Callable[[], None]) -> None:
+        deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
+        while True:
+            try:
+                check()
+                return
+            except AssertionError, LookupError, ReadError, pytest.fail.Exception:
+                if time.monotonic() > deadline:
+                    raise
+            pause = _waited(pause)
