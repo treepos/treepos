@@ -21,7 +21,7 @@ jobs:
   contracts:
     runs-on: ubuntu-latest
     environment: sandbox-ci-testing
-    timeout-minutes: 30
+    timeout-minutes: 60 # each test may wait minutes for GitHub to settle
     env:
       TREEPOS_SANDBOX_ORG: ${{ vars.TREEPOS_SANDBOX_ORG }}
     steps:

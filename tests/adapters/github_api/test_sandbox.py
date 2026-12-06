@@ -2,14 +2,19 @@
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its teams. Each test starts by deleting every team in the org, children first, and waiting until
-GitHub lists none. It's marked `sandbox`, and skipped wherever the sandbox is unset, CI included.
+GitHub lists none. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's
+checks; the nightly sandbox workflow sets it.
 
 The org members contract isn't run here yet: it needs test accounts the sandbox may invite and
 remove, and that accept their invitations, which the sandbox doesn't have yet.
 """
 
 from collections.abc import Callable, Iterable
+from functools import partial
+from typing import Any
 
+from githubkit import GitHub
+from githubkit.exception import RequestFailed
 from tests.contracts.teams import TeamsContract
 from tests.support.sandbox import (
     MARKS,
@@ -74,11 +79,25 @@ class TestSandboxTeams(TeamsContract):
 
 
 def test_github_makes_the_account_that_creates_a_team_its_maintainer() -> None:
-    api, _ = sandbox()
+    api, github = sandbox()
     clear(api, ORG or "unset")
     TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name="made-by", privacy="closed")))
-    creator = api.identity().id
-    made = {f"made-by/{creator}": TeamMember("made-by", creator, "maintainer")}
-    # GitHub lists the creator as a member for a moment, before it makes it the maintainer
-    found = eventually(lambda: TeamMembersReader(api).read(ORG or "unset"), made.__eq__)
-    assert found == made
+    creator = api.identity()
+    # Asked of GitHub itself, as the reader reads an org owner, as this account is, otherwise.
+    role = eventually(partial(_role, github, "made-by", creator.login), "maintainer".__eq__)
+    assert role == "maintainer"
+    plain = {f"made-by/{creator.id}": TeamMember("made-by", creator.id, "member")}
+    read = eventually(lambda: TeamMembersReader(api).read(ORG or "unset"), plain.__eq__)
+    assert read == plain
+
+
+def _role(github: GitHub[Any], team: str, login: str) -> str | None:
+    """`login`'s role in `team`, as GitHub's membership answer gives it; none before it's in it,
+    as GitHub answers 404."""
+    try:
+        answer = github.rest.teams.get_membership_for_user_in_org(ORG or "unset", team, login)
+    except RequestFailed as failed:
+        if failed.response.status_code == 404:
+            return None
+        raise
+    return answer.parsed_data.role

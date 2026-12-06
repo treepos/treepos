@@ -5,7 +5,8 @@ It runs only where `tests/support/sandbox.py` finds a sandbox org and a token th
 its repos and write their contents (Contents: read and write), deleting every repo in the org
 first. A branch is named to GitHub in full, so this is what confirms the contents API takes it,
 and a commit is checked to be on a branch through the compare API, which this confirms too.
-It's marked `sandbox`, and skipped wherever the sandbox is unset, CI included.
+It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
+nightly sandbox workflow sets it.
 """
 
 import base64
@@ -56,15 +57,18 @@ def test_a_committed_file_is_read_at_its_branch_and_its_commit() -> None:
     org = ORG or "unset"
     api, github = sandbox()
     clear_repos(api, github, org)
-    branch, sha = committed(github, org)
-    source = GitHubSource(api, org)
-    for revision in (Branch(branch), Commit(sha)):
-        at = FileAt(REPO, revision, "teams/ops.yaml")
-        assert eventually(partial(_read, source, at), lambda text: text == TEXT) == TEXT
-    with pytest.raises(SourceError, match="is a dir"):
-        source.read(FileAt(REPO, Branch(branch), "teams"))
-    with pytest.raises(SourceError, match="doesn't exist"):
-        source.read(FileAt(REPO, Branch(branch), "teams/gone.yaml"))
+    try:
+        branch, sha = committed(github, org)
+        source = GitHubSource(api, org)
+        for revision in (Branch(branch), Commit(sha)):
+            at = FileAt(REPO, revision, "teams/ops.yaml")
+            assert eventually(partial(_read, source, at), lambda text: text == TEXT) == TEXT
+        with pytest.raises(SourceError, match="is a dir"):
+            source.read(FileAt(REPO, Branch(branch), "teams"))
+        with pytest.raises(SourceError, match="doesn't exist"):
+            source.read(FileAt(REPO, Branch(branch), "teams/gone.yaml"))
+    finally:  # no repo is left to hold a custom property up (test_sandbox_repos's `_undefine`)
+        clear_repos(api, github, org)
 
 
 def _branch(github: GitHub[Any], org: str, branch: str) -> str | None:
