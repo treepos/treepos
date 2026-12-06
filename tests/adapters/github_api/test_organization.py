@@ -10,6 +10,7 @@ from tests.support.fake_github_api import FakeGitHubApi
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.github.organization.model import ADDRESS
 from treepos.github.organization.operations import UpdateOrg
+from treepos.github.organization.settings import CREATES_PRIVATE, CREATES_PUBLIC, CREATING
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -43,6 +44,24 @@ def test_a_text_setting_is_changed_as_github_takes_it() -> None:
     api = FakeGitHubApi(ORG)
     OrgWriter(api).run(ORG, UpdateOrg({"blog": "https://acme.test"}, {}))
     assert api.org(ORG).settings["blog"] == "https://acme.test"
+
+
+def test_members_creating_repos_is_turned_on_public_first_with_the_orgs_other_changes() -> None:
+    api = FakeGitHubApi(ORG)
+    api.github.settings(ORG).update(dict.fromkeys(CREATING, False))
+    changes = {"blog": "https://acme.test", **dict.fromkeys(CREATING, True)}
+    OrgWriter(api).run(ORG, UpdateOrg(changes, {}))
+    assert api.writes == [
+        ("update_org", ORG, {"blog": "https://acme.test", CREATES_PUBLIC: True}),
+        ("update_org", ORG, {CREATES_PRIVATE: True}),
+    ]
+
+
+def test_members_creating_repos_is_turned_off_in_one_update() -> None:
+    api = FakeGitHubApi(ORG)
+    changes = dict.fromkeys(CREATING, False)
+    OrgWriter(api).run(ORG, UpdateOrg(changes, {}))
+    assert api.writes == [("update_org", ORG, changes)]
 
 
 def test_a_refusal_is_a_write_refused() -> None:

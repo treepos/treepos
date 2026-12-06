@@ -15,6 +15,7 @@ from treepos.adapters.github_api.api import ApiError, InvitationData, RepoData, 
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.provider import PRIVATE, PROFILE
+from treepos.github.organization.settings import CREATES_PRIVATE, CREATES_PUBLIC, CREATING
 from treepos.github.repository.marks import PROPERTIES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
@@ -656,6 +657,20 @@ def test_the_org_is_given_with_its_plan_and_settings() -> None:
     api.github.plans[ORG] = "team"
     answer = api.org(ORG)
     assert (answer.plan, answer.settings["default_repository_permission"]) == ("team", "read")
+
+
+def test_members_creating_only_private_repos_is_refused_even_on_the_way_to_both() -> None:
+    api = fake()
+    api.update_org(ORG, dict.fromkeys(CREATING, False))
+    assert status_of(lambda: api.update_org(ORG, dict.fromkeys(CREATING, True))) == 422
+    assert status_of(lambda: api.update_org(ORG, {CREATES_PRIVATE: True})) == 422
+
+
+def test_members_may_create_repos_where_they_may_create_public_ones() -> None:
+    api = fake()
+    api.update_org(ORG, dict.fromkeys(CREATING, False))
+    api.update_org(ORG, {CREATES_PUBLIC: True})
+    assert [api.org(ORG).settings[name] for name in CREATING] == [True, True, False]
 
 
 def test_an_empty_profile_setting_is_left_out_but_the_description_is_null() -> None:

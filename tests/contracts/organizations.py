@@ -1,7 +1,7 @@
 """What every reader and writer of an org keeps: GitHub's rules for the org itself.
 
 The contract's org is on GitHub Free, as the sandbox's is. A sandbox's run changes its org's
-settings, so each test that does sets back what it changed.
+settings, so each test that does sets back what it changed, or leaves it as GitHub gives a new org.
 """
 
 from collections.abc import Generator, Mapping
@@ -12,7 +12,7 @@ import pytest
 from tests.contracts.settling import Settles
 from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.organization.operations import UpdateOrg
-from treepos.github.organization.settings import value
+from treepos.github.organization.settings import CREATING, value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
@@ -128,6 +128,18 @@ class OrganizationsContract(Settles):
 
             def shows() -> None:
                 assert self.read(reader).provider.blog == "https://acme.test"
+
+            self.settled(shows)
+
+    def test_members_creating_repos_is_turned_off_and_on_again(self) -> None:
+        reader, writer = self.make()
+        for creating in (False, True):  # on last, as GitHub gives a new org
+            changes = dict.fromkeys(CREATING, creating)
+            writer.run(self.org, UpdateOrg(changes, {}))
+
+            def shows(changes: Mapping[str, object] = changes) -> None:
+                read = self.read(reader)
+                assert {name: value(read, name) for name in changes} == changes
 
             self.settled(shows)
 
