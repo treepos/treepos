@@ -63,8 +63,9 @@ def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterabl
 
 def _undefine(api: GithubkitApi, github: GitHub[Any], org: str, name: str) -> None:
     """A custom property no longer defined. GitHub can answer 500 while a repo holds the property
-    up, and take it away once the repo is gone, with no second delete, as sandbox runs found; so
-    until it's gone from the org's list, the delete is made again, taking a 5xx or 404 in stride."""
+    up, and take it away once the repo is gone, with no second delete, and go on answering 500 for
+    minutes meanwhile, as sandbox runs found; so the org's list is read after each delete, and
+    until it's gone from there, the delete is made again, taking a 5xx or 404 in stride."""
 
     def gone() -> bool:
         try:
