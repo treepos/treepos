@@ -45,15 +45,21 @@ no node declares is kept with a warning to declare it. The marks name the tree b
 `tree`.
 
 To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
-object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, whose
-keys it reads from the secrets they name: in Actions from `TREEPOS_SECRETS`, the job's secrets as
-JSON, and otherwise from environment variables of those names. Or name where a raw token that
+object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, with
+the permissions [docs/actions.md](docs/actions.md#the-credential) lists, whose keys it reads from
+the secrets they name: in Actions from `TREEPOS_SECRETS`, the job's secrets as JSON, and
+otherwise from environment variables of those names. Or name where a raw token that
 can read the org is, never the token itself: `--credential env:GITHUB_TOKEN`, `file:<path>`,
 `stdin` or `gh`, for `gh auth token`. A plan read with a raw token is a preview, so it's never applied.
 
 To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner
 object's `credential`, never a raw token. It applies only a plan that isn't a preview: one planned
 with the runner's credential. The runner file and the files beside it are read from disk.
+
+Each command exits `0` when it ran with no error, as warnings don't count; `1` when it ran with
+errors, so what they held or refused isn't planned or applied and the rest is; and `2` when it
+couldn't run: bad arguments, an input or plan it refuses, an error that stops a plan, or a result
+it can't write.
 
 To run it as a runner, in a runner repo's GitHub Actions:
 [docs/actions.md](https://github.com/treepos/treepos/blob/main/docs/actions.md).
