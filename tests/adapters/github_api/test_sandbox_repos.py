@@ -2,13 +2,15 @@
 contracts, as GitHub itself keeps them.
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
-its repos and custom properties. Each repos test starts by deleting every repo in the org, and
-waiting until GitHub lists none, and waits for each repo it makes to accept a change; each test,
-by deleting every custom property definition it doesn't want, treepos's or not. It's marked
-`sandbox`, and skipped wherever the sandbox is unset, CI included.
+its repos and custom properties. Each repos and mark properties test starts by deleting every repo
+in the org, and waiting until GitHub lists none, and every custom property definition it doesn't
+want, treepos's or not, waiting until each is gone; each repos test waits for each repo it makes to
+accept a change, and for GitHub to take, and then show, an archive or a restore of one it just
+made. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
+nightly sandbox workflow sets it.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
@@ -21,14 +23,16 @@ from tests.contracts.repos import PLACING, ReposContract
 from tests.support.sandbox import (
     MARKS,
     ORG,
+    SETTLES_WITHIN,
+    SettlesInSandbox,
     clear_repos,
+    eventually,
     once_settled,
     refuse_unless_sandbox,
-    retried,
     sandbox,
 )
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api import ApiError, OrgData
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
@@ -37,60 +41,130 @@ from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.github.repository.model import Repo
-from treepos.github.repository.operations import CreateRepo, RepoOperation
-from treepos.ports.github import Reader, Writer
+from treepos.github.repository.operations import ArchiveRepo, CreateRepo, RepoOperation, RestoreRepo
+from treepos.ports.github import Reader, Writer, WriteRefused
 
 pytestmark = MARKS
 
 
 def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterable[str]) -> None:
     """The org defining exactly these custom properties: treepos's as `DEFINITIONS` says, any
-    other as a string."""
+    other as a string. Its repos go first, as a repo can hold a property up (`_undefine`)."""
     refuse_unless_sandbox(org)
+    clear_repos(api, github, org)
     wanted = set(names)
     for each in api.property_definitions(org):
         if each.name not in wanted:
-            retried(partial(_undefine, github, org, each.name))
+            _undefine(api, github, org, each.name)
     ours = {d.name: d for d in DEFINITIONS}
     definitions = tuple(ours.get(name, Definition(name, "string")) for name in sorted(wanted))
     if definitions:
         api.define_properties(org, definitions)
 
 
-def _undefine(github: GitHub[Any], org: str, name: str) -> None:
-    """A custom property no longer defined, as a 404 says, after a 500 retried took it away too."""
-    try:
-        github.rest.orgs.custom_properties_for_repos_delete_organization_definition(org, name)
-    except RequestFailed as failed:
-        if failed.response.status_code != 404:
-            raise
+def _undefine(api: GithubkitApi, github: GitHub[Any], org: str, name: str) -> None:
+    """A custom property no longer defined. GitHub can answer 500 while a repo holds the property
+    up, and take it away once the repo is gone, with no second delete, as sandbox runs found; so
+    until it's gone from the org's list, the delete is made again, taking a 5xx or 404 in stride."""
+
+    def gone() -> bool:
+        try:
+            github.rest.orgs.custom_properties_for_repos_delete_organization_definition(org, name)
+        except RequestFailed as failed:
+            if failed.response.status_code != 404 and failed.response.status_code < 500:
+                raise
+        try:
+            return name not in {d.name for d in api.property_definitions(org)}
+        except ApiError as error:
+            if error.status is None or error.status < 500:
+                raise
+            return False
+
+    if not eventually(gone, bool):
+        raise AssertionError(f"{org}'s property {name} is still defined {SETTLES_WITHIN}s on")
 
 
-class TestSandboxRepos(ReposContract):
+class TestSandboxRepos(SettlesInSandbox, ReposContract):
     org = ORG or "unset"
 
     def make(
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         api, github = sandbox()
-        clear_repos(api, github, self.org)
         define_only(api, github, self.org, [d.name for d in DEFINITIONS] if marked else [])
         writer = ReposWriter(api)
         for repo in repos:
             writer.run(self.org, CreateRepo(repo))
             # GitHub refuses a change to a repo made moments ago, so each is waited for.
-            settled = {"archived": True} if repo.archived else {"visibility": repo.visibility}
+            if repo.archived:
+                archive = partial(api.update_repo, self.org, repo.name, {"archived": True})
+                _archive_settled(api, self.org, repo.name, archive, archived=True)
+                continue
+            settled = {"visibility": repo.visibility}
             try:
                 once_settled(partial(api.update_repo, self.org, repo.name, settled))
             except ApiError as error:
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
-        return ReposReader(api, PLACING), writer
+        return ReposReader(api, PLACING), _ArchiveSettling(writer, api)
 
     def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error(self) -> None:
         pytest.skip("GitHub holds no value of a property the org doesn't define")
 
 
-class TestSandboxMarkProperties(MarkPropertiesContract):
+def _archive_settled(
+    api: GithubkitApi, org: str, name: str, write: Callable[[], None], *, archived: bool
+) -> None:
+    """`write`, an archive or a restore of repo `name`, made until GitHub takes it, and then waited
+    for until GitHub lists the repo as `archived` says. Moments after a repo is made GitHub refuses
+    either with a 422 or a 5xx, which the repos writer doesn't wait out (its module says why), and
+    it takes one before it shows it, as sandbox runs found."""
+    if not eventually(partial(_took, write), bool):
+        write()  # once more, for GitHub's own refusal
+    if not eventually(partial(_listed_as, api, org, name, archived), bool):
+        raise AssertionError(f"repo {name} in {org} never showed as archived={archived}")
+
+
+def _took(write: Callable[[], None]) -> bool:
+    """Whether GitHub took `write`, a 422 or a 5xx being a refusal it may yet take back."""
+    try:
+        write()
+    except (ApiError, WriteRefused) as error:
+        cause = error.__cause__ if isinstance(error, WriteRefused) else error
+        status = cause.status if isinstance(cause, ApiError) else None
+        if status is None or (status != 422 and status < 500):
+            raise
+        return False
+    return True
+
+
+def _listed_as(api: GithubkitApi, org: str, name: str, archived: bool) -> bool:
+    """Whether GitHub lists repo `name` as `archived` says; not yet where it answers a 5xx."""
+    try:
+        listed = api.repos(org)
+    except ApiError as error:
+        if error.status is None or error.status < 500:
+            raise
+        return False
+    return any(repo.name == name and repo.archived == archived for repo in listed)
+
+
+class _ArchiveSettling:
+    """The repos writer, each archive and restore made through `_archive_settled`, as the contract
+    archives and restores repos it just made."""
+
+    def __init__(self, writer: ReposWriter, api: GithubkitApi) -> None:
+        self._writer, self._api = writer, api
+
+    def run(self, org: str, operation: RepoOperation) -> None:
+        if isinstance(operation, ArchiveRepo | RestoreRepo):
+            write = partial(self._writer.run, org, operation)
+            archived = isinstance(operation, ArchiveRepo)
+            _archive_settled(self._api, org, operation.name, write, archived=archived)
+            return
+        self._writer.run(org, operation)
+
+
+class TestSandboxMarkProperties(SettlesInSandbox, MarkPropertiesContract):
     org = ORG or "unset"
 
     def make(
@@ -101,9 +175,23 @@ class TestSandboxMarkProperties(MarkPropertiesContract):
         return MarkPropertiesReader(api), MarkPropertiesWriter(api)
 
 
-class TestSandboxOrganizations(OrganizationsContract):
+class TestSandboxOrganizations(SettlesInSandbox, OrganizationsContract):
     org = ORG or "unset"
 
     def make(self) -> tuple[OrgReader, OrgWriter]:
         api, _ = sandbox()
-        return OrgReader(api), OrgWriter(api)
+        return OrgReader(api), OrgWriter(_Settling(api))
+
+
+class _Settling:
+    """The adapter's client, an org update tried again while GitHub answers that another is still
+    being made (409), as the tests make several in a row; a refusal (422) is never tried again."""
+
+    def __init__(self, api: GithubkitApi) -> None:
+        self._api = api
+
+    def org(self, org: str) -> OrgData:
+        return self._api.org(org)
+
+    def update_org(self, org: str, changes: Mapping[str, object]) -> None:
+        once_settled(partial(self._api.update_org, org, changes), busy=(409,))

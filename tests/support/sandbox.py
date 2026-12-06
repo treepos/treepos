@@ -1,6 +1,7 @@
 """What every sandbox test shares: the org and token it runs with, the marks that skip it where
-they're unset, a client that refuses an org not named as a sandbox, and waiting for GitHub to
-finish what a write set off, and clearing the org's repos.
+they're unset, a client that refuses an org not named as a sandbox, waiting for GitHub to finish
+what a write set off, with a contract's `settled` for the sandbox (`SettlesInSandbox`), and
+clearing the org's repos.
 
 A sandbox test deletes what it finds in the org, so it refuses an org without `sandbox` in its
 name, which a mistyped name of a real org won't have.
@@ -18,10 +19,13 @@ from githubkit.exception import RequestFailed
 
 from treepos.adapters.github_api.api import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.ports.github import ReadError
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
 TOKEN = os.environ.get("TREEPOS_SANDBOX_TOKEN")
-SETTLES_WITHIN = 30  # seconds GitHub is given to finish what a write set off
+# Seconds GitHub is given to finish what a write set off, which can take minutes: a team's creator
+# shows as a member before it shows as the maintainer.
+SETTLES_WITHIN = 180
 
 MARKS = [
     pytest.mark.sandbox,
@@ -45,40 +49,35 @@ def refuse_unless_sandbox(org: str) -> None:
 BUSY = (409, 422)  # what GitHub answers a write to a repo another operation is still changing
 
 
-def once_settled(write: Callable[[], None]) -> None:
-    """`write`, tried again while GitHub answers that the repo is busy, as it does moments after
-    a repo is made ("A previous repository operation is still in progress"), or renamed or
-    archived before it's deleted, until `SETTLES_WITHIN` has passed."""
-    deadline = time.monotonic() + SETTLES_WITHIN
+def once_settled(write: Callable[[], None], *, busy: tuple[int, ...] = BUSY) -> None:
+    """`write`, tried again while GitHub answers that what it changes is busy, as it does moments
+    after a repo is made ("A previous repository operation is still in progress"), or renamed or
+    archived before it's deleted, or while an org update is still being made, until
+    `SETTLES_WITHIN` has passed."""
+    deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
     while True:
         try:
             write()
             return
         except ApiError as error:
-            if error.status not in BUSY or time.monotonic() > deadline:
+            if error.status not in busy or time.monotonic() > deadline:
                 raise
-        time.sleep(2)
-
-
-def retried[T](call: Callable[[], T]) -> T:
-    """`call`, tried again while GitHub answers with an error of its own (5xx), as it sometimes
-    does deleting a custom property, until `SETTLES_WITHIN` has passed."""
-    deadline = time.monotonic() + SETTLES_WITHIN
-    while True:
-        try:
-            return call()
-        except RequestFailed as failed:
-            if failed.response.status_code < 500 or time.monotonic() > deadline:
-                raise
-        time.sleep(2)
+        pause = _waited(pause)
 
 
 def eventually[T](read: Callable[[], T], holds: Callable[[T], bool]) -> T:
     """`read` again until what it gives holds, or `SETTLES_WITHIN` has passed."""
-    deadline = time.monotonic() + SETTLES_WITHIN
+    deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
     while not holds(found := read()) and time.monotonic() < deadline:
-        time.sleep(1)
+        pause = _waited(pause)
     return found
+
+
+def _waited(pause: float) -> float:
+    """Wait `pause` seconds, and the next pause, half as long again, up to 10 seconds: quick while
+    GitHub is, sparing while it isn't."""
+    time.sleep(pause)
+    return min(pause * 1.5, 10.0)
 
 
 def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:
@@ -102,3 +101,21 @@ def _delete(github: GitHub[Any], org: str, name: str) -> None:
         raise ApiError(
             f"GitHub answered {status}: {failed.response.text}", status=status
         ) from failed
+
+
+class SettlesInSandbox:
+    """A contract's `settled` (`tests/contracts/settling.py`) for the sandbox: the check again,
+    while it fails, until it holds or `SETTLES_WITHIN` has passed, when its failure is raised. A
+    read error is tried again too, as a write half shown can read as one (some mark properties
+    defined, the rest not yet)."""
+
+    def settled(self, check: Callable[[], None]) -> None:
+        deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
+        while True:
+            try:
+                check()
+                return
+            except AssertionError, LookupError, ReadError, pytest.fail.Exception:
+                if time.monotonic() > deadline:
+                    raise
+            pause = _waited(pause)

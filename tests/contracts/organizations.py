@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 import pytest
 
+from tests.contracts.settling import Settles
 from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.organization.operations import UpdateOrg
 from treepos.github.organization.settings import value
@@ -17,7 +18,7 @@ from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 ORG = "acme"
 
 
-class OrganizationsContract:
+class OrganizationsContract(Settles):
     org = ORG  # the org it's run in: a sandbox's run sets its own
 
     def make(self) -> tuple[Reader[Org], Writer[UpdateOrg]]:
@@ -39,34 +40,53 @@ class OrganizationsContract:
     @contextmanager
     def changed(
         self, reader: Reader[Org], writer: Writer[UpdateOrg], changes: Mapping[str, object]
-    ) -> Generator[Org]:
-        """The org as it reads once `changes` are written, and written back as they were on the
-        way out, since a sandbox's org is kept."""
+    ) -> Generator[None]:
+        """`changes` written, and written back as they were on the way out, since a sandbox's org
+        is kept."""
         before = self.read(reader)
         writer.run(self.org, UpdateOrg(changes, {}))
         try:
-            yield self.read(reader)
+            yield
         finally:
-            was = {name: value(before, name) for name in changes}
-            writer.run(self.org, UpdateOrg({k: v for k, v in was.items() if v is not None}, {}))
+            was = {k: v for k, v in ((n, value(before, n)) for n in changes) if v is not None}
+            writer.run(self.org, UpdateOrg(was, {}))
+
+            def restored() -> None:
+                read = self.read(reader)
+                assert {name: value(read, name) for name in was} == was
+
+            self.settled(restored)  # so the next test reads the org as it was
 
     def test_an_orgs_settings_are_changed_and_read_back(self) -> None:
         reader, writer = self.make()
         changes = {"web_commit_signoff_required": True, "default_repository_permission": "none"}
-        with self.changed(reader, writer, changes) as read:
-            signoff = read.provider.web_commit_signoff_required
-            assert (signoff, read.default_repository_permission) == (True, "none")
+        with self.changed(reader, writer, changes):
+
+            def shows() -> None:
+                read = self.read(reader)
+                signoff = read.provider.web_commit_signoff_required
+                assert (signoff, read.default_repository_permission) == (True, "none")
+
+            self.settled(shows)
 
     def test_a_profile_setting_cleared_reads_as_empty_never_unread(self) -> None:
         reader, writer = self.make()
         with self.changed(reader, writer, {"blog": "https://acme.test"}):
             writer.run(self.org, UpdateOrg({"blog": ""}, {}))
-            assert self.read(reader).provider.blog == ""
+
+            def shows() -> None:
+                assert self.read(reader).provider.blog == ""
+
+            self.settled(shows)
 
     def test_a_profile_setting_is_set_and_read_back(self) -> None:
         reader, writer = self.make()
-        with self.changed(reader, writer, {"blog": "https://acme.test"}) as read:
-            assert read.provider.blog == "https://acme.test"
+        with self.changed(reader, writer, {"blog": "https://acme.test"}):
+
+            def shows() -> None:
+                assert self.read(reader).provider.blog == "https://acme.test"
+
+            self.settled(shows)
 
     def test_a_value_the_org_cant_hold_is_refused(self) -> None:
         _, writer = self.make()
