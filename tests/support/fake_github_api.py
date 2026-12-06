@@ -24,6 +24,8 @@ in-memory GitHub, a model of GitHub's state and rules, has no place for:
   names only, doesn't keep: defining sets each definition sent, and only those, as GitHub's call
   creates or updates each, so an adapter sending the wrong ones is read back as defined otherwise.
   A property the in-memory GitHub was given by name reads as treepos defines it.
+- The org's own settings as GitHub answers them: a profile setting, which anyone may see, left out
+  when it's empty, but its description, which is null, as a sandbox run found.
 - A role as GitHub names it: an owner `admin` and a member `member` in the org's listing, and an
   invitee `admin` or `direct_member`; a membership's state `active` or `pending`.
 - GitHub's answers to what it refuses: a write the in-memory GitHub refuses is a 422, and anything
@@ -492,7 +494,7 @@ class FakeGitHubApi:
     def org(self, org: str) -> OrgData:
         self._call("org", org)
         self._known(org)
-        return OrgData(self.github.plan(org), dict(self.github.settings(org)))
+        return OrgData(self.github.plan(org), _answered(self.github.settings(org)))
 
     def update_org(self, org: str, changes: Mapping[str, object]) -> None:
         self._call("update_org", org, dict(changes))
@@ -578,3 +580,15 @@ class FakeGitHubApi:
 def _descendants(teams: Mapping[str, Team], key: str) -> set[str]:
     children = {k for k, team in teams.items() if team.parent == key}
     return children.union(*(_descendants(teams, child) for child in children))
+
+
+# The org's settings GitHub leaves out of its answer when they're empty, as the sandbox's showed.
+LEFT_OUT_EMPTY = ("name", "company", "email", "blog", "location", "twitter_username")
+
+
+def _answered(settings: Mapping[str, object]) -> dict[str, object]:
+    """An org's settings as GitHub answers them: an empty profile setting left out, but the
+    description, which is null."""
+    empty = {name for name in (*LEFT_OUT_EMPTY, "description") if not settings.get(name)}
+    shown = {name: v for name, v in settings.items() if name not in empty}
+    return shown | ({"description": None} if "description" in empty else {})
