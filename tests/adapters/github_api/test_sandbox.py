@@ -75,7 +75,8 @@ class TestSandboxTeams(SettlesInSandbox, TeamsContract):
         for team in teams:
             writer.run(self.org, CreateTeam(team))
         # GitHub takes a team before it shows it, so a test's writes wait for every team to show.
-        if not eventually(lambda: reader.read(self.org), lambda live: set(made) <= set(live)):
+        live = eventually(lambda: reader.read(self.org), lambda live: set(made) <= set(live))
+        if not set(made) <= set(live):  # `eventually` gives what it read last, not whether it held
             raise AssertionError(f"{self.org}'s teams {made} never all showed")
         return reader, writer
 
