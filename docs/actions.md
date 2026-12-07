@@ -84,7 +84,8 @@ the `main` branch, so only what's merged can reach the keys.
    be read.
 2. **Apply**, when `apply` is on and the plan has an operation to apply: the plan the first job
    made, never a new one. A plan whose errors only hold nodes, or refuse a change, such as an
-   org setting the credential can't read, still applies the rest.
+   org setting the credential can't read, still applies the rest: the plan job fails, and its
+   summary says so.
 
 Runs never overlap: a second run waits for the first. `build.yml` takes the concurrency group
 `treepos`, so give no other workflow in the runner repo that name.

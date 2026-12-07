@@ -3,7 +3,10 @@ treepos version and its dependencies' date, and the `build.yml` it calls in the 
 jobs install that version from PyPI. Every action they use is pinned by SHA, and every job runs in
 the environment the pointer names."""
 
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, cast
 
@@ -75,6 +78,46 @@ def test_every_build_job_installs_the_pointers_version_and_dependencies_without_
         assert '--exclude-newer "$TREEPOS_AS_OF"' in install["run"]
         assert "--exclude-newer-package treepos=" in install["run"]
         assert '"treepos==$TREEPOS_VERSION"' in install["run"]
+
+
+# Git for Windows has a bash, but the `bash` Windows finds first can be WSL's.
+runs_bash = pytest.mark.skipif(sys.platform == "win32", reason="the jobs run on Linux")
+
+
+def script(step: dict[str, Any], tmp_path: Path, **env: str) -> tuple[int, str]:
+    """A step's script, run as Actions runs it: how it exits, and what it adds to the job
+    summary."""
+    summary = tmp_path / "summary.md"
+    summary.touch()
+    ran = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        env={**os.environ, "GITHUB_STEP_SUMMARY": str(summary), **env},
+        check=False,
+    )
+    return ran.returncode, summary.read_text(encoding="utf-8")
+
+
+def plan_fails() -> dict[str, Any]:
+    (step,) = steps_where(load(TEMPLATES / "build.yml")["jobs"]["plan"], 'exit "$TREEPOS_CODE"')
+    return step
+
+
+@runs_bash
+def test_a_plan_with_errors_and_changes_fails_saying_the_rest_is_still_applied(
+    tmp_path: Path,
+) -> None:
+    code, summary = script(plan_fails(), tmp_path, TREEPOS_CODE="1", TREEPOS_CHANGES="true")
+    assert code == 1
+    assert "still applied" in summary
+
+
+@runs_bash
+@pytest.mark.parametrize("changes", ["false", ""], ids=["nothing to apply", "no plan made"])
+def test_a_failed_plan_with_nothing_to_apply_says_nothing_of_the_rest(
+    changes: str, tmp_path: Path
+) -> None:
+    ran = script(plan_fails(), tmp_path, TREEPOS_CODE="2", TREEPOS_CHANGES=changes)
+    assert ran == (2, "")
 
 
 def test_only_the_step_running_treepos_has_the_secrets_and_it_installs_nothing() -> None:
