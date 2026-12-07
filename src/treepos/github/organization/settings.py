@@ -8,12 +8,12 @@ from pydantic import TypeAdapter
 from treepos.github.organization.model import Org
 from treepos.github.organization.provider import PROVIDER, as_read
 
-OWN = (
-    "default_repository_permission",
-    "members_can_create_repositories",
-    "members_can_create_public_repositories",
-    "members_can_create_private_repositories",
-)
+CREATES = "members_can_create_repositories"
+CREATES_PUBLIC = "members_can_create_public_repositories"
+CREATES_PRIVATE = "members_can_create_private_repositories"
+CREATING: tuple[str, ...] = (CREATES, CREATES_PUBLIC, CREATES_PRIVATE)  # who may create repos
+
+OWN = ("default_repository_permission", *CREATING)
 SETTINGS = (*OWN, *PROVIDER)
 
 

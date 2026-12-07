@@ -26,6 +26,9 @@ in-memory GitHub, a model of GitHub's state and rules, has no place for:
   A property the in-memory GitHub was given by name reads as treepos defines it.
 - The org's own settings as GitHub answers them: a profile setting, which anyone may see, left out
   when it's empty, but its description, which is null, as a sandbox run found.
+- The org's update changing who may create private repos before public, and refusing to let
+  members create only private ones, which it does below GitHub Enterprise Cloud, the only plans the
+  fake's orgs are on.
 - A role as GitHub names it: an owner `admin` and a member `member` in the org's listing, and an
   invitee `admin` or `direct_member`; a membership's state `active` or `pending`.
 - GitHub's answers to what it refuses: a write the in-memory GitHub refuses is a 422, and anything
@@ -66,6 +69,7 @@ from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.model import Role as OrgRole
 from treepos.github.org_member.operations import Invite, Remove, SetRole
 from treepos.github.organization.operations import UpdateOrg
+from treepos.github.organization.settings import CREATES, CREATES_PRIVATE, CREATES_PUBLIC
 from treepos.github.repository.marks import Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
@@ -101,6 +105,8 @@ WRITES = frozenset(
     }
 )
 """The calls that change GitHub, by their name on the client protocols."""
+
+PRIVATE_ONLY = "Private-only repository creation policy is not allowed for this organization."
 
 _ROLES: Mapping[str, OrgRole] = {"admin": "owner", "member": "member", "direct_member": "member"}
 _INVITED_AS: Mapping[OrgRole, str] = {"owner": "admin", "member": "direct_member"}
@@ -499,7 +505,22 @@ class FakeGitHubApi:
     def update_org(self, org: str, changes: Mapping[str, object]) -> None:
         self._call("update_org", org, dict(changes))
         self._known(org)
-        self._write(lambda: OrgWriter(self.github).run(org, UpdateOrg(changes, {})))
+        creating = self._creating(org, changes)
+        self._write(lambda: OrgWriter(self.github).run(org, UpdateOrg({**creating, **changes}, {})))
+
+    def _creating(self, org: str, changes: Mapping[str, object]) -> dict[str, object]:
+        """Whether members may create repos at all, where `changes` say which they may: private
+        first, then public, refusing to leave private alone in between."""
+        may = dict(self.github.settings(org))
+        for each in (CREATES_PRIVATE, CREATES_PUBLIC):
+            if each not in changes:
+                continue
+            may[each] = changes[each]
+            if may[CREATES_PRIVATE] and not may[CREATES_PUBLIC]:
+                raise unprocessable(PRIVATE_ONLY)
+        if not {CREATES_PRIVATE, CREATES_PUBLIC} & set(changes):
+            return {}
+        return {CREATES: bool(may[CREATES_PRIVATE] or may[CREATES_PUBLIC])}
 
     # -- the fake's own ------------------------------------------------------------------------
 
