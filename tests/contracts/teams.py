@@ -4,7 +4,7 @@ A test marked `unverified` states a rule research doesn't record from GitHub's d
 against a sandbox org; the rest are rules research records.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 import pytest
 
@@ -16,6 +16,19 @@ from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 ORG = "acme"
 ENGINEERING = Team(name="Engineering", privacy="closed")
 DEVS = Team(name="devs", privacy="closed", parent="engineering")
+
+ALONE = Team(name="devs", privacy="closed")
+EACH: tuple[tuple[Team, Mapping[str, object]], ...] = (
+    (ALONE, {"privacy": "secret"}),
+    (Team(name="devs", privacy="secret"), {"privacy": "closed"}),
+    (ALONE, {"parent": "engineering"}),
+    (DEVS, {"parent": None}),
+    (ALONE, {"description": "The devs"}),
+    (Team(name="devs", privacy="closed", description="The devs"), {"description": ""}),
+    (ALONE, {"notification_setting": "notifications_disabled"}),
+)
+"""A change to each setting, from a team that has another value of it."""
+NOT_IN_EACH = {"name": "changed in a test of its own, as the team is then found by another"}
 
 
 class TeamsContract(Settles):
@@ -95,10 +108,27 @@ class TeamsContract(Settles):
 
         self.settled(shows)
 
-    def test_a_setting_is_changed_in_place(self) -> None:
-        reader, writer = self.teams(ENGINEERING)
-        writer.run(self.org, UpdateTeam("engineering", changes={"privacy": "secret"}, expect={}))
-        self.settled(lambda: _assert_equal(reader.read(self.org)["engineering"].privacy, "secret"))
+    @pytest.mark.parametrize(
+        ("team", "changes"),
+        EACH,
+        ids=[f"{n} to {v or 'none'}" for _, c in EACH for n, v in c.items()],
+    )
+    def test_each_setting_is_changed_by_itself(
+        self, team: Team, changes: Mapping[str, object]
+    ) -> None:
+        reader, writer = self.teams(ENGINEERING, team)
+
+        def reads() -> dict[str, object]:
+            live = reader.read(self.org)["devs"]
+            return {name: getattr(live, name) for name in changes}
+
+        def differs() -> None:
+            before = reads()
+            assert not [name for name in changes if before[name] == changes[name]]
+
+        self.settled(differs)  # else the change would show without being made
+        writer.run(self.org, UpdateTeam("devs", changes=changes, expect={}))
+        self.settled(lambda: _assert_equal(reads(), changes))
 
     @pytest.mark.parametrize("slug", ["engineering", "devs"], ids=["with a child", "with a parent"])
     def test_a_team_with_a_parent_or_a_child_isnt_made_secret(self, slug: str) -> None:

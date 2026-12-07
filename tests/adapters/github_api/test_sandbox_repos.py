@@ -6,8 +6,9 @@ its repos and custom properties. Each repos and mark properties test starts by d
 in the org, and waiting until GitHub lists none, and every custom property definition it doesn't
 want, treepos's or not, waiting until each is gone; each repos test waits for each repo it makes to
 accept a change, and for GitHub to take, and then show, an archive or a restore of one it just
-made. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
-nightly sandbox workflow sets it.
+made. Each repos and organizations test starts by giving the org GitHub's settings for a new one, as
+what a repo has can follow from its org's, and leaves the org as it ends. It's marked `sandbox`, and
+skipped wherever the sandbox is unset, as in CI's checks; the nightly sandbox workflow sets it.
 """
 
 from collections.abc import Callable, Iterable, Mapping
@@ -18,6 +19,7 @@ from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
 from tests.contracts.organizations import OrganizationsContract
+from tests.contracts.repos import MARKS as MARKS_OF_API
 from tests.contracts.repos import PLACING, ReposContract
 from tests.support.sandbox import (
     MARKS,
@@ -36,11 +38,23 @@ from treepos.adapters.github_api.githubkit_api import GithubkitApi
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.github_api.repos import ReposReader, ReposWriter
+from treepos.adapters.memory_github.store import NEW_ORG
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
+from treepos.github.organization.diff import diff
+from treepos.github.organization.model import ADDRESS
+from treepos.github.organization.operations import OrgOperation, UpdateOrg
+from treepos.github.organization.provider import PRIVATE
+from treepos.github.organization.settings import org_as_read
 from treepos.github.repository.model import Repo
-from treepos.github.repository.operations import ArchiveRepo, CreateRepo, RepoOperation, RestoreRepo
+from treepos.github.repository.operations import (
+    ArchiveRepo,
+    CreateRepo,
+    RepoOperation,
+    RestoreRepo,
+    UpdateRepo,
+)
 from treepos.ports.github import Reader, Writer, WriteRefused
 
 pytestmark = MARKS
@@ -59,6 +73,22 @@ def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterabl
     definitions = tuple(ours.get(name, Definition(name, "string")) for name in sorted(wanted))
     if definitions:
         api.define_properties(org, definitions)
+
+
+def settings_as_new(api: GithubkitApi, org: str) -> None:
+    """The org with GitHub's settings for a new one, but for its billing email, which is a
+    person's, whatever a test or a run cut short left there."""
+    refuse_unless_sandbox(org)
+    new = org_as_read(None, {k: v for k, v in NEW_ORG.items() if k not in PRIVATE})
+    reader, writer = OrgReader(api), OrgWriter(_Settling(api))
+
+    def differences() -> tuple[OrgOperation, ...]:
+        return diff(new, reader.read(org)[ADDRESS])
+
+    for operation in differences():
+        writer.run(org, operation)
+    if left := eventually(differences, lambda left: not left):
+        raise AssertionError(f"{org}'s settings never showed as a new org's: {left}")
 
 
 def _undefine(api: GithubkitApi, github: GitHub[Any], org: str, name: str) -> None:
@@ -91,6 +121,7 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         api, github = sandbox()
+        settings_as_new(api, self.org)
         define_only(api, github, self.org, [d.name for d in DEFINITIONS] if marked else [])
         writer = ReposWriter(api)
         for repo in repos:
@@ -105,7 +136,18 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
                 once_settled(partial(api.update_repo, self.org, repo.name, settled))
             except ApiError as error:
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
-        return ReposReader(api, PLACING), _ArchiveSettling(writer, api)
+        return _ReadingAfresh(api), _ArchiveSettling(writer, api)
+
+
+class _ReadingAfresh:
+    """The repos reader, each read by a new one: a reader keeps what it read of a repo alone until
+    the repo is written, so one that read it before a write showed would never see it show."""
+
+    def __init__(self, api: GithubkitApi) -> None:
+        self._api = api
+
+    def read(self, org: str) -> Mapping[str, Repo]:
+        return ReposReader(self._api, PLACING).read(org)
 
 
 def _archive_settled(
@@ -161,6 +203,25 @@ class _ArchiveSettling:
         self._writer.run(org, operation)
 
 
+def test_a_private_repo_is_made_forkable_where_its_org_lets_private_repos_be_forked() -> None:
+    org = ORG or "unset"
+    reader, writer = TestSandboxRepos().make([Repo("api", marks=MARKS_OF_API)])
+    OrgWriter(_Settling(sandbox()[0])).run(
+        org, UpdateOrg({"members_can_fork_private_repositories": True}, {})
+    )
+    for wanted in (False, True):  # both, so one of them is a change
+
+        def takes(wanted: bool = wanted) -> None:
+            """The write too, as GitHub shows the org's policy before it holds repos to it."""
+            try:
+                writer.run(org, UpdateRepo("api", changes={"allow_forking": wanted}, expect={}))
+            except WriteRefused as refused:
+                raise AssertionError(str(refused)) from refused
+            assert TestSandboxRepos().by_name(reader)["api"].provider.allow_forking is wanted
+
+        TestSandboxRepos().settled(takes)
+
+
 class TestSandboxMarkProperties(SettlesInSandbox, MarkPropertiesContract):
     org = ORG or "unset"
 
@@ -177,6 +238,7 @@ class TestSandboxOrganizations(SettlesInSandbox, OrganizationsContract):
 
     def make(self) -> tuple[OrgReader, OrgWriter]:
         api, _ = sandbox()
+        settings_as_new(api, self.org)
         return OrgReader(api), OrgWriter(_Settling(api))
 
 

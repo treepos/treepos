@@ -17,7 +17,7 @@ import pytest
 from githubkit import GitHub
 from githubkit.exception import RequestFailed
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api import NOT_FOUND, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.ports.github import ReadError
@@ -49,13 +49,14 @@ def refuse_unless_sandbox(org: str) -> None:
 
 
 BUSY = (409, 422)  # what GitHub answers a write to a repo another operation is still changing
+FAILING = tuple(range(500, 600))  # what it answers when the fault is its own, which passes
 
 
 def once_settled(write: Callable[[], None], *, busy: tuple[int, ...] = BUSY) -> None:
     """`write`, tried again while GitHub answers that what it changes is busy, as it does moments
     after a repo is made ("A previous repository operation is still in progress"), or renamed or
-    archived before it's deleted, or while an org update is still being made, until
-    `SETTLES_WITHIN` has passed."""
+    archived before it's deleted, or while an org update is still being made, or any other status
+    in `busy`, until `SETTLES_WITHIN` has passed."""
     deadline, pause = time.monotonic() + SETTLES_WITHIN, 1.0
     while True:
         try:
@@ -87,7 +88,7 @@ def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:
     refuse_unless_sandbox(org)
     for repo in api.repos(org):
         try:
-            once_settled(partial(_delete, github, org, repo.name))
+            once_settled(partial(_delete, github, org, repo.name), busy=(*BUSY, *FAILING))
         except ApiError as error:
             raise AssertionError(f"repo {repo.name} in {org} can't be deleted: {error}") from error
     if eventually(lambda: api.repos(org), lambda left: not left):
@@ -95,11 +96,14 @@ def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:
 
 
 def _delete(github: GitHub[Any], org: str, name: str) -> None:
-    """A repo deleted, githubkit's failure as the adapter's, its status kept."""
+    """A repo deleted, or gone already, as after a 5xx to a delete GitHub made; githubkit's other
+    failures as the adapter's, the status kept."""
     try:
         github.rest.repos.delete(org, name)
     except RequestFailed as failed:
         status = failed.response.status_code
+        if status == NOT_FOUND:
+            return
         raise ApiError(
             f"GitHub answered {status}: {failed.response.text}", status=status
         ) from failed

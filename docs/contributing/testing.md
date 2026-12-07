@@ -118,6 +118,12 @@ is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, 
 A contract test never assumes a write shows at once: it reads and asserts after one through
 `settled` (`tests/contracts/settling.py`, which says why), and the sandbox's setup waits for the
 repos and teams it makes to show before a test writes to them.
+
+**Each setting has a contract test of its own**, so a failure names the setting GitHub treats
+differently: a type's contract lists a change to each in `EACH`, those GitHub ties together as one
+change, and the few it can't test there in `NOT_IN_EACH`, with the reason.
+`tests/contracts/test_each_setting.py` fails for a setting in neither.
+
 The client itself is tested by replaying GitHub's answers with respx, built in
 `tests/support/github_answers.py` from GitHub's published schema until a sandbox run records real
 ones. A test that replays answers for a whole run, such as a command's, gives the ones it's about
