@@ -1,0 +1,47 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/docs",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: ref_unreadable",
+      "location": null,
+      "params": {
+        "codes": "ref_unreadable"
+      }
+    },
+    {
+      "code": "ref_unreadable",
+      "level": "error",
+      "node": "acme/docs",
+      "summary": ".treepos@local:docs.yaml can't be read: .treepos@local:docs.yaml doesn't exist",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "org.yaml",
+        "line": 21
+      },
+      "params": {
+        "path": "spec.repositories[1].spec.config",
+        "file": ".treepos@local:docs.yaml",
+        "problem": ".treepos@local:docs.yaml doesn't exist"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/docs",
+      "codes": [
+        "ref_unreadable"
+      ]
+    }
+  ],
+  "operations": []
+}

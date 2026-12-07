@@ -1,0 +1,2 @@
+warning node_held acme/docs: held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: policy_violation
+error policy_violation acme/docs: repository_config docs's github.visibility isn't writable here: policy docs-policy doesn't allow it (.treepos@local:docs.yaml:4, spec.github.visibility)

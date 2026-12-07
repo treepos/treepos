@@ -1,0 +1,4 @@
+kind: repository_config
+handle: docs
+spec:
+  github: {visibility: public, topics: [guides]}
