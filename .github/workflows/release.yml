@@ -48,7 +48,7 @@ jobs:
             { echo "::error::$TAG doesn't name the version in pyproject.toml, $version"; exit 1; }
       - run: uv build --no-sources
       - name: the sdist and the wheel each install and plan a case
-        run: bash scripts/smoke_test.sh
+        run: bash scripts/test_package.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist

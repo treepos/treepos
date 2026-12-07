@@ -2,7 +2,7 @@
 # Installs each package in dist/, the sdist and the wheel, alone and outside the project, and plans
 # a test case with it, so a module or file the package left out fails here rather than for a user.
 # CI runs it, and so does the release workflow, on what it publishes. By hand, from the repo's root:
-# uv build --no-sources && bash scripts/smoke_test.sh
+# uv build --no-sources && bash scripts/test_package.sh
 set -euo pipefail
 
 root="$PWD"

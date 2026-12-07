@@ -87,7 +87,7 @@ Refs: #42
   checks as a whole.
 - CI runs every hook on Linux and Windows, with each Python version that
   [ci.yml](../../.github/workflows/ci.yml) lists, tries the package as a release builds it
-  ([smoke_test.sh](../../scripts/smoke_test.sh)), and checks the branch name,
+  ([test_package.sh](../../scripts/test_package.sh)), and checks the branch name,
   the PR title and every commit message. Its `ci` job passes only when all of them do, and it's
   the check `main` requires: [github-setup.md](github-setup.md) sets that up.
 - **A pull request Dependabot opens skips those three checks**, known by its author, which no one

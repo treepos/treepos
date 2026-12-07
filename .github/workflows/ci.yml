@@ -54,7 +54,7 @@ jobs:
           enable-cache: false # as in a release
       - run: uv build --no-sources
       - name: the sdist and the wheel each install and plan a case
-        run: bash scripts/smoke_test.sh
+        run: bash scripts/test_package.sh
 
   # Skipped for a pull request Dependabot opens, known by its author, which no one else can be,
   # never by its branch's name: its branches and messages are its own, and `checks` still runs.
