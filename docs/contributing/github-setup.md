@@ -126,8 +126,8 @@ gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/relea
 
 ## 7. Make the sandbox environment
 
-[sandbox.yml](../../.github/workflows/sandbox.yml) runs the sandbox tests nightly and by hand, in
-the environment `sandbox-ci-testing`, against a GitHub org made for nothing else, which every run
+[github-api-sandbox-tests.yml](../../.github/workflows/github-api-sandbox-tests.yml) runs the
+sandbox tests nightly and by hand, in the environment `sandbox-ci-testing`, against a GitHub org made for nothing else, which every run
 may wipe: never an org anyone uses, nor one a runner runs in. The environment deploys only from
 `main`, and holds two values:
 
