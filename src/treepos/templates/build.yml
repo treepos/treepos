@@ -77,7 +77,13 @@ jobs:
       - if: ${{ steps.plan.outputs.code != '0' }}
         env:
           TREEPOS_CODE: ${{ steps.plan.outputs.code }}
-        run: exit "$TREEPOS_CODE"
+          TREEPOS_CHANGES: ${{ steps.plan.outputs.changes }}
+        run: |
+          if [ "$TREEPOS_CHANGES" = true ]; then
+            echo "The plan has errors, so this job fails, but the rest of the plan is still applied" \
+              "when \`apply\` is on. The log lists the errors." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$TREEPOS_CODE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }} # kept even when plan fails, so its findings can be read
         with:
