@@ -46,3 +46,6 @@ as git hooks, and [CI](.github/workflows/ci.yml) runs the same file. To run them
 uv run pre-commit run --all-files                         # ruff, the lockfile
 uv run pre-commit run --all-files --hook-stage pre-push   # pyright, import-linter, pytest
 ```
+
+One check runs only in CI and at a release: [smoke_test.sh](scripts/smoke_test.sh), which installs
+the built package and plans a case with it.

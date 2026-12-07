@@ -47,21 +47,8 @@ jobs:
           [ "$TAG" = "v$version" ] ||
             { echo "::error::$TAG doesn't name the version in pyproject.toml, $version"; exit 1; }
       - run: uv build --no-sources
-      # Each file is installed alone, outside the project, and plans a case, so a module or file
-      # the package left out fails here rather than for a user.
       - name: the sdist and the wheel each install and plan a case
-        run: |
-          python="$(cat .python-version)"
-          for dist in dist/*.tar.gz dist/*.whl; do
-            case_dir="$(mktemp -d)"
-            cp -r tests/cases/_shared/. "$case_dir"
-            cp -r tests/cases/orgs/settled-plans-nothing/. "$case_dir"
-            (cd "$case_dir" && uv run --isolated --no-project --python "$python" \
-              --with "$GITHUB_WORKSPACE/$dist" -- treepos plan \
-              --runner repos/acme/acme-runner/.treepos/runner.yaml --live-state github.yaml \
-              --runner-repo-id 812044 --out -) \
-              > /dev/null
-          done
+        run: bash scripts/smoke_test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist

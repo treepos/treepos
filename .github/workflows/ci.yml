@@ -1,6 +1,7 @@
 # Runs the checks in .pre-commit-config.yaml (the one place they're defined) on every push and
-# pull request, on Linux and Windows, plus the commit and branch conventions for a PR. The `ci`
-# job at the end is the one check the main branch requires (docs/contributing/github-setup.md).
+# pull request, on Linux and Windows, plus a try of the built package, and the commit and branch
+# conventions for a PR. The `ci` job at the end is the one check the main branch requires
+# (docs/contributing/github-setup.md).
 name: ci
 
 on:
@@ -41,6 +42,20 @@ jobs:
       - name: push-stage hooks (pyright, import-linter, pytest)
         run: uv run --frozen pre-commit run --all-files --hook-stage pre-push
 
+  # The package as a release builds it, so what it left out is found before one.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false # as in a release
+      - run: uv build --no-sources
+      - name: the sdist and the wheel each install and plan a case
+        run: bash scripts/smoke_test.sh
+
   # Skipped for a pull request Dependabot opens, known by its author, which no one else can be,
   # never by its branch's name: its branches and messages are its own, and `checks` still runs.
   conventions:
@@ -70,7 +85,7 @@ jobs:
   # on a push or a Dependabot pull request.
   ci:
     if: always()
-    needs: [checks, conventions]
+    needs: [checks, package, conventions]
     runs-on: ubuntu-latest
     steps:
       - name: a job failed or was cancelled
