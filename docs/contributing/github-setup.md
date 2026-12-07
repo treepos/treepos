@@ -127,9 +127,9 @@ gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/relea
 ## 7. Make the sandbox environment
 
 [github-api-sandbox-tests.yml](../../.github/workflows/github-api-sandbox-tests.yml) runs the
-sandbox tests nightly and by hand, in the environment `sandbox-ci-testing`, against a GitHub org made for nothing else, which every run
-may wipe: never an org anyone uses, nor one a runner runs in. The environment deploys only from
-`main`, and holds two values:
+sandbox tests nightly and by hand, in the environment `sandbox-ci-testing`, against a GitHub org
+made for nothing else, which every run may wipe: never an org anyone uses, nor one a runner runs in.
+The environment deploys only from `main`, and holds two values:
 
 - `TREEPOS_SANDBOX_ORG`, a variable: the org's name.
 - `TREEPOS_SANDBOX_TOKEN`, a secret: a fine-grained personal access token whose resource owner is
