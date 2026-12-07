@@ -181,6 +181,20 @@ def test_nothing_is_planned_for_a_held_node_and_nothing_is_removed_while_any_is_
     assert findings == [(Code.NODE_HELD, SUB)]
 
 
+def test_nothing_is_planned_for_an_object_whose_content_is_a_held_nodes() -> None:
+    held = (Finding(Code.POLICY_VIOLATION, SUB),)
+    wanted = [want("a", size=1), replace(want("b", size=2), content=SUB)]
+    ops, findings = plan(wanted, {"b": Dir("b", size=1)}, findings=held)
+    assert ops == [Make(Dir("a", size=1))]
+    assert findings == [(Code.NODE_HELD, SUB)]
+
+
+def test_an_object_not_built_whole_is_neither_planned_nor_removed_and_nothing_else_is() -> None:
+    wanted = [want("a", size=1), replace(want("b"), whole=False)]
+    ops, _ = plan(wanted, {"b": Dir("b", size=1), "gone": Dir("gone")})
+    assert ops == [Make(Dir("a", size=1))]
+
+
 def test_a_type_github_couldnt_be_read_for_plans_nothing() -> None:
     ops, _ = plan([want("a")], Unknown("502"))
     assert ops == []

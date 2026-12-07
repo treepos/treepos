@@ -9,7 +9,8 @@ phase never edits every kind.
 
 ```
 compile    files -> each object validated, policies checked, refs rendered -> the built tree
-desired    the built tree -> the GitHub objects it describes, each with its node and former addresses
+desired    the built tree -> the GitHub objects it describes, each with its node, its content's node
+           and its former addresses, and whether all that's written for it was built
 observe    GitHub -> each object type's live objects, by address, the org itself among them; a type
            it couldn't read is unknown
 reconcile  desired + observed -> plan limits, holds, linking, diff, order -> the plan

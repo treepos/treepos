@@ -9,8 +9,8 @@ from treepos.framework.tree import TreeContext, Wanted
 
 
 def desired(tree: Built, identity: Identity | None = None) -> tuple[Wanted[Any], ...]:
-    """What every object in `tree` wants of GitHub, each with the node it's declared in; the
-    tree's `identity` is what a part that marks what it makes reads."""
+    """What every object in `tree` wants of GitHub, each with the nodes a hold on which stops
+    planning for it; the tree's `identity` is what a part that marks what it makes reads."""
     ctx = TreeContext(tree=tree, identity=identity)
     return tuple(_wanted(tree, ctx))
 

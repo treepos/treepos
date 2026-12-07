@@ -16,6 +16,12 @@ class Wanted[M]:
     model: M
     node: NodePath  # the node it's declared in, which a hold stops planning for
     former: tuple[str, ...] = ()  # addresses a live one may still be under, from `previously`
+    # The node whose content sets it, where that's another, such as a repo's config's: a hold on
+    # it stops planning too.
+    content: NodePath | None = None
+    # Whether all that's written for it was built. If not, `model` has its address and no more to
+    # go by, so nothing is planned for it.
+    whole: bool = True
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,46 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/docs",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: policy_violation",
+      "location": null,
+      "params": {
+        "codes": "policy_violation"
+      }
+    },
+    {
+      "code": "policy_violation",
+      "level": "error",
+      "node": "acme/docs",
+      "summary": "repository_config docs's github.visibility isn't writable here: policy docs-policy doesn't allow it",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "docs.yaml",
+        "line": 4
+      },
+      "params": {
+        "path": "spec.github.visibility",
+        "problem": "repository_config docs's github.visibility isn't writable here: policy docs-policy doesn't allow it"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/docs",
+      "codes": [
+        "policy_violation"
+      ]
+    }
+  ],
+  "operations": []
+}
