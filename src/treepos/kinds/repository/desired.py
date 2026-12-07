@@ -6,9 +6,8 @@ kept in order, so the order they're written in changes nothing. Its provider set
 config's, each left as GitHub has it unless written. The tree's identity, which the marks name, is
 the run's, which is needed wherever a repo is declared.
 
-Its settings are content of its config's node, so a hold on either node leaves the repo as it is. A
-config that's written but wasn't built, such as one whose file can't be read, is never taken as
-none: its repo isn't whole, so no default is planned in place of what the config says.
+A config that's written but wasn't built, such as one whose file can't be read, isn't the same as no
+config: what it says isn't known, so the repo isn't whole.
 """
 
 from collections.abc import Iterator
@@ -51,7 +50,7 @@ def desired(repository: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
         repo,
         repository.node,
         former=former((repo.name, *repo.previously)),
-        content=None if config is None else config.node,
+        settings_node=None if config is None else config.node,
         whole=config is not None or spec.config is None,
     )
 

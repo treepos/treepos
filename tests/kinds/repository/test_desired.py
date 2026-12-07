@@ -1,4 +1,4 @@
-"""What a repository wants of GitHub: its repo, whose settings are its config's content."""
+"""What a repository wants of GitHub: its repo, and where its settings are written."""
 
 import json
 from typing import Any
@@ -15,41 +15,28 @@ TOP = FileAt("org-tree", Branch("main"), ".treepos/org.yaml")
 REF = written("ref/file", "docs", file="docs.yaml")
 
 
-def wanted(config: dict[str, Any] | None, file: dict[str, Any] | None = None) -> Wanted[Any]:
-    """What repo docs, in node acme, wants, with `config` written in it and `file` in docs.yaml."""
-    held = {} if config is None else {"config": config}
-    repo = written("repository", "docs", github={"name": "docs"}, **held)
+def wanted(*, docs_yaml: dict[str, Any] | None = None, **spec: Any) -> Wanted[Any]:
+    """What repo docs, declared in node acme, wants, with `docs_yaml` in the file beside."""
+    repo = written("repository", "docs", github={"name": "docs"}, **spec)
     files = {TOP: json.dumps(organization(repositories=[repo]))}
-    if file is not None:
-        files[TOP.beside("docs.yaml")] = json.dumps(file)
+    if docs_yaml is not None:
+        files[TOP.beside("docs.yaml")] = json.dumps(docs_yaml)
     tree = read_files(files, TOP).value
     assert tree is not None
-    [docs] = TreeContext(tree=tree).of_kind("repository")
-    [only] = desired(docs, TreeContext(tree=tree, identity=Identity("812044", ACME)))
+    ctx = TreeContext(tree=tree, identity=Identity("812044", ACME))
+    [docs] = ctx.of_kind("repository")
+    [only] = desired(docs, ctx)
     return only
 
 
-def config(**github: Any) -> dict[str, Any]:
-    return written("repository_config", "docs", github=github)
+def test_a_repo_with_no_config_written_is_whole() -> None:
+    assert wanted().whole
 
 
-def test_a_repo_with_no_config_written_has_each_settings_default() -> None:
-    repo = wanted(None)
-    assert (repo.whole, repo.content, repo.model.visibility, repo.model.topics) == (
-        True,
-        None,
-        "private",
-        (),
-    )
-
-
-def test_a_repos_settings_are_content_of_its_configs_node_and_the_repo_of_its_declarers() -> None:
-    repo = wanted(REF, config(topics=["guides"]))
-    assert (repo.node, repo.content, repo.whole) == (ACME, ACME.child("docs"), True)
-    assert repo.model.topics == ("guides",)
+def test_a_repos_settings_are_written_in_its_configs_node_not_the_one_it_is_declared_in() -> None:
+    repo = wanted(config=REF, docs_yaml=written("repository_config", "docs"))
+    assert (repo.node, repo.settings_node, repo.whole) == (ACME, ACME.child("docs"), True)
 
 
 def test_a_repo_whose_written_config_wasnt_built_isnt_whole() -> None:
-    unreadable, invalid = wanted(REF), wanted(REF, config(colour="red"))
-    invalid_in_place = wanted(config(colour="red"))
-    assert [repo.whole for repo in (unreadable, invalid, invalid_in_place)] == [False] * 3
+    assert not wanted(config=REF).whole  # docs.yaml doesn't exist

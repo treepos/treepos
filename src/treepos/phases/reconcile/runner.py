@@ -6,12 +6,12 @@ is never taken by. Each live object is then taken as it will be once the plan's 
 type, have run, and paired at the address it will have: a team's member follows the team's
 rename. What differs is changed; what's missing is made. A live object nobody wants is removed,
 after every other operation and waiting for each, so a change that fails, such as moving a team
-off a parent being removed, keeps anything from being removed. Nothing is removed while anything
-in the tree is held: a held node could want anything. An object is held with the node it's declared
-in and with the one whose content sets it, and one not built whole is left as it is too. A type
-GitHub couldn't be read for plans nothing. A wanted object whose name its type says is taken, such
-as a repo's another repo has, holds its node; what a type says about a pairing, such as a claim, is
-a finding beside the plan.
+off a parent being removed, keeps anything from being removed. A wanted object is left as it is
+while the node it's declared in, or the one its settings are written in, is held, or if it wasn't
+built whole. Nothing is removed while any node is held or any object isn't whole: what wasn't built
+could want anything. A type GitHub couldn't be read for plans nothing. A wanted object whose name
+its type says is taken, such as a repo's another repo has, holds its node; what a type says about a
+pairing, such as a claim, is a finding beside the plan.
 A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
 repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
 removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
@@ -30,7 +30,6 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
-from treepos.core.paths import NodePath
 from treepos.framework.object_type import Key, ObjectType, Renames
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
@@ -60,7 +59,7 @@ def reconcile(
     clashes: list[Finding] = []
     while True:  # a clash holds its node, which pairs nothing, so the rest are paired again
         holds = held((*findings, *claims, *clashes))
-        planning = [w for w in known if w.whole and not _held(w, holds)]
+        planning = [w for w in known if w.whole and not is_held(w.settings_node or w.node, holds)]
         renames = _renames(planning, _pair(planning, live, _owned(known, live)), live)
         followed = _followed(live, types, renames)
         paired = _pair(planning, followed, _owned(known, followed))
@@ -93,15 +92,10 @@ def reconcile(
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
-    unsure = bool(holds) or not all(w.whole for w in wanted)
-    removals = () if unsure else _removals(followed, kept | spared, types)
+    removable = not holds and all(w.whole for w in wanted)
+    removals = _removals(followed, kept | spared, types) if removable else ()
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(plan, (*claims, *clashes, *limited, *waiting, *notices, *reported(holds)))
-
-
-def _held(w: Wanted[Any], holds: Mapping[NodePath, object]) -> bool:
-    """Whether the node `w` is declared in is held, or the one whose content sets it."""
-    return is_held(w.node, holds) or (w.content is not None and is_held(w.content, holds))
 
 
 def _refused(w: Wanted[Any], live: Live) -> bool:
