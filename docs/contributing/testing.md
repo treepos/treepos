@@ -113,8 +113,9 @@ each. A test checks the calls it sends only where what isn't sent, the order, or
 is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, and only where
 `TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it in
 `TREEPOS_SANDBOX_TOKEN`, and never against an org anyone uses: in CI, nightly and by hand, in
-[sandbox.yml](../../.github/workflows/sandbox.yml), against the org its environment names
-([github-setup.md](github-setup.md#7-make-the-sandbox-environment)), never for a pull request.
+[github-api-sandbox-tests.yml](../../.github/workflows/github-api-sandbox-tests.yml), against the
+org its environment names ([github-setup.md](github-setup.md#7-make-the-sandbox-environment)), never
+for a pull request.
 A contract test never assumes a write shows at once: it reads and asserts after one through
 `settled` (`tests/contracts/settling.py`, which says why), and the sandbox's setup waits for the
 repos and teams it makes to show before a test writes to them.

@@ -3,7 +3,7 @@
 # never runs for a pull request, so no fork's code reaches the environment's token, and a failure
 # blocks nothing: it's a finding to look at, as the tests hold the fakes to GitHub, and GitHub's
 # timing makes them flaky at times.
-name: sandbox
+name: github-api-sandbox-tests
 
 on:
   schedule:
