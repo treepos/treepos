@@ -12,8 +12,10 @@ from treepos.github.team.model import Team
     [
         ([Team(name="X", privacy="secret"), Team(name="x", privacy="secret")], "slug x"),
         ([Team(name="devs", privacy="closed", parent="engineering")], "no parent team engineering"),
+        ([Team("eng", "secret"), Team("devs", "closed", parent="eng")], "neither can be secret"),
+        ([Team("eng", "closed"), Team("devs", "secret", parent="eng")], "neither can be secret"),
     ],
-    ids=["a slug twice", "a missing parent"],
+    ids=["a slug twice", "a missing parent", "a secret parent", "a secret child"],
 )
 def test_a_starting_state_github_couldnt_hold_is_refused(teams: list[Team], problem: str) -> None:
     with pytest.raises(ValueError, match=problem):
