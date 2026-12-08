@@ -1,11 +1,14 @@
-"""A team's rules that need the whole tree: its parent is declared, and a parent is closed."""
+"""A team's rule that needs the whole tree: its parent is declared, at its node or above, and isn't
+secret."""
 
 from typing import Any
 
+import pytest
 from tests.support.org import organization
 from tests.support.trees import team
 from tests.support.walk import built_ok, written
 
+from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.kinds.team.tree_check import tree_check
 
@@ -15,20 +18,18 @@ def repo(handle: str, *teams: dict[str, Any]) -> dict[str, Any]:
     return written("repository", handle, github={"name": handle}, config=config)
 
 
+def checked(
+    *teams: dict[str, Any], repos: tuple[dict[str, Any], ...] = ()
+) -> list[tuple[str, Problem]]:
+    """Each problem in an org with these teams and repos, with the handle of the team it's on."""
+    ctx = TreeContext(tree=built_ok(organization(teams=list(teams), repositories=list(repos))))
+    return [(str(t.placed.handle), p) for t in ctx.of_kind("team") for p in tree_check(t, ctx)]
+
+
 def problems(
     *teams: dict[str, Any], repos: tuple[dict[str, Any], ...] = ()
 ) -> list[tuple[str, str, str]]:
-    org = organization(
-        teams=list(teams),
-        repositories=list(repos),
-    )
-    tree = built_ok(org)
-    ctx = TreeContext(tree=tree)
-    return [
-        (str(t.placed.handle), str(p.at), p.code.value)
-        for t in ctx.of_kind("team")
-        for p in tree_check(t, ctx)
-    ]
+    return [(on, str(p.at), p.code.value) for on, p in checked(*teams, repos=repos)]
 
 
 def test_a_team_and_its_declared_parent_pass() -> None:
@@ -41,10 +42,13 @@ def test_a_parent_no_team_in_the_tree_declares_is_an_error() -> None:
     ]
 
 
-def test_a_secret_team_with_a_child_is_refused_as_github_nests_no_secret_team() -> None:
-    assert problems(team("eng", privacy="secret"), team("devs", parent="eng")) == [
-        ("eng", "spec.github.privacy", "schema_invalid")
-    ]
+@pytest.mark.parametrize("below", [False, True], ids=["in its own node", "in a node above"])
+def test_a_secret_parent_is_the_same_error_as_one_that_isnt_there(below: bool) -> None:
+    devs, eng = team("devs", parent="eng"), team("eng", privacy="secret")
+    teams, repos = ((), (repo("platform", devs),)) if below else ((devs,), ())
+    missing = checked(*teams, repos=repos)
+    assert [on for on, _ in missing] == ["devs"]
+    assert checked(eng, *teams, repos=repos) == missing
 
 
 def test_a_team_nests_under_its_own_nodes_teams_or_a_node_aboves() -> None:
