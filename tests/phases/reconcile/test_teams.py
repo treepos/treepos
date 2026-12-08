@@ -1,7 +1,7 @@
 """Reconciling teams against the in-memory GitHub: a plan run in its order converges.
 
 Each plan is applied by the apply phase, which checks each operation's `expect` against what
-GitHub has first. Then a second reconcile plans nothing.
+GitHub has first. Then a second reconcile plans nothing, or what had to wait for the first.
 """
 
 import pytest
@@ -94,3 +94,24 @@ def test_a_plan_run_in_order_leaves_nothing_to_plan(
     assert plan_for(github, wanted).operations == ()
     slugs = {w.model.slug: w.model.parent for w in wanted}
     assert {slug: t.parent for slug, t in github.teams("acme").items()} == slugs
+
+
+SECRET = wanted_team("eng", ACME, privacy="secret")
+RENAMED = wanted_team("ops", ACME, privacy="secret", former=("eng",))
+
+
+@pytest.mark.parametrize(
+    "wanted",
+    [[SECRET], [SECRET, want("devs")], [RENAMED]],
+    ids=["child removed", "child moved out", "child removed, parent renamed"],
+)
+def test_a_team_is_made_secret_by_the_run_after_its_last_child_leaves(
+    wanted: list[Wanted[Team]],
+) -> None:
+    github = MemoryGitHub(orgs=["acme"])
+    github.seed_teams("acme", (ENG, DEVS))
+    slug = wanted[0].model.slug
+    run(github, plan_for(github, wanted))
+    assert github.teams("acme")[slug].privacy == "closed"
+    run(github, plan_for(github, wanted))
+    assert github.teams("acme")[slug].privacy == "secret"
