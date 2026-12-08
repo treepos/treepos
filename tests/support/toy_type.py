@@ -21,6 +21,7 @@ class Hooks[M, Op](TypedDict, total=False):
     provides: Callable[[Op], tuple[Key, ...]]
     follow: Callable[[M, Renames], M]
     within: Callable[[M], tuple[Key, ...]]
+    as_parent: Callable[[M], M]
     clash: Callable[[M, Mapping[str, M], str | None], str | None]
     notice: Callable[[M, M | None], tuple[Notice, ...]]
     limits: Callable[[M, Seen], tuple[Notice, ...]]
