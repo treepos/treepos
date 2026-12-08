@@ -8,6 +8,15 @@ def test_a_node_path_is_its_handles_joined_by_slashes() -> None:
     assert NodePath(("acme",)).child("platform") == NodePath(("acme", "platform"))
 
 
+def test_a_node_is_above_those_below_it_and_not_itself_or_its_siblings() -> None:
+    acme, platform = NodePath(("acme",)), NodePath(("acme", "platform"))
+    assert acme.is_above(platform)
+    assert acme.is_above(platform.child("data"))
+    assert not acme.is_above(acme)
+    assert not platform.is_above(acme)
+    assert not platform.is_above(NodePath(("acme", "platform-data")))
+
+
 def test_a_field_path_reads_as_it_is_written() -> None:
     assert str(FieldPath(("spec", "repositories", 0, "handle"))) == "spec.repositories[0].handle"
     assert str(FieldPath(("spec",)) / FieldPath(("github", "name"))) == "spec.github.name"

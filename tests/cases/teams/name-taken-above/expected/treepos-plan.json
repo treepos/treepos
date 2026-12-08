@@ -1,0 +1,63 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "name_claimed_twice",
+      "level": "error",
+      "node": "acme/docs",
+      "summary": "team eng can't be claimed here: another claims it",
+      "location": null,
+      "params": {
+        "type": "team",
+        "address": "eng",
+        "problem": "can't be claimed here: another claims it"
+      }
+    },
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/docs",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: name_claimed_twice",
+      "location": null,
+      "params": {
+        "codes": "name_claimed_twice"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/docs",
+      "codes": [
+        "name_claimed_twice"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "id": 1,
+      "op": "update",
+      "target": {
+        "kind": "team",
+        "team_id": 1,
+        "slug": "eng"
+      },
+      "preconditions": {
+        "name": "eng",
+        "privacy": "secret",
+        "parent": null,
+        "description": "",
+        "notification_setting": "notifications_enabled"
+      },
+      "changes": {
+        "description": "Engineering"
+      },
+      "needs": []
+    }
+  ]
+}

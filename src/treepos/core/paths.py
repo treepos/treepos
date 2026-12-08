@@ -12,6 +12,11 @@ class NodePath:
     def child(self, handle: str) -> NodePath:
         return NodePath((*self.handles, handle))
 
+    def is_above(self, other: NodePath) -> bool:
+        """Whether `other` is somewhere below this node."""
+        depth = len(self.handles)
+        return depth < len(other.handles) and other.handles[:depth] == self.handles
+
     def __str__(self) -> str:
         return "/".join(self.handles)
 

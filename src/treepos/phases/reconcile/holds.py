@@ -25,8 +25,7 @@ def held(findings: Iterable[Finding]) -> Mapping[NodePath, tuple[Code, ...]]:
 
 def is_held(node: NodePath, holds: Mapping[NodePath, object]) -> bool:
     """Whether `node` is held, or is below one that is."""
-    handles = {each.handles for each in holds}
-    return any(node.handles[:depth] in handles for depth in range(len(node.handles) + 1))
+    return any(each == node or each.is_above(node) for each in holds)
 
 
 def reported(holds: Mapping[NodePath, tuple[Code, ...]]) -> tuple[Finding, ...]:

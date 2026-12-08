@@ -1,0 +1,5 @@
+kind: repository_config
+handle: docs
+spec:
+  teams:
+    - {kind: team, handle: engineers, spec: {github: {name: Eng}}}
