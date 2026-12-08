@@ -1,8 +1,8 @@
 """How a team's operations depend on each other: through parents, each keyed `("team", slug)`.
 
-A team is made or moved only once its parent is there, and changed only once the parent it
-expects is, such as a parent the plan renames first. A team is within its parent, which GitHub
-deletes it with.
+A team is made or moved only once its parent is there, and closed, as GitHub puts none under a
+secret team; and changed only once the parent it expects is there, such as one the plan renames
+first. A team is within its parent, which GitHub deletes it with.
 """
 
 from collections.abc import Sequence
@@ -32,6 +32,8 @@ def provides(operation: TeamOperation) -> tuple[Key, ...]:
             return ((TYPE_NAME, team.slug),)
         case UpdateTeam(changes={"name": str(name)}):
             return ((TYPE_NAME, slug(name)),)
+        case UpdateTeam(slug=at, changes={"privacy": "closed"}):
+            return ((TYPE_NAME, at),)
         case _:
             return ()
 

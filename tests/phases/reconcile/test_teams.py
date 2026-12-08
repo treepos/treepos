@@ -45,6 +45,7 @@ def run(github: MemoryGitHub, plan: Plan) -> None:
 
 ENG = team_model("eng", id=1)
 DEVS = team_model("devs", parent="eng", id=2)
+ENG_SECRET = team_model("eng", privacy="secret", id=1)
 
 CASES: dict[str, tuple[tuple[Team, ...], list[Wanted[Team]]]] = {
     "a nested tree made from nothing, children first": (
@@ -67,6 +68,14 @@ CASES: dict[str, tuple[tuple[Team, ...], list[Wanted[Team]]]] = {
     "a team removed under a parent that's renamed": (
         (ENG, DEVS),
         [want("Engineering Org", former=("eng",))],
+    ),
+    "a child made under a parent that was secret, the child first": (
+        (ENG_SECRET,),
+        [want("devs", "eng"), want("eng")],
+    ),
+    "a child moved under a parent that was secret, the child first": (
+        (ENG_SECRET, team_model("devs", id=2)),
+        [want("devs", "eng"), want("eng")],
     ),
     "a child moved under a new parent": (
         (ENG, DEVS),
