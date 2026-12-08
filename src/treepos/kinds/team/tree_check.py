@@ -35,7 +35,7 @@ def tree_check(team: Built, ctx: TreeContext) -> Iterator[Problem]:
 
 def _at_or_above(other: Built, team: Built) -> bool:
     """Whether `other` is declared in `team`'s node or a node above it."""
-    return team.node.handles[: len(other.node.handles)] == other.node.handles
+    return other.node == team.node or other.node.is_above(team.node)
 
 
 def _spec(team: Built) -> TeamSpec:

@@ -96,9 +96,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Severity.ERROR,
         Effect.NODE,
     ),
-    Code.NAME_CLAIMED_TWICE: CodeInfo(
-        "{type} {address} is claimed here and by {other}: one must go", Severity.ERROR, Effect.NODE
-    ),
+    Code.NAME_CLAIMED_TWICE: CodeInfo("{type} {address} {problem}", Severity.ERROR, Effect.NODE),
     Code.NAME_TAKEN_LIVE: CodeInfo("{type} {problem}", Severity.ERROR, Effect.NODE),
     Code.MOVE_WAITING: CodeInfo(
         "{type} {address} moves here once nothing is held: until then, a held node could still"

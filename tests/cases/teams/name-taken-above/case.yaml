@@ -1,0 +1,5 @@
+# docs's config declares a team the org already has, eng: the org keeps it and the rest of it is
+# planned, and docs alone is held, with an error that doesn't say whose the team is.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [name_claimed_twice, node_held]}
