@@ -4,7 +4,10 @@ Each wanted object is paired with the live one under its address, or else under 
 from `previously`, which a live object still under any wanted object's own address, held or not,
 is never taken by. Each live object is then taken as it will be once the plan's renames, of every
 type, have run, and paired at the address it will have: a team's member follows the team's
-rename. What differs is changed; what's missing is made. A live object nobody wants is removed,
+rename. What differs is changed; what's missing is made. A live object whose address nobody
+declares, such as a repo marked for an object that's gone, is paired where its type says one without
+an owner is: that's a move. While anything is held it waits, its object alone left as it is, as
+what's held could still declare it. A live object nobody wants is removed,
 after every other operation and waiting for each, so a change that fails, such as moving a team
 off a parent being removed, keeps anything from being removed. A wanted object is left as it is
 while the node it's declared in, or the one its settings are written in, is held, or if it wasn't
@@ -53,15 +56,22 @@ def reconcile(
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
     live objects `spared` names are never removed, whoever declares them, such as the runner's
     own account; `account` is the one the plan is applied as, if it's one."""
-    claims = claimed_twice(wanted)
-    live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
-    known = [w for w in wanted if w.type.name in live]
+    read = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
+    known = [w for w in wanted if w.type.name in read]
+    declared = {(w.type.name, w.type.address(w.model)) for w in known}
+    live = _followed(read, types, {}, declared)
+    claims = claimed_twice(wanted, live)
+    owned = _owned(known, live)
     clashes: list[Finding] = []
     while True:  # a clash holds its node, which pairs nothing, so the rest are paired again
         holds = held((*findings, *claims, *clashes))
         planning = [w for w in known if w.whole and not is_held(w.settings_node or w.node, holds)]
-        renames = _renames(planning, _pair(planning, live, _owned(known, live)), live)
-        followed = _followed(live, types, renames)
+        settled = not holds and all(w.whole for w in wanted)
+        moves: list[Finding] = []
+        if not settled:
+            planning, moves = _without_moves(planning, _pair(planning, live, owned), live)
+        renames = _renames(planning, _pair(planning, live, owned), live)
+        followed = _followed(live, types, renames, declared)
         paired = _pair(planning, followed, _owned(known, followed))
         found = _clashes(planning, paired, followed)
         if not found:
@@ -92,10 +102,16 @@ def reconcile(
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
-    removable = not holds and all(w.whole for w in wanted)
-    removals = _removals(followed, kept | spared, types) if removable else ()
+    spares = {
+        (name, _at(types[name], read[name][at], declared))
+        for name, at in spared
+        if at in read.get(name, {})
+    }
+    removals = _removals(followed, kept | spares, types) if settled else ()
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
-    return Outcome(plan, (*claims, *clashes, *limited, *waiting, *notices, *reported(holds)))
+    return Outcome(
+        plan, (*claims, *clashes, *moves, *limited, *waiting, *notices, *reported(holds))
+    )
 
 
 def _refused(w: Wanted[Any], live: Live) -> bool:
@@ -202,6 +218,22 @@ def _clashes(
     return found
 
 
+def _without_moves(
+    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live
+) -> tuple[list[Wanted[Any]], list[Finding]]:
+    """`planning` without each object paired with a live one that isn't at its own address, as
+    nobody declares that: taking it over is a move, and an error says it waits."""
+    kept: list[Wanted[Any]] = []
+    waiting: list[Finding] = []
+    for w, at in zip(planning, paired, strict=True):
+        if at is None or w.type.address(live[w.type.name][at]) == at:
+            kept.append(w)
+        else:
+            params = {"type": w.type.name, "address": at}
+            waiting.append(Finding(Code.MOVE_WAITING, w.node, params))
+    return kept, waiting
+
+
 def _owned(known: Sequence[Wanted[Any]], live: Live) -> set[tuple[str, str]]:
     """The live addresses some wanted object, held or not, has as its own."""
     owned = {(w.type.name, w.type.address(w.model)) for w in known}
@@ -227,19 +259,32 @@ def _former(w: Wanted[Any], found: Mapping[str, Any], taken: set[tuple[str, str]
     return next((f for f in w.former if f in found and (w.type.name, f) not in taken), None)
 
 
-def _followed(live: Live, types: Mapping[str, ObjectType[Any, Any]], renames: Renames) -> Live:
+def _followed(
+    live: Live,
+    types: Mapping[str, ObjectType[Any, Any]],
+    renames: Renames,
+    declared: AbstractSet[Key],
+) -> Live:
     """Each type's live objects as they'll be once the plan's renames have run, by the address
-    each will have then."""
+    each will have then, or its unowned one where that isn't `declared`."""
     followed: dict[str, dict[str, Any]] = {}
     for name, found in live.items():
         type, at = types[name], followed.setdefault(name, {})
         for address, each in found.items():
             after = type.follow(each, renames)
-            if (moved := type.address(after)) in at:
+            if (moved := _at(type, after, declared)) in at:
                 # Following never makes two live objects one: that's a bug in the type.
                 raise ValueError(f"{name}s {address} and another would both be at {moved}")
             at[moved] = after
     return followed
+
+
+def _at(type: ObjectType[Any, Any], live: Any, declared: AbstractSet[Key]) -> str:
+    """Where `live` is paired: its own address, or its unowned one where no object declares that."""
+    address = type.address(live)
+    if type.unowned is None or (type.name, address) in declared:
+        return address
+    return type.unowned(live)
 
 
 def _renames(planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live) -> Renames:

@@ -1,12 +1,9 @@
 """Whether a declared repo can have the name it wants: not where another repo has it, as GitHub
 compares names.
 
-The repo it's paired with may: that's its own, or a claim. Any other repo with the name, one this
-tree marks for another node, another tree's, or one the rename or the replacement would land on,
-is an error in the node that declares it, which holds it. Swapping two repos' names takes two
-builds. Moving a repo between nodes, a claim where the node that marks it no longer declares it,
-isn't built yet, so that's an error too for now: the node is held, and nothing moves or is
-archived until it is.
+The repo it's paired with may: that's its own, a claim or a move. Any other repo with the name, one
+the rename or the replacement would land on, is an error in the node that declares it, which holds
+it. Swapping two repos' names takes two builds.
 """
 
 from collections.abc import Mapping

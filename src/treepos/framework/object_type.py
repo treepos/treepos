@@ -26,6 +26,10 @@ where nothing it's within is removed too.
 it: a parent team has to be closed. One whose last child the plan removes or moves out is still a
 parent in that plan, so the next run makes it what's wanted.
 
+`unowned` is a live one's address once nobody declares the object at its own: a repo's name, where
+its marks name an object that's gone. An object with that address among its former ones then takes
+it over, a move. A type without it has none.
+
 `clash` says why a wanted object can't have the GitHub name it wants, given every live object by
 address, as it will be once the plan's renames have run, and the address it's paired with, or none
 if it can: such as a repo's name another repo
@@ -103,6 +107,7 @@ class ObjectType[M, Op]:
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
     as_parent: Callable[[M], M] = _no_different
+    unowned: Callable[[M], str] | None = None
     clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
     notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits

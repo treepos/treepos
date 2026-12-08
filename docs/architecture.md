@@ -108,6 +108,8 @@ team or a team's member, has a package in `github/` holding pure parts, each in 
   why it can't be written against the live objects now, re-checked just before each write.
 - **What GitHub changes on its own** when the plan renames something of any type, such as a child
   team that follows its parent's rename, so the diff plans no change GitHub has already made.
+- **Its address once nobody declares it**, such as a repo's name where its marks name an object
+  that's gone, so the object that declares that name takes it over, a move, and it's never archived.
 - **Its clash**: why a wanted object can't have the name it wants, such as a repo's another repo
   has, which holds the node that wants it; and **its notice**, what a pairing is worth telling
   whoever reads the plan, such as a claim.

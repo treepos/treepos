@@ -2,7 +2,7 @@
 by the org's plan, and removed by archiving."""
 
 from treepos.framework.object_type import ObjectType
-from treepos.github.repository.address import address
+from treepos.github.repository.address import address, unowned
 from treepos.github.repository.clash import clash
 from treepos.github.repository.describe import describe
 from treepos.github.repository.diff import diff
@@ -25,6 +25,7 @@ REPOSITORY_TYPE = ObjectType[Repo, RepoOperation](
     read_back=read_back,
     unmet=unmet,
     needs=needs,
+    unowned=unowned,
     clash=clash,
     notice=notice,
     limits=limits,

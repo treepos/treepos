@@ -1,7 +1,7 @@
 """The runner repo: a plan never removes it, declared or not, since removing it would stop the
 runner (T32). It's found by the ID `--runner-repo-id` gives among the repos read; with none
 given, in an org with repos, a warning says none is spared. Kept though no node declares it, as
-reconcile pairs a declaration with a live repo, by its address or a former one, it's the one repo
+reconcile pairs a declaration with a live repo, by its address or its name, it's the one repo
 the tree keeps undeclared, so a warning says so: then treepos neither manages its settings nor
 checks them."""
 
@@ -15,6 +15,7 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import Key
 from treepos.framework.tree import Wanted
+from treepos.github.repository.address import unowned
 from treepos.github.repository.model import Repo
 from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.phases.observe.runner import Snapshot
@@ -39,7 +40,7 @@ def runner_repo_kept(
     kept = {at: repo for at, repo in found.items() if repo.id == runner_repo}
     keys = frozenset((REPOSITORY, at) for at in kept)
     declared = _declared(wanted)
-    unclaimed = [repo.name for at, repo in kept.items() if at not in declared]
+    unclaimed = [r.name for at, r in kept.items() if not {at, unowned(r)} & declared]
     warned = tuple(Finding(Code.RUNNER_REPO_UNDECLARED, root, {"name": n}) for n in unclaimed)
     return Outcome(keys, warned)
 
