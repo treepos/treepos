@@ -22,6 +22,10 @@ follows its team's, takes no former addresses: its objects are added and removed
 parent, or a team member's team and their org membership; what nobody declares is removed only
 where nothing it's within is removed too.
 
+`as_parent` is what a wanted object has to be while another of its type, planned or live, is within
+it: a parent team has to be closed. One whose last child the plan removes or moves out is still a
+parent in that plan, so the next run makes it what's wanted.
+
 `unowned` is a live one's address once nobody declares the object at its own: a repo's name, where
 its marks name an object that's gone. An object with that address among its former ones then takes
 it over, a move. A type without it has none.
@@ -61,6 +65,10 @@ def _as_is[M](live: M, renames: Renames) -> M:
     return live
 
 
+def _no_different[M](desired: M) -> M:
+    return desired
+
+
 def _nowhere(live: object) -> tuple[Key, ...]:
     return ()
 
@@ -98,6 +106,7 @@ class ObjectType[M, Op]:
     provides: Callable[[Op], tuple[Key, ...]] = _nothing
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
+    as_parent: Callable[[M], M] = _no_different
     unowned: Callable[[M], str] | None = None
     clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
     notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say

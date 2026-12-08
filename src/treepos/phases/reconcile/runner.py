@@ -123,13 +123,18 @@ def _refused(w: Wanted[Any], live: Live) -> bool:
 def _diffs(
     planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live, read: Live
 ) -> tuple[list[tuple[Any, ...]], list[Finding]]:
-    """Each wanted object's operations, against the live one it's paired with, if any: none for
-    one asking for what the org, as `read`, doesn't offer, and none that needs what one of those,
-    or of the operations left out for it, provides; and an error for each other object that loses
-    one."""
+    """Each wanted object's operations, a parent's as its type says a parent has to be, against the
+    live one it's paired with, if any: none for one asking for what the org, as `read`, doesn't
+    offer, and none that needs what one of those, or of the operations left out for it, provides;
+    and an error for each other object that loses one."""
+    parents = _parents(planning, live)
+    models = [
+        w.type.as_parent(w.model) if (w.type.name, w.type.address(w.model)) in parents else w.model
+        for w in planning
+    ]
     found = [
-        w.type.diff(w.model, None if at is None else live[w.type.name][at])
-        for w, at in zip(planning, paired, strict=True)
+        w.type.diff(model, None if at is None else live[w.type.name][at])
+        for w, model, at in zip(planning, models, paired, strict=True)
     ]
     refused = [_refused(w, read) for w in planning]
     kept = [[not no] * len(ops) for ops, no in zip(found, refused, strict=True)]
@@ -158,6 +163,14 @@ def _diffs(
         for ops, keeps in zip(found, kept, strict=True)
     ]
     return diffs, waiting
+
+
+def _parents(planning: Sequence[Wanted[Any]], live: Live) -> set[Key]:
+    """The key of each object that another of its own type, planned or live, is within."""
+    types = {w.type.name: w.type for w in planning}
+    each = [(w.type, w.model) for w in planning]
+    each += [(type, model) for name, type in types.items() for model in live[name].values()]
+    return {key for type, model in each for key in type.within(model) if key[0] == type.name}
 
 
 def _waiting(w: Wanted[Any], ops: tuple[Any, ...], missing: AbstractSet[Key]) -> Finding:

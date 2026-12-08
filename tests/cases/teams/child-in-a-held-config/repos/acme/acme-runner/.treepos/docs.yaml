@@ -1,0 +1,5 @@
+kind: repository_config
+handle: docs
+spec:
+  teams:
+    - {kind: team, handle: devs, spec: {github: {name: devs, parent: eng, colour: red}}}
