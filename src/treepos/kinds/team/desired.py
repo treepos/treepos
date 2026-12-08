@@ -1,12 +1,13 @@
 """What a team wants of GitHub: its GitHub team, with GitHub's defaults made explicit, and its
 members.
 
-GitHub makes a team with a parent or a child closed, and any other secret, unless it's told; its
-parent is named by slug, and its former names are the slugs a live team may still be under. Its
-members are those its list names, by account, but for those it excludes or the org suspends, in
-the order first named, each a plain member. With no list or registry built, none are read, and
-their errors hold the team. The tree is one org for now, so its children and its org are looked
-for across the tree; with several orgs, within the team's own.
+Unless it's told, GitHub makes a team with a parent closed, and one without secret. Whether it's a
+parent itself isn't asked here, as a live team can be under it that the tree doesn't show
+(`github/team/as_parent.py`). Its parent is named by slug, and its former names are the slugs a
+live team may still be under. Its members are those its list names, by account, but for those it
+excludes or the org suspends, in the order first named, each a plain member. With no list or
+registry built, none are read, and their errors hold the team. The tree is one org for now, so its
+org is looked for across the tree; with several, it's the one the team is in.
 """
 
 from collections.abc import Iterator
@@ -34,12 +35,7 @@ def desired(team: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     spec: TeamSpec = team.placed.spec
     github = spec.github
     parent = slug(github.parent) if github.parent is not None else None
-    has_child = any(
-        other.placed.spec.github.parent is not None
-        and slug(other.placed.spec.github.parent) == slug(github.name)
-        for other in ctx.of_kind("team")
-    )
-    privacy = github.privacy or ("closed" if parent is not None or has_child else "secret")
+    privacy = github.privacy or ("secret" if parent is None else "closed")
     provider = {name: getattr(github, name) for name in PROVIDER}
     model = Team(name=github.name, privacy=privacy, parent=parent, **provider)
     yield Wanted(TEAM_TYPE, model, team.node, former=tuple(slug(name) for name in spec.previously))

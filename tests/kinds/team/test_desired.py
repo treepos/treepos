@@ -40,7 +40,7 @@ def test_a_team_wants_its_github_team_in_its_node() -> None:
     )
 
 
-def test_a_team_with_no_parent_or_child_is_secret_by_default() -> None:
+def test_a_team_with_no_parent_is_secret_by_default() -> None:
     [only] = wanted(team("devs"))
     assert only.model.privacy == "secret"
 
@@ -48,16 +48,6 @@ def test_a_team_with_no_parent_or_child_is_secret_by_default() -> None:
 def test_a_team_with_a_parent_names_it_by_slug_and_is_closed() -> None:
     _, child = wanted(team("Engineering"), team("devs", parent="Engineering"))
     assert (child.model.parent, child.model.privacy) == ("engineering", "closed")
-
-
-def test_a_team_is_a_parent_however_its_childs_parent_spells_its_name() -> None:
-    parent, _ = wanted(team("Platform Eng"), team("devs", parent="PLATFORM  eng"))
-    assert parent.model.privacy == "closed"
-
-
-def test_a_team_with_a_child_is_closed_by_default() -> None:
-    parent, _ = wanted(team("Engineering"), team("devs", parent="Engineering"))
-    assert parent.model.privacy == "closed"
 
 
 def test_a_privacy_written_is_kept() -> None:

@@ -2,6 +2,7 @@
 
 from treepos.framework.object_type import ObjectType
 from treepos.github.team.alongside import alongside
+from treepos.github.team.as_parent import as_parent
 from treepos.github.team.describe import describe
 from treepos.github.team.diff import diff
 from treepos.github.team.follow import follow
@@ -24,5 +25,6 @@ TEAM_TYPE = ObjectType[Team, TeamOperation](
     provides=provides,
     follow=follow,
     within=within,
+    as_parent=as_parent,
     alongside=alongside,
 )

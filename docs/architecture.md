@@ -101,6 +101,7 @@ team or a team's member, has a package in `github/` holding pure parts, each in 
   team's `("team", slug)`, so the plan makes a parent before its children, or a team before its
   members, and how the live objects nobody declares are removed. What it's **within**, such as a
   child team's parent, is what GitHub removes it with, so the phase removes only the outermost.
+- **What it has to be as a parent**, while another of its type is within it: a parent team is closed.
 - **How a plan writes each operation**: its `op`, its target as GitHub names it, what apply checks
   is still live first, and what it changes, so the plan format names no type.
 - **How apply reads each one back**, refusing one that isn't the type's, and **its precondition**:

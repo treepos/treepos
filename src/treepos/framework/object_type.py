@@ -22,6 +22,10 @@ follows its team's, takes no former addresses: its objects are added and removed
 parent, or a team member's team and their org membership; what nobody declares is removed only
 where nothing it's within is removed too.
 
+`as_parent` is what a wanted object has to be while another of its type, planned or live, is within
+it: a parent team has to be closed. One whose last child the plan removes or moves out is still a
+parent in that plan, so the next run makes it what's wanted.
+
 `clash` says why a wanted object can't have the GitHub name it wants, given every live object by
 address, as it will be once the plan's renames have run, and the address it's paired with, or none
 if it can: such as a repo's name another repo
@@ -55,6 +59,10 @@ def _nothing(operation: object) -> tuple[Key, ...]:
 
 def _as_is[M](live: M, renames: Renames) -> M:
     return live
+
+
+def _no_different[M](desired: M) -> M:
+    return desired
 
 
 def _nowhere(live: object) -> tuple[Key, ...]:
@@ -94,6 +102,7 @@ class ObjectType[M, Op]:
     provides: Callable[[Op], tuple[Key, ...]] = _nothing
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
+    as_parent: Callable[[M], M] = _no_different
     clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
     notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits

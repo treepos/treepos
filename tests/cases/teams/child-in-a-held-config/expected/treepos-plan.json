@@ -1,0 +1,46 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/docs",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: unknown_field",
+      "location": null,
+      "params": {
+        "codes": "unknown_field"
+      }
+    },
+    {
+      "code": "unknown_field",
+      "level": "error",
+      "node": "acme/docs",
+      "summary": "isn't a field of team",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "docs.yaml",
+        "line": 5
+      },
+      "params": {
+        "path": "spec.teams[0].spec.github.colour",
+        "kind": "team"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/docs",
+      "codes": [
+        "unknown_field"
+      ]
+    }
+  ],
+  "operations": []
+}
