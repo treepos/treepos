@@ -1,0 +1,5 @@
+# docs's own config puts its team under eng, which the org declares secret: an error in docs, as if
+# there were no eng, which holds docs alone, so the rest of the org is still planned.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: [team, repository], findings: [team_direction, node_held]}
