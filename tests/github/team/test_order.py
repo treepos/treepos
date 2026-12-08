@@ -19,6 +19,11 @@ def test_a_renamed_team_provides_its_new_slug_and_a_moved_one_needs_its_parent()
     assert needs(UpdateTeam("devs", changes={"parent": None}, expect={})) == ()
 
 
+def test_a_team_made_closed_provides_its_slug_as_github_puts_none_under_a_secret_one() -> None:
+    closed, secret = (UpdateTeam("eng", {"privacy": p}, {}) for p in ("closed", "secret"))
+    assert (provides(closed), provides(secret)) == ((("team", "eng"),), ())
+
+
 def test_a_change_waits_for_the_parent_it_expects_as_a_parent_renamed_first_would_be() -> None:
     update = UpdateTeam("devs", changes={"parent": None}, expect={"parent": "engineering-org"})
     assert needs(update) == (("team", "engineering-org"),)
