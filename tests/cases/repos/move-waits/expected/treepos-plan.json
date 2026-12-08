@@ -1,0 +1,83 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 2,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "move_waiting",
+      "level": "error",
+      "node": "acme",
+      "summary": "repository name:web moves here once nothing is held: until then, a held node could still declare it",
+      "location": null,
+      "params": {
+        "type": "repository",
+        "address": "name:web"
+      }
+    },
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/docs",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: ref_unreadable",
+      "location": null,
+      "params": {
+        "codes": "ref_unreadable"
+      }
+    },
+    {
+      "code": "ref_unreadable",
+      "level": "error",
+      "node": "acme/docs",
+      "summary": ".treepos@local:docs.yaml can't be read: .treepos@local:docs.yaml doesn't exist",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "org.yaml",
+        "line": 21
+      },
+      "params": {
+        "path": "spec.repositories[1].spec.config",
+        "file": ".treepos@local:docs.yaml",
+        "problem": ".treepos@local:docs.yaml doesn't exist"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/docs",
+      "codes": [
+        "ref_unreadable"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "api"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_node": "812044",
+          "treepos_handle": "api",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    }
+  ]
+}

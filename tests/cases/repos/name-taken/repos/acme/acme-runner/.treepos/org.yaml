@@ -14,4 +14,4 @@ spec:
       handle: acme-runner
       spec:
         github: {name: acme-runner}
-    - {kind: repository, handle: web, spec: {github: {name: web}}}
+    - {kind: repository, handle: web, spec: {github: {name: web}, previously: [site]}}

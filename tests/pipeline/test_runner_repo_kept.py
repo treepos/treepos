@@ -2,6 +2,8 @@
 none named, a warning says none is spared, and kept with no node declaring it, that it's
 undeclared."""
 
+from dataclasses import replace
+
 import pytest
 from tests.support.repo import MARKS, TREE, repo
 
@@ -74,3 +76,10 @@ def test_a_runner_repo_the_tree_marks_is_declared_by_its_marks_whatever_its_name
     snapshot = Snapshot("acme", {"repository": {"812044/api": marked}})
     renamed = repo("runner", marks=MARKS, placing=TREE)  # declared under a new name, the same node
     assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=declares(renamed)).findings == ()
+
+
+def test_a_runner_repo_marked_for_an_object_thats_gone_is_declared_by_its_name() -> None:
+    marked = repo("acme-runner", id=812044, marks=MARKS, placing=TREE)
+    snapshot = Snapshot("acme", {"repository": {"812044/api": marked}})
+    moved = repo("acme-runner", marks=replace(MARKS, handle="runner"), placing=TREE)
+    assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=declares(moved)).findings == ()

@@ -22,6 +22,10 @@ follows its team's, takes no former addresses: its objects are added and removed
 parent, or a team member's team and their org membership; what nobody declares is removed only
 where nothing it's within is removed too.
 
+`unowned` is a live one's address once nobody declares the object at its own: a repo's name, where
+its marks name an object that's gone. An object with that address among its former ones then takes
+it over, a move. A type without it has none.
+
 `clash` says why a wanted object can't have the GitHub name it wants, given every live object by
 address, as it will be once the plan's renames have run, and the address it's paired with, or none
 if it can: such as a repo's name another repo
@@ -94,6 +98,7 @@ class ObjectType[M, Op]:
     provides: Callable[[Op], tuple[Key, ...]] = _nothing
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
+    unowned: Callable[[M], str] | None = None
     clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
     notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits

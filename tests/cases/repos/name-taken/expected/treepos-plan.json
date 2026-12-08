@@ -10,11 +10,11 @@
       "code": "name_taken_live",
       "level": "error",
       "node": "acme",
-      "summary": "repository web is taken: GitHub has the repo web, which this tree marks for node 812044/old, as web",
+      "summary": "repository web is taken: GitHub has the repo web, which no tree marks",
       "location": null,
       "params": {
         "type": "repository",
-        "problem": "web is taken: GitHub has the repo web, which this tree marks for node 812044/old, as web"
+        "problem": "web is taken: GitHub has the repo web, which no tree marks"
       }
     },
     {

@@ -46,6 +46,7 @@ class Code(StrEnum):
     LIVE_UNREADABLE = "live_unreadable"
     NAME_CLAIMED_TWICE = "name_claimed_twice"
     NAME_TAKEN_LIVE = "name_taken_live"
+    MOVE_WAITING = "move_waiting"
     PLAN_LIMITATION = "plan_limitation"
     REPO_CLAIMED = "repo_claimed"
     REPO_REPLACED = "repo_replaced"
@@ -99,6 +100,12 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "{type} {address} is claimed here and by {other}: one must go", Severity.ERROR, Effect.NODE
     ),
     Code.NAME_TAKEN_LIVE: CodeInfo("{type} {problem}", Severity.ERROR, Effect.NODE),
+    Code.MOVE_WAITING: CodeInfo(
+        "{type} {address} moves here once nothing is held: until then, a held node could still"
+        " declare it",
+        Severity.ERROR,
+        Effect.CHANGE,
+    ),
     Code.PLAN_LIMITATION: CodeInfo(
         "{type} {name} isn't planned: {problem}", Severity.ERROR, Effect.CHANGE
     ),

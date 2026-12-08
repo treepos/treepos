@@ -1,0 +1,5 @@
+# web is marked for a node that's gone, and docs for a handle nobody declares now: each moves to the
+# object declaring its name, its marks rewritten, and neither is archived.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: all, findings: []}
