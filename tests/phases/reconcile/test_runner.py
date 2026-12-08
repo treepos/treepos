@@ -194,6 +194,24 @@ def test_an_object_not_built_whole_is_left_as_it_is_and_nothing_is_removed() -> 
     assert ops == [Make(Dir("a", size=1))]
 
 
+@pytest.mark.parametrize(
+    ("child", "live"),
+    [([want("child", parent="a")], {}), ([], {"child": Dir("child", parent="a")})],
+    ids=["planned", "live"],
+)
+def test_an_object_with_another_of_its_type_within_it_is_wanted_as_a_parent(
+    child: list[Wanted[Any]], live: dict[str, Dir]
+) -> None:
+    def grown(parent: Dir) -> Dir:
+        return replace(parent, size=9)
+
+    growing = replace(DIRS, as_parent=grown)
+    wanted = [replace(w, type=growing) for w in (want("a"), want("b"), *child)]
+    snapshot = Snapshot("acme", {"dir": {"a": Dir("a"), "b": Dir("b"), **live}})
+    operations = reconcile(wanted, snapshot, {"dir": growing}).value.operations
+    assert [p.operation for p in operations if isinstance(p.operation, Resize)] == [Resize("a", 9)]
+
+
 def test_a_type_github_couldnt_be_read_for_plans_nothing() -> None:
     ops, _ = plan([want("a")], Unknown("502"))
     assert ops == []

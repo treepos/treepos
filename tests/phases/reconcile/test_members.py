@@ -89,6 +89,12 @@ def test_a_team_and_its_members_are_made_from_nothing_each_member_invited_first(
     assert plan_for(github, wanted).operations == ()
 
 
+def test_a_teams_members_dont_make_it_a_parent_so_it_stays_secret() -> None:
+    github = github_of((team_model("devs", privacy="secret"),), TeamMember("devs", 7))
+    secret = wanted_team("devs", ACME, privacy="secret")
+    assert plan_for(github, [secret, in_team("devs", 7), member(7), member(8)]).operations == ()
+
+
 def test_a_team_nobody_declares_is_deleted_alone_as_github_deletes_its_members_with_it() -> None:
     github = github_of((DEVS,), TeamMember("devs", 7), TeamMember("devs", 8))
     plan = plan_for(github, [member(7), member(8)])
