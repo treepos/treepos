@@ -163,3 +163,5 @@ class MemoryGitHub:
         for team in seeded.values():
             if team.parent is not None and team.parent not in seeded:
                 raise ValueError(f"{team.name} has no parent team {team.parent}")
+            if team.parent is not None and "secret" in (team.privacy, seeded[team.parent].privacy):
+                raise ValueError(f"{team.name} is under {team.parent}, so neither can be secret")

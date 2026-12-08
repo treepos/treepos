@@ -95,6 +95,18 @@ class TeamsContract(Settles):
                 self.org, CreateTeam(Team(name="devs", privacy="secret", parent="engineering"))
             )
 
+    @pytest.mark.parametrize(
+        ("live", "operation"),
+        [((), CreateTeam(DEVS)), ((ALONE,), UpdateTeam("devs", {"parent": "engineering"}, {}))],
+        ids=["created", "moved"],
+    )
+    def test_a_team_isnt_put_under_a_secret_one(
+        self, live: tuple[Team, ...], operation: TeamOperation
+    ) -> None:
+        _, writer = self.teams(Team(name="Engineering", privacy="secret"), *live)
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, operation)
+
     def test_a_rename_keeps_the_team_and_its_children_follow(self) -> None:
         reader, writer = self.teams(ENGINEERING, DEVS)
         before: list[int | None] = []

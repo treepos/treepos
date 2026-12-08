@@ -1,10 +1,10 @@
 """Teams in the in-memory GitHub, with GitHub's rules for them.
 
 The rules are the teams contract's (tests/contracts/teams.py), which this keeps for tests and the
-dry run: a slug names one team, a parent exists and never leads back, a nested team is closed, a
-rename keeps the team, and deleting a team deletes its children. The account a team is created
-as is made its maintainer. A team made with no description has an empty one, and one made with
-no notification setting is notified, as GitHub makes them.
+dry run: a slug names one team, a parent exists and never leads back, a nested team is closed and
+so is its parent, a rename keeps the team, and deleting a team deletes its children. The account a
+team is created as is made its maintainer. A team made with no description has an empty one, and
+one made with no notification setting is notified, as GitHub makes them.
 """
 
 from collections.abc import Mapping, Sequence
@@ -103,6 +103,8 @@ def _delete(teams: dict[str, Team], team: Team) -> None:
 def _check_nesting(teams: Mapping[str, Team], team: Team, children: Sequence[Team]) -> None:
     if team.parent is not None and team.parent not in teams:
         raise WriteRefused(f"there's no parent team {team.parent}")
+    if team.parent is not None and teams[team.parent].privacy == "secret":
+        raise WriteRefused(f"the parent team {team.parent} is secret, so none can be under it")
     parent = team.parent
     while parent is not None:
         if parent == team.slug:
