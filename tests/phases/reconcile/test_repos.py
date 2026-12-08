@@ -1,5 +1,5 @@
 """Reconcile, for repos: a repo moves to the object that declares its name once nobody declares the
-one its marks name, and never while something is held."""
+one its marks name, and neither moves nor is replaced while something is held."""
 
 import pytest
 from tests.support.repo import TREE, TREE_ID, repo
@@ -80,6 +80,30 @@ def test_a_move_waits_while_anything_is_held_alone_and_nothing_of_it_is_planned(
     assert [(f.code, f.node) for f in found.findings] == [
         (Code.MOVE_WAITING, PLATFORM),
         (Code.NODE_HELD, BROKEN),
+    ]
+
+
+def test_a_replacement_waits_while_anything_is_held_as_it_archives_a_repo() -> None:
+    wanted = [declared("web-v2", PLATFORM, "web")]
+    repos = [live("web", PLATFORM, "web")]
+    replaced = plan(wanted, repos)
+    assert [type(p.operation) for p in replaced.value.operations] == [ArchiveRepo, CreateRepo]
+    waiting = plan(wanted, repos, held=True)
+    assert waiting.value.operations == ()
+    assert [(f.code, f.node) for f in waiting.findings] == [
+        (Code.REPLACEMENT_WAITING, PLATFORM),
+        (Code.NODE_HELD, BROKEN),
+    ]
+
+
+def test_a_repo_declared_elsewhere_isnt_archived_by_its_own_objects_replacement() -> None:
+    wanted = [declared("web-v2", ACME, "web"), declared("web", PLATFORM, "web")]
+    found = plan(wanted, [live("web", ACME, "web")])
+    assert found.value.operations == ()
+    assert [(f.code, f.node) for f in found.findings] == [
+        (Code.NAME_CLAIMED_TWICE, PLATFORM),
+        (Code.REPLACEMENT_WAITING, ACME),
+        (Code.NODE_HELD, PLATFORM),
     ]
 
 

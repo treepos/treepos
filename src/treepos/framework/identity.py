@@ -4,8 +4,8 @@ its top node, whose node ID that ID is too.
 A node's ID fits in one mark at any depth. The top's is the tree's ID; one below is the tree's ID,
 `/`, and a hash of its handles from the top down: SHA-256 of them joined by `/`, its first 16
 characters in lowercase base32. A tree's ID is at most 58 characters, so that's at most 75, a
-custom property value's limit. A node backed by a repo of its own is that repo's ID instead, with
-the hash counted from it, which only GitHub knows: those come with nested repo nodes.
+custom property value's limit. It's known before anything is made, so a repo and the repos its
+config declares are marked in one run.
 """
 
 import base64

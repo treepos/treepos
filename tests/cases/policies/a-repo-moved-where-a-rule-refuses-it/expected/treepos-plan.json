@@ -1,0 +1,46 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/data",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: policy_violation",
+      "location": null,
+      "params": {
+        "codes": "policy_violation"
+      }
+    },
+    {
+      "code": "policy_violation",
+      "level": "error",
+      "node": "acme/data",
+      "summary": "repository web's github.name fails rule their-repos of policy data-team, by acme",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "data.yaml",
+        "line": 8
+      },
+      "params": {
+        "path": "spec.repositories[0].spec.github.name",
+        "problem": "repository web's github.name fails rule their-repos of policy data-team, by acme"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/data",
+      "codes": [
+        "policy_violation"
+      ]
+    }
+  ],
+  "operations": []
+}

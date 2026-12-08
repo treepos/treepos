@@ -1,0 +1,8 @@
+kind: repository_config
+handle: ml
+spec:
+  repositories:
+    - kind: repository
+      handle: models
+      spec:
+        github: {name: data-ml-models}

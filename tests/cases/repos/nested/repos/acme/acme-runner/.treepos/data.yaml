@@ -1,0 +1,13 @@
+kind: repository_config
+handle: data
+spec:
+  repositories:
+    - kind: repository
+      handle: pipeline
+      spec:
+        github: {name: data-pipeline}
+    - kind: repository
+      handle: ml
+      spec:
+        github: {name: data-ml}
+        config: {kind: ref/file, handle: ml, spec: {file: ml.yaml}}
