@@ -135,8 +135,8 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.REPORT,
     ),
     Code.NODE_HELD: CodeInfo(
-        "held with everything below it: nothing is planned for them, and nothing is removed, "
-        "until this is fixed: {codes}",
+        "held with everything below it: nothing is planned for them, and nothing is removed but"
+        " people leaving the org while the org itself isn't held, until this is fixed: {codes}",
         Severity.WARNING,
         Effect.REPORT,
     ),

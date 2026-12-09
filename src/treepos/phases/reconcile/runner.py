@@ -9,7 +9,9 @@ other operation and waiting for each, so a change that fails, such as moving a t
 being removed, keeps anything from being removed. A wanted object is left as it is while the node
 it's declared in, or the one its settings are written in, is held, or if it wasn't built whole.
 Nothing is removed while any node is held or any object isn't whole: what wasn't built could want
-anything. What's barred, such as someone suspended, is the exception: it's removed first, waiting
+anything. What only one node can want, such as an org's members, waits for that node alone: while
+it's held, or wants one it can't plan yet, or another node wants one, none of that type is
+removed. What's barred, such as someone suspended, is the exception: it's removed first, waiting
 for nothing, whatever is held. A type GitHub couldn't be read for plans nothing. What a type says
 about a pairing, such as a claim, is a finding beside the plan.
 A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
@@ -30,6 +32,7 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
+from treepos.core.paths import NodePath
 from treepos.framework.object_type import Key, ObjectType, Renames
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
@@ -51,12 +54,14 @@ def reconcile(
     findings: Sequence[Finding] = (),
     spared: frozenset[Key] = frozenset(),
     barred: frozenset[Key] = frozenset(),
+    wanted_alone: Mapping[str, NodePath] | None = None,
     account: int | None = None,
 ) -> Outcome[Plan]:
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
     live objects `spared` names are never removed, whoever declares them, such as the runner's
     own account; the others `barred` names are removed first, whatever is held, such as someone
-    suspended; `account` is the one the plan is applied as, if it's one."""
+    suspended; `wanted_alone` names each type only one node can want, with that node;
+    `account` is the one the plan is applied as, if it's one."""
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     known = [w for w in wanted if w.type.name in live]
     claims = claimed_twice(wanted, live)
@@ -95,11 +100,31 @@ def reconcile(
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
     staying = kept | leaving.kept | spared
-    removals = _removals(followed, staying, out, types) if settled else ()
+    alone: Mapping[str, NodePath] = {} if wanted_alone is None else wanted_alone
+    removable = {
+        name: found
+        for name, found in followed.items()
+        if settled or (name in alone and _ready(name, alone[name], wanted, planning, holds))
+    }
+    removals = _removals(removable, staying, out, types)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
         plan, (*claims, *leaving.findings, *limited, *waiting, *notices, *reported(holds))
     )
+
+
+def _ready(
+    name: str,
+    node: NodePath,
+    wanted: Sequence[Wanted[Any]],
+    planning: Sequence[Wanted[Any]],
+    holds: Mapping[NodePath, object],
+) -> bool:
+    """Whether `node`, which alone can want objects of type `name`, isn't held, and it wants each of
+    them wanted, every one of which is being planned."""
+    planned = {id(w) for w in planning}
+    mine = [w for w in wanted if w.type.name == name]
+    return not is_held(node, holds) and all(w.node == node and id(w) in planned for w in mine)
 
 
 def _refused(w: Wanted[Any], live: Live) -> bool:

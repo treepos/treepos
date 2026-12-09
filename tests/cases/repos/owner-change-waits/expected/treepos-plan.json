@@ -21,7 +21,7 @@
       "code": "node_held",
       "level": "warning",
       "node": "acme/docs",
-      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: ref_unreadable",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: ref_unreadable",
       "location": null,
       "params": {
         "codes": "ref_unreadable"

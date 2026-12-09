@@ -58,8 +58,8 @@ def test_someone_suspended_is_removed_though_still_listed_as_is_anyone_not_liste
     assert removed(tmp_path, org()) == {ALICE, BOB}
 
 
-def test_only_who_is_suspended_is_removed_while_a_teams_file_is_broken(tmp_path: Path) -> None:
-    assert removed(tmp_path, org(), docs=broken("docs")) == {BOB}
+def test_a_broken_teams_file_keeps_nobody_in_the_org(tmp_path: Path) -> None:
+    assert removed(tmp_path, org(), docs=broken("docs")) == {ALICE, BOB}
 
 
 @pytest.mark.parametrize(
@@ -79,9 +79,22 @@ def test_only_who_is_suspended_is_removed_while_the_orgs_own_file_has_a_mistake(
     assert removed(tmp_path, org(**mistake)) == {BOB}
 
 
+@pytest.mark.parametrize(
+    "registry",
+    [
+        pytest.param(written("people", "acme-people", no_such_field=1), id="the registry's"),
+        pytest.param(people([account("will", 1, no_such_field=1)]), id="an account's"),
+    ],
+)
+def test_nobody_is_removed_while_the_people_file_cant_be_built(
+    tmp_path: Path, registry: dict[str, Any]
+) -> None:
+    assert removed(tmp_path, org(people=registry)) == set()
+
+
 def test_a_break_glass_owner_isnt_removed_though_suspended(tmp_path: Path) -> None:
     assert removed(tmp_path, org(suspended=[1, BOB])) == {BOB}
 
 
 def test_an_invitation_they_havent_accepted_is_cancelled(tmp_path: Path) -> None:
-    assert removed(tmp_path, org(), docs=broken("docs"), pending=True) == {BOB}
+    assert removed(tmp_path, org(), docs=broken("docs"), pending=True) == {ALICE, BOB}

@@ -1,2 +1,2 @@
-warning node_held acme/data: held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: policy_violation
+warning node_held acme/data: held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: policy_violation
 error policy_violation acme/data: repository web's github.name fails rule their-repos of policy data-team, by acme (.treepos@local:data.yaml:8, spec.repositories[0].spec.github.name)
