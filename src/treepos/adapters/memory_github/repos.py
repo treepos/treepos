@@ -19,9 +19,11 @@ from typing import Any, assert_never
 from pydantic import ValidationError
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.github.repository.address import by_address
 from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
+from treepos.github.repository.made import Made
 from treepos.github.repository.marks import PROPERTIES, Marks
-from treepos.github.repository.model import Placing, Repo
+from treepos.github.repository.model import Repo, managed
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -30,45 +32,38 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
-from treepos.github.repository.placed import Unplaceable, placed
 from treepos.github.repository.provider import LISTED, PROVIDER, ProviderSettings, as_read
 from treepos.github.repository.settings import SETTINGS
 from treepos.ports.github import ReadError, WriteRefused
 
 
 class ReposReader:
-    """Every repo of the org, placed for the tree `placing` names, by address.
+    """Every repo of the org, as the tree with the ID `tree` reads them, by address.
 
     The marks are input, and input that can't be read is never read as empty (I6): repos marked
-    where the org doesn't define every mark property, or two the tree marks managed under one node
-    and handle, are a read failure. So are repos read for no tree, which can't be placed.
+    where the org doesn't define every mark property are a read failure.
     """
 
-    def __init__(self, github: MemoryGitHub, placing: Placing) -> None:
-        self._github, self._placing = github, placing
+    def __init__(self, github: MemoryGitHub, tree: str) -> None:
+        self._github, self._tree = github, tree
 
     def read(self, org: str) -> Mapping[str, Repo]:
         repos, defined = self._github.repos(org).values(), self._github.properties(org)
         if any(repo.marks is not None for repo in repos) and not set(PROPERTIES) <= defined:
             raise ReadError("repos are marked, but the org doesn't define every mark property")
-        try:
-            listed = placed(repos, self._placing)
-        except Unplaceable as error:
-            raise ReadError(str(error)) from error
-        return {address: _as_read(repo, self._placing) for address, repo in listed.items()}
+        return {address: _as_read(repo) for address, repo in by_address(repos, self._tree).items()}
 
 
-def _as_read(repo: Repo, placing: Placing) -> Repo:
-    marks = repo.marks
+def _as_read(repo: Repo) -> Repo:
     settings = repo.provider.model_dump()
-    if marks is None or marks.tree != placing.tree or marks.status != "managed":
+    if not managed(repo):
         settings = {name: value for name, value in settings.items() if name in LISTED}
     return replace(repo, provider=as_read(settings))
 
 
 class ReposWriter:
     def __init__(self, github: MemoryGitHub) -> None:
-        self._github = github
+        self._github, self._made = github, Made()
 
     def run(self, org: str, operation: RepoOperation) -> None:
         try:
@@ -79,8 +74,11 @@ class ReposWriter:
             case CreateRepo(repo=repo):
                 _free(repos, repo.name)
                 _markable(properties, repo.marks)
-                made = replace(repo, id=self._github.new_repo_id(), archived=False)
-                repos[made.id or 0] = _offered(self._github.plan(org), made, ProviderSettings())
+                marks = None if repo.marks is None else self._made.owned(org, repo.marks)
+                repo_id = self._github.new_repo_id()
+                made = replace(repo, id=repo_id, marks=marks, archived=False)
+                repos[repo_id] = _offered(self._github.plan(org), made, ProviderSettings())
+                self._made.add(org, repo.name, repo_id)
             case UpdateRepo(name=name, changes=changes):
                 repo = _writable(repos, name)
                 _changed(repos, repo, changes)
@@ -89,7 +87,7 @@ class ReposWriter:
             case SetMarks(name=name, marks=marks):
                 repo = _existing(repos, name)
                 _markable(properties, marks)
-                repos[repo.id or 0] = replace(repo, marks=marks)
+                repos[repo.id or 0] = replace(repo, marks=self._made.owned(org, marks))
             case ArchiveRepo(name=name, marks=marks):
                 repo = _existing(repos, name)
                 _markable(properties, marks)

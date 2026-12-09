@@ -64,6 +64,9 @@ it can't write.
 To keep a team's settings in its own repo, which takes three steps for a new one:
 [docs/team-files.md](https://github.com/treepos/treepos/blob/main/docs/team-files.md).
 
+What a run does with each change to a repo's entry, such as a new name or a move to another file:
+[docs/changes.md](https://github.com/treepos/treepos/blob/main/docs/changes.md).
+
 To run it as a runner, in a runner repo's GitHub Actions:
 [docs/actions.md](https://github.com/treepos/treepos/blob/main/docs/actions.md).
 

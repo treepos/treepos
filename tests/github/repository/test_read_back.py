@@ -69,6 +69,27 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
             ),
             "marks can't be read",
         ),
+        (
+            Described("mark", BY_ID, {"marks": None}, {"marks": VALUES | {"treepos_owner": None}}),
+            "marks have no owner, and it names none",
+        ),
+        (
+            Described("mark", BY_ID, {"marks": None}, {"owner": 7, "marks": VALUES}),
+            "owner is a repo's name, not 7",
+        ),
+        (
+            Described(
+                "archive",
+                BY_ID,
+                {"marks": None, "archived": False},
+                {"owner": "x", "marks": VALUES},
+            ),
+            "archive sets marks, not marks, owner",
+        ),
+        (
+            Described("create", CREATE, {"absent": True}, CREATING | {"owner": "data"}),
+            "marks are its treepos_tree",
+        ),
         (Described("mark", BY_ID, {}, {"marks": VALUES}), "mark expects marks"),
         (
             Described("archive", BY_ID, {"marks": None, "archived": "no"}, {"marks": VALUES}),
@@ -97,6 +118,10 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
         "an update not expecting every setting",
         "marks missing",
         "marks that don't parse",
+        "marks with no owner, naming none",
+        "an owner that isn't a name",
+        "an archive naming an owner",
+        "an owner without marks",
         "a mark not expecting the marks it read",
         "an archived flag that isn't true or false",
         "a restore changing something",

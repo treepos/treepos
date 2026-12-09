@@ -1,4 +1,5 @@
-"""An organization's rules on the people it names, read through its people registry.
+"""An organization's rules on the repos it declares, each with a handle of its own, and on the
+people it names, read through its people registry.
 
 Every handle it writes names an account on its host, or is retired: in a list, a retired handle
 is dropped with a warning; as break-glass, it's an error, since a break-glass owner must be
@@ -14,6 +15,7 @@ from collections.abc import Iterator
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
+from treepos.framework.handles_once import handles_once
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.kinds.organization.host import HOST
@@ -24,6 +26,7 @@ from treepos.kinds.people.resolve import item_at, unresolved
 
 
 def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
+    yield from handles_once(org, "repository")
     spec: OrganizationSpec = org.placed.spec
     github = spec.github
     names = org_registry(org)

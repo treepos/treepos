@@ -3,14 +3,15 @@
 A create names its org and repo, sets its visibility, topics, any provider settings and marks if
 any, and expects it absent. Every other operation names the repo by ID and name: an update changes
 at least one setting and expects every setting of the repo's own as its plan saw it, and each
-provider setting it changes that its plan read; a mark expects the marks it read, an archive
-those and the repo unarchived, and a restore the repo archived; a mark or an archive sets marks
-that parse, and a restore sets nothing. Each value is checked against the `Repo` model. Whatever
-else is written, or another org named, is a `PlanError`, so apply never runs an operation it can't
-account for.
-"""
+provider setting it changes that its plan read; a mark expects the marks it read, an archive those
+and the repo unarchived, and a restore the repo archived; a mark or an archive sets marks that
+parse, and a restore sets nothing. A create or a mark may name the repo that owns it, and does where
+the marks' owner is none, as the plan makes that repo. Each value is checked against the `Repo`
+model. Whatever else is written, or another org named, is a `PlanError`, so apply never runs an
+operation it can't account for."""
 
 from collections.abc import Mapping, Set
+from dataclasses import replace
 from typing import Any, cast, get_args
 
 from pydantic import TypeAdapter, ValidationError
@@ -18,7 +19,7 @@ from pydantic import TypeAdapter, ValidationError
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
-from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
+from treepos.github.repository.marks import ORG, PROPERTIES, Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
     ArchiveRepo,
@@ -52,8 +53,9 @@ def read_back(described: Described, org: str) -> RepoOperation:
             return UpdateRepo(name, changes=changes, expect=expect)
         case "mark" | "archive" as op:
             name, expect = _by_id(described, _EXPECTS[op])
-            _keys(f"a repo's {op} sets", described.changes, {"marks"})
-            marks = _marks(described.changes["marks"])
+            named = {"owner"} if op == "mark" else set[str]()
+            _keys(f"a repo's {op} sets", described.changes, {"marks"}, named)
+            marks = _set_marks(described.changes)
             if op == "mark":
                 return SetMarks(name, marks, expect=expect)
             return ArchiveRepo(name, marks, expect=expect)
@@ -76,11 +78,11 @@ def _create(described: Described, org: str) -> CreateRepo:
     if dict(described.preconditions) != {"absent": True}:
         raise PlanError("a repo's create expects it absent, and only that")
     changes = described.changes
-    _keys("a repo's create sets", changes, {"visibility", "topics"}, {"marks", *PROVIDER})
+    _keys("a repo's create sets", changes, {"visibility", "topics"}, {"marks", "owner", *PROVIDER})
     settings = _settings(
         {"name": target["name"], **{k: changes[k] for k in ("visibility", "topics")}}
     )
-    marks = _marks(changes["marks"]) if "marks" in changes else None
+    marks = _set_marks(changes) if {"marks", "owner"} & set(changes) else None
     return CreateRepo(
         Repo(
             name=str(settings["name"]),
@@ -167,6 +169,18 @@ def _topics(value: object) -> tuple[str, ...]:
             raise PlanError(f"a repo's topics are a list of strings, not {value!r}")
         topics.append(topic)
     return tuple(topics)
+
+
+def _set_marks(changes: Mapping[str, JSON]) -> Marks:
+    """The marks a create or a mark sets, with the name of the repo that owns it, if one does."""
+    marks, name = changes.get("marks"), changes.get("owner")
+    if name is not None and (not isinstance(name, str) or not name):
+        raise PlanError(f"a repo's owner is a repo's name, not {name!r}")
+    if not isinstance(marks, dict) or marks.get("treepos_owner", "") is not None:
+        return replace(_marks(marks), owner_name=name)
+    if name is None:
+        raise PlanError("a repo's marks have no owner, and it names none")
+    return replace(_marks({**marks, "treepos_owner": ORG}), owner=None, owner_name=name)
 
 
 def _marks(value: JSON) -> Marks:

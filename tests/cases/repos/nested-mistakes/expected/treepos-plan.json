@@ -1,0 +1,99 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 2,
+    "warning": 2,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "name_claimed_twice",
+      "level": "error",
+      "node": "acme/data",
+      "summary": "repository data can't be claimed here: another claims it",
+      "location": null,
+      "params": {
+        "type": "repository",
+        "address": "data",
+        "problem": "can't be claimed here: another claims it"
+      }
+    },
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/data",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: name_claimed_twice",
+      "location": null,
+      "params": {
+        "codes": "name_claimed_twice"
+      }
+    },
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/docs",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: schema_invalid",
+      "location": null,
+      "params": {
+        "codes": "schema_invalid"
+      }
+    },
+    {
+      "code": "schema_invalid",
+      "level": "error",
+      "node": "acme/docs",
+      "summary": "the ref's file holds other, not docs",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "org.yaml",
+        "line": 26
+      },
+      "params": {
+        "path": "spec.repositories[2].spec.config",
+        "problem": "the ref's file holds other, not docs"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/docs",
+      "codes": [
+        "schema_invalid"
+      ]
+    },
+    {
+      "node": "acme/data",
+      "codes": [
+        "name_claimed_twice"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "web"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": "org",
+          "treepos_handle": "web",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    }
+  ]
+}

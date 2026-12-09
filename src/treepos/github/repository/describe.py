@@ -2,14 +2,16 @@
 
 A create names its org and the repo, and expects no repo by that name; every other operation names
 the repo by GitHub's ID, with its name for whoever reads the plan, and expects the live values its
-plan read. Marks are written as GitHub's custom property values.
+plan read. Marks are written as GitHub's custom property values, and beside those a create or a mark
+sets, the name of the repo that owns it, as they hold only its ID, or none until it's made.
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from treepos.core.json import JSON
 from treepos.framework.described import Described
-from treepos.github.repository.marks import Marks
+from treepos.github.repository.marks import ORG, Marks
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -47,7 +49,10 @@ def _by_id(name: str, expect: Mapping[str, object]) -> dict[str, JSON]:
 
 
 def _marks(marks: Marks | None) -> dict[str, JSON]:
-    return {} if marks is None else {"marks": _values(marks)}
+    if marks is None:
+        return {}
+    owner: dict[str, JSON] = {} if marks.owner_name is None else {"owner": marks.owner_name}
+    return owner | {"marks": _values(marks)}
 
 
 def _values(marks: object) -> JSON:
@@ -56,8 +61,9 @@ def _values(marks: object) -> JSON:
         return None
     if not isinstance(marks, Marks):
         raise TypeError(f"a repo's marks are {marks!r}, which a plan can't write")
-    values: dict[str, JSON] = dict(marks.values())
-    return values
+    if marks.owner is None:  # none until it's made, where `values` has only what GitHub takes
+        return {**replace(marks, owner=ORG).values(), "treepos_owner": None}
+    return dict(marks.values())
 
 
 def _json(values: Mapping[str, object]) -> dict[str, JSON]:

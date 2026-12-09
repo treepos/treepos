@@ -6,7 +6,7 @@ from treepos.github.repository.operations import CreateRepo, SetMarks, UpdateRep
 from treepos.github.repository.precondition import unmet
 from treepos.github.repository.provider import ProviderSettings
 
-LIVE = {"name:api": repo(id=9)}
+LIVE = {"api": repo(id=9)}
 
 
 def test_a_create_needs_its_name_free_as_github_compares_names() -> None:
@@ -24,7 +24,7 @@ def test_a_change_needs_the_repo_its_plan_saw() -> None:
 
 
 def test_a_change_needs_each_provider_setting_its_plan_read() -> None:
-    live = {"name:api": repo("api", id=9, provider=ProviderSettings(has_wiki=False))}
+    live = {"api": repo("api", id=9, provider=ProviderSettings(has_wiki=False))}
     update = UpdateRepo("api", {"has_wiki": True}, {"id": 9, "has_wiki": False})
     assert unmet(update, live) is None
     stale = UpdateRepo("api", {"has_wiki": False}, {"id": 9, "has_wiki": True})

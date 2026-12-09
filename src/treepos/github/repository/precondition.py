@@ -7,6 +7,7 @@ left alone.
 
 from collections.abc import Mapping
 
+from treepos.github.repository.address import address, at
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation
 from treepos.github.repository.settings import value
@@ -14,13 +15,12 @@ from treepos.github.repository.settings import value
 
 def unmet(operation: RepoOperation, live: Mapping[str, Repo]) -> str | None:
     """Why `operation` can't be written now, or none if it can; `live` is the repos by address."""
-    named = {repo.name.lower(): repo for repo in live.values()}
     match operation:
         case CreateRepo(repo=repo):
-            return f"a repo is named {repo.name} already" if repo.name.lower() in named else None
+            return f"a repo is named {repo.name} already" if address(repo) in live else None
         case _:
             name, expect = operation.name, operation.expect
-            if (repo := named.get(name.lower())) is None:
+            if (repo := live.get(at(name))) is None:
                 return f"there's no repo {name} now"
             for field, expected in expect.items():
                 if (now := value(repo, field)) != expected:

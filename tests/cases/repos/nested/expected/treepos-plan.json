@@ -1,0 +1,118 @@
+{
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [],
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "data"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": "org",
+          "treepos_handle": "data",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "data-pipeline"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "owner": "data",
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": null,
+          "treepos_handle": "pipeline",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        1
+      ]
+    },
+    {
+      "id": 3,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "data-ml"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "owner": "data",
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": null,
+          "treepos_handle": "ml",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        1
+      ]
+    },
+    {
+      "id": 4,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "data-ml-models"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "owner": "data-ml",
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": null,
+          "treepos_handle": "models",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        3
+      ]
+    }
+  ]
+}

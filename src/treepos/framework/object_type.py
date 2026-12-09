@@ -26,15 +26,11 @@ where nothing it's within is removed too.
 it: a parent team has to be closed. One whose last child the plan removes or moves out is still a
 parent in that plan, so the next run makes it what's wanted.
 
-`unowned` is a live one's address once nobody declares the object at its own: a repo's name, where
-its marks name an object that's gone. An object with that address among its former ones then takes
-it over, a move. A type without it has none.
+`managed` is whether a live one is some object's of the tree already, such as a repo the tree marks:
+taking it over from that object waits while anything is held.
 
-`clash` says why a wanted object can't have the GitHub name it wants, given every live object by
-address, as it will be once the plan's renames have run, and the address it's paired with, or none
-if it can: such as a repo's name another repo
-has. It holds the node that wants it. `notice` is what a wanted object's pairing is worth telling
-whoever reads the plan, such as a claim.
+`notice` is what a wanted object's pairing is worth telling whoever reads the plan, such as a claim,
+given the live ones of its type nobody wants, such as one it may have been renamed from.
 
 `limits` is what the org doesn't offer a wanted object, given every live object by type, as
 `alongside` is: a notice for each setting, such as a wiki on a private repo on GitHub Free, whose
@@ -73,11 +69,13 @@ def _nowhere(live: object) -> tuple[Key, ...]:
     return ()
 
 
-def _no_clash(desired: object, live: Mapping[str, object], paired: str | None) -> str | None:
-    return None
+def _nobodys(live: object) -> bool:
+    return False
 
 
-def _nothing_to_say(desired: object, live: object) -> tuple[Notice, ...]:
+def _nothing_to_say(
+    desired: object, live: object, unwanted: Sequence[object]
+) -> tuple[Notice, ...]:
     return ()
 
 
@@ -107,8 +105,7 @@ class ObjectType[M, Op]:
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
     as_parent: Callable[[M], M] = _no_different
-    unowned: Callable[[M], str] | None = None
-    clash: Callable[[M, Mapping[str, M], str | None], str | None] = _no_clash
-    notice: Callable[[M, M | None], tuple[Notice, ...]] = _nothing_to_say
+    managed: Callable[[M], bool] = _nobodys
+    notice: Callable[[M, M | None, Sequence[M]], tuple[Notice, ...]] = _nothing_to_say
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made

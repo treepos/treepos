@@ -1,3 +1,0 @@
-error move_waiting acme: repository name:web moves here once nothing is held: until then, a held node could still declare it
-warning node_held acme/docs: held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: ref_unreadable
-error ref_unreadable acme/docs: .treepos@local:docs.yaml can't be read: .treepos@local:docs.yaml doesn't exist (.treepos@local:org.yaml:21, spec.repositories[1].spec.config)

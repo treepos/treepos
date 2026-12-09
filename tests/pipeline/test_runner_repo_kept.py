@@ -2,28 +2,24 @@
 none named, a warning says none is spared, and kept with no node declaring it, that it's
 undeclared."""
 
-from dataclasses import replace
-
 import pytest
-from tests.support.repo import MARKS, TREE, repo
 
 from treepos.core.codes import Code
 from treepos.core.live import Unknown
 from treepos.core.paths import NodePath
-from treepos.framework.tree import Wanted
-from treepos.github.repository.address import former
+from treepos.framework.tree import Own, Wanted
 from treepos.github.repository.model import Repo
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.phases.observe.runner import Snapshot
 from treepos.pipeline.runner_repo_kept import runner_repo_kept
 
 ACME = NodePath(("acme",))
-REPOS = {"name:acme-runner": Repo("acme-runner", id=812044), "name:web": Repo("web", id=9)}
+REPOS = {"acme-runner": Repo("acme-runner", id=812044), "web": Repo("web", id=9)}
 
 
-def declares(repo: Repo) -> list[Wanted[Repo]]:
-    """A node declaring `repo`, as the repository kind does: under its name or a former one."""
-    return [Wanted(REPOSITORY_TYPE, repo, ACME, former=former((repo.name, *repo.previously)))]
+def declares(repo: Repo, own: Own | None = None) -> list[Wanted[Repo]]:
+    """A node declaring `repo`, as the repository kind does, its own live one being `own`."""
+    return [Wanted(REPOSITORY_TYPE, repo, ACME, former=repo.previously, own=own)]
 
 
 def test_the_runner_repo_is_kept_by_its_id_whatever_its_name() -> None:
@@ -33,12 +29,12 @@ def test_the_runner_repo_is_kept_by_its_id_whatever_its_name() -> None:
         root=ACME,
         wanted=declares(Repo("acme-runner")),
     )
-    assert (kept.value, kept.findings) == (frozenset({("repository", "name:acme-runner")}), ())
+    assert (kept.value, kept.findings) == (frozenset({("repository", "acme-runner")}), ())
 
 
 def test_a_runner_repo_kept_with_no_node_declaring_it_is_a_warning_naming_it() -> None:
     kept = runner_repo_kept(Snapshot("acme", {"repository": REPOS}), 812044, root=ACME, wanted=())
-    assert kept.value == frozenset({("repository", "name:acme-runner")})
+    assert kept.value == frozenset({("repository", "acme-runner")})
     assert [(f.code, f.node, dict(f.params)) for f in kept.findings] == [
         (Code.RUNNER_REPO_UNDECLARED, ACME, {"name": "acme-runner"})
     ]
@@ -71,15 +67,7 @@ def test_nothing_is_kept_where_no_repos_were_read() -> None:
     )
 
 
-def test_a_runner_repo_the_tree_marks_is_declared_by_its_marks_whatever_its_name_now() -> None:
-    marked = repo("acme-runner", id=812044, marks=MARKS, placing=TREE)
-    snapshot = Snapshot("acme", {"repository": {"812044/api": marked}})
-    renamed = repo("runner", marks=MARKS, placing=TREE)  # declared under a new name, the same node
-    assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=declares(renamed)).findings == ()
-
-
-def test_a_runner_repo_marked_for_an_object_thats_gone_is_declared_by_its_name() -> None:
-    marked = repo("acme-runner", id=812044, marks=MARKS, placing=TREE)
-    snapshot = Snapshot("acme", {"repository": {"812044/api": marked}})
-    moved = repo("acme-runner", marks=replace(MARKS, handle="runner"), placing=TREE)
-    assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=declares(moved)).findings == ()
+def test_a_runner_repo_an_object_owns_is_declared_whatever_its_name_there() -> None:
+    wanted = declares(Repo("runner"), Own("acme-runner", sure=True))
+    snapshot = Snapshot("acme", {"repository": REPOS})
+    assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=wanted).findings == ()

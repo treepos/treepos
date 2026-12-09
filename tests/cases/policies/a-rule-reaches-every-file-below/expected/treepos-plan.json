@@ -1,0 +1,98 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/data/ml",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: policy_violation",
+      "location": null,
+      "params": {
+        "codes": "policy_violation"
+      }
+    },
+    {
+      "code": "policy_violation",
+      "level": "error",
+      "node": "acme/data/ml",
+      "summary": "repository models's github.name fails rule their-repos of policy data-team, by acme",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "ml.yaml",
+        "line": 8
+      },
+      "params": {
+        "path": "spec.repositories[0].spec.github.name",
+        "problem": "repository models's github.name fails rule their-repos of policy data-team, by acme"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/data/ml",
+      "codes": [
+        "policy_violation"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "data"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": "org",
+          "treepos_handle": "data",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "data-pipeline"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "owner": "data",
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": null,
+          "treepos_handle": "pipeline",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": [
+        1
+      ]
+    }
+  ]
+}

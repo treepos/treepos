@@ -1,0 +1,8 @@
+kind: repository_config
+handle: other
+spec:
+  repositories:
+    - kind: repository
+      handle: guides
+      spec:
+        github: {name: guides}

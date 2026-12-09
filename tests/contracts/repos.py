@@ -5,12 +5,14 @@ against a sandbox org; the rest are rules research records.
 """
 
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 
 import pytest
 
 from tests.contracts.settling import Settles
+from treepos.github.repository.marks import ORG as ORG_OWNED
 from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Placing, Repo
+from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -24,9 +26,9 @@ from treepos.github.repository.settings import value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
-PLACING = Placing(tree="1", org_node="1")  # the tree a contract's reader reads for
-MARKS = Marks(tree="1", node="1", handle="api")
-REMOVED = Marks(tree="1", node="1", handle="api", status="removed")
+TREE = "1"  # the ID of the tree a contract's reader reads for
+MARKS = Marks(TREE, ORG_OWNED, "api")
+REMOVED = replace(MARKS, status="removed")
 
 PRIVATE = Repo("api", marks=MARKS)
 PUBLIC = Repo("api", "public", marks=MARKS)  # so a wiki and auto-merge can be on, on GitHub Free
@@ -67,7 +69,7 @@ class ReposContract(Settles):
     def make(
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
-        """A reader for the tree `PLACING` names and a writer, over org `self.org`, holding
+        """A reader for the tree `TREE` and a writer, over org `self.org`, holding
         exactly these repos, and defining treepos's custom properties if `marked`."""
         raise NotImplementedError
 
@@ -90,25 +92,31 @@ class ReposContract(Settles):
 
         self.settled(shows)
 
-    def test_each_repo_is_read_placed_by_the_trees_marks_or_else_by_its_name(self) -> None:
-        other = Marks(tree="2", node="2", handle="web")
+    def test_a_repo_made_in_the_same_run_owns_one_marked_with_its_id(self) -> None:
+        reader, writer = self.make([Repo("docs")])
+        writer.run(self.org, CreateRepo(Repo("api", marks=MARKS)))
+        owned = Marks(TREE, None, "web", owner_name="api")
+        writer.run(self.org, CreateRepo(Repo("web", marks=owned)))
+        writer.run(self.org, SetMarks("docs", replace(owned, handle="docs"), expect={}))
+
+        def shows() -> None:
+            repos = self.by_name(reader)
+            owner = str(repos["api"].id)
+            assert repos["web"].marks == Marks(TREE, owner, "web")
+            assert repos["docs"].marks == Marks(TREE, owner, "docs")
+
+        self.settled(shows)
+
+    def test_each_repo_is_read_under_its_name_whatever_its_marks(self) -> None:
+        other = Marks("2", ORG_OWNED, "web")
         reader, _ = self.make([Repo("api", marks=MARKS), Repo("web", marks=other), Repo("Docs")])
 
         def shows() -> None:
             live = reader.read(self.org)
-            assert set(live) == {"1/api", "name:web", "name:docs"}
-            assert all(repo.placing == PLACING for repo in live.values())
+            assert set(live) == {"api", "web", "docs"}
+            assert all(repo.read_by == TREE for repo in live.values())
 
         self.settled(shows)
-
-    def test_two_repos_the_tree_marks_as_one_are_a_read_error_never_one_of_them(self) -> None:
-        reader, _ = self.make([Repo("api", marks=MARKS), Repo("api-2", marks=MARKS)])
-
-        def refused() -> None:
-            with pytest.raises(ReadError, match="are both marked"):
-                reader.read(self.org)
-
-        self.settled(refused)
 
     def test_an_org_that_cant_be_read_is_a_read_error_never_an_org_with_no_repos(self) -> None:
         reader, _ = self.make([])

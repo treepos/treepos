@@ -1,0 +1,5 @@
+# data's file declares the repo it's the config of, and docs's has another handle than its repo's: each
+# is held alone, and the org, whose file has no mistake, still makes web.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [name_claimed_twice, schema_invalid, node_held]}
