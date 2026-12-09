@@ -365,6 +365,71 @@ def test_nothing_barred_is_removed_of_a_type_github_couldnt_be_read_for() -> Non
     assert reconcile((), snapshot, {"dir": DIRS}, barred=BARRED).value.operations == ()
 
 
+ROOT = NodePath(())
+X = File("d", "x")
+
+
+def removals(
+    *wanted: Wanted[Any], held: NodePath | None = None, files: ObjectType[File, Any] = FILES
+) -> list[tuple[Any, tuple[int, ...]]]:
+    """What's removed of dir gone and file d/x, nobody wanting either, in dir d, which acme wants
+    and acme alone wants files, while `held` is: each removal with the changes it waits for."""
+    live = {"dir": {"d": Dir("d"), "gone": Dir("gone")}, "file": {"d/x": X}}
+    outcome = reconcile(
+        (want("d"), *wanted),
+        Snapshot("acme", live),
+        {"dir": DIRS, "file": files},
+        findings=() if held is None else (Finding(Code.SCHEMA_INVALID, held),),
+        wanted_alone={"file": ACME},
+    )
+    return [(p.operation, p.needs) for p in outcome.value.operations if p.node is None]
+
+
+def test_what_one_node_alone_wants_is_removed_while_only_another_node_is_held() -> None:
+    assert removals(held=SUB) == [(Unlink(X), ())]
+
+
+def test_what_one_node_alone_wants_is_removed_with_the_rest_while_nothing_is_held() -> None:
+    assert removals() == [(Drop("gone"), ()), (Unlink(X), ())]
+
+
+@pytest.mark.parametrize("node", [ACME, ROOT])
+def test_what_one_node_alone_wants_isnt_removed_while_that_node_is_held(node: NodePath) -> None:
+    assert removals(held=node) == []
+
+
+def test_what_one_node_alone_wants_isnt_removed_while_one_of_it_isnt_whole() -> None:
+    assert removals(replace(file("d", "y"), whole=False)) == []
+
+
+@pytest.mark.parametrize("node", [ACME, SUB], ids=["that node", "another node"])
+def test_what_one_node_alone_wants_is_removed_though_something_else_isnt_whole(
+    node: NodePath,
+) -> None:
+    assert removals(replace(want("s", node), whole=False)) == [(Unlink(X), ())]
+
+
+def test_what_one_node_alone_wants_isnt_removed_while_its_settings_are_in_a_held_node() -> None:
+    assert removals(replace(file("d", "x"), settings_node=SUB), held=SUB) == []
+
+
+def every(file: File) -> bool:
+    return True
+
+
+def test_what_one_node_alone_wants_isnt_removed_while_one_of_it_waits_for_its_owner() -> None:
+    owned = replace(FILES, managed=every)
+    assert removals(Wanted(owned, X, ACME), held=SUB, files=owned) == []
+
+
+def test_what_one_node_alone_wants_isnt_removed_while_another_wants_one_which_is_a_bug() -> None:
+    assert removals(replace(file("d", "y"), node=SUB), held=OTHER) == []
+
+
+def test_what_one_node_alone_wants_is_removed_after_every_change() -> None:
+    assert removals(file("d", "y"), held=SUB) == [(Unlink(X), (0,))]
+
+
 def told(desired: Dir, live: Dir | None, unwanted: Sequence[Dir]) -> tuple[Notice, ...]:
     return () if live is None else (Notice(Code.REPO_CLAIMED, {"name": live.name}),)
 

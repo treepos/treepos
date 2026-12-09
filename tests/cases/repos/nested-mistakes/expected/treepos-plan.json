@@ -22,7 +22,7 @@
       "code": "node_held",
       "level": "warning",
       "node": "acme/data",
-      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: name_claimed_twice",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: name_claimed_twice",
       "location": null,
       "params": {
         "codes": "name_claimed_twice"
@@ -32,7 +32,7 @@
       "code": "node_held",
       "level": "warning",
       "node": "acme/docs",
-      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: schema_invalid",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: schema_invalid",
       "location": null,
       "params": {
         "codes": "schema_invalid"

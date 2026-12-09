@@ -1,2 +1,2 @@
-warning node_held acme/docs: held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: unknown_field
+warning node_held acme/docs: held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: unknown_field
 error unknown_field acme/docs: isn't a field of team (.treepos@local:docs.yaml:5, spec.teams[0].spec.github.colour)
