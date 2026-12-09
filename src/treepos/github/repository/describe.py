@@ -3,15 +3,16 @@
 A create names its org and the repo, and expects no repo by that name; every other operation names
 the repo by GitHub's ID, with its name for whoever reads the plan, and expects the live values its
 plan read. Marks are written as GitHub's custom property values, and beside those a create or a mark
-sets, the name of the repo that owns it, as they hold only its ID, or none until it's made.
+sets, the name of the repo that owns it, as they hold only its ID, or none until it's made
+(`made.py`).
 """
 
 from collections.abc import Mapping
-from dataclasses import replace
 
 from treepos.core.json import JSON
 from treepos.framework.described import Described
-from treepos.github.repository.marks import ORG, Marks
+from treepos.github.repository.made import written
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -61,9 +62,7 @@ def _values(marks: object) -> JSON:
         return None
     if not isinstance(marks, Marks):
         raise TypeError(f"a repo's marks are {marks!r}, which a plan can't write")
-    if marks.owner is None:  # none until it's made, where `values` has only what GitHub takes
-        return {**replace(marks, owner=ORG).values(), "treepos_owner": None}
-    return dict(marks.values())
+    return written(marks)
 
 
 def _json(values: Mapping[str, object]) -> dict[str, JSON]:
