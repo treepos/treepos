@@ -62,6 +62,10 @@ def waited(policy: Retrying, failure: GitHubException, count: int = 0) -> float 
         (answered(429, "POST"), SCHEDULE[0]),
         (answered(409, "PATCH"), SCHEDULE[0]),
         (answered(422, "PATCH", text="an operation is still in progress"), SCHEDULE[0]),
+        (
+            answered(422, "PATCH", text="name retired namespace lock could not be acquired"),
+            SCHEDULE[0],
+        ),
         (answered(409, "GET"), None),
         (answered(422, "PATCH", text="Validation Failed: name already exists"), None),
         (answered(401), None),
@@ -85,6 +89,7 @@ def waited(policy: Retrying, failure: GitHubException, count: int = 0) -> float 
         "bare 429",
         "write still changing (409)",
         "write still changing (422)",
+        "rename's name still locked (422)",
         "read's 409",
         "other 422",
         "401",

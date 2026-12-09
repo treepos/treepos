@@ -6,12 +6,11 @@ at least one setting and expects every setting of the repo's own as its plan saw
 provider setting it changes that its plan read; a mark expects the marks it read, an archive those
 and the repo unarchived, and a restore the repo archived; a mark or an archive sets marks that
 parse, and a restore sets nothing. A create or a mark may name the repo that owns it, and does where
-the marks' owner is none, as the plan makes that repo. Each value is checked against the `Repo`
-model. Whatever else is written, or another org named, is a `PlanError`, so apply never runs an
-operation it can't account for."""
+the marks' owner is none, as the plan makes that repo (`made.py`). Each value is checked against the
+`Repo` model. Whatever else is written, or another org named, is a `PlanError`, so apply never runs
+an operation it can't account for."""
 
 from collections.abc import Mapping, Set
-from dataclasses import replace
 from typing import Any, cast, get_args
 
 from pydantic import TypeAdapter, ValidationError
@@ -19,7 +18,8 @@ from pydantic import TypeAdapter, ValidationError
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
-from treepos.github.repository.marks import ORG, PROPERTIES, Marks, UnreadableMarks, marks_of
+from treepos.github.repository.made import read
+from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
     ArchiveRepo,
@@ -173,14 +173,7 @@ def _topics(value: object) -> tuple[str, ...]:
 
 def _set_marks(changes: Mapping[str, JSON]) -> Marks:
     """The marks a create or a mark sets, with the name of the repo that owns it, if one does."""
-    marks, name = changes.get("marks"), changes.get("owner")
-    if name is not None and (not isinstance(name, str) or not name):
-        raise PlanError(f"a repo's owner is a repo's name, not {name!r}")
-    if not isinstance(marks, dict) or marks.get("treepos_owner", "") is not None:
-        return replace(_marks(marks), owner_name=name)
-    if name is None:
-        raise PlanError("a repo's marks have no owner, and it names none")
-    return replace(_marks({**marks, "treepos_owner": ORG}), owner=None, owner_name=name)
+    return read(changes.get("marks"), changes.get("owner"), _marks)
 
 
 def _marks(value: JSON) -> Marks:
