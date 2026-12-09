@@ -12,7 +12,7 @@ import pytest
 from tests.contracts.settling import Settles
 from treepos.github.repository.marks import ORG as ORG_OWNED
 from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Repo
+from treepos.github.repository.model import Repo, managed_by
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -26,8 +26,15 @@ from treepos.github.repository.settings import value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
-TREE = "1"  # the ID of the tree a contract's reader reads for
+TREE = "1"  # the ID of the tree whose marks a contract's repos carry
 MARKS = Marks(TREE, ORG_OWNED, "api")
+
+
+def tree_manages(repo: Repo) -> bool:
+    """Whether `repo` is read in full: the tree a contract's repos are marked for manages it."""
+    return managed_by(repo, TREE)
+
+
 REMOVED = replace(MARKS, status="removed")
 
 PRIVATE = Repo("api", marks=MARKS)
@@ -69,8 +76,9 @@ class ReposContract(Settles):
     def make(
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
-        """A reader for the tree `TREE` and a writer, over org `self.org`, holding
-        exactly these repos, and defining treepos's custom properties if `marked`."""
+        """A reader, reading in full the repos `TREE` manages (`tree_manages`), and a writer,
+        over org `self.org`, holding exactly these repos, and defining treepos's custom
+        properties if `marked`."""
         raise NotImplementedError
 
     def by_name(self, reader: Reader[Repo]) -> dict[str, Repo]:
@@ -114,7 +122,6 @@ class ReposContract(Settles):
         def shows() -> None:
             live = reader.read(self.org)
             assert set(live) == {"api", "web", "docs"}
-            assert all(repo.read_by == TREE for repo in live.values())
 
         self.settled(shows)
 

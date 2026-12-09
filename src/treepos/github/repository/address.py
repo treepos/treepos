@@ -5,7 +5,6 @@ them is already a declared one's is `own.py`'s.
 """
 
 from collections.abc import Iterable
-from dataclasses import replace
 
 from treepos.github.repository.model import Repo
 
@@ -19,6 +18,6 @@ def at(name: str) -> str:
     return name.lower()
 
 
-def by_address(repos: Iterable[Repo], tree: str) -> dict[str, Repo]:
-    """An org's live repos as the tree whose ID is `tree` reads them, by address."""
-    return {address(repo): replace(repo, read_by=tree) for repo in repos}
+def by_address(repos: Iterable[Repo]) -> dict[str, Repo]:
+    """An org's live repos, by address."""
+    return {address(repo): repo for repo in repos}

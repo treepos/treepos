@@ -29,5 +29,10 @@ class Repo:
 
 def managed(repo: Repo) -> bool:
     """Whether a live repo is one the tree that reads it manages, as its marks say."""
+    return managed_by(repo, repo.read_by)
+
+
+def managed_by(repo: Repo, tree: str | None) -> bool:
+    """Whether a live repo is one the tree whose ID is `tree` manages, as its marks say."""
     marks = repo.marks
-    return marks is not None and marks.tree == repo.read_by and marks.status == "managed"
+    return marks is not None and marks.tree == tree and marks.status == "managed"

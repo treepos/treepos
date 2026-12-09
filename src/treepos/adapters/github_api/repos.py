@@ -1,10 +1,10 @@
-"""Repos over GitHub's API: an org's repos and their marks read into the model, for the tree that
-reads them, and each operation written.
+"""Repos over GitHub's API: an org's repos and their marks read into the model, and each operation
+written.
 
 A repo's marks are its values of treepos's custom properties, read for the whole org in one
-listing. Its provider settings are those the org's listing holds, and for a repo the tree manages,
-the rest too, read from the repo alone: one call each, so a repo the tree doesn't manage costs
-none, and one it's claiming has the rest set as declared. A reader and writer that share
+listing. Its provider settings are those the org's listing holds, and for a repo the reader is
+told to read in full, the rest too, read from the repo alone: one call each, so a repo it isn't
+told to read in full costs none. A reader and writer that share
 `AloneReads` read each repo alone once, until the writer writes it, as apply reads the org before
 each operation. A value treepos doesn't know is a
 `ReadError`. Marks that are there but can't be read are a `ReadError`, as is a listing that doesn't
@@ -29,7 +29,7 @@ from treepos.adapters.github_api.writing import Done, write
 from treepos.github.repository.address import by_address
 from treepos.github.repository.made import Made
 from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
-from treepos.github.repository.model import Repo, Visibility, managed
+from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -61,8 +61,13 @@ class AloneReads:
 
 
 class ReposReader:
-    def __init__(self, api: ReposApi, tree: str, alone: AloneReads | None = None) -> None:
-        self._api, self._tree = api, tree
+    """Every repo of the org, by address, read in full where `full` says, as the repos a tree
+    manages are."""
+
+    def __init__(
+        self, api: ReposApi, full: Callable[[Repo], bool], alone: AloneReads | None = None
+    ) -> None:
+        self._api, self._full = api, full
         self._alone = AloneReads() if alone is None else alone
 
     def read(self, org: str) -> Mapping[str, Repo]:
@@ -71,12 +76,12 @@ class ReposReader:
         except ApiError as error:
             raise ReadError(f"{org}'s repos can't be read: {error}") from error
         repos = [_repo(org, each, values.get(each.id, {})) for each in listed]
-        read = by_address(repos, self._tree)
+        read = by_address(repos)
         return {address: self._settled(org, repo) for address, repo in read.items()}
 
     def _settled(self, org: str, repo: Repo) -> Repo:
-        """`repo` with the provider settings only reading it alone holds, if the tree manages it."""
-        if not managed(repo):
+        """`repo` with the provider settings only reading it alone holds, if it's read in full."""
+        if not self._full(repo):
             return repo
         try:
             alone = self._alone.get(self._api, org, repo.name)
