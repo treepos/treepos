@@ -47,15 +47,15 @@ _VISIBILITIES: dict[str, Visibility] = {v: v for v in get_args(Visibility.__valu
 
 
 class AloneReads:
-    """Each repo's settings read alone, kept until a write to it: one read per repo per run."""
+    """Each repo read alone, kept until a write to it: one read per repo per run."""
 
     def __init__(self) -> None:
-        self._read: dict[tuple[str, str], dict[str, object]] = {}
+        self._read: dict[tuple[str, str], RepoData] = {}
 
-    def get(self, api: ReposApi, org: str, name: str) -> dict[str, object]:
+    def get(self, api: ReposApi, org: str, name: str) -> RepoData:
         key = (org, name.lower())
         if key not in self._read:
-            self._read[key] = api.repo_settings(org, name)
+            self._read[key] = api.repo(org, name)
         return self._read[key]
 
     def forget(self, org: str, name: str) -> None:
@@ -77,7 +77,8 @@ class ReposReader:
         return {address: self._settled(org, repo) for address, repo in read.items()}
 
     def _settled(self, org: str, repo: Repo) -> Repo:
-        """`repo` with the provider settings only reading it alone holds, if the tree manages it."""
+        """`repo`, if it's read in full, with every provider setting reading it alone gives over
+        those its listing gave."""
         if not managed(repo):
             return repo
         try:
@@ -85,7 +86,7 @@ class ReposReader:
         except ApiError as error:
             raise ReadError(f"{org}'s repo {repo.name} can't be read: {error}") from error
         listed = repo.provider.model_dump(exclude_none=True)
-        return replace(repo, provider=_provider(org, repo.name, listed | alone))
+        return replace(repo, provider=_provider(org, repo.name, listed | dict(alone.settings)))
 
 
 def _repo(org: str, data: RepoData, values: Mapping[str, str | tuple[str, ...]]) -> Repo:
@@ -169,11 +170,11 @@ class ReposWriter:
         if marks is None:
             return False
         try:
-            there = self._api.repo_alone(org, name)
+            there = self._api.repo(org, name)
         except ApiError:
             return False
-        sent = marks.values()
-        if {k: there.properties.get(k) for k in sent} != sent:
+        sent, held = marks.values(), there.properties
+        if held is None or {k: held.get(k) for k in sent} != sent:
             return False
         self._made.add(org, name, there.id)
         return True

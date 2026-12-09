@@ -287,7 +287,7 @@ def test_a_call_naming_a_team_that_isnt_there_is_a_404(
 
 
 NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
-    "settings": lambda api: api.repo_settings(ORG, "web"),
+    "read": lambda api: api.repo(ORG, "web"),
     "update": lambda api: api.update_repo(ORG, "web", {"has_wiki": False}),
     "topics": lambda api: api.set_topics(ORG, "web", ("a",)),
     "properties": lambda api: api.set_properties(ORG, "web", MARKS.values()),
@@ -302,7 +302,7 @@ def test_a_call_naming_a_repo_that_isnt_there_is_a_404(
 
 
 def test_a_repo_is_named_whatever_the_case() -> None:
-    assert fake(repos=[repo("api")]).repo_settings(ORG, "API") == {}
+    assert fake(repos=[repo("api")]).repo(ORG, "API").name == "api"
 
 
 def test_a_login_no_account_has_is_a_404() -> None:
@@ -598,10 +598,17 @@ def test_a_repo_is_listed_with_the_settings_the_orgs_listing_holds_and_null_for_
     ]
 
 
-def test_a_repo_alone_gives_the_settings_its_listing_leaves_out() -> None:
+def test_a_repo_read_by_its_name_gives_every_setting_and_its_custom_properties() -> None:
     held = ProviderSettings(has_wiki=False, allow_squash_merge=False, description="the API")
-    api = fake(repos=[repo("api", provider=held)])
-    assert api.repo_settings(ORG, "api") == {"allow_squash_merge": False}
+    api = fake(repos=[repo("api", provider=held, marks=MARKS)], defined=PROPERTIES)
+    read = api.repo(ORG, "api")
+    assert read.settings == {
+        "has_wiki": False,
+        "allow_squash_merge": False,
+        "description": "the API",
+        "homepage": None,
+    }
+    assert read.properties == MARKS.values()
 
 
 def test_a_repo_no_test_says_is_listed_as_the_in_memory_github_holds_it() -> None:

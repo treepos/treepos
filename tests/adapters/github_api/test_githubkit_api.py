@@ -37,7 +37,6 @@ from treepos.adapters.github_api.api import (
     FileData,
     InvitationData,
     OrgData,
-    RepoAlone,
     TeamMemberData,
 )
 from treepos.adapters.github_api.githubkit_api import (
@@ -49,6 +48,7 @@ from treepos.adapters.github_api.githubkit_api import (
 )
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.github.mark_properties.definitions import Definition
+from treepos.github.repository.provider import PROVIDER
 
 
 def sent(route: respx.Route) -> Any:
@@ -669,46 +669,76 @@ def test_a_branch_is_compared_by_its_name_escaped_but_for_its_slashes(
     assert path == f"/repos/acme/org-tree/compare/{escaped}...abc"
 
 
-@respx.mock
-def test_a_repos_settings_only_it_holds_are_read_from_the_repo_alone(api: GithubkitApi) -> None:
-    answer = repository(
-        9, "api", has_wiki=True, allow_squash_merge=False, merge_commit_title="PR_TITLE"
-    )
-    respx.get(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json=answer))
-    assert api.repo_settings("acme", "api") == {
-        "allow_squash_merge": False,
-        "merge_commit_title": "PR_TITLE",
-    }
+def alone(**fields: Any) -> dict[str, Any]:
+    """Repo api as GitHub gives it read by its name, with no topics or custom properties unless
+    `fields` say."""
+    return repository(9, "api", topics=[], custom_properties={}) | fields
 
 
 @respx.mock
-def test_a_repo_is_read_alone_with_its_id_and_custom_properties_leaving_out_the_unset(
+def test_a_repo_read_by_its_name_holds_every_setting_and_its_custom_properties(
     api: GithubkitApi,
 ) -> None:
     properties = {"treepos_handle": "api", "teams": ["a", "b"], "cost_centre": None}
-    answer = repository(9, "api", custom_properties=properties)
-    respx.get(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json=answer))
-    assert api.repo_alone("acme", "api") == RepoAlone(
-        9, {"treepos_handle": "api", "teams": ("a", "b")}
+    answer = alone(
+        topics=["config"],
+        has_wiki=True,
+        allow_squash_merge=False,
+        merge_commit_title="PR_TITLE",
+        custom_properties=properties,
     )
+    respx.get(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json=answer))
+    read = api.repo("acme", "api")
+    assert (read.id, read.name, read.visibility, read.topics, read.archived) == (
+        9,
+        "api",
+        "private",
+        ("config",),
+        False,
+    )
+    assert {
+        k: read.settings[k] for k in ("has_wiki", "allow_squash_merge", "merge_commit_title")
+    } == {
+        "has_wiki": True,
+        "allow_squash_merge": False,
+        "merge_commit_title": "PR_TITLE",
+    }
+    assert read.properties == {"treepos_handle": "api", "teams": ("a", "b")}
+    assert set(read.settings) <= set(PROVIDER)
+
+
+@respx.mock
+def test_a_repo_read_by_its_name_whose_answer_isnt_an_object_is_an_error(api: GithubkitApi) -> None:
+    respx.get(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json=["api"]))
+    with pytest.raises(ApiError, match="acme/api isn't an object"):
+        api.repo("acme", "api")
+
+
+@respx.mock
+def test_a_repo_read_by_its_name_without_custom_properties_holds_none(api: GithubkitApi) -> None:
+    answer = repository(9, "api", topics=[])
+    respx.get(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json=answer))
+    assert api.repo("acme", "api").properties is None
 
 
 @pytest.mark.parametrize(
     "answer",
     [
-        repository(9, "api"),
-        repository(9, "api", custom_properties={"treepos_handle": 7}),
-        repository(9, "api", custom_properties={"teams": ["a", 7]}),
+        alone(custom_properties={"treepos_handle": 7}),
+        alone(custom_properties={"teams": ["a", 7]}),
+        repository(9, "api", custom_properties={}),
+        alone(id=None),
+        alone(archived=None),
     ],
-    ids=["no custom properties", "a value no string", "a value holding no string"],
+    ids=["a value no string", "a value holding no string", "no topics", "no ID", "no archived"],
 )
 @respx.mock
-def test_a_repo_read_alone_whose_properties_cant_be_read_is_an_error(
+def test_a_repo_read_by_its_name_that_cant_be_read_whole_is_an_error(
     api: GithubkitApi, answer: dict[str, Any]
 ) -> None:
     respx.get(f"{API}/repos/acme/api").mock(return_value=httpx.Response(200, json=answer))
     with pytest.raises(ApiError, match="repo api in acme"):
-        api.repo_alone("acme", "api")
+        api.repo("acme", "api")
 
 
 @respx.mock

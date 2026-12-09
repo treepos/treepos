@@ -120,7 +120,7 @@ def test_a_repo_the_tree_doesnt_manage_is_read_without_them() -> None:
 def test_only_the_repos_the_tree_manages_are_read_alone() -> None:
     api = trees_and_others_repos()
     ReposReader(api, TREE).read(ORG)
-    assert api.calls_to("repo_settings") == [("repo_settings", ORG, "api")]
+    assert api.calls_to("repo") == [("repo", ORG, "api")]
 
 
 def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
@@ -132,10 +132,10 @@ def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
     reader.read(ORG)
     writer.run(ORG, UpdateRepo("api", changes={"has_wiki": False}, expect={}))
     reader.read(ORG)
-    assert api.calls_to("repo_settings") == [
-        ("repo_settings", ORG, "api"),
-        ("repo_settings", ORG, "web"),
-        ("repo_settings", ORG, "api"),
+    assert api.calls_to("repo") == [
+        ("repo", ORG, "api"),
+        ("repo", ORG, "web"),
+        ("repo", ORG, "api"),
     ]
 
 
@@ -254,6 +254,14 @@ def test_a_create_tried_again_and_then_refused_is_refused_where_the_repo_there_i
     there: Repo,
 ) -> None:
     api = fake_with(there)
+    api.fail(retried(422), on=["create_repo"])
+    with pytest.raises(WriteRefused, match="422"):
+        ReposWriter(api).run(ORG, CreateRepo(API))
+
+
+def test_a_create_tried_again_is_refused_where_github_gives_the_repo_without_properties() -> None:
+    api = fake_with(API)
+    api.lists_repo_as(ORG, "api", properties=None)
     api.fail(retried(422), on=["create_repo"])
     with pytest.raises(WriteRefused, match="422"):
         ReposWriter(api).run(ORG, CreateRepo(API))

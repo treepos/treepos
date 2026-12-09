@@ -138,10 +138,11 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
         return _ReadingAfresh(api), _ArchiveSettling(writer, api)
 
-    def test_a_repo_read_alone_holds_its_id_and_the_marks_it_was_made_with(self) -> None:
+    def test_a_repo_read_by_its_name_holds_its_id_and_the_marks_it_was_made_with(self) -> None:
         reader, _ = self.make([Repo("api", marks=MARKS_OF_API)])
         api, _ = sandbox()
-        alone, sent = api.repo_alone(self.org, "api"), MARKS_OF_API.values()
+        alone, sent = api.repo(self.org, "api"), MARKS_OF_API.values()
+        assert alone.properties is not None
         assert {k: alone.properties.get(k) for k in sent} == sent
 
         def listed() -> None:
