@@ -16,7 +16,6 @@ from treepos.framework.tree import Wanted
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.org_member.operations import Remove as RemoveFromOrg
-from treepos.github.repository.model import Placing
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
@@ -33,7 +32,7 @@ from treepos.ports.github import Reader
 
 ACME = NodePath(("acme",))
 # Repos are what a tree places and none are read here, so who places them is never looked at.
-NO_REPOS = Placing(tree="no-tree", org_node="no-org-node")
+NO_REPOS = "no-tree"
 TYPES = {t.name: t for t in (TEAM_TYPE, ORG_MEMBER_TYPE, TEAM_MEMBER_TYPE)}
 DEVS = team_model("devs")
 ALICE, BOB = OrgMember(7, "member"), OrgMember(8, "member")

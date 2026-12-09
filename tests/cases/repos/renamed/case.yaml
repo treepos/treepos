@@ -1,5 +1,6 @@
-# docs, marked under old-docs, which its previously lists, is renamed in place; api, marked under
-# a name its previously doesn't list, is replaced: archived, and a new one made.
+# docs's own repo is still called old-docs, which its previously lists, so it's renamed. api's is called
+# elsewhere, which its previously doesn't list: an error, and it's neither renamed, archived nor
+# replaced.
 run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
-exit: 0
-about: {operations: [repository], findings: [repo_replaced]}
+exit: 1
+about: {operations: [repository], findings: [name_changed]}

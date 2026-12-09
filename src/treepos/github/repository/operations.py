@@ -28,7 +28,7 @@ class UpdateRepo:
 
 @dataclass(frozen=True)
 class SetMarks:
-    """A claim, a restore or a handle or node changed, or an archived repo nobody declares: the
+    """A claim, a restore, a handle or an owner changed, or an archived repo nobody declares: the
     repo marked anew."""
 
     name: str
@@ -38,8 +38,7 @@ class SetMarks:
 
 @dataclass(frozen=True)
 class ArchiveRepo:
-    """A repo nobody declares, or one a replacement leaves: archived and marked removed with
-    `marks`, never deleted."""
+    """A repo nobody declares: archived and marked removed with `marks`, never deleted."""
 
     name: str
     marks: Marks

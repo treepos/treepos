@@ -488,14 +488,24 @@ def test_each_repos_custom_property_values_are_read_by_its_id_leaving_out_the_un
 
 
 @respx.mock
-def test_a_repo_is_made_with_its_custom_properties(api: GithubkitApi) -> None:
-    made = respx.post(API_ORG_REPOS).mock(return_value=httpx.Response(201, json={}))
-    api.create_repo("acme", name="api", visibility="private", properties={"treepos_handle": "api"})
+def test_a_repo_is_made_with_its_custom_properties_and_its_id_is_the_answers(
+    api: GithubkitApi,
+) -> None:
+    made = respx.post(API_ORG_REPOS).mock(return_value=httpx.Response(201, json={"id": 9}))
+    properties = {"treepos_handle": "api"}
+    assert api.create_repo("acme", name="api", visibility="private", properties=properties) == 9
     assert sent(made) == {
         "name": "api",
         "visibility": "private",
         "custom_properties": {"treepos_handle": "api"},
     }
+
+
+@respx.mock
+def test_a_repo_made_with_an_answer_that_lacks_its_id_is_an_error(api: GithubkitApi) -> None:
+    respx.post(API_ORG_REPOS).mock(return_value=httpx.Response(201, json={}))
+    with pytest.raises(ApiError, match="lacks its ID"):
+        api.create_repo("acme", name="api", visibility="private", properties={})
 
 
 @respx.mock

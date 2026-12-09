@@ -45,10 +45,8 @@ class Code(StrEnum):
     RENDERER_NOT_ALLOWED = "renderer_not_allowed"
     LIVE_UNREADABLE = "live_unreadable"
     NAME_CLAIMED_TWICE = "name_claimed_twice"
-    NODE_IDS_CLASH = "node_ids_clash"
-    NAME_TAKEN_LIVE = "name_taken_live"
-    MOVE_WAITING = "move_waiting"
-    REPLACEMENT_WAITING = "replacement_waiting"
+    NAME_CHANGED = "name_changed"
+    OWNER_CHANGE_WAITING = "owner_change_waiting"
     PLAN_LIMITATION = "plan_limitation"
     REPO_CLAIMED = "repo_claimed"
     REPO_REPLACED = "repo_replaced"
@@ -99,20 +97,13 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.NODE,
     ),
     Code.NAME_CLAIMED_TWICE: CodeInfo("{type} {address} {problem}", Severity.ERROR, Effect.NODE),
-    Code.NODE_IDS_CLASH: CodeInfo(
-        "its ID in marks, a hash of its path, is also that of {other}: change a handle in either",
-        Severity.ERROR,
-        Effect.NODE,
-    ),
-    Code.NAME_TAKEN_LIVE: CodeInfo("{type} {problem}", Severity.ERROR, Effect.NODE),
-    Code.MOVE_WAITING: CodeInfo(
-        "{type} {address} moves here once nothing is held: until then, a held node could still"
-        " declare it",
+    Code.NAME_CHANGED: CodeInfo(
+        "{type} {live} is named {declared} here, so nothing about it is changed: {problem}",
         Severity.ERROR,
         Effect.CHANGE,
     ),
-    Code.REPLACEMENT_WAITING: CodeInfo(
-        "{type} {address} is replaced here once nothing is held: until then, a held node could"
+    Code.OWNER_CHANGE_WAITING: CodeInfo(
+        "{type} {address} gets its new owner once nothing is held: until then, a held node could"
         " still declare it",
         Severity.ERROR,
         Effect.CHANGE,
@@ -126,8 +117,8 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.REPORT,
     ),
     Code.REPO_REPLACED: CodeInfo(
-        "repo {old} is archived and {new} made in its place: list {old} in previously to rename"
-        " it instead",
+        "repo {new} is new, and {old}, which no file read declares now, isn't renamed to it: list"
+        " its name in previously if {new} is the same repo",
         Severity.WARNING,
         Effect.REPORT,
     ),

@@ -438,11 +438,12 @@ class FakeGitHubApi:
 
     def create_repo(
         self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
-    ) -> None:
+    ) -> int:
         self._call("create_repo", org, name, visibility, dict(properties))
         self._known(org)
         repo = Repo(name, cast("Visibility", visibility), marks=self._marks(properties))
         self._write(lambda: ReposWriter(self.github).run(org, CreateRepo(repo)))
+        return self._repo(org, name).id or 0
 
     def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
         self._call("update_repo", org, name, dict(changes))

@@ -1,15 +1,14 @@
-"""A repo's diff: a create, a claim, a restore, a rename, a replacement or a change."""
+"""A repo's diff: a create, a claim, a restore, a rename or a change."""
 
 from dataclasses import replace
 from typing import Any
 
 import pytest
-from tests.support.repo import MARKS, TREE, repo
+from tests.support.repo import MARKS, TREE_ID, repo
 
 from treepos.github.repository.diff import diff
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
-    ArchiveRepo,
     CreateRepo,
     RestoreRepo,
     SetMarks,
@@ -24,8 +23,8 @@ def public(**fields: Any) -> Repo:
     return repo(visibility="public", topics=("config",), marks=MARKS, **fields)
 
 
-DECLARED = public(previously=("old-api",), placing=TREE)
-LIVE = public(id=9, placing=TREE)
+DECLARED = public(previously=("old-api",))
+LIVE = public(id=9, read_by=TREE_ID)
 
 
 def test_a_repo_that_isnt_there_is_made_with_its_settings_and_marks() -> None:
@@ -58,21 +57,6 @@ def test_a_repo_under_a_former_name_or_another_case_is_renamed_in_place(name: st
     live = replace(LIVE, name=name)
     assert diff(DECLARED, live) == (
         UpdateRepo(name, changes={"name": "api"}, expect=as_seen(live)),
-    )
-
-
-def test_the_marked_repo_under_a_name_not_listed_is_archived_and_a_new_one_made() -> None:
-    live = replace(LIVE, name="elsewhere")
-    removed = replace(MARKS, status="removed")
-    made = CreateRepo(public())
-    assert diff(DECLARED, live) == (
-        ArchiveRepo("elsewhere", removed, {"id": 9, "marks": MARKS, "archived": False}),
-        made,
-    )
-    archived = replace(live, archived=True)
-    assert diff(DECLARED, archived) == (
-        SetMarks("elsewhere", removed, {"id": 9, "marks": MARKS}),
-        made,
     )
 
 

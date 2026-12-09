@@ -108,11 +108,9 @@ team or a team's member, has a package in `github/` holding pure parts, each in 
   why it can't be written against the live objects now, re-checked just before each write.
 - **What GitHub changes on its own** when the plan renames something of any type, such as a child
   team that follows its parent's rename, so the diff plans no change GitHub has already made.
-- **Its address once nobody declares it**, such as a repo's name where its marks name an object
-  that's gone, so the object that declares that name takes it over, a move, and it's never archived.
-- **Its clash**: why a wanted object can't have the name it wants, such as a repo's another repo
-  has, which holds the node that wants it; and **its notice**, what a pairing is worth telling
-  whoever reads the plan, such as a claim.
+- **Whether a live one is managed**, some object's of the tree already, such as a repo the tree
+  marks, so taking it over from that object waits while anything is held.
+- **Its notice**: what a pairing is worth telling whoever reads the plan, such as a claim.
 - **Its limits**: what the org doesn't offer a wanted object, given every live object, such as a
   wiki on a private repo when the org's live object says it's on GitHub Free, each setting an error,
   so nothing is silently unenforced. Nothing of that object is planned, nor what needs it, an error
@@ -138,6 +136,11 @@ phase names only the generic protocols, never a team, as the layers require.
   in-memory GitHub can't drift from GitHub.
 
 ## What belongs to the phases
+
+**Whose a live repo is comes before reconcile**: `plan` reads each repo's owner and handle from its
+marks (`github/repository/own.py`) and gives each wanted repo its own live one. To the reconciler it's
+an object like any other that may have one of its own: a changed name is then an error, never a second
+object, and no other object can take it.
 
 What's the same for every object is a phase's, never repeated in a kind or an object type: holding
 a broken subtree, matching renames by `previously`, fields left unmanaged, and what happens to a

@@ -54,6 +54,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `org.py`, `people.py`, `trees.py`, `runner.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)`, `runner(...)` and its credentials |
 | `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `built_codes(...)`, each finding as where and its code, `read_files(...)` and `compiled(...)` |
 | `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
+| `org_files.py` | An org as its files, each a list of `repo(...)` and `team(...)`, planned and applied for real, and what a plan does as short lines |
 | `github_state.py` | `live_state(acme={...})` and `settled_github("acme")`, each org settled |
 | `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; the tree's ID and marks |
 | `repo_operations.py` | Each repo operation and how the plan format writes it, which describe's and read_back's tests share |

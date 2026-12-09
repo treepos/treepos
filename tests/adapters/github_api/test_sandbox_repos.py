@@ -20,7 +20,7 @@ from githubkit.exception import RequestFailed
 from tests.contracts.mark_properties import MarkPropertiesContract
 from tests.contracts.organizations import OrganizationsContract
 from tests.contracts.repos import MARKS as MARKS_OF_API
-from tests.contracts.repos import PLACING, ReposContract
+from tests.contracts.repos import TREE, ReposContract
 from tests.support.sandbox import (
     MARKS,
     ORG,
@@ -147,7 +147,7 @@ class _ReadingAfresh:
         self._api = api
 
     def read(self, org: str) -> Mapping[str, Repo]:
-        return ReposReader(self._api, PLACING).read(org)
+        return ReposReader(self._api, TREE).read(org)
 
 
 def _archive_settled(

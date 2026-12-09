@@ -1,6 +1,6 @@
 """A tree's ID: its identity, which its runner object declares and its marks name it by, written
-once. Lowercase letters, digits and single hyphens, at most 58, such as a UUID, so a node's ID
-under it fits in a mark."""
+once. Lowercase letters, digits and single hyphens, at most 75, such as a UUID, so it
+fits in a mark."""
 
 import re
 from typing import Annotated
@@ -8,7 +8,7 @@ from typing import Annotated
 from pydantic import AfterValidator, WithJsonSchema
 
 _TREE_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-MAX = 58  # characters: with `/` and a node's 16-character hash, a mark's 75
+MAX = 75  # characters, a custom property value's most
 
 
 def _tree_id(text: str) -> str:

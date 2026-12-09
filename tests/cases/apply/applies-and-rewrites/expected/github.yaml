@@ -12,6 +12,6 @@
     "custom_properties":
       - "treepos_handle"
       - "treepos_marks"
-      - "treepos_node"
+      - "treepos_owner"
       - "treepos_status"
       - "treepos_tree"

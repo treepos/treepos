@@ -1,5 +1,5 @@
-"""Repos over GitHub's API: an org's repos and their marks read into the model, placed for the tree
-that reads them, and each operation written.
+"""Repos over GitHub's API: an org's repos and their marks read into the model, for the tree that
+reads them, and each operation written.
 
 A repo's marks are its values of treepos's custom properties, read for the whole org in one
 listing. Its provider settings are those the org's listing holds, and for a repo the tree manages,
@@ -7,17 +7,16 @@ the rest too, read from the repo alone: one call each, so a repo the tree doesn'
 none, and one it's claiming has the rest set as declared. A reader and writer that share
 `AloneReads` read each repo alone once, until the writer writes it, as apply reads the org before
 each operation. A value treepos doesn't know is a
-`ReadError`. Marks that are there but can't be read, two repos the tree marks as one,
-or repos read for no tree are a `ReadError`, as is a listing that doesn't finish: never fewer
-repos or none (I6).
+`ReadError`. Marks that are there but can't be read are a `ReadError`, as is a listing that doesn't
+finish: never fewer repos or none (I6).
 
-A new repo is made with its marks in the call that makes it, then given its provider settings, then
-its topics; an update renames or changes visibility and provider settings in one call, then sets
-topics; an archive writes its marks, then archives, since an archived repo is read-only; a restore
-unarchives. The client's retry policy waits out a repo GitHub says is still changing
-(`retrying.py`). A write is made as `writing.py` says, a refusal naming the repo; a rename is read
-back by the repo's new name in the org's list, since GitHub takes a name in any case.
-"""
+A new repo is made with its marks in the call that makes it, whose answer holds the ID the marks of
+those it owns name it by: GitHub can list a repo some time after it's made. It's then given its
+provider settings, then its topics; an update renames or changes visibility and provider settings in
+one call, then sets topics; an archive writes its marks, then archives, since an archived repo is
+read-only; a restore unarchives. The client's retry policy waits out a repo GitHub says is still
+changing (`retrying.py`). A write is made as `writing.py` says, a refusal naming the repo; a rename
+is read back by the repo's new name in the org's list, since GitHub takes a name in any case."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -27,8 +26,10 @@ from pydantic import ValidationError
 
 from treepos.adapters.github_api.api import ApiError, RepoData, ReposApi
 from treepos.adapters.github_api.writing import Done, write
+from treepos.github.repository.address import by_address
+from treepos.github.repository.made import Made
 from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
-from treepos.github.repository.model import Placing, Repo, Visibility
+from treepos.github.repository.model import Repo, Visibility, managed
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -37,7 +38,6 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
-from treepos.github.repository.placed import Unplaceable, placed
 from treepos.github.repository.provider import PROVIDER, ProviderSettings, as_read
 from treepos.ports.github import ReadError, WriteRefused
 
@@ -61,8 +61,8 @@ class AloneReads:
 
 
 class ReposReader:
-    def __init__(self, api: ReposApi, placing: Placing, alone: AloneReads | None = None) -> None:
-        self._api, self._placing = api, placing
+    def __init__(self, api: ReposApi, tree: str, alone: AloneReads | None = None) -> None:
+        self._api, self._tree = api, tree
         self._alone = AloneReads() if alone is None else alone
 
     def read(self, org: str) -> Mapping[str, Repo]:
@@ -71,16 +71,12 @@ class ReposReader:
         except ApiError as error:
             raise ReadError(f"{org}'s repos can't be read: {error}") from error
         repos = [_repo(org, each, values.get(each.id, {})) for each in listed]
-        try:
-            read = placed(repos, self._placing)
-        except Unplaceable as error:
-            raise ReadError(str(error)) from error
+        read = by_address(repos, self._tree)
         return {address: self._settled(org, repo) for address, repo in read.items()}
 
     def _settled(self, org: str, repo: Repo) -> Repo:
         """`repo` with the provider settings only reading it alone holds, if the tree manages it."""
-        marks = repo.marks
-        if marks is None or marks.tree != self._placing.tree or marks.status != "managed":
+        if not managed(repo):
             return repo
         try:
             alone = self._alone.get(self._api, org, repo.name)
@@ -124,19 +120,14 @@ class ReposWriter:
     def __init__(self, api: ReposApi, *, alone: AloneReads | None = None) -> None:
         self._api = api
         self._alone = AloneReads() if alone is None else alone
+        self._made = Made()
 
     def run(self, org: str, operation: RepoOperation) -> None:
         api = self._api
         match operation:
             case CreateRepo(repo=repo):
-                values = {} if repo.marks is None else repo.marks.values()
-                self._write(
-                    org,
-                    repo.name,
-                    lambda: api.create_repo(
-                        org, name=repo.name, visibility=repo.visibility, properties=values
-                    ),
-                )
+                owned = None if repo.marks is None else self._made.owned(org, repo.marks)
+                self._write(org, repo.name, lambda: self._create(org, repo, owned))
                 if settings := repo.provider.model_dump(exclude_none=True):
                     self._write(org, repo.name, lambda: api.update_repo(org, repo.name, settings))
                 if repo.topics:
@@ -161,8 +152,16 @@ class ReposWriter:
             case _:
                 assert_never(operation)
 
+    def _create(self, org: str, repo: Repo, marks: Marks | None) -> None:
+        values = {} if marks is None else marks.values()
+        made = self._api.create_repo(
+            org, name=repo.name, visibility=repo.visibility, properties=values
+        )
+        self._made.add(org, repo.name, made)
+
     def _mark(self, org: str, name: str, marks: Marks) -> None:
-        self._write(org, name, lambda: self._api.set_properties(org, name, marks.values()))
+        values = self._made.owned(org, marks).values()
+        self._write(org, name, lambda: self._api.set_properties(org, name, values))
 
     def _write(
         self,

@@ -1,0 +1,5 @@
+# web's own repo is still called site, and GitHub has another called web, which no tree marks. So site
+# can't be renamed, and web isn't claimed in its place: an error, and neither is changed or archived.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [name_changed]}
