@@ -10,7 +10,7 @@
       "code": "node_held",
       "level": "warning",
       "node": "acme",
-      "summary": "held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: unknown_field",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: unknown_field",
       "location": null,
       "params": {
         "codes": "unknown_field"

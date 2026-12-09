@@ -1,2 +1,2 @@
-warning node_held acme: held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: policy_violation
+warning node_held acme: held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: policy_violation
 error policy_violation acme: team devs's github.name fails rule names of policy platform-teams, by acme (.treepos@local:org.yaml:21, spec.teams[0].spec.child.spec.github.name)

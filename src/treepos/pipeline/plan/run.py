@@ -23,6 +23,7 @@ from treepos.core.live import Unknown
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.repository.own import with_owners
 from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
+from treepos.kinds.organization.alone import wanted_alone
 from treepos.kinds.organization.barred import barred
 from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
@@ -94,6 +95,7 @@ def run_plan(
         OBJECT_TYPES,
         findings=found,
         barred=frozenset((ORG_MEMBER, str(each)) for each in barred(top)),
+        wanted_alone=wanted_alone(top),
         spared=spared(None if state.account is None else state.account.id) | kept.value,
         account=None if state.account is None else state.account.id,
     )
