@@ -2,6 +2,7 @@
 from the org down, and what each declared repo's marks will name as its owner."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from tests.support.repo import TREE_ID, repo
 
@@ -25,19 +26,24 @@ def declared(
     return Wanted(REPOSITORY_TYPE, model, node, previously, settings_node=config)
 
 
+def read(repos: Sequence[Repo]) -> dict[str, Repo]:
+    """An org's live repos, by address, as the tree reads them."""
+    return {at: replace(each, read_by=TREE_ID) for at, each in by_address(repos).items()}
+
+
 def live(name: str, id: int, owner: str, handle: str, status: Status = "managed") -> Repo:
     return repo(name, id=id, marks=Marks(TREE_ID, owner, handle, status))
 
 
 def own(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str, bool] | None]:
     """Each wanted repo's own: its address, and whether that's sure."""
-    found = with_owners(wanted, by_address(repos, TREE_ID), org=ACME)
+    found = with_owners(wanted, read(repos), org=ACME)
     return [None if w.own is None else (w.own.address, w.own.sure) for w in found]
 
 
 def owners(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str | None, str | None]]:
     """The owner each wanted repo is to be marked with: its ID, and its name."""
-    found = with_owners(wanted, by_address(repos, TREE_ID), org=ACME)
+    found = with_owners(wanted, read(repos), org=ACME)
     return [(w.model.marks.owner, w.model.marks.owner_name) for w in found]
 
 
@@ -130,5 +136,5 @@ def test_an_owner_the_plan_has_yet_to_make_is_named_without_an_id() -> None:
 
 def test_a_repo_whose_config_is_no_node_owns_nothing_and_its_own_is_found_all_the_same() -> None:
     inline = declared("web", ACME, "web", config=ACME)
-    [found] = with_owners([inline], by_address([live("web", 7, "org", "web")], TREE_ID), org=ACME)
+    [found] = with_owners([inline], read([live("web", 7, "org", "web")]), org=ACME)
     assert found.own == Own("web", sure=True)

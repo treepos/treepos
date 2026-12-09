@@ -28,6 +28,7 @@ from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.tree_repos import tree_repos
 from treepos.ports.github import Reader, Writer
 
 
@@ -71,7 +72,7 @@ def readers(github: MemoryGitHub, tree: str) -> Mapping[str, Reader[Any]]:
     return {
         MARK_PROPERTIES: MarkPropertiesReader(github),
         ORGANIZATION: OrgReader(github),
-        REPOSITORY: ReposReader(github, tree),
+        REPOSITORY: tree_repos(lambda full: ReposReader(github, full), tree),
         TEAM: TeamsReader(github),
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),

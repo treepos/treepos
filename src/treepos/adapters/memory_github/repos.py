@@ -5,14 +5,14 @@ GitHub but for those it marks unverified: a name names one repo, compared ignori
 keeps the repo and its ID; an archived repo is read-only, so changing one is refused, though it's
 still marked anew; and a repo is marked only with properties the org defines. Archiving marks the
 repo with the marks it's given, as treepos's removal does both, and restoring one unarchives it. A
-repo the tree doesn't mark managed is read as GitHub's listing of the org's repos shows it, without
-the provider settings only the repo read alone holds, which treepos reads only for the repos the
-tree manages; an empty description or homepage reads as GitHub's does. A commit message is set only
+repo the reader isn't told to read in full is read as GitHub's listing of the org's repos shows it,
+without the provider settings only the repo read alone holds; an empty description or homepage
+reads as GitHub's does. A commit message is set only
 with its title. On GitHub Free, turning a wiki or auto-merge on for a repo that isn't public is
 taken and ignored.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any, assert_never
 
@@ -23,7 +23,7 @@ from treepos.github.repository.address import by_address
 from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
 from treepos.github.repository.made import Made
 from treepos.github.repository.marks import PROPERTIES, Marks
-from treepos.github.repository.model import Repo, managed
+from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -38,25 +38,26 @@ from treepos.ports.github import ReadError, WriteRefused
 
 
 class ReposReader:
-    """Every repo of the org, as the tree with the ID `tree` reads them, by address.
+    """Every repo of the org, by address, read in full where `full` says, as the repos a tree
+    manages are.
 
     The marks are input, and input that can't be read is never read as empty (I6): repos marked
     where the org doesn't define every mark property are a read failure.
     """
 
-    def __init__(self, github: MemoryGitHub, tree: str) -> None:
-        self._github, self._tree = github, tree
+    def __init__(self, github: MemoryGitHub, full: Callable[[Repo], bool]) -> None:
+        self._github, self._full = github, full
 
     def read(self, org: str) -> Mapping[str, Repo]:
         repos, defined = self._github.repos(org).values(), self._github.properties(org)
         if any(repo.marks is not None for repo in repos) and not set(PROPERTIES) <= defined:
             raise ReadError("repos are marked, but the org doesn't define every mark property")
-        return {address: _as_read(repo) for address, repo in by_address(repos, self._tree).items()}
+        return {at: _as_read(repo, self._full(repo)) for at, repo in by_address(repos).items()}
 
 
-def _as_read(repo: Repo) -> Repo:
+def _as_read(repo: Repo, full: bool) -> Repo:
     settings = repo.provider.model_dump()
-    if not managed(repo):
+    if not full:
         settings = {name: value for name, value in settings.items() if name in LISTED}
     return replace(repo, provider=as_read(settings))
 

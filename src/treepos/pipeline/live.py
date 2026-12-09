@@ -40,6 +40,7 @@ from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.preview import RAW_TOKEN
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.sign_in.runner_credential import signed_in
+from treepos.pipeline.tree_repos import tree_repos
 from treepos.ports.github import Reader, Writer
 from treepos.ports.source import Source
 
@@ -135,7 +136,7 @@ def _readers(api: GithubkitApi, tree: str, alone: AloneReads) -> Mapping[str, Re
     return {
         MARK_PROPERTIES: MarkPropertiesReader(api),
         ORGANIZATION: OrgReader(api),
-        REPOSITORY: ReposReader(api, tree, alone),
+        REPOSITORY: tree_repos(lambda full: ReposReader(api, full, alone), tree),
         TEAM: TeamsReader(api),
         ORG_MEMBER: OrgMembersReader(api),
         TEAM_MEMBER: TeamMembersReader(api),
