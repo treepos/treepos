@@ -34,6 +34,9 @@ BUDGET = 600.0  # seconds one run spends waiting, across all its requests
 JITTER = 0.2  # each wait is up to this much longer at random, so clients don't retry in step
 LEAST = 0.001  # never no wait at all, which githubkit takes for a minute
 
+# What GitHub's 422 says of a write refused only until what it changes settles: a repo made moments
+# ago, and a rename while the old name's lock is held (both seen in sandbox runs).
+STILL_CHANGING = ("still in progress", "lock could not be acquired")
 SAFE_TWICE = frozenset({"GET", "PUT", "PATCH", "DELETE"})
 _TOKEN = "/access_tokens"  # an installation token's `POST`, safe to make twice
 _NOT_RETRIED = RetryOption(False)
@@ -121,10 +124,12 @@ def _minting(request: httpx.Request) -> bool:
 
 
 def _busy(status: int, failure: RequestFailed) -> bool:
-    """Whether GitHub refused a write only because what it changes is still changing. A bare 422,
+    """Whether GitHub refused a write only because what it changes is still changing, as its 422
+    says, `STILL_CHANGING`, or a 409. A bare 422,
     as it gives an archive moments after a create, isn't taken so: no plan archives a repo it
     made."""
-    return status == 409 or (status == 422 and "still in progress" in failure.response.text)
+    text = failure.response.text
+    return status == 409 or (status == 422 and any(each in text for each in STILL_CHANGING))
 
 
 def _attribute[T](failure: GitHubException, name: str, kind: type[T]) -> T:
