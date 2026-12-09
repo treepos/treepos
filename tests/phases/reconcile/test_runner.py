@@ -328,6 +328,43 @@ def test_what_is_spared_is_never_removed_though_nobody_wants_it() -> None:
     assert [p.operation for p in outcome.value.operations] == [Drop("gone")]
 
 
+BARRED = frozenset({("dir", "barred"), ("dir", "nowhere")})
+
+
+def test_what_is_barred_is_removed_first_waiting_for_nothing_and_once() -> None:
+    live = {"gone": Dir("gone"), "barred": Dir("barred"), "in": Dir("in", parent="barred")}
+    outcome = reconcile((want("a"),), Snapshot("acme", {"dir": live}), {"dir": DIRS}, barred=BARRED)
+    assert [(p.operation, p.needs) for p in outcome.value.operations] == [
+        (Drop("barred"), ()),
+        (Make(Dir("a")), ()),
+        (Drop("gone"), (0, 1)),
+    ]
+
+
+@pytest.mark.parametrize("node", [ACME, SUB])
+def test_what_is_barred_is_removed_and_nothing_else_while_any_node_is_held(node: NodePath) -> None:
+    live = {"gone": Dir("gone"), "barred": Dir("barred")}
+    outcome = reconcile(
+        (),
+        Snapshot("acme", {"dir": live}),
+        {"dir": DIRS},
+        findings=(Finding(Code.SCHEMA_INVALID, node),),
+        barred=BARRED,
+    )
+    assert [p.operation for p in outcome.value.operations] == [Drop("barred")]
+
+
+def test_what_is_spared_isnt_removed_though_its_barred() -> None:
+    snapshot = Snapshot("acme", {"dir": {"barred": Dir("barred")}})
+    outcome = reconcile((), snapshot, {"dir": DIRS}, spared=BARRED, barred=BARRED)
+    assert outcome.value.operations == ()
+
+
+def test_nothing_barred_is_removed_of_a_type_github_couldnt_be_read_for() -> None:
+    snapshot = Snapshot("acme", {"dir": Unknown("502")})
+    assert reconcile((), snapshot, {"dir": DIRS}, barred=BARRED).value.operations == ()
+
+
 def told(desired: Dir, live: Dir | None, unwanted: Sequence[Dir]) -> tuple[Notice, ...]:
     return () if live is None else (Notice(Code.REPO_CLAIMED, {"name": live.name}),)
 
