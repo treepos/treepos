@@ -4,18 +4,16 @@ Interim, and GitHub-shaped: each org by login, with its plan, GitHub Free unless
 where the account can't see it, its settings, GitHub's for a new org unless written, its teams as
 GitHub keeps them, a parent written before its children and each with its members, the org's members
 and invitees, each by account ID, its repos, each with its ID, settings, provider settings and
-marks, and the custom properties it defines. A repo's ID is written, since marks name a node by its
-repo's ID; a team's isn't. Each team is made through the in-memory GitHub's own writer, so a state
+marks, and the custom properties it defines. A repo's ID is written, since marks name an owner by
+its ID; a team's isn't. Each team is made through the in-memory GitHub's own writer, so a state
 GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would; an account listed
 twice in the org or in a team, or in a team and not the org, is refused too, and so are two repos
 with one name or ID. A state is written back in the same form, from the same models, each value as
 JSON that YAML reads as written, so applying a plan to the file it was made from leaves the file as
-GitHub would be. The form `import` writes, objects of the kinds, replaces it.
-"""
+GitHub would be. The form `import` writes, objects of the kinds, replaces it."""
 
 import json
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import asdict
 from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, Field, ValidationError
@@ -33,7 +31,7 @@ from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.organization.model import FREE, Permission
 from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.organization.settings import SETTINGS
-from treepos.github.repository.marks import Marks, Status
+from treepos.github.repository.marks import OWNER, Marks, Status
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.github.team.model import Privacy, Team
@@ -79,14 +77,14 @@ class _Member(BaseModel):
 class _Marks(BaseModel):
     model_config = STRICT
     tree: str
-    node: str
+    owner: Annotated[str, Field(pattern=f"^({OWNER.pattern})$")]
     handle: str
     status: Status = "managed"
 
 
 class _RepoOwn(BaseModel):
     model_config = STRICT
-    id: Annotated[int, Field(ge=1)]  # GitHub's, which marks name a node by, so it's kept
+    id: Annotated[int, Field(ge=1)]  # GitHub's, which marks name an owner by, so it's kept
     name: str
     visibility: Visibility = "private"
     topics: Many[str] = ()
@@ -200,7 +198,7 @@ def dump(github: MemoryGitHub) -> str:
     its repos and the custom properties it defines.
 
     A team's ID isn't written: loading gives each GitHub's next, in the order written. A repo's
-    is, since marks name a node by its repo's ID.
+    is, since marks name an owner by its ID.
     """
     state = _State(orgs={org: _org(github, org) for org in github.orgs})
     return "\n".join(_block(state.model_dump(exclude_defaults=True), "")) + "\n"
@@ -233,12 +231,20 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
                 visibility=repo.visibility,
                 topics=repo.topics,
                 archived=repo.archived,
-                marks=None if repo.marks is None else _Marks(**asdict(repo.marks)),
+                marks=None if repo.marks is None else _marks(repo.marks),
                 **repo.provider.model_dump(),
             )
             for repo in github.repos(org).values()
         ),
         custom_properties=tuple(sorted(github.properties(org))),
+    )
+
+
+def _marks(marks: Marks) -> _Marks:
+    """`marks` as GitHub keeps them."""
+    values = marks.values()
+    return _Marks(
+        tree=marks.tree, owner=values["treepos_owner"], handle=marks.handle, status=marks.status
     )
 
 

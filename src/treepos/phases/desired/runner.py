@@ -4,14 +4,13 @@ from collections.abc import Iterator
 from typing import Any
 
 from treepos.framework.built import Built
-from treepos.framework.identity import Identity
 from treepos.framework.tree import TreeContext, Wanted
 
 
-def desired(tree: Built, identity: Identity | None = None) -> tuple[Wanted[Any], ...]:
+def desired(tree: Built, tree_id: str | None = None) -> tuple[Wanted[Any], ...]:
     """What every object in `tree` wants of GitHub, each with the node it's declared in; the
-    tree's `identity` is what a part that marks what it makes reads."""
-    ctx = TreeContext(tree=tree, identity=identity)
+    `tree_id` is what a part that marks what it makes reads."""
+    ctx = TreeContext(tree=tree, id=tree_id)
     return tuple(_wanted(tree, ctx))
 
 

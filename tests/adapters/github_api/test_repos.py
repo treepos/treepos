@@ -4,7 +4,7 @@ the repos contract and for what's particular to GitHub's API."""
 from collections.abc import Iterable
 
 import pytest
-from tests.contracts.repos import MARKS, ORG, PLACING, REMOVED, ReposContract
+from tests.contracts.repos import MARKS, ORG, REMOVED, TREE, ReposContract
 from tests.support.api_errors import bad_gateway, retried, unprocessable
 from tests.support.fake_github_api import FakeGitHubApi
 
@@ -35,7 +35,7 @@ class TestApiRepos(ReposContract):
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         api, alone = fake_with(*repos, marked=marked), AloneReads()  # shared, as a run's are
-        return ReposReader(api, PLACING, alone), ReposWriter(api, alone=alone)
+        return ReposReader(api, TREE, alone), ReposWriter(api, alone=alone)
 
 
 # --- reading ----------------------------------------------------------------------------------
@@ -43,14 +43,14 @@ class TestApiRepos(ReposContract):
 
 def test_a_repo_github_lists_with_no_description_is_read_with_an_empty_one() -> None:
     api = fake_with(Repo("api"))
-    assert ReposReader(api, PLACING).read(ORG)["name:api"].provider.description == ""
+    assert ReposReader(api, TREE).read(ORG)["api"].provider.description == ""
 
 
 def test_a_visibility_treepos_doesnt_know_is_a_read_error() -> None:
     api = fake_with(Repo("api"))
     api.lists_repo_as(ORG, "api", visibility="secret")
     with pytest.raises(ReadError, match="visibility"):
-        ReposReader(api, PLACING).read(ORG)
+        ReposReader(api, TREE).read(ORG)
 
 
 @pytest.mark.parametrize(
@@ -66,34 +66,34 @@ def test_marks_that_cant_be_read_are_a_read_error_never_unmarked(values: dict[st
     api = fake_with(Repo("api"))
     api.values_of(ORG, "api", values)
     with pytest.raises(ReadError, match="marks can't be read"):
-        ReposReader(api, PLACING).read(ORG)
+        ReposReader(api, TREE).read(ORG)
 
 
 def test_a_mark_holding_several_values_cant_be_read() -> None:
     api = fake_with(Repo("api"))
     api.values_of(ORG, "api", {**MARKS.values(), "treepos_status": ("managed",)})
     with pytest.raises(ReadError, match="treepos_status hold several values"):
-        ReposReader(api, PLACING).read(ORG)
+        ReposReader(api, TREE).read(ORG)
 
 
 def test_other_properties_are_no_marks() -> None:
     api = fake_with(Repo("api"))
     api.values_of(ORG, "api", {"team": "platform"})
-    assert ReposReader(api, PLACING).read(ORG)["name:api"].marks is None
+    assert ReposReader(api, TREE).read(ORG)["api"].marks is None
 
 
 def test_a_listing_that_fails_is_a_read_error() -> None:
     api = fake_with()
     api.fail(bad_gateway())
     with pytest.raises(ReadError, match="502"):
-        ReposReader(api, PLACING).read(ORG)
+        ReposReader(api, TREE).read(ORG)
 
 
 def test_a_setting_value_treepos_doesnt_know_is_a_read_error_never_unset() -> None:
     api = fake_with(Repo("api"))
     api.lists_repo_as(ORG, "api", settings={"has_wiki": "sometimes"})
     with pytest.raises(ReadError, match="api"):
-        ReposReader(api, PLACING).read(ORG)
+        ReposReader(api, TREE).read(ORG)
 
 
 # --- what a read costs ------------------------------------------------------------------------
@@ -107,26 +107,26 @@ def trees_and_others_repos() -> FakeGitHubApi:
 
 
 def test_a_repo_the_tree_manages_is_read_with_the_settings_only_reading_it_alone_holds() -> None:
-    live = ReposReader(trees_and_others_repos(), PLACING).read(ORG)
-    assert live["1/api"].provider.allow_squash_merge is False
+    live = ReposReader(trees_and_others_repos(), TREE).read(ORG)
+    assert live["api"].provider.allow_squash_merge is False
 
 
 def test_a_repo_the_tree_doesnt_manage_is_read_without_them() -> None:
-    live = ReposReader(trees_and_others_repos(), PLACING).read(ORG)
-    assert live["name:web"].provider.allow_squash_merge is None
+    live = ReposReader(trees_and_others_repos(), TREE).read(ORG)
+    assert live["web"].provider.allow_squash_merge is None
 
 
 def test_only_the_repos_the_tree_manages_are_read_alone() -> None:
     api = trees_and_others_repos()
-    ReposReader(api, PLACING).read(ORG)
+    ReposReader(api, TREE).read(ORG)
     assert api.calls_to("repo_settings") == [("repo_settings", ORG, "api")]
 
 
 def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
-    web = Marks("1", "1", "web")
+    web = Marks("1", "org", "web")
     api = fake_with(Repo("api", marks=MARKS), Repo("web", marks=web))
     alone = AloneReads()
-    reader, writer = ReposReader(api, PLACING, alone), ReposWriter(api, alone=alone)
+    reader, writer = ReposReader(api, TREE, alone), ReposWriter(api, alone=alone)
     reader.read(ORG)
     reader.read(ORG)
     writer.run(ORG, UpdateRepo("api", changes={"has_wiki": False}, expect={}))

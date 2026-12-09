@@ -6,8 +6,18 @@ from typing import Any
 
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
-from treepos.framework.identity import Identity
 from treepos.framework.object_type import ObjectType
+
+
+@dataclass(frozen=True)
+class Own:
+    """A live object GitHub says is a wanted one's already, whatever its name, as a repo's marks
+    do."""
+
+    address: str
+    # Whether what declares it is its own in turn, up to the org. If not, such as while the repo
+    # whose config declares it is moving, another object may be what it is.
+    sure: bool
 
 
 @dataclass(frozen=True)
@@ -22,15 +32,16 @@ class Wanted[M]:
     # Whether everything written for it was built. If not, `model` has defaults in place of what
     # wasn't, so nothing is planned for it.
     whole: bool = True
+    own: Own | None = None  # the live one that's its own already, where GitHub says
 
 
 @dataclass(frozen=True)
 class TreeContext:
-    """What a part may read beyond its own object: the tree it's in, and its identity on GitHub
-    where a run knows it."""
+    """What a part may read beyond its own object: the tree it's in, and the ID its marks name it
+    by, where a run knows it."""
 
     tree: Built
-    identity: Identity | None = None
+    id: str | None = None
 
     def of_kind(self, kind: str) -> Iterator[Built]:
         """Every object of `kind` in the tree, in tree order: each pass-through before the

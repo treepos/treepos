@@ -7,11 +7,11 @@
     "members":
       - {"id": 1, "role": "owner"}
     "repos":
-      - {"id": 812044, "name": "acme-runner", "marks": {"tree": "812044", "node": "812044", "handle": "acme-runner"}}
-      - {"id": 812045, "name": "api", "marks": {"tree": "812044", "node": "812044", "handle": "api"}}
+      - {"id": 812044, "name": "acme-runner", "marks": {"tree": "812044", "owner": "org", "handle": "acme-runner"}}
+      - {"id": 812045, "name": "api", "marks": {"tree": "812044", "owner": "org", "handle": "api"}}
     "custom_properties":
       - "treepos_handle"
       - "treepos_marks"
-      - "treepos_node"
+      - "treepos_owner"
       - "treepos_status"
       - "treepos_tree"

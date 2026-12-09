@@ -10,11 +10,11 @@
       "code": "name_claimed_twice",
       "level": "error",
       "node": "acme/data",
-      "summary": "repository name:data can't be claimed here: another claims it",
+      "summary": "repository data can't be claimed here: another claims it",
       "location": null,
       "params": {
         "type": "repository",
-        "address": "name:data",
+        "address": "data",
         "problem": "can't be claimed here: another claims it"
       }
     },
@@ -87,7 +87,7 @@
         "topics": [],
         "marks": {
           "treepos_tree": "812044",
-          "treepos_node": "812044",
+          "treepos_owner": "org",
           "treepos_handle": "web",
           "treepos_status": "managed",
           "treepos_marks": "1"

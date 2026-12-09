@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "name_changed",
+      "level": "error",
+      "node": "acme",
+      "summary": "repository site is named web here, so nothing about it is changed: another repository on GitHub has that name, so rename that one first, name it site here to keep the name it has there, or give this entry a new handle if it's that repository",
+      "location": null,
+      "params": {
+        "type": "repository",
+        "live": "site",
+        "declared": "web",
+        "problem": "another repository on GitHub has that name, so rename that one first, name it site here to keep the name it has there, or give this entry a new handle if it's that repository"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [],
+  "operations": []
+}

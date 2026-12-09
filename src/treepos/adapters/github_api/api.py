@@ -175,7 +175,9 @@ class ReposApi(Protocol):
 
     def create_repo(
         self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
-    ) -> None: ...
+    ) -> int:
+        """Make a repo: the ID GitHub gives it."""
+        ...
 
     def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
         """Change a repo's `name`, `visibility`, `archived` or provider settings."""

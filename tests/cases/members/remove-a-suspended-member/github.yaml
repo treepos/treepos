@@ -7,4 +7,4 @@ orgs:
     members:
       - {id: 1, role: owner}
       - {id: 3}
-    custom_properties: [treepos_handle, treepos_marks, treepos_node, treepos_status, treepos_tree]
+    custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status, treepos_tree]

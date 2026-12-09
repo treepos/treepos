@@ -1,4 +1,4 @@
-"""How the org defines each mark property: the tree, node and handle as strings, the status and
+"""How the org defines each mark property: the tree, owner and handle as strings, the status and
 the format each a single select, none required or with a default, and set only by org actors, so
 repo admins can't. A definition treepos reads otherwise was changed by hand.
 """
@@ -20,7 +20,7 @@ class Definition:
 
 DEFINITIONS = (
     Definition("treepos_tree", "string"),
-    Definition("treepos_node", "string"),
+    Definition("treepos_owner", "string"),
     Definition("treepos_handle", "string"),
     Definition("treepos_status", "single_select", tuple(STATUSES)),
     Definition("treepos_marks", "single_select", (FORMAT,)),

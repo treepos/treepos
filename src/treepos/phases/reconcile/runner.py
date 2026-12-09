@@ -1,21 +1,16 @@
 """The reconcile phase: what the tree wants against what GitHub has, as an ordered plan.
 
 Each wanted object is paired with the live one under its address, or else under a former one from
-`previously`, which a live object still under any wanted object's own address, held or not, is never
-taken by. Each live object is then taken as it will be once the plan's renames, of every type, have
-run, and paired at the address it will have: a team's member follows the team's rename. What differs
-is changed; what's missing is made. A live object whose address nobody declares, such as a repo
-marked for an object that's gone, is paired where its type says one without an owner is: that's a
-move. One paired under a name its object doesn't list is removed and another made: that's a
-replacement. While anything is held both wait, the object alone left as it is, as what's held could
-still declare the live one. A live object nobody wants is removed, after every other operation and
-waiting for each, so a change that fails, such as moving a team off a parent being removed, keeps
-anything from being removed. A wanted object is left as it is while the node it's declared in, or
-the one its settings are written in, is held, or if it wasn't built whole. Nothing is removed while
-any node is held or any object isn't whole: what wasn't built could want anything. A type GitHub
-couldn't be read for plans nothing. A wanted object whose name its type says is taken, such as a
-repo's another repo has, holds its node; what a type says about a pairing, such as a claim, is a
-finding beside the plan.
+`previously`. Each live object is then taken as it will be once the plan's renames, of every type,
+have run, and paired at the address it will have: a team's member follows the team's rename. What
+differs is changed; what's missing is made. Some objects are left as they are, each with an error,
+and the rest of their node goes on (`left.py`). A live object nobody wants is removed, after every
+other operation and waiting for each, so a change that fails, such as moving a team off a parent
+being removed, keeps anything from being removed. A wanted object is left as it is while the node
+it's declared in, or the one its settings are written in, is held, or if it wasn't built whole.
+Nothing is removed while any node is held or any object isn't whole: what wasn't built could want
+anything. A type GitHub couldn't be read for plans nothing. What a type says about a pairing, such
+as a claim, is a finding beside the plan.
 A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
 repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
 removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
@@ -39,7 +34,9 @@ from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.claims import claimed_twice
 from treepos.phases.reconcile.holds import held, is_held, reported
+from treepos.phases.reconcile.left import left
 from treepos.phases.reconcile.order import in_order, step
+from treepos.phases.reconcile.pairing import paired as pair
 from treepos.phases.reconcile.plan import Plan, Planned
 
 type Live = Mapping[str, Mapping[str, Any]]  # the live objects of each type read, by address
@@ -57,33 +54,20 @@ def reconcile(
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
     live objects `spared` names are never removed, whoever declares them, such as the runner's
     own account; `account` is the one the plan is applied as, if it's one."""
-    read = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
-    known = [w for w in wanted if w.type.name in read]
-    declared = {(w.type.name, w.type.address(w.model)) for w in known}
-    live = _followed(read, types, {}, declared)
+    live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
+    known = [w for w in wanted if w.type.name in live]
     claims = claimed_twice(wanted, live)
-    owned = _owned(known, live)
-    clashes: list[Finding] = []
-    while True:  # a clash holds its node, which pairs nothing, so the rest are paired again
-        holds = held((*findings, *claims, *clashes))
-        planning = [w for w in known if w.whole and not is_held(w.settings_node or w.node, holds)]
-        settled = not holds and all(w.whole for w in wanted)
-        later: list[Finding] = []
-        if not settled:
-            planning, later = _without_waiting(planning, _pair(planning, live, owned), live)
-        renames = _renames(planning, _pair(planning, live, owned), live)
-        followed = _followed(live, types, renames, declared)
-        paired = _pair(planning, followed, _owned(known, followed))
-        found = _clashes(planning, paired, followed)
-        if not found:
-            break
-        clashes += found
+    holds = held((*findings, *claims))
+    settled = not holds and all(w.whole for w in wanted)
+    ready = [w for w in known if w.whole and not is_held(w.settings_node or w.node, holds)]
+    leaving = left(ready, live, settled=settled)
+    planning = leaving.planning
+    followed = _followed(live, types, _renames(planning, live))
     if account is not None:
-        diffs, _ = _diffs(planning, paired, followed, live)
-        made = _made(planning, diffs, account, followed, types)
-        if made is not followed:
-            followed = made
-            paired = _pair(planning, followed, _owned(known, followed))
+        diffs, _ = _diffs(planning, _pair(planning, followed), followed, live)
+        followed = _made(planning, diffs, account, followed, types)
+    paired = _pair(planning, followed)
+    unwanted = _unwanted(known, live, spared)
     limited = [
         Finding(notice.code, w.node, notice.params)
         for w in planning
@@ -93,7 +77,9 @@ def reconcile(
         Finding(notice.code, w.node, notice.params)
         for w, at in zip(planning, paired, strict=True)
         if not _refused(w, live)
-        for notice in w.type.notice(w.model, None if at is None else followed[w.type.name][at])
+        for notice in w.type.notice(
+            w.model, None if at is None else followed[w.type.name][at], unwanted[w.type.name]
+        )
     ]
     diffs, waiting = _diffs(planning, paired, followed, live)
     chains = [
@@ -103,15 +89,10 @@ def reconcile(
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
-    spares = {
-        (name, _at(types[name], read[name][at], declared))
-        for name, at in spared
-        if at in read.get(name, {})
-    }
-    removals = _removals(followed, kept | spares, types) if settled else ()
+    removals = _removals(followed, kept | leaving.kept | spared, types) if settled else ()
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
-        plan, (*claims, *clashes, *later, *limited, *waiting, *notices, *reported(holds))
+        plan, (*claims, *leaving.findings, *limited, *waiting, *notices, *reported(holds))
     )
 
 
@@ -206,105 +187,43 @@ def _made(
     return grown
 
 
-def _clashes(
-    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live
-) -> list[Finding]:
-    """Each wanted object whose GitHub name its type says it can't have, as a finding that holds
-    the node that wants it."""
-    found: list[Finding] = []
-    for w, at in zip(planning, paired, strict=True):
-        if (problem := w.type.clash(w.model, live[w.type.name], at)) is not None:
-            params = {"type": w.type.name, "problem": problem}
-            found.append(Finding(Code.NAME_TAKEN_LIVE, w.node, params))
-    return found
+def _pair(planning: Sequence[Wanted[Any]], live: Live) -> list[str | None]:
+    """Each wanted object's live address, if any."""
+    return [pair(w, live[w.type.name]) for w in planning]
 
 
-def _without_waiting(
-    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live
-) -> tuple[list[Wanted[Any]], list[Finding]]:
-    """`planning` without each object that waits until nothing is held, and an error for each."""
-    kept: list[Wanted[Any]] = []
-    waiting: list[Finding] = []
-    for w, at in zip(planning, paired, strict=True):
-        found = None if at is None else _waits(w, live[w.type.name][at], at)
-        if found is None:
-            kept.append(w)
-        else:
-            waiting.append(found)
-    return kept, waiting
+def _unwanted(
+    known: Sequence[Wanted[Any]], live: Live, spared: frozenset[Key]
+) -> dict[str, list[Any]]:
+    """The live objects of each type that no wanted one is or owns, held or not, but for those
+    never removed."""
+    meant = {(w.type.name, pair(w, live[w.type.name])) for w in known}
+    meant |= {(w.type.name, w.own.address) for w in known if w.own is not None}
+    return {
+        name: [each for at, each in found.items() if (name, at) not in meant | spared]
+        for name, found in live.items()
+    }
 
 
-def _waits(w: Wanted[Any], live: Any, at: str) -> Finding | None:
-    """Why `w`, paired with `live` at `at`, waits while anything is held, if it does: what's held
-    could still declare the live object it takes over, in a move, or removes, in a replacement."""
-    if w.type.unowned is None:
-        return None
-    name = w.type.unowned(live)
-    params = {"type": w.type.name, "address": name}
-    if at != w.type.address(live):
-        return Finding(Code.MOVE_WAITING, w.node, params)
-    if name not in w.former:
-        return Finding(Code.REPLACEMENT_WAITING, w.node, params)
-    return None
-
-
-def _owned(known: Sequence[Wanted[Any]], live: Live) -> set[tuple[str, str]]:
-    """The live addresses some wanted object, held or not, has as its own."""
-    owned = {(w.type.name, w.type.address(w.model)) for w in known}
-    return {(name, address) for name, address in owned if address in live[name]}
-
-
-def _pair(
-    planning: Sequence[Wanted[Any]], live: Live, owned: set[tuple[str, str]]
-) -> list[str | None]:
-    """Each wanted object's live address, if any: its own first, then a former one not taken."""
-    taken = set(owned)
-    paired: list[str | None] = []
-    for w in planning:
-        address, found = w.type.address(w.model), live[w.type.name]
-        at = address if address in found else _former(w, found, taken)
-        if at is not None:
-            taken.add((w.type.name, at))
-        paired.append(at)
-    return paired
-
-
-def _former(w: Wanted[Any], found: Mapping[str, Any], taken: set[tuple[str, str]]) -> str | None:
-    return next((f for f in w.former if f in found and (w.type.name, f) not in taken), None)
-
-
-def _followed(
-    live: Live,
-    types: Mapping[str, ObjectType[Any, Any]],
-    renames: Renames,
-    declared: AbstractSet[Key],
-) -> Live:
+def _followed(live: Live, types: Mapping[str, ObjectType[Any, Any]], renames: Renames) -> Live:
     """Each type's live objects as they'll be once the plan's renames have run, by the address
-    each will have then, or its unowned one where that isn't `declared`."""
+    each will have then."""
     followed: dict[str, dict[str, Any]] = {}
     for name, found in live.items():
         type, at = types[name], followed.setdefault(name, {})
         for address, each in found.items():
             after = type.follow(each, renames)
-            if (moved := _at(type, after, declared)) in at:
+            if (moved := type.address(after)) in at:
                 # Following never makes two live objects one: that's a bug in the type.
                 raise ValueError(f"{name}s {address} and another would both be at {moved}")
             at[moved] = after
     return followed
 
 
-def _at(type: ObjectType[Any, Any], live: Any, declared: AbstractSet[Key]) -> str:
-    """Where `live` is paired: its own address, or its unowned one where no object declares that."""
-    address = type.address(live)
-    if type.unowned is None or (type.name, address) in declared:
-        return address
-    return type.unowned(live)
-
-
-def _renames(planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live) -> Renames:
+def _renames(planning: Sequence[Wanted[Any]], live: Live) -> Renames:
     """Each type's planned renames, old address to new: none of an object the org refuses."""
     renames: dict[str, dict[str, str]] = {w.type.name: {} for w in planning}
-    for w, at in zip(planning, paired, strict=True):
+    for w, at in zip(planning, _pair(planning, live), strict=True):
         address = w.type.address(w.model)
         if at is not None and at != address and not _refused(w, live):
             renames[w.type.name][at] = address

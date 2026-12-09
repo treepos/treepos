@@ -59,7 +59,7 @@
         "topics": [],
         "marks": {
           "treepos_tree": "812044",
-          "treepos_node": "812044",
+          "treepos_owner": "org",
           "treepos_handle": "data",
           "treepos_status": "managed",
           "treepos_marks": "1"
@@ -81,15 +81,18 @@
       "changes": {
         "visibility": "private",
         "topics": [],
+        "owner": "data",
         "marks": {
           "treepos_tree": "812044",
-          "treepos_node": "812044/hjxla6iphgwipskp",
+          "treepos_owner": null,
           "treepos_handle": "pipeline",
           "treepos_status": "managed",
           "treepos_marks": "1"
         }
       },
-      "needs": []
+      "needs": [
+        1
+      ]
     }
   ]
 }

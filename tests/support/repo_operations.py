@@ -18,7 +18,7 @@ from treepos.github.repository.provider import ProviderSettings
 
 VALUES: dict[str, JSON] = {
     "treepos_tree": "812044",
-    "treepos_node": "812044",
+    "treepos_owner": "org",
     "treepos_handle": "api",
     "treepos_status": "managed",
     "treepos_marks": "1",
@@ -82,6 +82,29 @@ CASES: list[tuple[RepoOperation, Described]] = [
     (
         SetMarks("api", MARKS, {"id": 9, "marks": None}),
         Described("mark", BY_ID, {"marks": None}, {"marks": VALUES}),
+    ),
+    (
+        SetMarks("api", replace(MARKS, owner="7", owner_name="data"), {"id": 9, "marks": MARKS}),
+        Described(
+            "mark",
+            BY_ID,
+            {"marks": VALUES},
+            {"owner": "data", "marks": VALUES | {"treepos_owner": "7"}},
+        ),
+    ),
+    (
+        CreateRepo(repo(marks=replace(MARKS, owner=None, owner_name="data"))),
+        Described(
+            "create",
+            {"kind": "repository", "org": "acme", "name": "api"},
+            {"absent": True},
+            {
+                "visibility": "private",
+                "topics": [],
+                "owner": "data",
+                "marks": VALUES | {"treepos_owner": None},
+            },
+        ),
     ),
     (
         ArchiveRepo("api", REMOVED, {"id": 9, "marks": MARKS, "archived": False}),
