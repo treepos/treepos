@@ -30,8 +30,11 @@ class Recorded:
 
         self.on_dev: frozenset[str] = frozenset()
         self.listed = 0
+        self.no_repo: ApiError | None = None  # what GitHub answers for any repo, if not one
 
     def default_branch(self, owner: str, repo: str) -> str:
+        if self.no_repo is not None:
+            raise self.no_repo
         return "main"
 
     def branches(self, owner: str, repo: str) -> list[str]:
@@ -137,6 +140,46 @@ def test_a_branch_github_cant_compare_with_isnt_one_the_commit_is_on(refusal: Ap
     assert GitHubSource(on_dev, "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
     with pytest.raises(SourceError, match="on no branch"):
         GitHubSource(Orphaned(files), "acme").read(FileAt(MAIN.repo, Commit(SHA), MAIN.path))
+
+
+@pytest.mark.parametrize("revision", [Branch("main"), Commit(SHA)], ids=["branch", "commit"])
+def test_a_repo_that_isnt_there_is_an_error_that_says_how_to_make_one_with_a_file(
+    revision: Branch | Commit,
+) -> None:
+    api = Recorded({})
+    api.no_repo = not_found()
+    with pytest.raises(SourceError) as error:
+        GitHubSource(api, "acme").read(FileAt("data", revision, ".treepos/base.yaml"))
+    assert str(error.value) == (
+        "repo acme/data doesn't exist, or the credential can't read it. If this tree is to make it,"
+        " first apply its entry without this ref, then add .treepos/base.yaml to the new repo, then"
+        " put the ref back"
+    )
+
+
+def test_another_owners_repo_that_isnt_there_isnt_one_the_tree_could_make() -> None:
+    api = Recorded({})
+    api.no_repo = not_found()
+    with pytest.raises(SourceError, match=r"repo shared/data doesn't exist, .* can't read it$"):
+        GitHubSource(api, "acme").read(FileAt("shared/data", MAIN.revision, MAIN.path))
+
+
+@pytest.mark.parametrize(
+    ("revision", "what"), [(Branch("main"), "its branch or its file"), (Commit(SHA), "its file")]
+)
+def test_a_file_missing_from_a_repo_thats_there_doesnt_blame_the_repo(
+    revision: Branch | Commit, what: str
+) -> None:
+    api = Recorded({}, on_main=frozenset({SHA}))
+    with pytest.raises(SourceError, match=rf"doesn't exist: {what}$"):
+        GitHubSource(api, "acme").read(FileAt(MAIN.repo, revision, MAIN.path))
+
+
+def test_a_repo_that_cant_be_asked_about_isnt_said_to_be_missing() -> None:
+    api = Recorded({})
+    api.no_repo = bad_gateway()
+    with pytest.raises(SourceError, match="whether its repo is there can't be read: "):
+        GitHubSource(api, "acme").read(MAIN)
 
 
 def test_a_repo_with_no_branches_has_no_commit_on_one() -> None:
