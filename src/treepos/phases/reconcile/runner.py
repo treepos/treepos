@@ -9,8 +9,9 @@ other operation and waiting for each, so a change that fails, such as moving a t
 being removed, keeps anything from being removed. A wanted object is left as it is while the node
 it's declared in, or the one its settings are written in, is held, or if it wasn't built whole.
 Nothing is removed while any node is held or any object isn't whole: what wasn't built could want
-anything. A type GitHub couldn't be read for plans nothing. What a type says about a pairing, such
-as a claim, is a finding beside the plan.
+anything. What's barred, such as someone suspended, is the exception: it's removed first, waiting
+for nothing, whatever is held. A type GitHub couldn't be read for plans nothing. What a type says
+about a pairing, such as a claim, is a finding beside the plan.
 A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
 repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
 removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
@@ -20,7 +21,7 @@ What GitHub makes by itself as the plan runs, as the account it's applied as, su
 creator, is live too, once the operation that makes it has run, and is changed or removed.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import replace
 from typing import Any
@@ -49,11 +50,13 @@ def reconcile(
     *,
     findings: Sequence[Finding] = (),
     spared: frozenset[Key] = frozenset(),
+    barred: frozenset[Key] = frozenset(),
     account: int | None = None,
 ) -> Outcome[Plan]:
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
     live objects `spared` names are never removed, whoever declares them, such as the runner's
-    own account; `account` is the one the plan is applied as, if it's one."""
+    own account; the others `barred` names are removed first, whatever is held, such as someone
+    suspended; `account` is the one the plan is applied as, if it's one."""
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     known = [w for w in wanted if w.type.name in live]
     claims = claimed_twice(wanted, live)
@@ -82,14 +85,17 @@ def reconcile(
         )
     ]
     diffs, waiting = _diffs(planning, paired, followed, live)
-    chains = [
+    out = barred - spared
+    chains = [[step(types[each.type], each)] for each in _barred(followed, out, types)]
+    chains += [
         [step(w.type, Planned(w.type.name, op, w.node)) for op in ops]
         for w, ops in zip(planning, diffs, strict=True)
     ]
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
     everything = tuple(range(len(changes)))
-    removals = _removals(followed, kept | leaving.kept | spared, types) if settled else ()
+    staying = kept | leaving.kept | spared
+    removals = _removals(followed, staying, out, types) if settled else ()
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
         plan, (*claims, *leaving.findings, *limited, *waiting, *notices, *reported(holds))
@@ -230,13 +236,24 @@ def _renames(planning: Sequence[Wanted[Any]], live: Live) -> Renames:
     return renames
 
 
+def _barred(
+    live: Live, out: AbstractSet[Key], types: Mapping[str, ObjectType[Any, Any]]
+) -> Iterator[Planned]:
+    """The removal of each live object `out` names."""
+    for name, found in live.items():
+        barred = [each for address, each in found.items() if (name, address) in out]
+        if barred:
+            yield from (Planned(name, op, None) for op in types[name].remove(barred))
+
+
 def _removals(
     followed: Live,
     kept: AbstractSet[tuple[str, str | None]],
+    out: AbstractSet[Key],
     types: Mapping[str, ObjectType[Any, Any]],
 ) -> tuple[Planned, ...]:
     """What nobody wants, removed as it will be once the plan's changes have run, but for what's
-    within something removed too, which GitHub removes with it."""
+    `out` by then, and what's within something removed, which GitHub removes with it."""
     gone = {
         (name, address): each
         for name, found in followed.items()
@@ -248,8 +265,10 @@ def _removals(
         type = types[name]
         alone = [
             each
-            for (of, _), each in gone.items()
-            if of == name and not any(key in gone for key in type.within(each))
+            for (of, at), each in gone.items()
+            if of == name
+            and (of, at) not in out
+            and not any(key in gone for key in type.within(each))
         ]
         if alone:
             removals += (Planned(name, op, None) for op in type.remove(alone))

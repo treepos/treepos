@@ -67,6 +67,9 @@ To keep a team's settings in its own repo, which takes three steps for a new one
 What a run does with each change to a repo's entry, such as a new name or a move to another file:
 [docs/changes.md](https://github.com/treepos/treepos/blob/main/docs/changes.md).
 
+How to get someone out of the org at once, even while a file is broken:
+[docs/suspending.md](https://github.com/treepos/treepos/blob/main/docs/suspending.md).
+
 To run it as a runner, in a runner repo's GitHub Actions:
 [docs/actions.md](https://github.com/treepos/treepos/blob/main/docs/actions.md).
 

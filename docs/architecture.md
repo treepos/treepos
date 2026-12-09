@@ -144,8 +144,8 @@ object, and no other object can take it.
 
 What's the same for every object is a phase's, never repeated in a kind or an object type: holding
 a broken subtree, matching renames by `previously`, fields left unmanaged, and what happens to a
-live object nobody declares. A phase also checks what a kind or object type gives it, so a bug in
-one is reported as that type's.
+live object nobody declares, or that's barred, such as someone suspended. A phase also checks what a
+kind or object type gives it, so a bug in one is reported as that type's.
 
 ## The layers
 
