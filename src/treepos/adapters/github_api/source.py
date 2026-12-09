@@ -11,7 +11,8 @@ shares its network's commits, so one pushed only to a fork would otherwise be re
 own (T34). The default branch is tried first, which a pin is nearly always on, and the others
 only if it isn't there. Each repo and commit is checked once. A path is sent as written, and
 GitHub's case-sensitive on it (unverified). Any call failing is a `SourceError`, never an empty
-file.
+file. One for a repo that isn't there says how a tree makes a repo and then reads a file in it, as a
+ref written before its repo is made is the likeliest cause.
 """
 
 from treepos.adapters.github_api.api import NOT_FOUND, ApiError, SourceApi
@@ -47,10 +48,7 @@ class GitHubSource:
             found = self._api.file(owner or self._owner, name, path, ref=ref)
         except ApiError as error:
             if error.status == NOT_FOUND:
-                raise SourceError(
-                    f"{at} doesn't exist: its repo, branch, commit or file, or the credential can't"
-                    " read it"
-                ) from error
+                raise SourceError(self._missing(at, owner or self._owner, name)) from error
             raise SourceError(f"{at} can't be read: {error}") from error
         if found.kind != "file":
             raise SourceError(f"{at} is a {found.kind}, not a file: use a ref/file to share one")
@@ -60,6 +58,28 @@ class GitHubSource:
             return found.content.decode("utf-8")
         except UnicodeDecodeError as error:
             raise SourceError(f"{at} isn't UTF-8: {error}") from error
+
+    def _missing(self, at: FileAt, owner: str, repo: str) -> str:
+        """What's missing of `at`, which GitHub answered 404 for: it says so of a repo, a branch and
+        a file alike, so the repo is asked for by itself. A commit is on a branch by now."""
+        try:
+            self._api.default_branch(owner, repo)
+        except ApiError as error:
+            if error.status == NOT_FOUND:
+                return self._no_repo(at, owner, repo)
+            return f"{at} wasn't found, and whether its repo is there can't be read: {error}"
+        what = "its branch or its file" if isinstance(at.revision, Branch) else "its file"
+        return f"{at} doesn't exist: {what}"
+
+    def _no_repo(self, at: FileAt, owner: str, repo: str) -> str:
+        """That `owner/repo` isn't there, and if it's one the tree could make, how to."""
+        missing = f"repo {owner}/{repo} doesn't exist, or the credential can't read it"
+        if owner.lower() != self._owner.lower():
+            return missing
+        return (
+            f"{missing}. If this tree is to make it, first apply its entry without this ref, then"
+            f" add {at.path} to the new repo, then put the ref back"
+        )
 
     def _check_on_a_branch(self, at: FileAt, owner: str, repo: str, sha: str) -> None:
         """A `SourceError` unless `sha` is on some branch of `owner/repo`."""
@@ -73,6 +93,8 @@ class GitHubSource:
                     if branch != default
                 )
             except ApiError as error:
+                if error.status == NOT_FOUND:
+                    raise SourceError(self._no_repo(at, owner, repo)) from error
                 raise SourceError(f"{at} can't be checked to be on a branch: {error}") from error
         if not self._on_a_branch[key]:
             raise SourceError(

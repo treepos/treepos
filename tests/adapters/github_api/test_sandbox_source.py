@@ -1,5 +1,5 @@
 """The GitHub source against a sandbox org: a file committed to a repo, read back at its branch and
-at its commit, and a folder and a missing file refused.
+at its commit, and a folder, a missing file and a missing repo refused.
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its repos and write their contents (Contents: read and write), deleting every repo in the org
@@ -67,6 +67,9 @@ def test_a_committed_file_is_read_at_its_branch_and_its_commit() -> None:
             source.read(FileAt(REPO, Branch(branch), "teams"))
         with pytest.raises(SourceError, match="doesn't exist"):
             source.read(FileAt(REPO, Branch(branch), "teams/gone.yaml"))
+        for revision in (Branch(branch), Commit(sha)):
+            with pytest.raises(SourceError, match=f"repo {org}/never-made doesn't exist"):
+                source.read(FileAt("never-made", revision, "teams/ops.yaml"))
     finally:  # no repo is left to hold a custom property up (test_sandbox_repos's `_undefine`)
         clear_repos(api, github, org)
 
