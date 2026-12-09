@@ -159,6 +159,14 @@ class RepoData:
     settings: Mapping[str, object] = field(default_factory=dict[str, object])
 
 
+@dataclass(frozen=True)
+class RepoAlone:
+    """A repo as GitHub's REST API gives it read by its name: its ID and custom property values."""
+
+    id: int
+    properties: Mapping[str, str | tuple[str, ...]]  # a multi-select's as a tuple, none left out
+
+
 class ReposApi(Protocol):
     def repos(self, org: str) -> list[RepoData]:
         """Every repo in `org`, every page of them."""
@@ -171,6 +179,11 @@ class ReposApi(Protocol):
 
     def repo_settings(self, org: str, name: str) -> dict[str, object]:
         """A repo's provider settings that only reading it alone holds, as GitHub names them."""
+        ...
+
+    def repo_alone(self, org: str, name: str) -> RepoAlone:
+        """A repo read by its name, not from the org's listing, which can show a new one only
+        some moments on."""
         ...
 
     def create_repo(

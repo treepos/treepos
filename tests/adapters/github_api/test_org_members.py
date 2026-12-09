@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.org_members import ORG, OrgMembersContract
-from tests.support.api_errors import bad_gateway, not_found, retried
+from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
 from tests.support.fake_github_api import FakeGitHubApi
 
 from treepos.adapters.github_api.api import InvitationData
@@ -103,3 +103,41 @@ def test_a_removal_github_cant_find_without_trying_it_again_is_refused() -> None
     api.fail(not_found(), on=["remove_membership"])
     with pytest.raises(WriteRefused, match="404"):
         OrgMembersWriter(api).run(ORG, Remove(2, expect={}))
+
+
+@pytest.mark.parametrize(
+    "there",
+    [OrgMember(2, "owner", pending=True), OrgMember(2, "owner")],
+    ids=["invited in that role", "a member in it"],
+)
+def test_an_invitation_tried_again_and_then_refused_is_done_where_they_read_back(
+    there: OrgMember,
+) -> None:
+    api = fake_with(WILL, there)  # GitHub invited them before its answer was lost
+    api.fail(retried(422), on=["invite"])
+    OrgMembersWriter(api).run(ORG, Invite(2, "owner"))
+
+
+@pytest.mark.parametrize(
+    ("there", "status"),
+    [
+        ((OrgMember(2, "member", pending=True),), 422),
+        ((OrgMember(2, "member"),), 422),
+        ((), 502),
+    ],
+    ids=["invited in another role", "a member in another", "not there"],
+)
+def test_an_invitation_tried_again_and_then_refused_is_refused_where_they_dont_read_back(
+    there: tuple[OrgMember, ...], status: int
+) -> None:
+    api = fake_with(WILL, *there)
+    api.fail(retried(status), on=["invite"])
+    with pytest.raises(WriteRefused, match=str(status)):
+        OrgMembersWriter(api).run(ORG, Invite(2, "owner"))
+
+
+def test_an_invitation_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
+    api = fake_with(WILL, OrgMember(2, "owner", pending=True))
+    api.fail(unprocessable("Validation Failed: already invited"), on=["invite"])
+    with pytest.raises(WriteRefused, match="already invited"):
+        OrgMembersWriter(api).run(ORG, Invite(2, "owner"))

@@ -54,6 +54,7 @@ from treepos.adapters.github_api.api import (
     ApiError,
     InvitationData,
     OrgData,
+    RepoAlone,
     RepoData,
     TeamData,
     TeamMemberData,
@@ -417,17 +418,25 @@ class FakeGitHubApi:
     def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
         self._call("property_values", org)
         self._known(org)
-        defined = self.github.properties(org)
-        held: dict[int, dict[str, str | tuple[str, ...]]] = {}
-        for repo in self.github.repos(org).values():
-            assert repo.id is not None
-            if (org, repo.id) in self._values:
-                held[repo.id] = self._values[(org, repo.id)]
-            elif (
-                repo.marks is not None
-            ):  # GitHub holds no value of a property the org doesn't define
-                held[repo.id] = {k: v for k, v in repo.marks.values().items() if k in defined}
-        return held
+        repos = self.github.repos(org).values()
+        held = {repo.id: self._held(org, repo) for repo in repos if repo.id is not None}
+        return {repo_id: values for repo_id, values in held.items() if values is not None}
+
+    def repo_alone(self, org: str, name: str) -> RepoAlone:
+        self._call("repo_alone", org, name)
+        repo = self._repo(org, name)
+        assert repo.id is not None
+        return RepoAlone(repo.id, self._held(org, repo) or {})
+
+    def _held(self, org: str, repo: Repo) -> dict[str, str | tuple[str, ...]] | None:
+        """`repo`'s custom property values, none where it holds none."""
+        assert repo.id is not None
+        if (org, repo.id) in self._values:
+            return self._values[(org, repo.id)]
+        if repo.marks is None:
+            return None
+        defined = self.github.properties(org)  # GitHub holds no value of a property not defined
+        return {k: v for k, v in repo.marks.values().items() if k in defined}
 
     def repo_settings(self, org: str, name: str) -> dict[str, object]:
         self._call("repo_settings", org, name)

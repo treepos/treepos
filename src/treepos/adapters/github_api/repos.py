@@ -16,7 +16,9 @@ provider settings, then its topics; an update renames or changes visibility and 
 one call, then sets topics; an archive writes its marks, then archives, since an archived repo is
 read-only; a restore unarchives. The client's retry policy waits out a repo GitHub says is still
 changing (`retrying.py`). A write is made as `writing.py` says, a refusal naming the repo; a rename
-is read back by the repo's new name in the org's list, since GitHub takes a name in any case."""
+is read back by the repo's new name in the org's list, since GitHub takes a name in any case, and a
+create by reading the repo alone, not from the listing, for the marks it was made with and its ID;
+never one made unmarked, which can't be told from anyone's."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -127,7 +129,8 @@ class ReposWriter:
         match operation:
             case CreateRepo(repo=repo):
                 owned = None if repo.marks is None else self._made.owned(org, repo.marks)
-                self._write(org, repo.name, lambda: self._create(org, repo, owned))
+                made: Done = lambda _: self._found(org, repo.name, owned)  # noqa: E731
+                self._write(org, repo.name, lambda: self._create(org, repo, owned), done=made)
                 if settings := repo.provider.model_dump(exclude_none=True):
                     self._write(org, repo.name, lambda: api.update_repo(org, repo.name, settings))
                 if repo.topics:
@@ -158,6 +161,22 @@ class ReposWriter:
             org, name=repo.name, visibility=repo.visibility, properties=values
         )
         self._made.add(org, repo.name, made)
+
+    def _found(self, org: str, name: str, marks: Marks | None) -> bool:
+        """Whether the repo `name` reads back with `marks`, so it's the one a create of it with
+        them made, whose ID is then noted as made: never one made unmarked, which can't be told
+        from anyone's."""
+        if marks is None:
+            return False
+        try:
+            there = self._api.repo_alone(org, name)
+        except ApiError:
+            return False
+        sent = marks.values()
+        if {k: there.properties.get(k) for k in sent} != sent:
+            return False
+        self._made.add(org, name, there.id)
+        return True
 
     def _mark(self, org: str, name: str, marks: Marks) -> None:
         values = self._made.owned(org, marks).values()

@@ -32,6 +32,7 @@ from treepos.adapters.github_api.api import (
     FileData,
     InvitationData,
     OrgData,
+    RepoAlone,
     RepoData,
     TeamData,
     TeamMemberData,
@@ -271,6 +272,22 @@ class GithubkitApi:
         answer = self._call(lambda: self._github.rest.repos.get(org, name).json())
         held = cast(Mapping[str, object], answer)
         return {k: held[k] for k in PROVIDER if k not in LISTED and k in held}
+
+    def repo_alone(self, org: str, name: str) -> RepoAlone:
+        answer = self._call(lambda: self._github.rest.repos.get(org, name).json())
+        repo_id, held = _field(answer, "id"), _field(answer, "custom_properties")
+        if not isinstance(repo_id, int) or not isinstance(held, dict):
+            raise ApiError(f"GitHub's answer for repo {name} in {org} lacks its ID or properties")
+        values: dict[str, str | tuple[str, ...]] = {}
+        for key, value in cast(dict[str, object], held).items():
+            each = cast(list[object], value) if isinstance(value, list) else None
+            if isinstance(value, str):
+                values[key] = value
+            elif each is not None and all(isinstance(one, str) for one in each):
+                values[key] = tuple(str(one) for one in each)
+            elif value is not None:
+                raise ApiError(f"GitHub's answer for repo {name} in {org} has an odd {key}")
+        return RepoAlone(repo_id, values)
 
     def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
         rest = self._github.rest

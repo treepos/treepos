@@ -4,14 +4,16 @@
 githubkit asks a policy after each failed request (`auto_retry`) and does the waiting itself. Every
 client a run builds is given the run's one `Retrying`, so its budget covers the whole run. It tries
 again a rate limit it may wait out, a write GitHub answers is still changing, and a server error or
-a lost answer for a request that's safe to make twice; nothing else. Each wait is up to `JITTER`
-longer at random. A failure getting the installation token a request needs is decided on as
-itself. It records whether the request it's deciding on was tried again on a server error or a lost
-answer, which may then already have been carried out (`retried`), for the adapter to say on the
-error it raises.
+a lost answer for a request that's safe to make twice, or for a create GitHub won't make twice, its
+writer reading back what's there if GitHub refuses it (`writing.py`); nothing else. Each wait is up
+to `JITTER` longer at random. A failure getting the installation token a request needs is decided
+on as itself. It records whether the request it's deciding on was tried again on a server error or
+a lost answer, which may then already have been carried out (`retried`), for the adapter to say on
+the error it raises.
 """
 
 import random
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -38,6 +40,8 @@ LEAST = 0.001  # never no wait at all, which githubkit takes for a minute
 # ago, and a rename while the old name's lock is held (both seen in sandbox runs).
 STILL_CHANGING = ("still in progress", "lock could not be acquired")
 SAFE_TWICE = frozenset({"GET", "PUT", "PATCH", "DELETE"})
+# The creates GitHub refuses a second of, as taken: a repo's or team's name, an invitation's person.
+_ONCE = re.compile(r"^/orgs/[^/]+/(repos|teams|invitations)$")
 _TOKEN = "/access_tokens"  # an installation token's `POST`, safe to make twice
 _NOT_RETRIED = RetryOption(False)
 
@@ -84,12 +88,12 @@ class Retrying:
             if status == 429:
                 return step, False
             if status >= 500:
-                return (step if _safe_twice(request) else None), not _minting(request)
+                return (step if _sent_again(request) else None), not _minting(request)
             if method != "GET" and count < self.busy_tries and _busy(status, failure):
                 return step, False
             return None, False
         request = _request_of(failure)
-        if request is not None and _safe_twice(request):
+        if request is not None and _sent_again(request):
             return step, not _minting(request)
         return None, False
 
@@ -113,8 +117,16 @@ def _request_of(failure: GitHubException) -> httpx.Request | None:
     return None
 
 
-def _safe_twice(request: httpx.Request) -> bool:
-    return request.method in SAFE_TWICE or _minting(request)
+def _sent_again(request: httpx.Request) -> bool:
+    """Whether `request` may be sent again after a server error or a lost answer: it's the same
+    made twice, or it makes what GitHub won't make a second of."""
+    return request.method in SAFE_TWICE or _minting(request) or _made_once(request)
+
+
+def _made_once(request: httpx.Request) -> bool:
+    """Whether `request` makes what GitHub won't make a second of: sent again, it's made or
+    refused."""
+    return request.method == "POST" and _ONCE.match(request.url.path) is not None
 
 
 def _minting(request: httpx.Request) -> bool:

@@ -2,6 +2,7 @@
 the repos contract and for what's particular to GitHub's API."""
 
 from collections.abc import Iterable
+from typing import cast
 
 import pytest
 from tests.contracts.repos import MARKS, ORG, REMOVED, TREE, ReposContract
@@ -216,3 +217,64 @@ def test_a_rename_refused_without_being_tried_again_is_refused_whatever_reads() 
     api.fail(unprocessable("Validation Failed: name already exists"), on=["update_repo"])
     with pytest.raises(WriteRefused, match="already exists"):
         ReposWriter(api).run(ORG, RENAME)
+
+
+# --- a create tried again -----------------------------------------------------------------------
+
+API = Repo("api", marks=MARKS)
+
+
+def test_a_create_tried_again_and_then_refused_is_done_where_the_repo_reads_back_marked() -> None:
+    api = fake_with(API)  # GitHub made it before its answer was lost
+    api.fail(retried(422), on=["create_repo"])
+    ReposWriter(api).run(ORG, CreateRepo(API))
+
+
+def test_a_repo_found_made_gives_its_id_to_the_repos_it_owns() -> None:
+    api = fake_with(API)
+    api.fail(retried(422), on=["create_repo"], times=1)
+    writer = ReposWriter(api)
+    writer.run(ORG, CreateRepo(API))
+    writer.run(ORG, CreateRepo(Repo("web", marks=Marks(TREE, None, "web", owner_name="api"))))
+    sent = cast("dict[str, str]", api.calls_to("create_repo")[-1][-1])
+    assert sent["treepos_owner"] == str({r.name: r.id for r in api.repos(ORG)}["api"])
+
+
+@pytest.mark.parametrize(
+    "there",
+    [
+        Repo("api", marks=Marks("2", "org", "api")),
+        Repo("api", marks=Marks(TREE, "7", "api")),
+        Repo("api", marks=REMOVED),
+        Repo("api"),
+    ],
+    ids=["another tree's", "another owner's", "removed", "unmarked"],
+)
+def test_a_create_tried_again_and_then_refused_is_refused_where_the_repo_there_isnt_it(
+    there: Repo,
+) -> None:
+    api = fake_with(there)
+    api.fail(retried(422), on=["create_repo"])
+    with pytest.raises(WriteRefused, match="422"):
+        ReposWriter(api).run(ORG, CreateRepo(API))
+
+
+def test_a_create_tried_again_and_then_refused_is_refused_where_no_repo_is_there() -> None:
+    api = fake_with()
+    api.fail(retried(502), on=["create_repo"])
+    with pytest.raises(WriteRefused, match="502"):
+        ReposWriter(api).run(ORG, CreateRepo(API))
+
+
+def test_an_unmarked_create_tried_again_is_refused_as_there_is_no_telling_it_was_this_one() -> None:
+    api = fake_with(Repo("api"))
+    api.fail(retried(422), on=["create_repo"])
+    with pytest.raises(WriteRefused, match="422"):
+        ReposWriter(api).run(ORG, CreateRepo(Repo("api")))
+
+
+def test_a_create_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
+    api = fake_with(API)
+    api.fail(unprocessable("Validation Failed: name already exists"), on=["create_repo"])
+    with pytest.raises(WriteRefused, match="already exists"):
+        ReposWriter(api).run(ORG, CreateRepo(API))
