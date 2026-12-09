@@ -2,7 +2,8 @@
 may not have been made, is a `WriteRefused`; the next plan reads what's there. A write the client
 tried again may already have been carried out the first time (`ApiError.retried`), so one GitHub
 then refuses is done if what it was to make reads back: a delete answering that there's nothing
-there (`gone`), or a rename whose new name the writer reads."""
+there (`gone`), a rename whose new name the writer reads, or a create, which GitHub refuses as
+taken where it was made, whose writer reads back what it sent."""
 
 from collections.abc import Callable
 

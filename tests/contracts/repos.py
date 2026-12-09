@@ -130,10 +130,15 @@ class ReposContract(Settles):
         with pytest.raises(ReadError):
             reader.read("no-such-org")
 
-    def test_a_name_names_one_repo_as_github_compares_names(self) -> None:
+    @pytest.mark.parametrize(
+        "name",
+        [pytest.param("api", marks=pytest.mark.unverified), "API"],
+        ids=["the same", "another case"],
+    )
+    def test_a_name_names_one_repo_as_github_compares_names(self, name: str) -> None:
         _, writer = self.make([Repo("api")])
         with pytest.raises(WriteRefused):
-            writer.run(self.org, CreateRepo(Repo("API")))
+            writer.run(self.org, CreateRepo(Repo(name)))
 
     def test_a_rename_keeps_the_repo_and_its_id(self) -> None:
         reader, writer = self.make([Repo("api")])

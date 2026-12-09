@@ -11,7 +11,9 @@ a read is the org's whole. Any call failing is a `ReadError`, never an org with 
 
 GitHub names a member by login in a change or a removal, so the login is looked up from the ID
 first. A role is set only on someone who's accepted, as the contract says, where GitHub would
-invite anyone else. A write is made as `writing.py` says, a refusal naming the account.
+invite anyone else. A write is made as `writing.py` says, a refusal naming the account; an
+invitation is read back by the account and its role, in the org's lists of members and
+invitations, which can show it only some moments on.
 """
 
 from collections.abc import Callable, Mapping
@@ -67,7 +69,8 @@ class OrgMembersWriter:
         match operation:
             case Invite(role=role):
                 invite_as = _INVITE_AS[role]
-                self._write(org, account, lambda: self._api.invite(org, account, role=invite_as))
+                invite = partial(self._api.invite, org, account, role=invite_as)
+                self._write(org, account, invite, done=lambda _: self._invited(org, account, role))
             case SetRole(role=role):
                 login = self._login(org, account)
                 state = self._read(org, account, lambda: self._api.membership_state(org, login))
@@ -82,6 +85,15 @@ class OrgMembersWriter:
                 self._write(org, account, remove, done=gone)
             case _:
                 assert_never(operation)
+
+    def _invited(self, org: str, account: int, role: Role) -> bool:
+        """Whether `account` reads back invited as `role`, or a member in it, as an invitation of
+        them GitHub took leaves them."""
+        try:
+            found = OrgMembersReader(self._api).read(org).get(str(account))
+        except ReadError:
+            return False
+        return found is not None and found.role == role
 
     def _login(self, org: str, account: int) -> str:
         try:

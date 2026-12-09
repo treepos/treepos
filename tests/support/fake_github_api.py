@@ -19,7 +19,8 @@ in-memory GitHub, a model of GitHub's state and rules, has no place for:
   `direct_member`, as GitHub names the role.
 - The org's repo listing: only the settings GitHub's listing holds (`LISTED`, the rest are read
   from the repo alone), an empty description or homepage as null, and a custom property's value
-  only for a property the org defines, since GitHub holds no value of one it doesn't.
+  only for a property the org defines, since GitHub holds no value of one it doesn't. A repo read
+  by its name gives every setting, and its custom property values beside them.
 - A custom property's definition as the org holds it, which the in-memory GitHub, defining the
   names only, doesn't keep: defining sets each definition sent, and only those, as GitHub's call
   creates or updates each, so an adapter sending the wrong ones is read back as defined otherwise.
@@ -158,7 +159,8 @@ class FakeGitHubApi:
         self._teams_also.setdefault(org, []).append(team)
 
     def lists_repo_as(self, org: str, name: str, **fields: Any) -> None:
-        """GitHub lists the repo `name` with these `RepoData` fields instead."""
+        """GitHub gives the repo `name` with these `RepoData` fields instead, listed or read by
+        its name."""
         self._repo_as.setdefault((org, name.lower()), {}).update(fields)
 
     def lists_invitation_also(
@@ -417,24 +419,28 @@ class FakeGitHubApi:
     def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
         self._call("property_values", org)
         self._known(org)
-        defined = self.github.properties(org)
-        held: dict[int, dict[str, str | tuple[str, ...]]] = {}
-        for repo in self.github.repos(org).values():
-            assert repo.id is not None
-            if (org, repo.id) in self._values:
-                held[repo.id] = self._values[(org, repo.id)]
-            elif (
-                repo.marks is not None
-            ):  # GitHub holds no value of a property the org doesn't define
-                held[repo.id] = {k: v for k, v in repo.marks.values().items() if k in defined}
-        return held
+        repos = self.github.repos(org).values()
+        held = {repo.id: self._held(org, repo) for repo in repos if repo.id is not None}
+        return {repo_id: values for repo_id, values in held.items() if values is not None}
 
-    def repo_settings(self, org: str, name: str) -> dict[str, object]:
-        self._call("repo_settings", org, name)
+    def repo(self, org: str, name: str) -> RepoData:
+        self._call("repo", org, name)
         repo = self._repo(org, name)
-        return {
-            k: v for k, v in repo.provider.model_dump(exclude_none=True).items() if k not in LISTED
-        }
+        listed = self._listed(org, repo)
+        rest = repo.provider.model_dump(exclude_none=True)
+        settings = {**listed.settings, **{k: v for k, v in rest.items() if k not in LISTED}}
+        read = replace(listed, settings=settings, properties=self._held(org, repo) or {})
+        return replace(read, **self._repo_as.get((org, repo.name.lower()), {}))
+
+    def _held(self, org: str, repo: Repo) -> dict[str, str | tuple[str, ...]] | None:
+        """`repo`'s custom property values, none where it holds none."""
+        assert repo.id is not None
+        if (org, repo.id) in self._values:
+            return self._values[(org, repo.id)]
+        if repo.marks is None:
+            return None
+        defined = self.github.properties(org)  # GitHub holds no value of a property not defined
+        return {k: v for k, v in repo.marks.values().items() if k in defined}
 
     def create_repo(
         self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]

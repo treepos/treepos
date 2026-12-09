@@ -16,7 +16,9 @@ provider settings, then its topics; an update renames or changes visibility and 
 one call, then sets topics; an archive writes its marks, then archives, since an archived repo is
 read-only; a restore unarchives. The client's retry policy waits out a repo GitHub says is still
 changing (`retrying.py`). A write is made as `writing.py` says, a refusal naming the repo; a rename
-is read back by the repo's new name in the org's list, since GitHub takes a name in any case."""
+is read back by the repo's new name in the org's list, since GitHub takes a name in any case, and a
+create by reading the repo alone, not from the listing, for the marks it was made with and its ID;
+never one made unmarked, which can't be told from anyone's."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -45,15 +47,15 @@ _VISIBILITIES: dict[str, Visibility] = {v: v for v in get_args(Visibility.__valu
 
 
 class AloneReads:
-    """Each repo's settings read alone, kept until a write to it: one read per repo per run."""
+    """Each repo read alone, kept until a write to it: one read per repo per run."""
 
     def __init__(self) -> None:
-        self._read: dict[tuple[str, str], dict[str, object]] = {}
+        self._read: dict[tuple[str, str], RepoData] = {}
 
-    def get(self, api: ReposApi, org: str, name: str) -> dict[str, object]:
+    def get(self, api: ReposApi, org: str, name: str) -> RepoData:
         key = (org, name.lower())
         if key not in self._read:
-            self._read[key] = api.repo_settings(org, name)
+            self._read[key] = api.repo(org, name)
         return self._read[key]
 
     def forget(self, org: str, name: str) -> None:
@@ -80,7 +82,8 @@ class ReposReader:
         return {address: self._settled(org, repo) for address, repo in read.items()}
 
     def _settled(self, org: str, repo: Repo) -> Repo:
-        """`repo` with the provider settings only reading it alone holds, if it's read in full."""
+        """`repo`, if it's read in full, with every provider setting reading it alone gives over
+        those its listing gave."""
         if not self._full(repo):
             return repo
         try:
@@ -88,7 +91,7 @@ class ReposReader:
         except ApiError as error:
             raise ReadError(f"{org}'s repo {repo.name} can't be read: {error}") from error
         listed = repo.provider.model_dump(exclude_none=True)
-        return replace(repo, provider=_provider(org, repo.name, listed | alone))
+        return replace(repo, provider=_provider(org, repo.name, listed | dict(alone.settings)))
 
 
 def _repo(org: str, data: RepoData, values: Mapping[str, str | tuple[str, ...]]) -> Repo:
@@ -132,7 +135,8 @@ class ReposWriter:
         match operation:
             case CreateRepo(repo=repo):
                 owned = None if repo.marks is None else self._made.owned(org, repo.marks)
-                self._write(org, repo.name, lambda: self._create(org, repo, owned))
+                made: Done = lambda _: self._found(org, repo.name, owned)  # noqa: E731
+                self._write(org, repo.name, lambda: self._create(org, repo, owned), done=made)
                 if settings := repo.provider.model_dump(exclude_none=True):
                     self._write(org, repo.name, lambda: api.update_repo(org, repo.name, settings))
                 if repo.topics:
@@ -163,6 +167,22 @@ class ReposWriter:
             org, name=repo.name, visibility=repo.visibility, properties=values
         )
         self._made.add(org, repo.name, made)
+
+    def _found(self, org: str, name: str, marks: Marks | None) -> bool:
+        """Whether the repo `name` reads back with `marks`, so it's the one a create of it with
+        them made, whose ID is then noted as made: never one made unmarked, which can't be told
+        from anyone's."""
+        if marks is None:
+            return False
+        try:
+            there = self._api.repo(org, name)
+        except ApiError:
+            return False
+        sent, held = marks.values(), there.properties
+        if held is None or {k: held.get(k) for k in sent} != sent:
+            return False
+        self._made.add(org, name, there.id)
+        return True
 
     def _mark(self, org: str, name: str, marks: Marks) -> None:
         values = self._made.owned(org, marks).values()
