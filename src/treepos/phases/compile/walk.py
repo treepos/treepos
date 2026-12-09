@@ -156,7 +156,7 @@ class _Walk:
             return self.ref(holder, document, field, holds, within=within, at=at)
         if definition is not None and definition.kind.role is Role.PASS_THROUGH:
             return self.pass_through(holder, document, field, holds, within=within, at=at)
-        if definition is not None and not self._takes(holds, definition, at):
+        if definition is not None and not self._takes(holds, definition, at, self.file_node):
             return None
         return self.object(document, within=within, at=at)
 
@@ -210,19 +210,25 @@ class _Walk:
         if self.resolve is None:
             raise ValueError("a ref was met in a walk given no way to resolve one")
         outcome = self.resolve(ref, holds, within, at, self.above)
-        self.findings.extend(outcome.findings)
         target = outcome.value
-        if target is None:
+        if target is not None and not self._refs(ref, target, holds, at):
             return None
+        self.findings.extend(outcome.findings)
+        return target
+
+    def _refs(self, ref: Built, target: Built, holds: Holds, at: FieldPath) -> bool:
+        """Whether `ref` brings in `target`, the object its file holds. If not, that's the one
+        finding about the file: what's inside was placed by a handle or a kind that's wrong, so its
+        own findings could name a node beside this one. It's the mistake of whoever writes the
+        file: a child node's, if the file is its entry, so a child never holds the node above it.
+        """
         if target.placed.handle != ref.placed.handle:
             problem = f"the ref's file holds {target.placed.handle}, not {ref.placed.handle}"
             self.findings.append(
-                Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
+                Finding(Code.SCHEMA_INVALID, target.file_node, {"problem": problem}, at)
             )
-            return None
-        if not self._takes(holds, target.placed.definition, at):
-            return None
-        return target
+            return False
+        return self._takes(holds, target.placed.definition, at, target.file_node)
 
     def _refused(self, ref: Built, at: FieldPath) -> bool:
         """Whether a pass-through above refuses `ref`, each refusal a finding; a ref belongs to
@@ -247,16 +253,15 @@ class _Walk:
             return None
         return self.catalogue.definition(kind)
 
-    def _takes(self, holds: Holds, definition: KindDef[Any], at: FieldPath) -> bool:
+    def _takes(self, holds: Holds, definition: KindDef[Any], at: FieldPath, node: NodePath) -> bool:
+        """Whether a field that `holds` says takes the kind; if not, it's an error of `node`'s."""
         if definition.kind.role is Role.CONTRACT:
             return True  # never written as an object, which validating it reports
         contract = definition.kind.implements
         held_as = contract if contract in holds.kinds else definition.name  # held by its contract
         if held_as not in holds.kinds:
             problem = f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
-            self.findings.append(
-                Finding(Code.SCHEMA_INVALID, self.file_node, {"problem": problem}, at)
-            )
+            self.findings.append(Finding(Code.SCHEMA_INVALID, node, {"problem": problem}, at))
             return False
         return True
 

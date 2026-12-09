@@ -5,6 +5,7 @@ from collections.abc import Iterator, Sequence
 from functools import partial
 from typing import Annotated, Any
 
+import pytest
 from tests.support.walk import read_files, written
 
 from treepos.core.codes import Code
@@ -38,6 +39,10 @@ ACME = NodePath(("acme",))
 class Realm(Spec):
     realms: Annotated[Many[Held], Holds("realm")] = ()
     widgets: Annotated[Many[Held], Holds("widget")] = ()
+
+
+class Holder(Spec):
+    realm: Annotated[Held, Holds("realm")]
 
 
 class FancySpec(RendererSpec):
@@ -87,6 +92,11 @@ CATALOGUE = Catalogue.build(
             name="widget",
             role=Role.OBJECT,
             spec=Widget,
+        ),
+        Kind(  # an object that's no node, holding one
+            name="holder",
+            role=Role.OBJECT,
+            spec=Holder,
         ),
     ]
 )
@@ -188,6 +198,46 @@ def test_a_refs_file_must_hold_an_object_with_the_refs_handle() -> None:
     assert "holds other, not docs" in finding.summary  # which handle it held is what's reported
     assert top is not None
     assert top.children == ()
+
+
+@pytest.mark.parametrize(
+    ("held", "problem"),
+    [
+        (written("realm", "other"), "the ref's file holds other, not sub"),
+        (written("widget", "sub"), "this field holds realm, not widget"),
+    ],
+    ids=["another handle", "another kind"],
+)
+def test_a_child_nodes_file_holding_the_wrong_object_is_that_nodes_error_not_the_one_aboves(
+    held: dict[str, Any], problem: str
+) -> None:
+    sub = FileAt("org-tree", MAIN, ".treepos/sub.yaml")
+    _, [finding] = read({BASE: realm("acme", realms=[file_ref("sub", "sub.yaml")]), sub: held})
+    assert (finding.node, finding.file, finding.summary) == (ACME.child("sub"), BASE, problem)
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        written("realm", "other", realms=[file_ref("inner", "missing.yaml")]),
+        written(
+            "wrap", child=written("realm", "other", realms=[file_ref("inner", "missing.yaml")])
+        ),
+        written("holder", "sub", realm=file_ref("other", "missing.yaml")),
+    ],
+    ids=["another handle", "another handle, wrapped", "another kind"],
+)
+def test_nothing_in_a_child_nodes_file_holding_the_wrong_object_is_the_error_of_a_node_beside_it(
+    held: dict[str, Any],
+) -> None:
+    sub = BASE.beside("sub.yaml")
+    beside = realm("other", realms=[realm("inner")])
+    top, findings = read(
+        {BASE: realm("acme", realms=[beside, file_ref("sub", "sub.yaml")]), sub: held}
+    )
+    assert [f.node for f in findings] == [ACME.child("sub")]
+    assert top is not None
+    assert [child.built.placed.handle for child in top.children] == ["other"]
 
 
 def test_a_refs_file_that_cant_be_read_is_reported_at_the_ref_for_its_node() -> None:

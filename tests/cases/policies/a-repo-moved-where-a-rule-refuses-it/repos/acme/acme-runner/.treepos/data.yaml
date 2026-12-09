@@ -1,0 +1,8 @@
+kind: repository_config
+handle: data
+spec:
+  repositories:
+    - kind: repository
+      handle: web
+      spec:
+        github: {name: web}

@@ -1,0 +1,4 @@
+error name_claimed_twice acme/data: repository name:data can't be claimed here: another claims it
+warning node_held acme/data: held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: name_claimed_twice
+warning node_held acme/docs: held with everything below it: nothing is planned for them, and nothing is removed, until this is fixed: schema_invalid
+error schema_invalid acme/docs: the ref's file holds other, not docs (.treepos@local:org.yaml:26, spec.repositories[2].spec.config)

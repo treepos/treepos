@@ -1,0 +1,5 @@
+# The org's rule names the repos below data data-*, and ml.yaml, which data.yaml brings in, declares
+# billing: only ml is held, and data and data-pipeline are still made.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [policy_violation, node_held]}

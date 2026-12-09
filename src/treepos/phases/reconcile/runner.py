@@ -1,20 +1,21 @@
 """The reconcile phase: what the tree wants against what GitHub has, as an ordered plan.
 
-Each wanted object is paired with the live one under its address, or else under a former one
-from `previously`, which a live object still under any wanted object's own address, held or not,
-is never taken by. Each live object is then taken as it will be once the plan's renames, of every
-type, have run, and paired at the address it will have: a team's member follows the team's
-rename. What differs is changed; what's missing is made. A live object whose address nobody
-declares, such as a repo marked for an object that's gone, is paired where its type says one without
-an owner is: that's a move. While anything is held it waits, its object alone left as it is, as
-what's held could still declare it. A live object nobody wants is removed,
-after every other operation and waiting for each, so a change that fails, such as moving a team
-off a parent being removed, keeps anything from being removed. A wanted object is left as it is
-while the node it's declared in, or the one its settings are written in, is held, or if it wasn't
-built whole. Nothing is removed while any node is held or any object isn't whole: what wasn't built
-could want anything. A type GitHub couldn't be read for plans nothing. A wanted object whose name
-its type says is taken, such as a repo's another repo has, holds its node; what a type says about a
-pairing, such as a claim, is a finding beside the plan.
+Each wanted object is paired with the live one under its address, or else under a former one from
+`previously`, which a live object still under any wanted object's own address, held or not, is never
+taken by. Each live object is then taken as it will be once the plan's renames, of every type, have
+run, and paired at the address it will have: a team's member follows the team's rename. What differs
+is changed; what's missing is made. A live object whose address nobody declares, such as a repo
+marked for an object that's gone, is paired where its type says one without an owner is: that's a
+move. One paired under a name its object doesn't list is removed and another made: that's a
+replacement. While anything is held both wait, the object alone left as it is, as what's held could
+still declare the live one. A live object nobody wants is removed, after every other operation and
+waiting for each, so a change that fails, such as moving a team off a parent being removed, keeps
+anything from being removed. A wanted object is left as it is while the node it's declared in, or
+the one its settings are written in, is held, or if it wasn't built whole. Nothing is removed while
+any node is held or any object isn't whole: what wasn't built could want anything. A type GitHub
+couldn't be read for plans nothing. A wanted object whose name its type says is taken, such as a
+repo's another repo has, holds its node; what a type says about a pairing, such as a claim, is a
+finding beside the plan.
 A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
 repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
 removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
@@ -67,9 +68,9 @@ def reconcile(
         holds = held((*findings, *claims, *clashes))
         planning = [w for w in known if w.whole and not is_held(w.settings_node or w.node, holds)]
         settled = not holds and all(w.whole for w in wanted)
-        moves: list[Finding] = []
+        later: list[Finding] = []
         if not settled:
-            planning, moves = _without_moves(planning, _pair(planning, live, owned), live)
+            planning, later = _without_waiting(planning, _pair(planning, live, owned), live)
         renames = _renames(planning, _pair(planning, live, owned), live)
         followed = _followed(live, types, renames, declared)
         paired = _pair(planning, followed, _owned(known, followed))
@@ -110,7 +111,7 @@ def reconcile(
     removals = _removals(followed, kept | spares, types) if settled else ()
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
-        plan, (*claims, *clashes, *moves, *limited, *waiting, *notices, *reported(holds))
+        plan, (*claims, *clashes, *later, *limited, *waiting, *notices, *reported(holds))
     )
 
 
@@ -218,20 +219,33 @@ def _clashes(
     return found
 
 
-def _without_moves(
+def _without_waiting(
     planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live
 ) -> tuple[list[Wanted[Any]], list[Finding]]:
-    """`planning` without each object paired with a live one that isn't at its own address, as
-    nobody declares that: taking it over is a move, and an error says it waits."""
+    """`planning` without each object that waits until nothing is held, and an error for each."""
     kept: list[Wanted[Any]] = []
     waiting: list[Finding] = []
     for w, at in zip(planning, paired, strict=True):
-        if at is None or w.type.address(live[w.type.name][at]) == at:
+        found = None if at is None else _waits(w, live[w.type.name][at], at)
+        if found is None:
             kept.append(w)
         else:
-            params = {"type": w.type.name, "address": at}
-            waiting.append(Finding(Code.MOVE_WAITING, w.node, params))
+            waiting.append(found)
     return kept, waiting
+
+
+def _waits(w: Wanted[Any], live: Any, at: str) -> Finding | None:
+    """Why `w`, paired with `live` at `at`, waits while anything is held, if it does: what's held
+    could still declare the live object it takes over, in a move, or removes, in a replacement."""
+    if w.type.unowned is None:
+        return None
+    name = w.type.unowned(live)
+    params = {"type": w.type.name, "address": name}
+    if at != w.type.address(live):
+        return Finding(Code.MOVE_WAITING, w.node, params)
+    if name not in w.former:
+        return Finding(Code.REPLACEMENT_WAITING, w.node, params)
+    return None
 
 
 def _owned(known: Sequence[Wanted[Any]], live: Live) -> set[tuple[str, str]]:

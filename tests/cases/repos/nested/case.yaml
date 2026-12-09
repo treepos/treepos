@@ -1,0 +1,5 @@
+# The org hands data to its team, whose file declares data-pipeline, and data-ml, handed on in turn:
+# every repo is made in one run, each marked with the node that declares it.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: [repository], findings: []}

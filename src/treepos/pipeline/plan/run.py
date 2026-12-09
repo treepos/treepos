@@ -26,6 +26,7 @@ from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.live import LiveGitHub, LiveSource
+from treepos.pipeline.node_ids import node_ids_clash
 from treepos.pipeline.plan.stamp import Stamp, new
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
@@ -81,7 +82,8 @@ def run_plan(
     observed = observe(login(top), state.read(placing(tree)), root=top.node)
     wanted = desired(compiled.tree, tree)
     kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node, wanted=wanted)
-    found = (*compiled.findings, *observed.findings, *kept.findings)
+    clashes = node_ids_clash(wanted, tree)
+    found = (*compiled.findings, *observed.findings, *kept.findings, *clashes)
     reconciled = reconcile(
         wanted,
         observed.value,
