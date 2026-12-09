@@ -9,7 +9,6 @@ from treepos.adapters.github_api.api import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_source import MemorySource
 from treepos.core.files import Branch, Checkout, FileAt
-from treepos.github.repository.model import Placing
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.runner_folder import RunnerFolder
 
@@ -29,7 +28,7 @@ def test_live_github_opens_as_the_account_with_no_snapshot_or_preview() -> None:
     services = signed_in_as(MemoryGitHub(orgs=["acme"]), BOT)
     live = services.open_live(LiveGitHub("runner"), folder=FOLDER)
     assert (live.account, live.snapshot, live.preview) == (BOT, None, ())
-    assert {"team", "organization"} <= set(live.read(Placing("1", "1")))
+    assert {"team", "organization"} <= set(live.read("1"))
 
 
 def test_only_live_github_is_opened() -> None:

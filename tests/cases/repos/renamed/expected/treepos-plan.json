@@ -1,20 +1,22 @@
 {
-  "ok": true,
+  "ok": false,
   "counts": {
-    "error": 0,
-    "warning": 1,
+    "error": 1,
+    "warning": 0,
     "info": 0
   },
   "findings": [
     {
-      "code": "repo_replaced",
-      "level": "warning",
+      "code": "name_changed",
+      "level": "error",
       "node": "acme",
-      "summary": "repo elsewhere is archived and api made in its place: list elsewhere in previously to rename it instead",
+      "summary": "repository elsewhere is named api here, so nothing about it is changed: list elsewhere in previously to rename it on GitHub, name it elsewhere here to keep the name it has there, or give this entry a new handle if it's another repository",
       "location": null,
       "params": {
-        "old": "elsewhere",
-        "new": "api"
+        "type": "repository",
+        "live": "elsewhere",
+        "declared": "api",
+        "problem": "list elsewhere in previously to rename it on GitHub, name it elsewhere here to keep the name it has there, or give this entry a new handle if it's another repository"
       }
     }
   ],
@@ -38,61 +40,6 @@
         "name": "docs"
       },
       "needs": []
-    },
-    {
-      "id": 2,
-      "op": "archive",
-      "target": {
-        "kind": "repository",
-        "repo_id": 31,
-        "name": "elsewhere"
-      },
-      "preconditions": {
-        "marks": {
-          "treepos_tree": "812044",
-          "treepos_node": "812044",
-          "treepos_handle": "api",
-          "treepos_status": "managed",
-          "treepos_marks": "1"
-        },
-        "archived": false
-      },
-      "changes": {
-        "marks": {
-          "treepos_tree": "812044",
-          "treepos_node": "812044",
-          "treepos_handle": "api",
-          "treepos_status": "removed",
-          "treepos_marks": "1"
-        }
-      },
-      "needs": []
-    },
-    {
-      "id": 3,
-      "op": "create",
-      "target": {
-        "kind": "repository",
-        "org": "acme",
-        "name": "api"
-      },
-      "preconditions": {
-        "absent": true
-      },
-      "changes": {
-        "visibility": "private",
-        "topics": [],
-        "marks": {
-          "treepos_tree": "812044",
-          "treepos_node": "812044",
-          "treepos_handle": "api",
-          "treepos_status": "managed",
-          "treepos_marks": "1"
-        }
-      },
-      "needs": [
-        2
-      ]
     }
   ]
 }

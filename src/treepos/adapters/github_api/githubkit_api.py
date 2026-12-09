@@ -287,11 +287,15 @@ class GithubkitApi:
 
     def create_repo(
         self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
-    ) -> None:
+    ) -> int:
         body: dict[str, Any] = {"name": name, "visibility": visibility}
         if properties:
             body["custom_properties"] = dict(properties)
-        self._send(lambda: self._github.rest.repos.create_in_org(org, data=cast(Any, body)))
+        made = self._send(lambda: self._github.rest.repos.create_in_org(org, data=cast(Any, body)))
+        repo_id = cast(Mapping[str, object], made.json()).get("id")
+        if not isinstance(repo_id, int):
+            raise ApiError(f"GitHub's answer to making repo {name} in {org} lacks its ID")
+        return repo_id
 
     def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
         body = dict(changes)
@@ -464,11 +468,11 @@ class GithubkitApi:
             )
         return status
 
-    def _send(self, call: Callable[[], object]) -> None:
-        """A write whose answer isn't read: githubkit checks its body before sending it, and a
-        value the body can't hold is an `ApiError`, as a refusal of GitHub's own is."""
+    def _send[T](self, call: Callable[[], T]) -> T:
+        """A write whose body githubkit checks before sending it: a value the body can't hold is an
+        `ApiError`, as a refusal of GitHub's own is."""
         try:
-            self._call(call)
+            return self._call(call)
         except ValidationError as error:
             first = error.errors()[0]
             raise ApiError(

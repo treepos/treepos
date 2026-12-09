@@ -2,12 +2,11 @@
 
 from typing import Any
 
-from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Placing, Repo
+from treepos.github.repository.marks import ORG, Marks
+from treepos.github.repository.model import Repo
 
 TREE_ID = "812044"  # the tree's ID, as a runner object declares it
-TREE = Placing(TREE_ID, TREE_ID)
-MARKS = Marks(TREE_ID, TREE_ID, "api")  # the marks the tree puts on its repo `api`
+MARKS = Marks(TREE_ID, ORG, "api")  # the marks the tree puts on its org's repo `api`
 
 
 def repo(name: str = "api", **fields: Any) -> Repo:

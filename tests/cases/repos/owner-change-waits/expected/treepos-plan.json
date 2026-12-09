@@ -7,14 +7,14 @@
   },
   "findings": [
     {
-      "code": "move_waiting",
+      "code": "owner_change_waiting",
       "level": "error",
       "node": "acme",
-      "summary": "repository name:web moves here once nothing is held: until then, a held node could still declare it",
+      "summary": "repository web gets its new owner once nothing is held: until then, a held node could still declare it",
       "location": null,
       "params": {
         "type": "repository",
-        "address": "name:web"
+        "address": "web"
       }
     },
     {
@@ -71,7 +71,7 @@
         "topics": [],
         "marks": {
           "treepos_tree": "812044",
-          "treepos_node": "812044",
+          "treepos_owner": "org",
           "treepos_handle": "api",
           "treepos_status": "managed",
           "treepos_marks": "1"

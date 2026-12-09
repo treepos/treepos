@@ -31,7 +31,6 @@ from treepos.framework.built import Built
 from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
-from treepos.github.repository.model import Placing
 from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
@@ -64,7 +63,7 @@ def _none_to_write() -> Mapping[str, Writer[Any]]:
 
 @dataclass(frozen=True)
 class Live:
-    read: Callable[[Placing], Mapping[str, Reader[Any]]]  # its readers, for a tree
+    read: Callable[[str], Mapping[str, Reader[Any]]]  # its readers, for the tree with an ID
     snapshot: str | None  # the live state's digest, where one is taken
     preview: tuple[str, ...]  # the reasons reading it makes a result a preview
     account: Account | None = None  # the account it's read as, where it's read as one
@@ -91,7 +90,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             state = memory_github.from_live_state(path)
             github = state.github
             return Live(
-                lambda placing: memory_github.readers(github, placing),
+                lambda tree: memory_github.readers(github, tree),
                 state.snapshot,
                 (),
             )
@@ -99,7 +98,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             signed = signed_in(runner, retrying=Retrying())
             api, alone = signed.api, AloneReads()  # one read of each repo alone per run
             return Live(
-                lambda placing: _readers(api, placing, alone),
+                lambda tree: _readers(api, tree, alone),
                 None,
                 (),
                 signed.identity,
@@ -113,7 +112,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             return Live(
-                lambda placing: _readers(api, placing, AloneReads()),
+                lambda tree: _readers(api, tree, AloneReads()),
                 None,
                 (RAW_TOKEN,),
                 account,
@@ -132,11 +131,11 @@ def _writers(api: GithubkitApi, alone: AloneReads) -> Mapping[str, Writer[Any]]:
     }
 
 
-def _readers(api: GithubkitApi, placing: Placing, alone: AloneReads) -> Mapping[str, Reader[Any]]:
+def _readers(api: GithubkitApi, tree: str, alone: AloneReads) -> Mapping[str, Reader[Any]]:
     return {
         MARK_PROPERTIES: MarkPropertiesReader(api),
         ORGANIZATION: OrgReader(api),
-        REPOSITORY: ReposReader(api, placing, alone),
+        REPOSITORY: ReposReader(api, tree, alone),
         TEAM: TeamsReader(api),
         ORG_MEMBER: OrgMembersReader(api),
         TEAM_MEMBER: TeamMembersReader(api),

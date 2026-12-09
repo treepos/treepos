@@ -1,0 +1,1 @@
+error name_changed acme: repository site is named web here, so nothing about it is changed: another repository on GitHub has that name, so rename that one first, name it site here to keep the name it has there, or give this entry a new handle if it's that repository

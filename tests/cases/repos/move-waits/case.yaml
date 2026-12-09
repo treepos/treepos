@@ -1,5 +1,0 @@
-# web's handle changed, which would move it, but docs's config is in a file that isn't there, and
-# could declare web: web waits, left as it is, and api is still made.
-run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
-exit: 1
-about: {operations: all, findings: [ref_unreadable, move_waiting, node_held]}

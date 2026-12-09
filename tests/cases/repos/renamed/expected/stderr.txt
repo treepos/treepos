@@ -1,1 +1,1 @@
-warning repo_replaced acme: repo elsewhere is archived and api made in its place: list elsewhere in previously to rename it instead
+error name_changed acme: repository elsewhere is named api here, so nothing about it is changed: list elsewhere in previously to rename it on GitHub, name it elsewhere here to keep the name it has there, or give this entry a new handle if it's another repository

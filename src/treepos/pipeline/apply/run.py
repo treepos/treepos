@@ -20,7 +20,6 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.framework.built import Built
-from treepos.github.repository.placing import placing
 from treepos.phases.apply.runner import Applied, apply
 from treepos.pipeline import credential
 from treepos.pipeline.apply.plan_file import read_plan
@@ -36,8 +35,8 @@ from treepos.pipeline.runner_folder import RunnerFolder, runner_folder
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
-    identity,
     login,
+    tree_id,
 )
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
@@ -91,30 +90,30 @@ def _to_github(
             " declare; pass --live-state <file> to apply to the live-state file instead"
         )
     state = opened(LiveGitHub(credential.RUNNER), folder=folder, runner=runner)
-    tree, account = identity(runner, top), state.account
+    tree, account = tree_id(runner), state.account
     applying = read_plan(
         plan,
         org=login(top),
         snapshot=None,
-        tree_id=tree.tree,
+        tree_id=tree,
         identity=None if account is None else account.id,
     )
-    reading = state.read(placing(tree))
+    reading = state.read(tree)
     applied = apply(applying.plan, OBJECT_TYPES, reading, state.write(), root=top.node)
-    return applied, applying.plan_id, tree.tree, account
+    return applied, applying.plan_id, tree, account
 
 
 def _to_file(plan: Path, live_state: Path, compiled: RunnerTree, top: Built) -> Applying:
     assert compiled.tree is not None  # its top was read, so it was
-    tree = identity(compiled.tree, top)
+    tree = tree_id(compiled.tree)
     state = from_live_state(live_state)
     github = state.github
-    applying = read_plan(plan, org=login(top), snapshot=state.snapshot, tree_id=tree.tree)
+    applying = read_plan(plan, org=login(top), snapshot=state.snapshot, tree_id=tree)
     before = dump(github)
     try:
-        reading = readers(github, placing(tree))
+        reading = readers(github, tree)
         applied = apply(applying.plan, OBJECT_TYPES, reading, writers(github), root=top.node)
-        return applied, applying.plan_id, tree.tree, None
+        return applied, applying.plan_id, tree, None
     finally:
         if dump(github) != before:
             write_back(github, live_state)

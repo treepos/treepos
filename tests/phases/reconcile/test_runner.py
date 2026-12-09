@@ -13,7 +13,7 @@ from treepos.core.live import Unknown
 from treepos.core.paths import NodePath
 from treepos.framework.notice import Notice
 from treepos.framework.object_type import ObjectType, Seen
-from treepos.framework.tree import Wanted
+from treepos.framework.tree import Own, Wanted
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.plan import Planned
 from treepos.phases.reconcile.runner import reconcile
@@ -167,9 +167,10 @@ def test_a_held_node_says_what_held_it_and_a_warning_holds_nothing() -> None:
     assert [p.operation for p in outcome.value.operations] == [Make(Dir("b"))]
 
 
-def test_a_live_object_still_under_its_own_address_isnt_taken_by_a_rename() -> None:
-    ops, _ = plan([want("b", former=["a"]), want("a")], {"a": Dir("a", size=1)})
-    assert ops == [Make(Dir("b")), Resize("a", 0)]
+def test_a_live_object_another_declares_isnt_taken_by_a_rename_which_is_an_error() -> None:
+    ops, findings = plan([want("b", SUB, former=["a"]), want("a")], {"a": Dir("a", size=1)})
+    assert ops == [Resize("a", 0)]
+    assert findings == [(Code.NAME_CLAIMED_TWICE, SUB), (Code.NODE_HELD, SUB)]
 
 
 def test_nothing_is_planned_for_a_held_node_and_nothing_is_removed_while_any_is_held() -> None:
@@ -225,8 +226,10 @@ def test_a_hold_on_the_org_plans_nothing_at_all() -> None:
 
 def test_a_held_objects_live_one_isnt_taken_by_anothers_former_address() -> None:
     held = (Finding(Code.SCHEMA_INVALID, SUB),)
-    ops, _ = plan([want("a", SUB), want("b", former=["a"])], {"a": Dir("a")}, findings=held)
-    assert ops == [Make(Dir("b"))]
+    wanted = [want("a", SUB), want("b", OTHER, former=["a"])]
+    ops, findings = plan(wanted, {"a": Dir("a")}, findings=held)
+    assert ops == []
+    assert findings[0] == (Code.NAME_CLAIMED_TWICE, OTHER)
 
 
 def test_two_objects_naming_one_former_address_are_both_errors() -> None:
@@ -325,26 +328,47 @@ def test_what_is_spared_is_never_removed_though_nobody_wants_it() -> None:
     assert [p.operation for p in outcome.value.operations] == [Drop("gone")]
 
 
-def taken(desired: Dir, live: Mapping[str, Dir], paired: str | None) -> str | None:
-    """A toy clash: a dir can't be sized 9 while a dir named `taken` is live."""
-    return "is taken" if desired.size == 9 and "taken" in live else None
-
-
-def told(desired: Dir, live: Dir | None) -> tuple[Notice, ...]:
+def told(desired: Dir, live: Dir | None, unwanted: Sequence[Dir]) -> tuple[Notice, ...]:
     return () if live is None else (Notice(Code.REPO_CLAIMED, {"name": live.name}),)
 
 
-def test_a_clash_holds_the_node_that_wants_it_so_nothing_is_removed() -> None:
-    checking = replace(DIRS, clash=taken)
-    live = {"taken": Dir("taken"), "gone": Dir("gone")}
-    wanted = [Wanted(checking, Dir("big", size=9), SUB), Wanted(checking, Dir("fine"), ACME)]
-    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}), {"dir": checking})
-    assert [p.operation for p in outcome.value.operations] == [Make(Dir("fine"))]
-    assert [(f.code, f.node) for f in outcome.findings] == [
-        (Code.NAME_TAKEN_LIVE, SUB),
-        (Code.NODE_HELD, SUB),
+def left_over(desired: Dir, live: Dir | None, unwanted: Sequence[Dir]) -> tuple[Notice, ...]:
+    return tuple(Notice(Code.REPO_REPLACED, {"old": d.name, "new": desired.name}) for d in unwanted)
+
+
+def test_a_type_is_told_of_the_live_objects_nobody_wants_but_for_those_never_removed() -> None:
+    telling = replace(DIRS, notice=left_over)
+    live = {name: Dir(name) for name in ("a", "old", "own", "gone", "runner")}
+    wanted = [
+        Wanted(telling, Dir("a"), ACME),
+        Wanted(telling, Dir("b"), SUB, former=("old",)),  # held, so it could still be old
+        Wanted(telling, Dir("c"), SUB, own=Own("own", sure=True)),
     ]
-    assert outcome.findings[0].params == {"type": "dir", "problem": "is taken"}
+    outcome = reconcile(
+        wanted,
+        Snapshot("acme", {"dir": live}),
+        {"dir": telling},
+        findings=[Finding(Code.SCHEMA_INVALID, SUB)],
+        spared=frozenset({("dir", "runner")}),
+    )
+    replaced = [f for f in outcome.findings if f.code is Code.REPO_REPLACED]
+    assert [f.params["old"] for f in replaced] == ["gone"]
+
+
+def anyones(live: Dir) -> bool:
+    return True
+
+
+def test_what_is_left_as_it_is_holds_nothing_and_its_live_one_isnt_removed() -> None:
+    owning = replace(DIRS, managed=anyones)
+    live = {"web": Dir("web"), "gone": Dir("gone")}
+    wanted = [
+        Wanted(owning, Dir("site"), ACME, own=Own("web", sure=True)),
+        Wanted(owning, Dir("fine"), ACME),
+    ]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}), {"dir": owning})
+    assert [p.operation for p in outcome.value.operations] == [Make(Dir("fine")), Drop("gone")]
+    assert [(f.code, f.node) for f in outcome.findings] == [(Code.NAME_CHANGED, ACME)]
 
 
 def test_what_a_type_says_of_a_pairing_is_a_finding_beside_the_plan() -> None:

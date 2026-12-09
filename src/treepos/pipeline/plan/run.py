@@ -19,14 +19,15 @@ from pathlib import Path
 from treepos.adapters.github_api.api import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
-from treepos.github.repository.placing import placing
+from treepos.core.live import Unknown
+from treepos.github.repository.own import with_owners
+from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.live import LiveGitHub, LiveSource
-from treepos.pipeline.node_ids import node_ids_clash
 from treepos.pipeline.plan.stamp import Stamp, new
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
@@ -35,8 +36,8 @@ from treepos.pipeline.runner_repo_kept import runner_repo_kept
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
-    identity,
     login,
+    tree_id,
 )
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
@@ -78,12 +79,13 @@ def run_plan(
     reasons = preview(state.preview)
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
-    tree = identity(compiled.tree, top)
-    observed = observe(login(top), state.read(placing(tree)), root=top.node)
-    wanted = desired(compiled.tree, tree)
+    tree = tree_id(compiled.tree)
+    observed = observe(login(top), state.read(tree), root=top.node)
+    repos = observed.value.live.get(REPOSITORY, {})
+    unread = isinstance(repos, Unknown)  # nothing of them is planned, so nobody's is enough
+    wanted = with_owners(desired(compiled.tree, tree), {} if unread else repos, org=top.node)
     kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node, wanted=wanted)
-    clashes = node_ids_clash(wanted, tree)
-    found = (*compiled.findings, *observed.findings, *kept.findings, *clashes)
+    found = (*compiled.findings, *observed.findings, *kept.findings)
     reconciled = reconcile(
         wanted,
         observed.value,
@@ -98,7 +100,7 @@ def run_plan(
         reconciled.value,
         reasons,
         snapshot=state.snapshot,
-        tree_id=tree.tree,
+        tree_id=tree,
         identity=state.account,
         stamp=stamped,
     )

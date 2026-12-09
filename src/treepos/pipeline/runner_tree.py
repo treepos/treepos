@@ -11,7 +11,6 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
-from treepos.framework.identity import Identity
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.runner.spec import RunnerSpec
 from treepos.phases.compile.reading import Reading
@@ -52,10 +51,10 @@ def compile_runner(folder: RunnerFolder, github: Source | None = None) -> Runner
     return RunnerTree(None, (*compiled.findings, wrong))
 
 
-def identity(runner: Built, top: Built) -> Identity:
-    """The tree's identity: the ID the runner object declares, its top node's too."""
+def tree_id(runner: Built) -> str:
+    """The tree's ID, which the runner object declares and its marks name."""
     spec: RunnerSpec = runner.placed.spec
-    return Identity(spec.tree, top.node)
+    return spec.tree
 
 
 def login(top: Built) -> str:

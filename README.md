@@ -61,6 +61,9 @@ errors, so what they held or refused isn't planned or applied and the rest is; a
 couldn't run: bad arguments, an input or plan it refuses, an error that stops a plan, or a result
 it can't write.
 
+What a run does with each change to a repo's entry, such as a new name or a move to another file:
+[docs/changes.md](https://github.com/treepos/treepos/blob/main/docs/changes.md).
+
 To run it as a runner, in a runner repo's GitHub Actions:
 [docs/actions.md](https://github.com/treepos/treepos/blob/main/docs/actions.md).
 

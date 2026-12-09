@@ -1,10 +1,9 @@
 """A repo's diff: from the declared repo and the live one, the operations to make them match.
 
 Pure: it reads nothing and writes nothing. Which live repo a declared one is paired with, by its
-marks or a name, is the reconciler's. A live repo paired by its marks under a name the declaration
-doesn't list is a replacement: it's removed, as one nobody declares is, and a new one made.
-Otherwise the repo is marked as declared, which claims it if it wasn't, unarchived if it's
-archived, and then renamed or changed, in that order: a claim sets the marks, then the settings.
+name or a former one, is the reconciler's. The repo is marked as declared, which claims it if it
+wasn't, unarchived if it's archived, and then renamed or changed, in that order: a claim sets the
+marks, then the settings.
 A provider setting is changed only where it's declared and differs from what was read, and a
 commit message with its title, as GitHub takes them; the change expects each value read, if one was.
 """
@@ -20,17 +19,13 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.provider import PAIRED, PROVIDER
-from treepos.github.repository.removal import marked, retire
+from treepos.github.repository.removal import marked
 from treepos.github.repository.settings import SETTINGS, as_seen, value
 
 
 def diff(desired: Repo, live: Repo | None) -> tuple[RepoOperation, ...]:
-    made = CreateRepo(replace(desired, previously=(), placing=None, archived=False, id=None))
     if live is None:
-        return (made,)
-    names = {name.lower() for name in (desired.name, *desired.previously)}
-    if live.name.lower() not in names:
-        return (*retire(live), made)
+        return (CreateRepo(replace(desired, previously=(), archived=False, id=None)),)
     operations: list[RepoOperation] = []
     if desired.marks is not None and live.marks != desired.marks:
         operations.append(SetMarks(live.name, desired.marks, expect=marked(live)))

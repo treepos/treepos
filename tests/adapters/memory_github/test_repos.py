@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 
 import pytest
-from tests.contracts.repos import MARKS, ORG, PLACING, ReposContract
+from tests.contracts.repos import MARKS, ORG, TREE, ReposContract
 
 from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -21,7 +21,7 @@ class TestMemoryRepos(ReposContract):
         github.seed_repos(ORG, repos)
         if marked:
             github.properties(ORG).update(PROPERTIES)
-        return ReposReader(github, PLACING), ReposWriter(github)
+        return ReposReader(github, TREE), ReposWriter(github)
 
 
 def test_repos_marked_where_the_org_doesnt_define_the_marks_are_a_read_error() -> None:
