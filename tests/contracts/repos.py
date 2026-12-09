@@ -132,7 +132,7 @@ class ReposContract(Settles):
 
     @pytest.mark.parametrize(
         "name",
-        [pytest.param("api", marks=pytest.mark.unverified), "API"],
+        ["api", "API"],
         ids=["the same", "another case"],
     )
     def test_a_name_names_one_repo_as_github_compares_names(self, name: str) -> None:
