@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.teams import ORG, TeamsContract
-from tests.support.api_errors import bad_gateway, not_found, retried
+from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
 from tests.support.fake_github_api import FakeGitHubApi
 from tests.support.github_data import team_data
 
@@ -176,3 +176,35 @@ def test_a_rename_tried_again_and_then_refused_is_refused_where_the_new_name_doe
     api.fail(retried(502), on=["update_team"])
     with pytest.raises(WriteRefused, match="502"):
         TeamsWriter(api).run(ORG, UpdateTeam("devs", changes={"name": "platform"}, expect={}))
+
+
+def test_a_create_tried_again_and_then_refused_is_done_where_the_team_reads_as_sent() -> None:
+    api = fake_with(ENG, Team("Platform", "closed", parent="eng"))  # made, its answer lost
+    api.fail(retried(422), on=["create_team"])
+    TeamsWriter(api).run(ORG, CreateTeam(Team("Platform", "closed", parent="eng")))
+
+
+@pytest.mark.parametrize(
+    ("there", "status"),
+    [
+        ((Team("platform", "closed"),), 422),
+        ((Team("Platform", "secret"),), 422),
+        ((Team("Eng", "closed"), Team("Platform", "closed", parent="eng")), 422),
+        ((), 502),
+    ],
+    ids=["another case", "another privacy", "another parent", "none"],
+)
+def test_a_create_tried_again_and_then_refused_is_refused_where_it_doesnt_read_as_sent(
+    there: tuple[Team, ...], status: int
+) -> None:
+    api = fake_with(*there)
+    api.fail(retried(status), on=["create_team"])
+    with pytest.raises(WriteRefused, match=str(status)):
+        TeamsWriter(api).run(ORG, CreateTeam(Team("Platform", "closed")))
+
+
+def test_a_create_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
+    api = fake_with(Team("Platform", "closed"))
+    api.fail(unprocessable("Validation Failed: Name must be unique"), on=["create_team"])
+    with pytest.raises(WriteRefused, match="unique"):
+        TeamsWriter(api).run(ORG, CreateTeam(Team("Platform", "closed")))

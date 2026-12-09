@@ -6,7 +6,8 @@ A failed read is a `ReadError`, never an org with no teams. Each team is known b
 derives from its name, a parent too, and named to GitHub by the slug GitHub gave it, so a write
 reads the teams first, each write afresh, since an earlier one may have made or renamed a team;
 GitHub names a parent by its ID, which the same read gives. A write is made as `writing.py` says,
-a refusal naming the team; a rename is read back by the team's new name.
+a refusal naming the team; a rename is read back by the team's new name, and a create by its name,
+privacy and parent, in the org's list of teams, which can show a new team only some moments on.
 """
 
 from collections.abc import Callable, Mapping
@@ -70,6 +71,7 @@ class TeamsWriter:
                         parent_id=parent,
                         provider={f: v for f in PROVIDER if (v := getattr(team, f)) is not None},
                     ),
+                    done=lambda _: self._made(org, team),
                 )
             case UpdateTeam(slug=at, changes=changes):
                 body = self._body(org, at, changes)
@@ -92,6 +94,17 @@ class TeamsWriter:
         done: Done | None = None,
     ) -> None:
         write(f"team {at} in {org}", call, done=done)
+
+    def _made(self, org: str, team: Team) -> bool:
+        """Whether GitHub has a team as `team` was sent: its exact name, its privacy, its parent."""
+        try:
+            return any(
+                (each.name, each.privacy, None if each.parent is None else slug(each.parent))
+                == (team.name, team.privacy, team.parent)
+                for each in self._api.teams(org)
+            )
+        except ApiError:
+            return False
 
     def _has(self, org: str, name: str) -> bool:
         """Whether GitHub has a team named `name`, exactly."""

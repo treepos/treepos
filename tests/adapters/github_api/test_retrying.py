@@ -16,6 +16,10 @@ from githubkit.response import Response
 from treepos.adapters.github_api.retrying import BUSY_TRIES, SCHEDULE, Retrying
 
 URL = "https://api.github.com/orgs/acme/teams"
+REPOS = "https://api.github.com/orgs/acme/repos"
+INVITATIONS = "https://api.github.com/orgs/acme/invitations"
+DISPATCH = "https://api.github.com/repos/acme/web/dispatches"  # a POST GitHub makes each time
+UNDER_A_TEAM = "https://api.github.com/orgs/acme/teams/devs/discussions"
 TOKEN = "https://api.github.com/app/installations/9/access_tokens"
 
 
@@ -34,8 +38,9 @@ def limited(seconds: float, method: str = "POST") -> PrimaryRateLimitExceeded:
     return PrimaryRateLimitExceeded(Response(raw, object), timedelta(seconds=seconds))
 
 
-def lost(method: str = "GET") -> RequestError[httpx.ConnectError]:
-    return RequestError(httpx.ConnectError("refused", request=httpx.Request(method, URL)))
+def lost(method: str = "GET", url: str = URL) -> RequestError[httpx.RemoteProtocolError]:
+    cut = httpx.RemoteProtocolError("peer closed", request=httpx.Request(method, url))
+    return RequestError(cut)
 
 
 def waited(policy: Retrying, failure: GitHubException, count: int = 0) -> float | None:
@@ -51,11 +56,18 @@ def waited(policy: Retrying, failure: GitHubException, count: int = 0) -> float 
         (answered(502, "PATCH"), SCHEDULE[0]),
         (answered(500, "PUT"), SCHEDULE[0]),
         (answered(504, "DELETE"), SCHEDULE[0]),
-        (answered(503, "POST"), None),
+        (answered(503, "POST"), SCHEDULE[0]),
+        (answered(500, "POST", url=REPOS), SCHEDULE[0]),
+        (answered(502, "POST", url=INVITATIONS), SCHEDULE[0]),
+        (answered(503, "POST", url=DISPATCH), None),
         (answered(503, "POST", url=TOKEN), SCHEDULE[0]),
         (RequestTimeout(httpx.ReadTimeout("slow", request=httpx.Request("GET", URL))), SCHEDULE[0]),
         (lost("GET"), SCHEDULE[0]),
-        (lost("POST"), None),
+        (lost("POST", REPOS), SCHEDULE[0]),
+        (lost("POST", URL), SCHEDULE[0]),
+        (lost("POST", INVITATIONS), SCHEDULE[0]),
+        (lost("POST", DISPATCH), None),
+        (lost("POST", UNDER_A_TEAM), None),
         (limited(30), 30.0),
         (limited(0), SCHEDULE[0]),
         (limited(600), None),
@@ -78,11 +90,18 @@ def waited(policy: Retrying, failure: GitHubException, count: int = 0) -> float 
         "5xx update",
         "5xx set",
         "5xx delete",
-        "5xx create",
+        "5xx team's create",
+        "5xx repo's create",
+        "5xx invitation",
+        "5xx other POST",
         "5xx installation token",
         "timeout",
         "lost read",
-        "lost create",
+        "lost repo's create",
+        "lost team's create",
+        "lost invitation",
+        "lost other POST",
+        "lost POST under a team's path",
         "rate limit",
         "rate limit naming no wait",
         "rate limit too long",
@@ -144,6 +163,12 @@ def test_a_request_tried_again_on_a_5xx_or_a_lost_answer_is_recorded_so_until_th
     assert policy.retried
     policy(answered(404), 0)  # the next request
     assert not policy.retried
+
+
+def test_a_create_sent_again_on_a_lost_answer_is_recorded_as_tried_again() -> None:
+    policy = steady()
+    policy(lost("POST", REPOS), 0)
+    assert policy.retried
 
 
 def test_a_request_tried_again_on_a_rate_limit_or_a_busy_answer_isnt_recorded_as_retried() -> None:

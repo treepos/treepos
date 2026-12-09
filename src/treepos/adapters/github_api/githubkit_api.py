@@ -267,10 +267,23 @@ class GithubkitApi:
             )
         return found
 
-    def repo_settings(self, org: str, name: str) -> dict[str, object]:
-        answer = self._call(lambda: self._github.rest.repos.get(org, name).json())
-        held = cast(Mapping[str, object], answer)
-        return {k: held[k] for k in PROVIDER if k not in LISTED and k in held}
+    def repo(self, org: str, name: str) -> RepoData:
+        answer, what = self._repo_answer(org, name), f"GitHub's answer for repo {name} in {org}"
+        repo_id, named, visibility = answer.get("id"), answer.get("name"), answer.get("visibility")
+        topics, archived = _strings(answer.get("topics")), answer.get("archived")
+        held = answer.get("custom_properties")
+        if not (
+            isinstance(repo_id, int)
+            and isinstance(named, str)
+            and isinstance(visibility, str)
+            and isinstance(archived, bool)
+            and topics is not None
+        ):
+            raise ApiError(f"{what} lacks its ID, name, visibility, topics or archived")
+        settings = {k: answer[k] for k in PROVIDER if k in answer}
+        given = cast(dict[str, object], held) if isinstance(held, dict) else None
+        properties = None if given is None else _properties(given, what)
+        return RepoData(repo_id, named, visibility, topics, archived, settings, properties)
 
     def property_values(self, org: str) -> dict[int, dict[str, str | tuple[str, ...]]]:
         rest = self._github.rest
@@ -437,8 +450,7 @@ class GithubkitApi:
             raise ApiError(f"GitHub's answer for {owner}/{repo}:{path} isn't base64") from error
 
     def default_branch(self, owner: str, repo: str) -> str:
-        answer = self._call(lambda: self._github.rest.repos.get(owner, repo).json())
-        branch = _field(answer, "default_branch")
+        branch = self._repo_answer(owner, repo).get("default_branch")
         if not isinstance(branch, str):
             raise ApiError(f"GitHub's answer for {owner}/{repo} names no default branch")
         return branch
@@ -467,6 +479,11 @@ class GithubkitApi:
                 f"GitHub's comparison of {base} and {head} in {owner}/{repo} has no status"
             )
         return status
+
+    def _repo_answer(self, owner: str, repo: str) -> dict[str, object]:
+        """GitHub's answer for the repo `repo` of `owner`, read by its name."""
+        answer = self._call(lambda: self._github.rest.repos.get(owner, repo).json())
+        return _object(answer, f"GitHub's answer for {owner}/{repo}")
 
     def _send[T](self, call: Callable[[], T]) -> T:
         """A write whose body githubkit checks before sending it: a value the body can't hold is an
@@ -517,9 +534,31 @@ def _id(answer: object) -> object:
     return _field(answer, "id")
 
 
+def _object(answer: object, what: str) -> dict[str, object]:
+    """`answer`, a JSON object GitHub answered with, or an `ApiError` saying `what` isn't one."""
+    if not isinstance(answer, dict):
+        raise ApiError(f"{what} isn't an object")
+    return cast(dict[str, object], answer)
+
+
 def _field(answer: object, name: str) -> object:
     """A field of a JSON object GitHub answered with, whatever it holds."""
     return cast(dict[str, object], answer).get(name) if isinstance(answer, dict) else None
+
+
+def _properties(held: dict[str, object], what: str) -> dict[str, str | tuple[str, ...]]:
+    """A repo's custom property values, as `what`, GitHub's answer, holds them: a multi-select's as
+    a tuple, one with no value left out, and one of no other shape an `ApiError`."""
+    values: dict[str, str | tuple[str, ...]] = {}
+    for key, value in held.items():
+        each = cast(list[object], value) if isinstance(value, list) else None
+        if isinstance(value, str):
+            values[key] = value
+        elif each is not None and all(isinstance(one, str) for one in each):
+            values[key] = tuple(str(one) for one in each)
+        elif value is not None:
+            raise ApiError(f"{what} has an odd {key}")
+    return values
 
 
 def _strings(values: object) -> tuple[str, ...] | None:
