@@ -181,7 +181,7 @@ Where the code doesn't keep to this yet, each line only goes:
   the contracts allow until it moves), reading the credential kinds' specs and the runner kind's
   `credential` and `top` fields, which `plan/run.py`, `apply/run.py` and `runner_tree.py` read too.
   `runner_tree.py` reads the runner and organization kinds' specs, and checks the runner file holds
-  a `runner`. `tree_repos.py` asks the repository object type which repos a tree reads in full.
+  a `runner`. `read_in_full.py` asks the repository object type which repos a tree reads in full.
 - Compile reads a ref's `renderer` field by name (`phases/compile/read.py`).
 - `ports/renderer.py`'s failures are YAML's, and compile maps one to `yaml_not_strict`.
 - Kinds write some of GitHub's rules themselves: `kinds/repository/spec.py` compares repos' names
