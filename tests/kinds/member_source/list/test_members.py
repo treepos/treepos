@@ -1,5 +1,5 @@
-"""Who a member list's members are: the accounts it names, in the order first named, but for those
-retired, those it excludes and those its org suspends."""
+"""Who a member list's members are: those its org keeps of what it names and excludes. Which
+those are is tested with `list_members`."""
 
 from tests.support.org import organization
 from tests.support.people import people
@@ -11,7 +11,7 @@ from treepos.kinds.member_source.list.members import members_of
 from treepos.kinds.organization.people import org_registry
 
 
-def listed(
+def members(
     handles: list[str], exclude: list[str] | None = None, *, out: tuple[int, ...] = ()
 ) -> tuple[int, ...]:
     org = built_ok(
@@ -28,17 +28,5 @@ def listed(
     return members_of(source, org, names)
 
 
-def test_a_lists_members_are_its_accounts_in_the_order_first_named() -> None:
-    assert listed(["bob", "will", "ally"]) == (3, 1, 2)
-
-
-def test_one_named_twice_is_a_member_once() -> None:
-    assert listed(["alice", "ally", "bob"]) == (2, 3)
-
-
-def test_one_it_excludes_or_the_org_suspends_isnt_a_member() -> None:
-    assert listed(["will", "alice", "bob"], ["ally"], out=(3,)) == (1,)
-
-
-def test_a_retired_handle_isnt_a_member() -> None:
-    assert listed(["hank", "will"]) == (1,)
+def test_a_lists_members_are_those_its_org_keeps_of_what_it_names_and_excludes() -> None:
+    assert members(["bob", "will", "alice", "ally"], ["alice"], out=(3,)) == (1,)

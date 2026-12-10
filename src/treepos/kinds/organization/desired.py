@@ -2,9 +2,9 @@
 every visibility at once, and its provider settings; treepos's mark properties, defined on its
 first apply; and its members, each an owner or a plain member.
 
-Its members are those `members` names, by account, but for those it excludes or suspends, in the
-order first named; an owner among them is an owner. With no registry built, no member is read, and
-the registry's errors hold the org.
+Its members are what `github.members` names less `github.exclude_members`, kept as every list is
+(`people.py`); an owner among them is an owner. With no registry built, no member is read, and the
+registry's errors hold the org.
 """
 
 from collections.abc import Iterator
@@ -21,7 +21,7 @@ from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.organization.provider import PROVIDER, OrgProviderSettings
 from treepos.kinds.organization.people import member_accounts, org_registry
 from treepos.kinds.organization.spec import OrganizationSpec
-from treepos.kinds.people.resolve import accounts, in_order
+from treepos.kinds.people.resolve import accounts
 
 
 def desired(org: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
@@ -32,7 +32,7 @@ def desired(org: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
     if names is None:
         return
     owners = accounts(names, spec.github.owners)
-    for account in in_order(names, spec.github.members, member_accounts(org, names)):
+    for account in member_accounts(org, names):
         member = OrgMember(account, "owner" if account in owners else "member")
         yield Wanted(ORG_MEMBER_TYPE, member, org.node)
 

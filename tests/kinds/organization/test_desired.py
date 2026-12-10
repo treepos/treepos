@@ -41,13 +41,9 @@ def test_each_member_is_wanted_in_the_orgs_node_an_owner_as_an_owner() -> None:
     ]
 
 
-def test_its_members_are_those_it_names_less_those_it_excludes_in_the_order_first_named() -> None:
-    names = {"members": ["bob", "will", "alice", "hank", "ally"], "exclude_members": ["alice"]}
-    assert accounts(**names) == [(3, "member"), (1, "owner")]
-
-
-def test_a_suspended_member_isnt_wanted() -> None:
-    org = organization(github={"members": ["will", "alice"]}, people=people(), suspended=[2])
+def test_its_members_are_those_its_list_keeps_of_what_it_names_and_excludes() -> None:
+    github = {"members": ["bob", "will", "alice", "ally"], "exclude_members": ["alice"]}
+    org = organization(github=github, people=people(), suspended=[3])
     assert [w.model.account for w in wanted_of(org, ORG_MEMBER_TYPE)] == [1]
 
 

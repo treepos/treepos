@@ -44,7 +44,10 @@ def tree_check(source: Built, ctx: TreeContext) -> Iterator[Problem]:
     yield from suspended_in(
         names, spec.members, members, out, quiet=break_glass_accounts(org, names)
     )
-    keeping, org_members = set(members_of(source, org, names)), member_accounts(org, names)
+    keeping, org_members = (
+        frozenset(members_of(source, org, names)),
+        frozenset(member_accounts(org, names)),
+    )
     for index, handle in enumerate(spec.members):
         account = names.account(handle)
         if account in keeping and account not in org_members:
