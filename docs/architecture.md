@@ -130,9 +130,10 @@ protocols in `ports/github.py` that each type fills in with its own models and o
 `Reader[Team]` reads an org's teams, and `Writer[TeamOperation]` runs one team operation. So a
 phase names only the generic protocols, never a team, as the layers require.
 
-- **The pipeline builds them and hands each phase only what it may use**: observe and apply's
-  re-reads get readers, and only apply gets writers. Planning holds no writer, so it can't write,
-  and a plan is data before anything runs it.
+- **Each adapter builds them, one of each type in its `tables.py`, and the pipeline hands each
+  phase only what it may use**: observe and apply's re-reads get readers, and only apply gets
+  writers. Planning holds no writer, so it can't write, and a plan is data before anything runs
+  it.
 - **Each type's reader and writer have two implementations**, in `adapters/`: the real one, over
   GitHub's API, and an in-memory GitHub that keeps GitHub's rules (an owner deleting a team
   deletes its children too, say). Tests use it; `plan --live-state` reads it from a file in place

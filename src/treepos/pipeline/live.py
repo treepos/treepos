@@ -2,12 +2,10 @@
 
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, signed in with the runner object's credential, or with the token a
-raw token's form names, which makes the result a preview. The adapter reads each type the catalogue
-holds: a type it had no reader for would be no part of the snapshot, so nothing
-would be planned for it. Live GitHub is read as the account signed in as, which comes with it, and
-written, by apply only, through the same adapter, signed in with the runner object's credential,
-never a raw token. A snapshot of live GitHub comes with its digest, and other repos' files are read
-through the same credential.
+raw token's form names, which makes the result a preview. Live GitHub is read as the account
+signed in as, which comes with it, and written, by apply only, through the same adapter, signed in
+with the runner object's credential, never a raw token. A snapshot of live GitHub comes with its
+digest, and other repos' files are read through the same credential.
 
 Repos are read for the tree the runner object names, its declared ID.
 """
@@ -17,31 +15,25 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from treepos.adapters.github_api.api import Account, ApiError
-from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
-from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
-from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
-from treepos.adapters.github_api.organization import OrgReader, OrgWriter
-from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
+from treepos.adapters.github_api.api.account import Account
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.githubkit_api.clients import client
+from treepos.adapters.github_api.githubkit_api.session import SessionClient
+from treepos.adapters.github_api.githubkit_api.source import SourceClient
+from treepos.adapters.github_api.githubkit_api.transport import Transport
+from treepos.adapters.github_api.repos import AloneReads
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.adapters.github_api.source import GitHubSource
-from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMembersWriter
-from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
+from treepos.adapters.github_api.tables import readers, writers
 from treepos.framework.built import Built
 from treepos.framework.run import Run
-from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
-from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
-from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
-from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
-from treepos.github.team.type_name import TYPE_NAME as TEAM
-from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
 from treepos.pipeline import credential, memory_github
 from treepos.pipeline.credential import read_token
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.preview import RAW_TOKEN
+from treepos.pipeline.read_in_full import read_in_full
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.sign_in.runner_credential import signed_in
-from treepos.pipeline.tree_repos import tree_repos
 from treepos.ports.github import Reader, Writer
 from treepos.ports.source import Source
 
@@ -98,47 +90,25 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             )
         case LiveGitHub(credential=credential.RUNNER):
             signed = signed_in(runner, retrying=Retrying())
-            api, alone = signed.api, AloneReads()  # one read of each repo alone per run
+            transport, alone = signed.transport, AloneReads()  # one read of each repo alone per run
             return Live(
-                lambda run: _readers(api, run, alone),
+                lambda run: readers(transport, full=read_in_full(run), alone=alone),
                 None,
                 (),
                 signed.identity,
-                write=lambda: _writers(api, alone),
-                source=lambda owner: GitHubSource(api, owner),
+                write=lambda: writers(transport, alone=alone),
+                source=lambda owner: GitHubSource(SourceClient(transport), owner),
             )
         case LiveGitHub(credential=form):
-            api = GithubkitApi(client(read_token(form, repo=folder.path), retrying=Retrying()))
+            transport = Transport(client(read_token(form, repo=folder.path), retrying=Retrying()))
             try:
-                account = api.identity()
+                account = SessionClient(transport).identity()
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             return Live(
-                lambda run: _readers(api, run, AloneReads()),
+                lambda run: readers(transport, full=read_in_full(run), alone=AloneReads()),
                 None,
                 (RAW_TOKEN,),
                 account,
-                source=lambda owner: GitHubSource(api, owner),
+                source=lambda owner: GitHubSource(SourceClient(transport), owner),
             )
-
-
-def _writers(api: GithubkitApi, alone: AloneReads) -> Mapping[str, Writer[Any]]:
-    return {
-        MARK_PROPERTIES: MarkPropertiesWriter(api),
-        ORGANIZATION: OrgWriter(api),
-        REPOSITORY: ReposWriter(api, alone=alone),
-        TEAM: TeamsWriter(api),
-        ORG_MEMBER: OrgMembersWriter(api),
-        TEAM_MEMBER: TeamMembersWriter(api),
-    }
-
-
-def _readers(api: GithubkitApi, run: Run, alone: AloneReads) -> Mapping[str, Reader[Any]]:
-    return {
-        MARK_PROPERTIES: MarkPropertiesReader(api),
-        ORGANIZATION: OrgReader(api),
-        REPOSITORY: tree_repos(lambda full: ReposReader(api, full, alone), run),
-        TEAM: TeamsReader(api),
-        ORG_MEMBER: OrgMembersReader(api),
-        TEAM_MEMBER: TeamMembersReader(api),
-    }

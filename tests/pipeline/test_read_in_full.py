@@ -1,5 +1,4 @@
-"""The repos reader for a tree: the adapter's, which knows no tree, reading in full each repo the
-tree manages."""
+"""Which repos a tree reads in full: those it manages, told to the adapter, which knows no tree."""
 
 from collections.abc import Mapping
 
@@ -10,7 +9,7 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.repository.marks import PROPERTIES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
-from treepos.pipeline.tree_repos import tree_repos
+from treepos.pipeline.read_in_full import read_in_full
 
 UNLISTED = ProviderSettings(delete_branch_on_merge=True)  # only the repo read alone holds it
 
@@ -21,7 +20,7 @@ def read() -> Mapping[str, Repo]:
     repos = [repo("api", marks=MARKS, provider=UNLISTED), repo("web", provider=UNLISTED)]
     github.seed_repos("acme", repos)
     github.properties("acme").update(PROPERTIES)
-    return tree_repos(lambda full: ReposReader(github, full), RUN).read("acme")
+    return ReposReader(github, read_in_full(RUN)).read("acme")
 
 
 def test_only_a_repo_the_tree_manages_is_read_in_full() -> None:

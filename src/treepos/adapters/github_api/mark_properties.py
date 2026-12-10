@@ -8,7 +8,8 @@ GitHub refuses is a `WriteRefused`.
 
 from collections.abc import Mapping
 
-from treepos.adapters.github_api.api import ApiError, MarkPropertiesApi
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.mark_properties import MarkPropertiesApi
 from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.mark_properties.model import ADDRESS, MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
