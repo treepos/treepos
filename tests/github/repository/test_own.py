@@ -13,6 +13,7 @@ from treepos.github.repository.marks import Marks, Status
 from treepos.github.repository.model import Repo
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.repository.own import with_owners
+from treepos.github.repository.owner import ORG, PendingOwner, name_of, parse, value_of
 
 ACME = NodePath(("acme",))
 DATA, ML = ACME.child("data"), ACME.child("data").child("ml")
@@ -32,7 +33,7 @@ def read(repos: Sequence[Repo]) -> dict[str, Repo]:
 
 
 def live(name: str, id: int, owner: str, handle: str, status: Status = "managed") -> Repo:
-    return repo(name, id=id, marks=Marks(TREE_ID, owner, handle, status))
+    return repo(name, id=id, marks=Marks(TREE_ID, parse(owner), handle, status))
 
 
 def own(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str, bool] | None]:
@@ -42,9 +43,12 @@ def own(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str, bool] |
 
 
 def owners(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str | None, str | None]]:
-    """The owner each wanted repo is to be marked with: its ID, and its name."""
+    """The owner each wanted repo is to be marked with: GitHub's value, none while it's to be
+    made, and its name."""
     found = with_owners(wanted, read(repos), org=ACME)
-    return [(w.model.marks.owner, w.model.marks.owner_name) for w in found]
+    owners = [o for w in found if (o := w.model.marks.owner) is not None]
+    assert len(owners) == len(found)
+    return [(None if isinstance(o, PendingOwner) else value_of(o), name_of(o)) for o in owners]
 
 
 TEAM = declared("data", ACME, "data", config=DATA)
@@ -83,7 +87,7 @@ def test_of_two_with_one_handle_its_own_is_the_one_under_its_name_and_the_others
 def test_nothing_the_tree_doesnt_manage_is_anyones_own() -> None:
     wanted = [declared("web", ACME, "web"), declared("api", ACME, "api"), declared("x", ACME, "x")]
     repos = live("web", 7, "org", "web", "removed"), repo("api", id=8)
-    other = repo("x", id=9, marks=Marks("another-tree", "org", "x"))
+    other = repo("x", id=9, marks=Marks("another-tree", ORG, "x"))
     assert own(wanted, *repos, other) == [None, None, None]
 
 

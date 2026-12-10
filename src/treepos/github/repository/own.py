@@ -6,7 +6,7 @@ marks name it: by the ID of its own repo, or as the org. Each is the own repo of
 handle names, or, where none of the node's is live for an object, of the one that declares its
 name: that's a handle that changed. Which repo a node is comes from the node above, so nodes are
 read from the top down, and what a node owns is sure only where its own repo is sure too.
-A repo is marked with its owner's ID, or with none where the plan has yet to make the owner.
+A repo is marked with its owner (`owner.py`): pending where the plan has yet to make it.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -16,17 +16,16 @@ from typing import Any
 from treepos.core.paths import NodePath
 from treepos.framework.tree import Own, Wanted
 from treepos.github.repository.address import address, at
-from treepos.github.repository.marks import ORG
 from treepos.github.repository.model import Repo, managed
+from treepos.github.repository.owner import ORG, Owner, PendingOwner, RepoOwner
 from treepos.github.repository.type_name import TYPE_NAME
 
 
 @dataclass(frozen=True)
 class _Owner:
-    """A node as marks name it."""
+    """A node as marks name it, and whether that's sure."""
 
-    id: str | None  # none where its repo isn't made yet
-    name: str | None  # its repo's, none for the org
+    owner: Owner
     sure: bool
 
 
@@ -35,11 +34,11 @@ def with_owners(
 ) -> tuple[Wanted[Any], ...]:
     """`wanted`, each repo with the node that declares it as its marks' owner, and its own live
     repo if it has one; `org` is the org's node. A repo comes before those its config declares."""
-    owners = {org: _Owner(ORG, None, sure=True)}
+    owners = {org: _Owner(ORG, sure=True)}
     done = list(wanted)
-    owned: dict[str | None, list[Repo]] = {}
+    owned: dict[Owner, list[Repo]] = {}
     for repo in live.values():
-        if managed(repo) and repo.marks is not None:
+        if managed(repo) and repo.marks is not None and repo.marks.owner is not None:
             owned.setdefault(repo.marks.owner, []).append(repo)
     by_node: dict[NodePath, list[int]] = {}
     for index, each in enumerate(wanted):
@@ -47,20 +46,27 @@ def with_owners(
             by_node.setdefault(each.node, []).append(index)
     for node, indexes in by_node.items():
         owner = owners[node]
-        own = _own([wanted[index].model for index in indexes], owned.get(owner.id, ()))
+        own = _own([wanted[index].model for index in indexes], owned.get(owner.owner, ()))
         for index, its in zip(indexes, own, strict=True):
             each = wanted[index]
-            marks = replace(each.model.marks, owner=owner.id, owner_name=owner.name)
+            marks = replace(each.model.marks, owner=owner.owner)
             found = None if its is None else Own(address(its), owner.sure)
             done[index] = replace(each, model=replace(each.model, marks=marks), own=found)
             if each.settings_node is not None and each.settings_node != node:
                 means = its or _named(each.model, live)
+                name = each.model.name
                 owners[each.settings_node] = _Owner(
-                    None if means is None else str(means.id),
-                    each.model.name,
+                    PendingOwner(name) if means is None else RepoOwner(_id(means), name),
                     sure=its is not None and owner.sure,
                 )
     return tuple(done)
+
+
+def _id(live: Repo) -> int:
+    """`live`'s ID, which GitHub gives every repo it has."""
+    if live.id is None:
+        raise ValueError(f"live repo {live.name} has no ID, which GitHub gives every repo")
+    return live.id
 
 
 def _own(declared: Sequence[Repo], theirs: Iterable[Repo]) -> list[Repo | None]:

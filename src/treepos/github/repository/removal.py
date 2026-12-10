@@ -10,9 +10,10 @@ archive the repo unarchived, so marks changed since are never written over.
 from collections.abc import Sequence
 from dataclasses import replace
 
-from treepos.github.repository.marks import ORG, Marks
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import ArchiveRepo, RepoOperation, SetMarks
+from treepos.github.repository.owner import ORG
 
 
 def remove(live: Sequence[Repo]) -> tuple[RepoOperation, ...]:

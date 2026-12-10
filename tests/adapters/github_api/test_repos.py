@@ -19,6 +19,7 @@ from treepos.github.repository.operations import (
     RestoreRepo,
     UpdateRepo,
 )
+from treepos.github.repository.owner import OrgOwner, PendingOwner, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
@@ -124,7 +125,7 @@ def test_only_the_repos_the_tree_manages_are_read_alone() -> None:
 
 
 def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
-    web = Marks("1", "org", "web")
+    web = Marks("1", OrgOwner(), "web")
     api = fake_with(Repo("api", marks=MARKS), Repo("web", marks=web))
     alone = AloneReads()
     reader, writer = ReposReader(api, tree_manages, alone), ReposWriter(api, alone=alone)
@@ -235,7 +236,7 @@ def test_a_repo_found_made_gives_its_id_to_the_repos_it_owns() -> None:
     api.fail(retried(422), on=["create_repo"], times=1)
     writer = ReposWriter(api)
     writer.run(ORG, CreateRepo(API))
-    writer.run(ORG, CreateRepo(Repo("web", marks=Marks(TREE, None, "web", owner_name="api"))))
+    writer.run(ORG, CreateRepo(Repo("web", marks=Marks(TREE, PendingOwner("api"), "web"))))
     sent = cast("dict[str, str]", api.calls_to("create_repo")[-1][-1])
     assert sent["treepos_owner"] == str({r.name: r.id for r in api.repos(ORG)}["api"])
 
@@ -243,8 +244,8 @@ def test_a_repo_found_made_gives_its_id_to_the_repos_it_owns() -> None:
 @pytest.mark.parametrize(
     "there",
     [
-        Repo("api", marks=Marks("2", "org", "api")),
-        Repo("api", marks=Marks(TREE, "7", "api")),
+        Repo("api", marks=Marks("2", OrgOwner(), "api")),
+        Repo("api", marks=Marks(TREE, RepoOwner(7), "api")),
         Repo("api", marks=REMOVED),
         Repo("api"),
     ],

@@ -10,6 +10,8 @@ from tests.support.plans import edited_plan
 from tests.support.runner_repo import runner_repo
 from tests.support.walk import written
 
+from treepos.github.repository.owner import ORG, RepoOwner
+
 
 @pytest.fixture
 def org(tmp_path: Path) -> OrgFiles:
@@ -39,8 +41,8 @@ def test_repos_at_every_depth_are_made_in_one_run_each_owned_by_the_repo_above_i
         "create d1 as d/d1",
     ]
     owners = {name: each.marks.owner for name, each in org.repos.items() if each.marks is not None}
-    ids = {name: str(id) for name, id in org.ids.items()}
-    assert owners["a"] == "org"
+    ids = {name: RepoOwner(id) for name, id in org.ids.items() if id is not None}
+    assert owners["a"] == ORG
     assert {name: owners[name] for name in ("b", "c", "d", "d1")} == {
         "b": ids["a"],
         "c": ids["b"],
@@ -203,7 +205,9 @@ def test_a_renamed_team_repo_is_an_error_alone_and_what_its_file_declares_goes_o
     assert operations(plan) == ["create new as data/new"]
     org.apply()
     assert org.repos["new"].marks is not None
-    assert org.repos["new"].marks.owner == str(org.ids["insights"])
+    insights = org.ids["insights"]
+    assert insights is not None
+    assert org.repos["new"].marks.owner == RepoOwner(insights)
 
 
 def test_a_repo_made_under_a_renamed_ones_old_name_isnt_taken_for_it(org: OrgFiles) -> None:

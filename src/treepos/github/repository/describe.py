@@ -21,6 +21,7 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
+from treepos.github.repository.owner import name_of
 from treepos.github.repository.type_name import TYPE_NAME
 
 
@@ -52,7 +53,8 @@ def _by_id(name: str, expect: Mapping[str, object]) -> dict[str, JSON]:
 def _marks(marks: Marks | None) -> dict[str, JSON]:
     if marks is None:
         return {}
-    owner: dict[str, JSON] = {} if marks.owner_name is None else {"owner": marks.owner_name}
+    named = None if marks.owner is None else name_of(marks.owner)
+    owner: dict[str, JSON] = {} if named is None else {"owner": named}
     return owner | {"marks": _values(marks)}
 
 
