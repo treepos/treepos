@@ -40,9 +40,12 @@ def out(parser: argparse.ArgumentParser, command: str) -> None:
     )
 
 
+RUNNER_REPO_ID = "--runner-repo-id"
+
+
 def runner_repo_id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--runner-repo-id",
+        RUNNER_REPO_ID,
         type=_repo_id,
         help="the runner repo's ID, so it's never removed, declared or not; the workflow passes"
         " its own",

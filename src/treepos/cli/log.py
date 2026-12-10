@@ -1,10 +1,17 @@
-"""The text log: one line per finding on stderr, with its level, code and node, and where."""
+"""The text log: one line per finding on stderr, with its level, code and node, and where; and,
+for a finding a command-line option answers, which. A finding's own words name no option, as the
+plan file and the result carry them to readers that aren't this command line."""
 
 import sys
 from collections.abc import Iterable
 
+from treepos.cli.options import RUNNER_REPO_ID
+from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.pipeline.result.header import ordered
+
+# The option that answers each finding it does, as this command line names it.
+ANSWERED_BY = {Code.RUNNER_REPO_UNNAMED: f"name one with {RUNNER_REPO_ID}"}
 
 
 def log(findings: Iterable[Finding]) -> None:
@@ -22,4 +29,5 @@ def line(finding: Finding) -> str:
         where.append(str(finding.at))
     place = f" ({', '.join(where)})" if where else ""
     level, node = finding.code.info.severity.value, str(finding.node) or "(root)"
-    return f"{level} {finding.code.value} {node}: {finding.summary}{place}"
+    answer = f": {ANSWERED_BY[finding.code]}" if finding.code in ANSWERED_BY else ""
+    return f"{level} {finding.code.value} {node}: {finding.summary}{answer}{place}"

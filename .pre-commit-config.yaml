@@ -49,7 +49,7 @@ repos:
         pass_filenames: false
         always_run: true
       - id: import-linter
-        name: import-linter (the layers)
+        name: import-linter (the architecture's contracts)
         entry: uv run --frozen lint-imports
         language: system
         stages: [pre-push]

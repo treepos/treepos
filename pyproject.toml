@@ -30,7 +30,7 @@ Issues = "https://github.com/treepos/treepos/issues"
 [dependency-groups]
 dev = [
     "hypothesis>=6.100",
-    "import-linter>=2.1",
+    "import-linter>=2.17",  # protected contracts and broken_contract_guidance
     "pre-commit>=4.0",
     "pyright[nodejs]>=1.1.390",  # bundles Node, so a stale system Node can't break it
     "pytest>=8.3",
@@ -99,30 +99,41 @@ skip_empty = true
 # that pyright proves unreachable.
 exclude_also = ['^\s*\.\.\.$', '^\s*raise NotImplementedError', '^\s*assert_never\(']
 
-# --- import-linter: the layers in docs/architecture.md -------------------------
+# --- import-linter: the layers in docs/architecture.md, and what each may import --
+# Each contract's guidance says why it holds and what to do instead; it's printed when it breaks.
 [tool.importlinter]
 root_package = "treepos"
+include_external_packages = true  # so a contract can name githubkit and httpx
 
 [[tool.importlinter.contracts]]
 name = "Each layer imports only from the layers below it"
 type = "layers"
+containers = ["treepos"]
+exhaustive = true  # a new package is placed in a layer before it can be imported
 layers = [
-    "treepos.cli",
-    "treepos.pipeline",
-    "treepos.catalogue",
-    "treepos.phases | treepos.adapters",
-    "treepos.kinds",
-    "treepos.github",
-    "treepos.framework",
-    "treepos.ports",
-    "treepos.core",
+    "cli",
+    "pipeline",
+    "catalogue",
+    "phases | adapters",
+    "kinds",
+    "github",
+    "framework",
+    "ports",
+    "core",
 ]
+broken_contract_guidance = """
+docs/architecture.md, "The layers", says what each layer holds. Move what a lower layer needs down
+to it, or pass it in from above."""
 
 [[tool.importlinter.contracts]]
-name = "A phase reads kinds and object types only through the framework"
+name = "A phase never imports a kind or an object type"
 type = "forbidden"
 source_modules = ["treepos.phases"]
 forbidden_modules = ["treepos.kinds", "treepos.github"]
+broken_contract_guidance = """
+A phase handles every kind and object type the same way, through the framework's interfaces
+(docs/architecture.md, "What belongs to the phases"). Put what's particular to one in its kind or
+its object type, as a part or a hook the phase calls."""
 
 [[tool.importlinter.contracts]]
 name = "The command line reaches the phases and adapters only through the pipeline"
@@ -130,3 +141,37 @@ type = "forbidden"
 source_modules = ["treepos.cli"]
 forbidden_modules = ["treepos.phases", "treepos.adapters"]
 allow_indirect_imports = true
+broken_contract_guidance = """
+The pipeline runs each command; the command line parses its arguments and reports. Add what the
+command line needs to the pipeline's function for that command."""
+
+[[tool.importlinter.contracts]]
+name = "An adapter never imports a kind"
+type = "forbidden"
+source_modules = ["treepos.adapters"]
+forbidden_modules = ["treepos.kinds"]
+broken_contract_guidance = """
+An adapter translates between a port and the outside world; config is the kinds'. Take what the
+adapter needs through the port's own types, passed in by the pipeline."""
+
+[[tool.importlinter.contracts]]
+name = "The in-memory GitHub and the real one never import each other"
+type = "independence"
+modules = ["treepos.adapters.github_api", "treepos.adapters.memory_github"]
+broken_contract_guidance = """
+The in-memory GitHub stands in for the real one in tests and live-state files, so it can't depend
+on it. Put what both need in the github layer, or in ports."""
+
+[[tool.importlinter.contracts]]
+name = "Only the GitHub adapter imports GitHub's client libraries"
+type = "protected"
+protected_modules = ["githubkit", "httpx"]
+allowed_importers = ["treepos.adapters.github_api"]
+ignore_imports = [
+    # Signing in is still the pipeline's, until it moves into the adapter; these lines only go.
+    "treepos.pipeline.sign_in.app_installation -> githubkit",
+    "treepos.pipeline.sign_in.fine_grained_pat -> githubkit",
+]
+broken_contract_guidance = """
+Everything else reaches GitHub through the adapter, so a change of client changes one package.
+Add what's needed to the adapter's client protocols in adapters/github_api/api.py."""
