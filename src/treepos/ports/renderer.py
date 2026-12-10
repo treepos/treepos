@@ -31,7 +31,7 @@ class Rendered:
 
 
 class Failure(StrEnum):
-    NOT_STRICT = "not_strict"  # valid YAML, but not strict YAML 1.2 as config must be
+    NOT_STRICT = "not_strict"  # not in the strict form above, though it may be YAML
     SYNTAX = "syntax"  # not YAML at all
 
 
