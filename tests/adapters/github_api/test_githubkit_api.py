@@ -31,14 +31,12 @@ from tests.support.github_data import SHA, repo_data, team_data
 from tests.support.private_key import private_key
 from tests.support.retrying import quick
 
-from treepos.adapters.github_api.api import (
-    Account,
-    ApiError,
-    FileData,
-    InvitationData,
-    OrgData,
-    TeamMemberData,
-)
+from treepos.adapters.github_api.api.account import Account
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.organization import OrgData
+from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.source import FileData
+from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.githubkit_api import (
     TIMEOUT,
     GithubkitApi,

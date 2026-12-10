@@ -9,7 +9,7 @@ from tests.support.github_answers import API, user
 from tests.support.runner import pat
 from tests.support.walk import built_ok
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.fine_grained_pat import sign_in

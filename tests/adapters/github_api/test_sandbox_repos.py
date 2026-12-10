@@ -33,7 +33,8 @@ from tests.support.sandbox import (
     sandbox,
 )
 
-from treepos.adapters.github_api.api import ApiError, OrgData
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.organization import OrgData
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter

@@ -174,4 +174,4 @@ ignore_imports = [
 ]
 broken_contract_guidance = """
 Everything else reaches GitHub through the adapter, so a change of client changes one package.
-Add what's needed to the adapter's client protocols in adapters/github_api/api.py."""
+Add what's needed to the adapter's client protocols in adapters/github_api/api/."""

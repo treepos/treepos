@@ -8,7 +8,7 @@ from tests.contracts.org_members import ORG, OrgMembersContract
 from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
 from tests.support.fake_github_api import FakeGitHubApi
 
-from treepos.adapters.github_api.api import InvitationData
+from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole

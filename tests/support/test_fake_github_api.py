@@ -11,7 +11,10 @@ from tests.support.api_errors import bad_gateway, forbidden
 from tests.support.fake_github_api import FakeGitHubApi
 from tests.support.github_data import repo_data, team_data
 from tests.support.repo import MARKS, repo
-from treepos.adapters.github_api.api import ApiError, InvitationData, RepoData, TeamMemberData
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.provider import PRIVATE, PROFILE

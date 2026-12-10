@@ -26,7 +26,8 @@ from typing import assert_never, cast, get_args
 
 from pydantic import ValidationError
 
-from treepos.adapters.github_api.api import ApiError, RepoData, ReposApi
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.repos import RepoData, ReposApi
 from treepos.adapters.github_api.writing import Done, write
 from treepos.github.repository.address import by_address
 from treepos.github.repository.made import Made

@@ -51,14 +51,12 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from tests.support.api_errors import not_found, unprocessable
-from treepos.adapters.github_api.api import (
-    ApiError,
-    InvitationData,
-    OrgData,
-    RepoData,
-    TeamData,
-    TeamMemberData,
-)
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.organization import OrgData
+from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.team_members import TeamMemberData
+from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.organization import OrgWriter
 from treepos.adapters.memory_github.repos import ReposWriter

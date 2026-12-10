@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from treepos.adapters.github_api.api import Account, ApiError
+from treepos.adapters.github_api.api.account import Account
+from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter

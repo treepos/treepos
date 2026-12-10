@@ -26,7 +26,8 @@ from tests.support.sandbox import (
     sandbox,
 )
 
-from treepos.adapters.github_api.api import ApiError, TeamData
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 from treepos.adapters.github_api.team_members import TeamMembersReader
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter

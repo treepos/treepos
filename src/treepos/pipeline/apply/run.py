@@ -14,7 +14,7 @@ for the tree the runner object declares.
 from dataclasses import dataclass
 from pathlib import Path
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.live_state import dump
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding

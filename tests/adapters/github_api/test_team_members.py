@@ -10,7 +10,7 @@ from tests.support.api_errors import bad_gateway, not_found, retried, unprocessa
 from tests.support.fake_github_api import FakeGitHubApi
 from tests.support.github_data import team_data
 
-from treepos.adapters.github_api.api import InvitationData
+from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.model import Team

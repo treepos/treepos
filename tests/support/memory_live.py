@@ -8,7 +8,7 @@ Only live GitHub is opened this way, and other repos' files are read from `elsew
 
 from collections.abc import Callable
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.framework.built import Built
 from treepos.pipeline.live import Live, LiveGitHub, LiveSource

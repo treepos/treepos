@@ -17,7 +17,7 @@ import pytest
 from githubkit import GitHub
 from githubkit.exception import RequestFailed
 
-from treepos.adapters.github_api.api import NOT_FOUND, ApiError
+from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.ports.github import ReadError

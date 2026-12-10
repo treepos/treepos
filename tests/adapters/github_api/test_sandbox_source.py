@@ -18,7 +18,7 @@ from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.support.sandbox import MARKS, ORG, clear_repos, eventually, once_settled, sandbox
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.source import GitHubSource
 from treepos.core.files import Branch, Commit, FileAt
 from treepos.ports.source import SourceError

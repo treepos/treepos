@@ -13,7 +13,7 @@ from tests.support.runner import app, pat
 from tests.support.runner import runner as runner_object
 from tests.support.walk import built, built_ok
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.runner_credential import signed_in

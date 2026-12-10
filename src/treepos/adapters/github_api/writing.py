@@ -7,7 +7,7 @@ taken where it was made, whose writer reads back what it sent."""
 
 from collections.abc import Callable
 
-from treepos.adapters.github_api.api import NOT_FOUND, ApiError
+from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
 from treepos.ports.github import WriteRefused
 
 type Done = Callable[[ApiError], bool]

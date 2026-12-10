@@ -20,7 +20,8 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Literal, assert_never
 
-from treepos.adapters.github_api.api import ApiError, OrgMembersApi
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.org_members import OrgMembersApi
 from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.org_member.key import address
 from treepos.github.org_member.model import OrgMember, Role

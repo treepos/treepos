@@ -3,7 +3,8 @@ by its name, as GitHub would list it with nothing else said, and `over` the fiel
 
 from typing import Any
 
-from treepos.adapters.github_api.api import RepoData, TeamData
+from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.teams import TeamData
 
 SHA = "3f9c2e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"
 """A commit's SHA, 40 hex digits as GitHub gives one."""

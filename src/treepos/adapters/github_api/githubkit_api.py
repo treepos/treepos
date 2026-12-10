@@ -25,17 +25,14 @@ from githubkit.exception import GitHubException, RateLimitExceeded, RequestFaile
 from githubkit.utils import UNSET
 from pydantic import ValidationError
 
-from treepos.adapters.github_api.api import (
-    NOT_FOUND,
-    Account,
-    ApiError,
-    FileData,
-    InvitationData,
-    OrgData,
-    RepoData,
-    TeamData,
-    TeamMemberData,
-)
+from treepos.adapters.github_api.api.account import Account
+from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
+from treepos.adapters.github_api.api.organization import OrgData
+from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.source import FileData
+from treepos.adapters.github_api.api.team_members import TeamMemberData
+from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.retrying import Retrying, unwrapped
 from treepos.github.mark_properties.definitions import Definition
 from treepos.github.organization.settings import SETTINGS

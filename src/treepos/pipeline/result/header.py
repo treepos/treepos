@@ -13,7 +13,7 @@ what makes them.
 from collections.abc import Iterable, Sequence
 from importlib.metadata import version
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.core.codes import Severity
 from treepos.core.files import Commit, FileAt
 from treepos.core.findings import Finding

@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 from tests.support.api_errors import not_found, retried
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.ports.github import WriteRefused
 

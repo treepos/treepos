@@ -22,7 +22,8 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import assert_never
 
-from treepos.adapters.github_api.api import ApiError, TeamMembersApi
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.team_members import TeamMembersApi
 from treepos.adapters.github_api.team_names import TeamsClash, by_name
 from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.team_member.address import address

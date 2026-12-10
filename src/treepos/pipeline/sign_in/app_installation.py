@@ -13,7 +13,7 @@ from typing import Any
 
 from githubkit import GitHub
 
-from treepos.adapters.github_api.api import UNAUTHENTICATED, ApiError
+from treepos.adapters.github_api.api.errors import UNAUTHENTICATED, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, app_client, signs
 from treepos.framework.built import Built
 from treepos.kinds.credential.app_installation.spec import AppInstallationSpec

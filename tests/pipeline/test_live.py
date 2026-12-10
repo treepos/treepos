@@ -10,7 +10,7 @@ from tests.support.org import organization
 from tests.support.runner import pat, runner
 from tests.support.walk import built_ok
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.files import Checkout, FileAt
 from treepos.core.paths import NodePath

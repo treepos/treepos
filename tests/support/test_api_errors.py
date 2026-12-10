@@ -3,7 +3,7 @@
 import pytest
 
 from tests.support.api_errors import bad_gateway, forbidden, not_found, retried, unprocessable
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api.errors import ApiError
 
 
 @pytest.mark.parametrize(

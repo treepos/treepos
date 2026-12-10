@@ -10,7 +10,7 @@ from typing import Any
 
 from githubkit import GitHub
 
-from treepos.adapters.github_api.api import UNAUTHENTICATED, ApiError
+from treepos.adapters.github_api.api.errors import UNAUTHENTICATED, ApiError
 from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
 from treepos.framework.built import Built
 from treepos.kinds.credential.fine_grained_pat.spec import FineGrainedPatSpec

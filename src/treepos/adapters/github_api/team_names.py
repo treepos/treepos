@@ -8,7 +8,7 @@ them.
 
 from collections.abc import Iterable
 
-from treepos.adapters.github_api.api import TeamData
+from treepos.adapters.github_api.api.teams import TeamData
 from treepos.github.team.slug import slug
 
 

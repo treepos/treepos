@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.github_api.githubkit_api import GithubkitApi
 
 

@@ -12,7 +12,7 @@ from tests.support.runner import pat, runner
 from tests.support.runner_repo import ORG_REF, RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.core.codes import Code
 from treepos.github.org_member.model import OrgMember

@@ -8,7 +8,8 @@ from collections.abc import Mapping
 
 from pydantic import ValidationError
 
-from treepos.adapters.github_api.api import ApiError, OrgApi
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.organization import OrgApi
 from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.organization.operations import OrgOperation
 from treepos.github.organization.settings import (

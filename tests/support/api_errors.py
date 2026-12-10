@@ -1,7 +1,7 @@
 """The errors GitHub's API answers with, as the client protocol raises them, so a test names the
 failure it needs, not the text and status GitHub gives it."""
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api.errors import ApiError
 
 
 def bad_gateway() -> ApiError:
