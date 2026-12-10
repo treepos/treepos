@@ -13,10 +13,10 @@ from typing import Any, assert_never
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.team.model import Team
+from treepos.github.team.nesting import nests
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.provider import Notification
 from treepos.github.team.settings import SETTINGS
-from treepos.github.team_member.read_as import read_as
 from treepos.ports.github import ReadError, WriteRefused
 
 NOTIFIED: Notification = "notifications_enabled"  # a new team's, as GitHub makes one
@@ -57,14 +57,11 @@ class TeamsWriter:
                 assert_never(operation)
 
     def _creator_joins(self, org: str, team: Team) -> None:
-        """The account the team was created as made its maintainer, as GitHub does, kept as it's
-        read: an owner as a plain member."""
+        """The account the team was created as made its maintainer, as GitHub does."""
         creator = self._github.creator
         if creator is None or team.id is None:
             return
-        member = self._github.members(org).get(creator)
-        owner = member is not None and member.role == "owner"
-        self._github.team_members(org)[(team.id, creator)] = read_as("maintainer", owner=owner)
+        self._github.team_members(org)[(team.id, creator)] = "maintainer"
 
 
 def _existing(teams: Mapping[str, Team], slug: str) -> Team:
@@ -103,12 +100,12 @@ def _delete(teams: dict[str, Team], team: Team) -> None:
 def _check_nesting(teams: Mapping[str, Team], team: Team, children: Sequence[Team]) -> None:
     if team.parent is not None and team.parent not in teams:
         raise WriteRefused(f"there's no parent team {team.parent}")
-    if team.parent is not None and teams[team.parent].privacy == "secret":
+    if team.parent is not None and not nests(teams[team.parent].privacy):
         raise WriteRefused(f"the parent team {team.parent} is secret, so none can be under it")
     parent = team.parent
     while parent is not None:
         if parent == team.slug:
             raise WriteRefused(f"the parent team can't be {team.name} or a child of it")
         parent = teams[parent].parent if parent in teams else None
-    if team.privacy == "secret" and (team.parent is not None or children):
+    if not nests(team.privacy) and (team.parent is not None or children):
         raise WriteRefused(f"{team.name} has a parent or a child, so it can't be secret")

@@ -17,6 +17,7 @@ from tests.support.api_errors import not_found, unprocessable
 from tests.support.fake_github_api.shared import SharedFake
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.memory_github.repos import ReposWriter
+from treepos.github.repository.address import at
 from treepos.github.repository.marks import Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
@@ -38,7 +39,7 @@ class FakeReposApi:
     def lists_repo_as(self, org: str, name: str, **fields: Any) -> None:
         """GitHub gives the repo `name` with these `RepoData` fields instead, listed or read by
         its name."""
-        self._repo_as.setdefault((org, name.lower()), {}).update(fields)
+        self._repo_as.setdefault((org, at(name)), {}).update(fields)
 
     def values_of(self, org: str, repo: str, values: Mapping[str, str | tuple[str, ...]]) -> None:
         """GitHub holds exactly these custom property values for the repo, its marks or not."""
@@ -65,7 +66,7 @@ class FakeReposApi:
         rest = repo.provider.model_dump(exclude_none=True)
         settings = {**listed.settings, **{k: v for k, v in rest.items() if k not in LISTED}}
         read = replace(listed, settings=settings, properties=self._held(org, repo) or {})
-        return replace(read, **self._repo_as.get((org, repo.name.lower()), {}))
+        return replace(read, **self._repo_as.get((org, at(repo.name)), {}))
 
     def create_repo(
         self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
@@ -123,7 +124,7 @@ class FakeReposApi:
     def _repo(self, org: str, name: str) -> Repo:
         self.shared.known(org)
         for repo in self.shared.github.repos(org).values():
-            if repo.name.lower() == name.lower():
+            if at(repo.name) == at(name):
                 return repo
         raise not_found()
 
@@ -140,4 +141,4 @@ class FakeReposApi:
         data = RepoData(
             repo.id or 0, repo.name, repo.visibility, repo.topics, repo.archived, settings
         )
-        return replace(data, **self._repo_as.get((org, repo.name.lower()), {}))
+        return replace(data, **self._repo_as.get((org, at(repo.name)), {}))

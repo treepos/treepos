@@ -54,22 +54,23 @@ def read(values: JSON, owner: JSON, parse: Callable[[JSON], Marks]) -> Marks:
     return replace(parse({**values, "treepos_owner": value_of(ORG)}), owner=PendingOwner(owner))
 
 
-class Made:
-    """The repos a writer has made, each with the ID GitHub gave it."""
+type Made = dict[str, dict[str, int]]  # a writer's: by org, the ID of each repo it made, by address
 
-    def __init__(self) -> None:
-        self._ids: dict[tuple[str, str], int] = {}
 
-    def add(self, org: str, name: str, repo_id: int) -> None:
-        self._ids[org, at(name)] = repo_id
+def note(noted: Made, org: str, name: str, repo_id: int) -> None:
+    """Note in `noted` that the writer made repo `name` in `org`, and GitHub gave it `repo_id`."""
+    noted.setdefault(org, {})[at(name)] = repo_id
 
-    def owned(self, org: str, marks: Marks) -> Marks:
-        """`marks` with their owner's ID, or a `WriteRefused` if this writer didn't make it."""
-        if marks.owner is None:
-            raise WriteRefused(f"repo {marks.handle}'s owner isn't worked out")
-        if not isinstance(marks.owner, PendingOwner):
-            return marks
-        repo_id = self._ids.get((org, at(marks.owner.name)))
-        if repo_id is None:
-            raise WriteRefused(f"its owner, repo {marks.owner.name}, wasn't made by this run")
-        return replace(marks, owner=made(marks.owner, repo_id))
+
+def owned(marks: Marks, noted: Made, org: str) -> Marks:
+    """`marks`, written in `org`, with their owner's ID, where this run makes the owner and the
+    writer has noted it in `noted`. A `WriteRefused` where the owner isn't worked out, or the writer
+    didn't make it in `org`."""
+    if marks.owner is None:
+        raise WriteRefused(f"repo {marks.handle}'s owner isn't worked out")
+    if not isinstance(marks.owner, PendingOwner):
+        return marks
+    repo_id = noted.get(org, {}).get(at(marks.owner.name))
+    if repo_id is None:
+        raise WriteRefused(f"its owner, repo {marks.owner.name}, wasn't made by this run")
+    return replace(marks, owner=made(marks.owner, repo_id))
