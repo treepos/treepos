@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.patterns.segments import KindPatternText, kind_pattern
+from treepos.kinds.policy.patterns.segments import KindPatternText, kind_pattern
 
 
 @pytest.mark.parametrize(

@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.patterns.field_path import Concrete, FieldPathText, field_path
+from treepos.kinds.policy.patterns.field_path import Concrete, FieldPathText, field_path
 
 COLLABORATOR_ID = ("github", "access", "collaborators", 2, "id")
 

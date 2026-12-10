@@ -16,8 +16,8 @@ from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
-from treepos.framework.topic import Topic
 from treepos.github.repository.provider import ProviderSettings
+from treepos.github.repository.topic import Topic
 
 
 class RepositoryConfigGitHub(ProviderSettings):

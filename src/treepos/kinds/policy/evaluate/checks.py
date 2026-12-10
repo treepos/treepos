@@ -7,10 +7,10 @@ Values compare by type as well as value, so `true` is never `1`.
 from collections.abc import Sequence
 from typing import cast
 
-from treepos.framework.patterns.field_path import field_path
-from treepos.framework.patterns.name import name_pattern
 from treepos.kinds.policy.check import Check, Condition
 from treepos.kinds.policy.evaluate.values import at
+from treepos.kinds.policy.patterns.field_path import field_path
+from treepos.kinds.policy.patterns.name import name_pattern
 
 
 def applies(check: Check, values: object) -> bool:

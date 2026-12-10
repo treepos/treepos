@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from treepos.framework.built import Built
-from treepos.framework.patterns.field_path import Concrete
 from treepos.kinds.policy.evaluate.values import written
+from treepos.kinds.policy.patterns.field_path import Concrete
 
 
 @dataclass(frozen=True)

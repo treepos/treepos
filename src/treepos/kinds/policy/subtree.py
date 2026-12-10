@@ -16,14 +16,14 @@ from treepos.core.codes import Code
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.pass_through import Wrapping
-from treepos.framework.patterns.field_path import field_path
-from treepos.framework.patterns.name import name_pattern
 from treepos.framework.problem import Problem
 from treepos.kinds.policy.check import KEYWORDS, Check
 from treepos.kinds.policy.evaluate.matches import matches
 from treepos.kinds.policy.evaluate.target import Target
 from treepos.kinds.policy.evaluate.values import at, dumped
 from treepos.kinds.policy.overlap import overlap
+from treepos.kinds.policy.patterns.field_path import field_path
+from treepos.kinds.policy.patterns.name import name_pattern
 from treepos.kinds.policy.problems import spec_of, violation
 from treepos.kinds.policy.rule import Rule
 from treepos.kinds.policy.spec import PolicySpec

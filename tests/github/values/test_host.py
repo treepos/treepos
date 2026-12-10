@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.host import HostName
+from treepos.github.values.host import HostName
 
 HOST = TypeAdapter(HostName)
 

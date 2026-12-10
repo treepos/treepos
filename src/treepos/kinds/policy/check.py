@@ -13,10 +13,10 @@ from pydantic import Field, model_validator
 
 from treepos.framework.many import Many
 from treepos.framework.one_of import one_of
-from treepos.framework.patterns.field_path import FieldPathText
-from treepos.framework.patterns.name import NamePatternText
 from treepos.framework.spec import Spec
 from treepos.framework.written import NUMBER, TEXT, TRUE_OR_FALSE
+from treepos.kinds.policy.patterns.field_path import FieldPathText
+from treepos.kinds.policy.patterns.name import NamePatternText
 
 # what `const` and `in` compare: a value, or an element
 type Scalar = Annotated[str | int | float | bool, one_of(TEXT, NUMBER, TRUE_OR_FALSE)]

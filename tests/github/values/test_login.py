@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.login import Login
+from treepos.github.values.login import Login
 
 LOGIN = TypeAdapter[str](Login)
 

@@ -81,6 +81,7 @@ def compiled(text: str) -> tuple[Built | None, list[Any]]:
         catalogue=CATALOGUE,
         source=MemorySource({TOP.repo: {TOP.revision: {TOP.path: text}}}),
         renderers={"renderer/none": NoneRenderer()},
+        default_renderer="renderer/none",
     )
     outcome = compile_tree(TOP, reading, file_node=NodePath(("acme",)))
     return outcome.value, list(outcome.findings)

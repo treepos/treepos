@@ -1,10 +1,10 @@
 """Whether a rule matches an object: every field `match` gives matches, any of a list's values
 matching, and nothing `exclude` gives does. A handle never matches an entry, which has a key."""
 
-from treepos.framework.patterns.name import name_pattern
-from treepos.framework.patterns.segments import kind_pattern
 from treepos.kinds.policy.evaluate.target import Target
 from treepos.kinds.policy.match import Exclude, Match
+from treepos.kinds.policy.patterns.name import name_pattern
+from treepos.kinds.policy.patterns.segments import kind_pattern
 from treepos.kinds.policy.rule import Rule
 
 

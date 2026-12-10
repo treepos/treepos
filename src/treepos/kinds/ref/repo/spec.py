@@ -1,28 +1,25 @@
 """`ref/repo`: a file in a repo, from its root, at a revision."""
 
-import re
 from typing import Annotated
 
 from pydantic import AfterValidator
 
 from treepos.core.files import PathError, repo_path
 from treepos.framework.holds import Held, Holds
+from treepos.github.repository.repo_name import repo_name
+from treepos.github.values.login import login
 from treepos.kinds.ref.spec import RefSpec
-
-_OWNER = re.compile(r"[A-Za-z0-9-]+")
-_NAME = re.compile(r"[A-Za-z0-9._-]{1,100}")
 
 
 def _repo(text: str) -> str:
     """A repo's name in GitHub's syntax, or `owner/repo` where another owner's is meant."""
     owner, _, name = text.rpartition("/")
-    if (
-        (owner and not _OWNER.fullmatch(owner))
-        or not _NAME.fullmatch(name)
-        or name in (".", "..")
-        or name.lower().endswith(".git")
-    ):
-        raise ValueError(f"{text!r} isn't a repo name, or owner/repo")
+    try:
+        if owner:
+            login(owner)
+        repo_name(name)
+    except ValueError as error:
+        raise ValueError(f"{text!r} isn't a repo name, or owner/repo") from error
     return text
 
 

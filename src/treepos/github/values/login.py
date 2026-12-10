@@ -11,14 +11,15 @@ from pydantic import AfterValidator, WithJsonSchema
 _LOGIN = re.compile(r"[A-Za-z0-9-]+")
 
 
-def _login(login: str) -> str:
-    if not _LOGIN.fullmatch(login):
-        raise ValueError(f"{login!r} isn't a GitHub login: letters, digits and hyphens")
-    return login
+def login(text: str) -> str:
+    """`text`, if it's a login; a `ValueError` if not."""
+    if not _LOGIN.fullmatch(text):
+        raise ValueError(f"{text!r} isn't a GitHub login: letters, digits and hyphens")
+    return text
 
 
 type Login = Annotated[
     str,
-    AfterValidator(_login),
+    AfterValidator(login),
     WithJsonSchema({"type": "string", "pattern": f"^{_LOGIN.pattern}$"}),
 ]

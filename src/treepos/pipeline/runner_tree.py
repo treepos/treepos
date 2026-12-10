@@ -12,6 +12,7 @@ from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.kinds.organization.spec import OrganizationSpec
+from treepos.kinds.renderer.none import RENDERER_NONE
 from treepos.kinds.runner.spec import RunnerSpec
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
@@ -35,7 +36,8 @@ def compile_runner(folder: RunnerFolder, github: Source | None = None) -> Runner
     """The tree the runner file roots, if it holds a runner; `github` reads every repo but the
     runner's folder, once the run has signed in."""
     source = RunnerSource(folder, github)
-    reading = Reading(CATALOGUE, source, {"renderer/none": NoneRenderer()})
+    none = RENDERER_NONE.name
+    reading = Reading(CATALOGUE, source, {none: NoneRenderer()}, default_renderer=none)
     compiled = compile_tree(folder.file, reading, file_node=NodePath())
     tree = compiled.value
     if tree is not None and tree.wrapped_by:

@@ -12,10 +12,10 @@ from pydantic import AfterValidator, Field, model_validator
 
 from treepos.framework.handle import Handle
 from treepos.framework.many import Many
-from treepos.framework.patterns.field_path import FieldPathText, field_path
 from treepos.framework.spec import Spec
 from treepos.kinds.policy.check import Check
 from treepos.kinds.policy.match import Exclude, Match
+from treepos.kinds.policy.patterns.field_path import FieldPathText, field_path
 
 DENIED = "!"  # before a path in `writable`, which it takes out
 
