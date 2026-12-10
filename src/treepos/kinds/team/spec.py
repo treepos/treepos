@@ -13,6 +13,7 @@ from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.sets import written_twice
 from treepos.framework.spec import Spec
+from treepos.github.team.nesting import NESTS, nests
 from treepos.github.team.provider import TeamProviderSettings
 from treepos.github.team.slug import slug
 
@@ -44,8 +45,10 @@ class TeamGitHub(TeamProviderSettings):
     def _nesting(self) -> Self:
         if self.parent is not None and slug(self.parent) == slug(self.name):
             raise ValueError("a team is never its own parent")
-        if self.parent is not None and self.privacy == "secret":
-            raise ValueError("a team with a parent is closed: GitHub nests no secret team")
+        if self.parent is not None and self.privacy is not None and not nests(self.privacy):
+            raise ValueError(
+                f"a team with a parent is {NESTS}: GitHub nests no {self.privacy} team"
+            )
         return self
 
 

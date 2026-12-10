@@ -41,17 +41,29 @@ plan is the org's live object's, none if the org offers all it asks for. Its not
 nothing is silently unenforced (I10), and the object isn't planned, nor what needs it, an error too:
 which half of what it asks for was meant is for its author to say, never the reconciler.
 
+`own` is the wanted objects of the type, each with what's its own already among the live ones by
+address, such as a repo's owner and the live repo its marks say is its: the first thing reconcile
+does with a type it read.
+
+`spare` is the live objects of the type no plan removes, whoever declares them, with a notice for
+the root about them, given which live ones the tree declares, such as the runner repo, with a
+warning where it's undeclared.
+
 `alongside` is what GitHub makes by itself when an operation runs as an account, each with its
 type's name, given the live objects by type: such as a team's creator, made its maintainer. The
 reconciler takes it as live, so it's changed or removed like anything else GitHub has.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from treepos.framework.described import Described
 from treepos.framework.notice import Notice
 from treepos.framework.run import Run
+
+if TYPE_CHECKING:  # what's wanted names its type, so it's named here only for types
+    from treepos.framework.tree import Wanted
 
 type Key = tuple[str, str]  # an object type's name, and a key within it
 type Renames = Mapping[str, Mapping[str, str]]  # by object type, each old address to its new
@@ -71,6 +83,25 @@ def _no_different[M](desired: M) -> M:
 
 def _nowhere(live: object) -> tuple[Key, ...]:
     return ()
+
+
+@dataclass(frozen=True)
+class Spared:
+    """What a type's `spare` says: the addresses of the live objects no plan removes, and its
+    notices."""
+
+    addresses: frozenset[str] = frozenset()
+    notices: tuple[Notice, ...] = ()
+
+
+def _owned_already[M](
+    wanted: Sequence[Wanted[M]], live: Mapping[str, M], run: Run
+) -> tuple[Wanted[M], ...]:
+    return tuple(wanted)
+
+
+def _none_spared(live: Mapping[str, object], declared: Set[str], run: Run) -> Spared:
+    return Spared()
 
 
 def _nobodys(live: object, run: Run) -> bool:
@@ -113,3 +144,7 @@ class ObjectType[M, Op]:
     notice: Callable[[M, M | None, Sequence[M], Run], tuple[Notice, ...]] = _nothing_to_say
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made
+    own: Callable[[Sequence[Wanted[M]], Mapping[str, M], Run], tuple[Wanted[M], ...]] = (
+        _owned_already
+    )
+    spare: Callable[[Mapping[str, M], Set[str], Run], Spared] = _none_spared

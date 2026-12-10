@@ -1,5 +1,5 @@
-"""The GitHub repo as an object type: addressed by its name, diffed, ordered, limited by the org's
-plan, and removed by archiving."""
+"""The GitHub repo as an object type: addressed by its name, owned by the node its marks name,
+diffed, ordered, limited by the org's plan, removed by archiving, and the runner repo spared."""
 
 from treepos.framework.object_type import ObjectType
 from treepos.github.repository.address import address
@@ -10,9 +10,11 @@ from treepos.github.repository.model import Repo, managed
 from treepos.github.repository.notice import notice
 from treepos.github.repository.operations import RepoOperation
 from treepos.github.repository.order import needs, provides
+from treepos.github.repository.own import with_owners
 from treepos.github.repository.precondition import unmet
 from treepos.github.repository.read_back import read_back
 from treepos.github.repository.removal import remove
+from treepos.github.repository.spare import spare
 from treepos.github.repository.type_name import TYPE_NAME
 
 REPOSITORY_TYPE = ObjectType[Repo, RepoOperation](
@@ -28,4 +30,6 @@ REPOSITORY_TYPE = ObjectType[Repo, RepoOperation](
     managed=managed,
     notice=notice,
     limits=limits,
+    own=with_owners,
+    spare=spare,
 )

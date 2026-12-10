@@ -5,12 +5,13 @@ and, where it matters, ordered, removed or described."""
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypedDict, Unpack
 
+from treepos.core.paths import NodePath
 from treepos.framework.described import Described
 from treepos.framework.notice import Notice
 from treepos.framework.object_type import Key, ObjectType, Renames, Seen
 from treepos.framework.run import Run
 
-RUN = Run("1")  # a run, which a toy type's hooks are given and never read
+RUN = Run("1", NodePath(("acme",)))  # a run, which a toy type's hooks are given and never read
 
 
 class Hooks[M, Op](TypedDict, total=False):

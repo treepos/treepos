@@ -21,6 +21,7 @@ from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
+from treepos.framework.run import Run
 from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
@@ -66,13 +67,13 @@ def write_back(github: MemoryGitHub, path: Path) -> None:
         raise BootstrapError(f"the live state {path} can't be written: {error}") from error
 
 
-def readers(github: MemoryGitHub, tree: str) -> Mapping[str, Reader[Any]]:
-    """A reader for each object type the catalogue holds, its repos as the tree with
-    the ID `tree` reads them."""
+def readers(github: MemoryGitHub, run: Run) -> Mapping[str, Reader[Any]]:
+    """A reader for each object type the catalogue holds, its repos as the tree `run` plans reads
+    them."""
     return {
         MARK_PROPERTIES: MarkPropertiesReader(github),
         ORGANIZATION: OrgReader(github),
-        REPOSITORY: tree_repos(lambda full: ReposReader(github, full), tree),
+        REPOSITORY: tree_repos(lambda full: ReposReader(github, full), run),
         TEAM: TeamsReader(github),
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),
