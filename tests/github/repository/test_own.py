@@ -19,12 +19,12 @@ DATA, ML = ACME.child("data"), ACME.child("data").child("ml")
 
 
 def declared(
-    handle: str, node: NodePath, name: str, *former: str, config: NodePath | None = None
+    handle: str, node: NodePath, name: str, *former: str, declares: NodePath | None = None
 ) -> Wanted[Repo]:
-    """The repo `name` as `handle` in `node`, with its `former` addresses; `config` is its own node,
-    if its config is one."""
+    """The repo `name` as `handle` in `node`, with its `former` addresses; `declares` is the node
+    its config is, if it's one."""
     model = repo(name, marks=Marks(TREE_ID, None, handle))
-    return Wanted(REPOSITORY_TYPE, model, node, former=former, settings_node=config)
+    return Wanted(REPOSITORY_TYPE, model, node, former=former, declares=declares)
 
 
 def live(name: str, id: int, owner: str, handle: str, status: Status = "managed") -> Repo:
@@ -46,7 +46,7 @@ def owners(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str | Non
     return [(None if isinstance(o, PendingOwner) else value_of(o), name_of(o)) for o in owners]
 
 
-TEAM = declared("data", ACME, "data", config=DATA)
+TEAM = declared("data", ACME, "data", declares=DATA)
 
 
 def test_an_objects_own_is_the_one_its_node_owns_with_its_handle_whatever_its_name() -> None:
@@ -88,7 +88,7 @@ def test_nothing_the_tree_doesnt_manage_is_anyones_own() -> None:
 
 def test_what_a_node_owns_isnt_sure_while_its_own_repo_is_anothers() -> None:
     # ml is moving from the org to data
-    wanted = [TEAM, declared("ml", DATA, "ml", config=ML), declared("models", ML, "models")]
+    wanted = [TEAM, declared("ml", DATA, "ml", declares=ML), declared("models", ML, "models")]
     repos = (
         live("data", 7, "org", "data"),
         live("ml", 8, "org", "ml"),
@@ -101,9 +101,9 @@ def test_nothing_below_a_node_that_isnt_sure_is_sure_at_any_depth() -> None:
     # another node declares data, with a config that names everything below it
     docs, taken = ACME.child("docs"), ACME.child("docs").child("data")
     wanted = [
-        declared("docs", ACME, "docs", config=docs),
-        declared("data", docs, "data", config=taken),
-        declared("ml", taken, "ml", config=taken.child("ml")),
+        declared("docs", ACME, "docs", declares=docs),
+        declared("data", docs, "data", declares=taken),
+        declared("ml", taken, "ml", declares=taken.child("ml")),
         declared("models", taken.child("ml"), "models"),
     ]
     repos = (
@@ -121,7 +121,7 @@ def test_each_is_marked_with_the_id_and_the_name_of_the_repo_whose_config_declar
 
 
 def test_an_owner_the_plan_claims_or_takes_over_has_its_id_already() -> None:
-    renamed = declared("data", ACME, "data", "old-data", config=DATA)
+    renamed = declared("data", ACME, "data", "old-data", declares=DATA)
     assert owners([renamed, declared("etl", DATA, "etl")], repo("old-data", id=7))[1] == (
         "7",
         "data",
@@ -129,11 +129,11 @@ def test_an_owner_the_plan_claims_or_takes_over_has_its_id_already() -> None:
 
 
 def test_an_owner_the_plan_has_yet_to_make_is_named_without_an_id() -> None:
-    wanted = [TEAM, declared("ml", DATA, "ml", config=ML), declared("models", ML, "models")]
+    wanted = [TEAM, declared("ml", DATA, "ml", declares=ML), declared("models", ML, "models")]
     assert owners(wanted) == [("org", None), (None, "data"), (None, "ml")]
 
 
-def test_a_repo_whose_config_is_no_node_owns_nothing_and_its_own_is_found_all_the_same() -> None:
-    inline = declared("web", ACME, "web", config=ACME)
-    [found] = with_owners([inline], by_address([live("web", 7, "org", "web")]), org=ACME, run=RUN)
+def test_a_repo_that_opens_no_node_owns_nothing_and_its_own_is_found_all_the_same() -> None:
+    web = declared("web", ACME, "web")
+    [found] = with_owners([web], by_address([live("web", 7, "org", "web")]), org=ACME, run=RUN)
     assert found.own == Own("web", sure=True)

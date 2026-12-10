@@ -54,10 +54,10 @@ def with_owners(
             marks = replace(each.model.marks, owner=owner.owner)
             found = None if its is None else Own(address(its), owner.sure)
             done[index] = replace(each, model=replace(each.model, marks=marks), own=found)
-            if each.settings_node is not None and each.settings_node != node:
+            if each.declares is not None:
                 means = its or _named(each, live)
                 name = each.model.name
-                owners[each.settings_node] = _Owner(
+                owners[each.declares] = _Owner(
                     PendingOwner(name) if means is None else RepoOwner(_id(means), name),
                     sure=its is not None and owner.sure,
                 )

@@ -27,9 +27,10 @@ class Wanted[M]:
     model: M
     node: NodePath  # the node it's declared in, which a hold stops planning for
     former: tuple[str, ...] = ()  # addresses a live one may still be under, from `previously`
-    # The node its settings are written in, if they're written apart from it, as a repo's config is:
-    # always `node` or one below it. A hold on it stops planning too.
-    settings_node: NodePath | None = None
+    # The node it opens, if it opens one, as a repo whose config is a node of its own does: the
+    # objects declared there are owned by it, and its settings are written there, so a hold on it
+    # stops planning this one too. Always one below `node`.
+    declares: NodePath | None = None
     # Whether everything written for it was built. If not, `model` has defaults in place of what
     # wasn't, so nothing is planned for it.
     whole: bool = True

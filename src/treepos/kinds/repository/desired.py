@@ -7,6 +7,9 @@ kept in order, so the order they're written in changes nothing. Its provider set
 config's, each left as GitHub has it unless written. The tree's ID, which the marks name, is the
 run's.
 
+Its config, where it's a node of its own (`repository_config`), is the node it opens
+(`Wanted.declares`).
+
 A config that's written but wasn't built, such as one whose file can't be read, isn't the same as no
 config: what it says isn't known, so the repo isn't whole.
 """
@@ -45,7 +48,7 @@ def desired(repository: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
         repo,
         repository.node,
         former=tuple(at(name) for name in spec.previously),
-        settings_node=None if config is None else config.node,
+        declares=None if config is None or config.node == repository.node else config.node,
         whole=config is not None or spec.config is None,
     )
 

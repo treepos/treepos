@@ -69,7 +69,7 @@ def reconcile(
     claims = claimed_twice(wanted, live)
     holds = held((*findings, *claims))
     settled = not holds and all(w.whole for w in wanted)
-    ready = [w for w in known if w.whole and not is_held(w.settings_node or w.node, holds)]
+    ready = [w for w in known if w.whole and not is_held(w.declares or w.node, holds)]
     leaving = left(ready, live, settled=settled, run=run)
     planning = leaving.planning
     followed = _followed(live, types, _renames(planning, live))
