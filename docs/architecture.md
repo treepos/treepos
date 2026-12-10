@@ -131,9 +131,9 @@ phase names only the generic protocols, never a team, as the layers require.
   GitHub's API, and an in-memory GitHub that keeps GitHub's rules (an owner deleting a team
   deletes its children too, say). Tests use it; `plan --live-state` reads it from a file in place
   of live GitHub, and `apply --live-state` writes it back, where `apply` otherwise writes live
-  GitHub through the real ones; and the dry run rehearses a plan on it. Both
-  run the type's contract suite, the real one against a sandbox org where one is set, so the
-  in-memory GitHub can't drift from GitHub.
+  GitHub through the real ones; and the dry run rehearses a plan on it. Neither imports the other,
+  and both run the type's contract suite, the real one against a sandbox org where one is set, so
+  the in-memory GitHub can't drift from GitHub.
 
 ## What belongs to the phases
 
@@ -158,7 +158,7 @@ authority; this table says what each layer holds.
 | `cli` | The command line: arguments, running the pipeline, reporting. It reaches phases and adapters only through the pipeline |
 | `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order, reaching the world through the `Services` it's given |
 | `catalogue` | The list of every kind and object type the engine ships |
-| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
+| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, a phase never imports a kind or an object type, an adapter never imports a kind, and only the GitHub adapter imports GitHub's client libraries |
 | `kinds` | One package per kind: its spec and its logic. It may import the object types it produces |
 | `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure. It never imports a kind |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type |
