@@ -11,7 +11,9 @@ from typing import Any
 from githubkit import GitHub
 
 from treepos.adapters.github_api.api.errors import UNAUTHENTICATED, ApiError
-from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.adapters.github_api.githubkit_api.clients import client
+from treepos.adapters.github_api.githubkit_api.session import SessionClient
+from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.framework.built import Built
 from treepos.kinds.credential.fine_grained_pat.spec import FineGrainedPatSpec
 from treepos.pipeline.credential import token
@@ -28,9 +30,9 @@ def sign_in(
 ) -> SignedIn:
     spec: FineGrainedPatSpec = credential.placed.spec
     for number, text, where in keys(credential, environ):
-        api = GithubkitApi(connect(token(text, where)))
+        transport = Transport(connect(token(text, where)))
         try:
-            account = api.identity()
+            account = SessionClient(transport).identity()
         except ApiError as error:
             if error.status == UNAUTHENTICATED:
                 continue
@@ -40,5 +42,5 @@ def sign_in(
                 f"key {number} signs in as {account.login}, not the credential's account,"
                 f" {spec.account}"
             )
-        return SignedIn(api, account)
+        return SignedIn(transport, account)
     raise BootstrapError(f"no key of the credential signs in as {spec.account}")

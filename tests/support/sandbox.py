@@ -18,7 +18,9 @@ from githubkit import GitHub
 from githubkit.exception import RequestFailed
 
 from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
-from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.adapters.github_api.githubkit_api.clients import client
+from treepos.adapters.github_api.githubkit_api.repos import ReposClient
+from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.ports.github import ReadError
 
@@ -34,12 +36,12 @@ MARKS = [
 ]
 
 
-def sandbox() -> tuple[GithubkitApi, GitHub[Any]]:
-    """The adapter over the sandbox, with a retry policy of its own as a run has, and a client for
-    what only a test does, which tries nothing again, as a test does its own waiting."""
+def sandbox() -> tuple[Transport, GitHub[Any]]:
+    """The adapter's transport over the sandbox, with a retry policy of its own as a run has, and a
+    client for what only a test does, which tries nothing again, as a test does its own waiting."""
     refuse_unless_sandbox(ORG or "unset")
     token = TOKEN or ""
-    return GithubkitApi(client(token)), client(token, retrying=Retrying(schedule=()))
+    return Transport(client(token)), client(token, retrying=Retrying(schedule=()))
 
 
 def refuse_unless_sandbox(org: str) -> None:
@@ -83,9 +85,10 @@ def _waited(pause: float) -> float:
     return min(pause * 1.5, 10.0)
 
 
-def clear_repos(api: GithubkitApi, github: GitHub[Any], org: str) -> None:
+def clear_repos(transport: Transport, github: GitHub[Any], org: str) -> None:
     """Every repo in `org` deleted, and waited for until none is listed."""
     refuse_unless_sandbox(org)
+    api = ReposClient(transport)
     for repo in api.repos(org):
         try:
             once_settled(partial(_delete, github, org, repo.name), busy=(*BUSY, *FAILING))

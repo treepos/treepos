@@ -35,7 +35,10 @@ from tests.support.sandbox import (
 
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.organization import OrgData
-from treepos.adapters.github_api.githubkit_api import GithubkitApi
+from treepos.adapters.github_api.githubkit_api.mark_properties import MarkPropertiesClient
+from treepos.adapters.github_api.githubkit_api.organization import OrgClient
+from treepos.adapters.github_api.githubkit_api.repos import ReposClient
+from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.github_api.repos import ReposReader, ReposWriter
@@ -61,11 +64,12 @@ from treepos.ports.github import Reader, Writer, WriteRefused
 pytestmark = MARKS
 
 
-def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterable[str]) -> None:
+def define_only(transport: Transport, github: GitHub[Any], org: str, names: Iterable[str]) -> None:
     """The org defining exactly these custom properties: treepos's as `DEFINITIONS` says, any
     other as a string. Its repos go first, as a repo can hold a property up (`_undefine`)."""
     refuse_unless_sandbox(org)
-    clear_repos(api, github, org)
+    clear_repos(transport, github, org)
+    api = MarkPropertiesClient(transport)
     wanted = set(names)
     for each in api.property_definitions(org):
         if each.name not in wanted:
@@ -76,7 +80,7 @@ def define_only(api: GithubkitApi, github: GitHub[Any], org: str, names: Iterabl
         api.define_properties(org, definitions)
 
 
-def settings_as_new(api: GithubkitApi, org: str) -> None:
+def settings_as_new(api: OrgClient, org: str) -> None:
     """The org with GitHub's settings for a new one, but for its billing email, which is a
     person's, whatever a test or a run cut short left there."""
     refuse_unless_sandbox(org)
@@ -92,7 +96,7 @@ def settings_as_new(api: GithubkitApi, org: str) -> None:
         raise AssertionError(f"{org}'s settings never showed as a new org's: {left}")
 
 
-def _undefine(api: GithubkitApi, github: GitHub[Any], org: str, name: str) -> None:
+def _undefine(api: MarkPropertiesClient, github: GitHub[Any], org: str, name: str) -> None:
     """A custom property no longer defined. GitHub can answer 500 while a repo holds the property
     up, and take it away once the repo is gone, with no second delete, and go on answering 500 for
     minutes meanwhile, as sandbox runs found; so the org's list is read after each delete, and
@@ -121,9 +125,10 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
     def make(
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
-        api, github = sandbox()
-        settings_as_new(api, self.org)
-        define_only(api, github, self.org, [d.name for d in DEFINITIONS] if marked else [])
+        transport, github = sandbox()
+        settings_as_new(OrgClient(transport), self.org)
+        define_only(transport, github, self.org, [d.name for d in DEFINITIONS] if marked else [])
+        api = ReposClient(transport)
         writer = ReposWriter(api)
         for repo in repos:
             writer.run(self.org, CreateRepo(repo))
@@ -141,7 +146,7 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
 
     def test_a_repo_read_by_its_name_holds_its_id_and_the_marks_it_was_made_with(self) -> None:
         reader, _ = self.make([Repo("api", marks=MARKS_OF_API)])
-        api, _ = sandbox()
+        api = ReposClient(sandbox()[0])
         alone, sent = api.repo(self.org, "api"), MARKS_OF_API.values()
         assert alone.properties is not None
         assert {k: alone.properties.get(k) for k in sent} == sent
@@ -156,7 +161,7 @@ class _ReadingAfresh:
     """The repos reader, each read by a new one: a reader keeps what it read of a repo alone until
     the repo is written, so one that read it before a write showed would never see it show."""
 
-    def __init__(self, api: GithubkitApi) -> None:
+    def __init__(self, api: ReposClient) -> None:
         self._api = api
 
     def read(self, org: str) -> Mapping[str, Repo]:
@@ -164,7 +169,7 @@ class _ReadingAfresh:
 
 
 def _archive_settled(
-    api: GithubkitApi, org: str, name: str, write: Callable[[], None], *, archived: bool
+    api: ReposClient, org: str, name: str, write: Callable[[], None], *, archived: bool
 ) -> None:
     """`write`, an archive or a restore of repo `name`, made until GitHub takes it, and then waited
     for until GitHub lists the repo as `archived` says. Moments after a repo is made GitHub refuses
@@ -189,7 +194,7 @@ def _took(write: Callable[[], None]) -> bool:
     return True
 
 
-def _listed_as(api: GithubkitApi, org: str, name: str, archived: bool) -> bool:
+def _listed_as(api: ReposClient, org: str, name: str, archived: bool) -> bool:
     """Whether GitHub lists repo `name` as `archived` says; not yet where it answers a 5xx."""
     try:
         listed = api.repos(org)
@@ -204,7 +209,7 @@ class _ArchiveSettling:
     """The repos writer, each archive and restore made through `_archive_settled`, as the contract
     archives and restores repos it just made."""
 
-    def __init__(self, writer: ReposWriter, api: GithubkitApi) -> None:
+    def __init__(self, writer: ReposWriter, api: ReposClient) -> None:
         self._writer, self._api = writer, api
 
     def run(self, org: str, operation: RepoOperation) -> None:
@@ -219,7 +224,7 @@ class _ArchiveSettling:
 def test_a_private_repo_is_made_forkable_where_its_org_lets_private_repos_be_forked() -> None:
     org = ORG or "unset"
     reader, writer = TestSandboxRepos().make([Repo("api", marks=MARKS_OF_API)])
-    OrgWriter(_Settling(sandbox()[0])).run(
+    OrgWriter(_Settling(OrgClient(sandbox()[0]))).run(
         org, UpdateOrg({"members_can_fork_private_repositories": True}, {})
     )
     for wanted in (False, True):  # both, so one of them is a change
@@ -241,8 +246,9 @@ class TestSandboxMarkProperties(SettlesInSandbox, MarkPropertiesContract):
     def make(
         self, defined: frozenset[str]
     ) -> tuple[Reader[MarkProperties], Writer[MarkPropertiesOperation]]:
-        api, github = sandbox()
-        define_only(api, github, self.org, defined)
+        transport, github = sandbox()
+        define_only(transport, github, self.org, defined)
+        api = MarkPropertiesClient(transport)
         return MarkPropertiesReader(api), MarkPropertiesWriter(api)
 
 
@@ -250,7 +256,7 @@ class TestSandboxOrganizations(SettlesInSandbox, OrganizationsContract):
     org = ORG or "unset"
 
     def make(self) -> tuple[OrgReader, OrgWriter]:
-        api, _ = sandbox()
+        api = OrgClient(sandbox()[0])
         settings_as_new(api, self.org)
         return OrgReader(api), OrgWriter(_Settling(api))
 
@@ -259,7 +265,7 @@ class _Settling:
     """The adapter's client, an org update tried again while GitHub answers that another is still
     being made (409), as the tests make several in a row; a refusal (422) is never tried again."""
 
-    def __init__(self, api: GithubkitApi) -> None:
+    def __init__(self, api: OrgClient) -> None:
         self._api = api
 
     def org(self, org: str) -> OrgData:

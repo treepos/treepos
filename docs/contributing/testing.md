@@ -59,6 +59,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; the tree's ID, a run of it, and its marks |
 | `repo_operations.py` | Each repo operation and how the plan format writes it, which describe's and read_back's tests share |
 | `github_answers.py`, `api_errors.py` | GitHub's answers, for respx, and the client's errors |
+| `githubkit_client.py` | A transport whose retries are quick, and what a request sent, for the githubkit clients' tests |
 | `retrying.py` | The run's retry policy with waits of a millisecond, for a test of what's tried again |
 | `fake_github_api.py` | A fake of the GitHub client, through the in-memory GitHub |
 | `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, and waiting for GitHub to settle; a key to sign with |

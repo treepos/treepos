@@ -19,7 +19,16 @@ from typing import Any, Protocol
 
 from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.github_api.api.errors import ApiError
-from treepos.adapters.github_api.githubkit_api import GithubkitApi, client
+from treepos.adapters.github_api.githubkit_api.clients import client
+from treepos.adapters.github_api.githubkit_api.mark_properties import MarkPropertiesClient
+from treepos.adapters.github_api.githubkit_api.org_members import OrgMembersClient
+from treepos.adapters.github_api.githubkit_api.organization import OrgClient
+from treepos.adapters.github_api.githubkit_api.repos import ReposClient
+from treepos.adapters.github_api.githubkit_api.session import SessionClient
+from treepos.adapters.github_api.githubkit_api.source import SourceClient
+from treepos.adapters.github_api.githubkit_api.team_members import TeamMembersClient
+from treepos.adapters.github_api.githubkit_api.teams import TeamsClient
+from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
@@ -99,47 +108,48 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             )
         case LiveGitHub(credential=credential.RUNNER):
             signed = signed_in(runner, retrying=Retrying())
-            api, alone = signed.api, AloneReads()  # one read of each repo alone per run
+            transport, alone = signed.transport, AloneReads()  # one read of each repo alone per run
             return Live(
-                lambda run: _readers(api, run, alone),
+                lambda run: _readers(transport, run, alone),
                 None,
                 (),
                 signed.identity,
-                write=lambda: _writers(api, alone),
-                source=lambda owner: GitHubSource(api, owner),
+                write=lambda: _writers(transport, alone),
+                source=lambda owner: GitHubSource(SourceClient(transport), owner),
             )
         case LiveGitHub(credential=form):
-            api = GithubkitApi(client(read_token(form, repo=folder.path), retrying=Retrying()))
+            transport = Transport(client(read_token(form, repo=folder.path), retrying=Retrying()))
             try:
-                account = api.identity()
+                account = SessionClient(transport).identity()
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             return Live(
-                lambda run: _readers(api, run, AloneReads()),
+                lambda run: _readers(transport, run, AloneReads()),
                 None,
                 (RAW_TOKEN,),
                 account,
-                source=lambda owner: GitHubSource(api, owner),
+                source=lambda owner: GitHubSource(SourceClient(transport), owner),
             )
 
 
-def _writers(api: GithubkitApi, alone: AloneReads) -> Mapping[str, Writer[Any]]:
+def _writers(transport: Transport, alone: AloneReads) -> Mapping[str, Writer[Any]]:
     return {
-        MARK_PROPERTIES: MarkPropertiesWriter(api),
-        ORGANIZATION: OrgWriter(api),
-        REPOSITORY: ReposWriter(api, alone=alone),
-        TEAM: TeamsWriter(api),
-        ORG_MEMBER: OrgMembersWriter(api),
-        TEAM_MEMBER: TeamMembersWriter(api),
+        MARK_PROPERTIES: MarkPropertiesWriter(MarkPropertiesClient(transport)),
+        ORGANIZATION: OrgWriter(OrgClient(transport)),
+        REPOSITORY: ReposWriter(ReposClient(transport), alone=alone),
+        TEAM: TeamsWriter(TeamsClient(transport)),
+        ORG_MEMBER: OrgMembersWriter(OrgMembersClient(transport)),
+        TEAM_MEMBER: TeamMembersWriter(TeamMembersClient(transport)),
     }
 
 
-def _readers(api: GithubkitApi, run: Run, alone: AloneReads) -> Mapping[str, Reader[Any]]:
+def _readers(transport: Transport, run: Run, alone: AloneReads) -> Mapping[str, Reader[Any]]:
+    repos = ReposClient(transport)
     return {
-        MARK_PROPERTIES: MarkPropertiesReader(api),
-        ORGANIZATION: OrgReader(api),
-        REPOSITORY: tree_repos(lambda full: ReposReader(api, full, alone), run),
-        TEAM: TeamsReader(api),
-        ORG_MEMBER: OrgMembersReader(api),
-        TEAM_MEMBER: TeamMembersReader(api),
+        MARK_PROPERTIES: MarkPropertiesReader(MarkPropertiesClient(transport)),
+        ORGANIZATION: OrgReader(OrgClient(transport)),
+        REPOSITORY: tree_repos(lambda full: ReposReader(repos, full, alone), run),
+        TEAM: TeamsReader(TeamsClient(transport)),
+        ORG_MEMBER: OrgMembersReader(OrgMembersClient(transport)),
+        TEAM_MEMBER: TeamMembersReader(TeamMembersClient(transport)),
     }
