@@ -1,4 +1,4 @@
-"""A team member's diff: added when absent, a maintainer made a plain member."""
+"""A team member's diff: added when absent, a maintainer wanted as a plain member made one."""
 
 from treepos.github.team_member.diff import diff
 from treepos.github.team_member.model import TeamMember
@@ -18,3 +18,12 @@ def test_a_member_needs_nothing() -> None:
 def test_a_maintainer_is_made_a_plain_member_expecting_them_a_maintainer() -> None:
     live = TeamMember("devs", 7, "maintainer")
     assert diff(ALICE, live) == (Demote("devs", 7, expect={"role": "maintainer"}),)
+
+
+def test_a_maintainer_wanted_as_one_is_left_as_they_are() -> None:
+    live = TeamMember("devs", 7, "maintainer")
+    assert diff(live, live) == ()
+
+
+def test_a_member_wanted_as_a_maintainer_is_left_as_they_are_as_nothing_promotes() -> None:
+    assert diff(TeamMember("devs", 7, "maintainer"), ALICE) == ()

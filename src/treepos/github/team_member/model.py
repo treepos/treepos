@@ -1,7 +1,4 @@
-"""A team member as GitHub keeps them: the team's slug, their account's ID, and their role in it.
-
-Treepos makes every member a plain member, since its teams have no maintainers.
-"""
+"""A team member as GitHub keeps them: the team's slug, their account's ID, and their role in it."""
 
 from dataclasses import dataclass
 from typing import Literal, get_args

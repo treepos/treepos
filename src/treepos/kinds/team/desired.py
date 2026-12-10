@@ -5,9 +5,9 @@ Its privacy, where it writes none, is GitHub's default (`github/team/nesting.py`
 parent itself isn't asked here, as a live team can be under it that the tree doesn't show
 (`github/team/as_parent.py`). Its parent is named by slug, and its former names are the slugs a live
 team may still be under. Its members are its list's (`member_source/list/members.py`), each a plain
-member. With no list or registry built, none are read, and their errors hold the team. The tree is
-one org for now, so its org is looked for across the tree; with several, it's the one the team is
-in.
+member, since treepos's teams have no maintainers. With no list or registry built, none are read,
+and their errors hold the team. The tree is one org for now, so its org is looked for across the
+tree; with several, it's the one the team is in.
 """
 
 from collections.abc import Iterator
