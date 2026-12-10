@@ -13,12 +13,14 @@ from tests.support.walk import built_ok
 from treepos.adapters.github_api.api import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.files import Checkout, FileAt
+from treepos.core.paths import NodePath
+from treepos.framework.run import Run
 from treepos.github.organization.model import ADDRESS
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
 from treepos.pipeline.runner_folder import RunnerFolder
 
-TREE = "1"
+TREE = Run("1", NodePath(("acme",)))
 FOLDER = RunnerFolder(Path("repo"), FileAt("repo", Checkout(), ".treepos/runner.yaml"))
 
 

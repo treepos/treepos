@@ -38,6 +38,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.repo import RUN
 from treepos.adapters.renderer_none.parse import parse
 from treepos.catalogue import OBJECT_TYPES
 from treepos.cli.main import main
@@ -369,7 +370,7 @@ SETTLED = CASES / "orgs" / "settled-plans-nothing"
 
 def test_the_settled_case_holds_something_of_every_object_type() -> None:
     github = from_live_state(SETTLED / "github.yaml").github
-    read = readers(github, "812044")
+    read = readers(github, RUN)
     assert set(read) == set(OBJECT_TYPES)
     assert [name for name, reader in read.items() if not reader.read("acme")] == []
 

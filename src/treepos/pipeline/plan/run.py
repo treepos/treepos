@@ -8,9 +8,8 @@ every file a ref reads from its folder, is read from disk, the checkout the runn
 reading it makes no preview. Once the run has signed in to GitHub, the tree is compiled again,
 reading every other repo a ref points into from GitHub, which makes no preview of its own: the
 runner object, its credential among them, is read from the folder alone, so the second compile
-reads it the same. The runner repo, which `--runner-repo-id` names, is never removed; a run that
-names none, of an org with repos, warns that none is spared, and one that keeps it though no node
-declares it warns that it's undeclared.
+reads it the same. The run is told the runner repo's ID, as `--runner-repo-id` gives it, which the
+repository type spares (`github/repository/spare.py`).
 """
 
 from dataclasses import dataclass, field, replace
@@ -19,11 +18,8 @@ from pathlib import Path
 from treepos.adapters.github_api.api import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
-from treepos.core.live import Unknown
 from treepos.framework.run import Run
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
-from treepos.github.repository.own import with_owners
-from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 from treepos.kinds.organization.alone import wanted_alone
 from treepos.kinds.organization.barred import barred
 from treepos.phases.desired.runner import desired
@@ -36,7 +32,6 @@ from treepos.pipeline.plan.stamp import Stamp, new
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_identity import spared
-from treepos.pipeline.runner_repo_kept import runner_repo_kept
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
@@ -84,23 +79,17 @@ def run_plan(
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
     tree = tree_id(compiled.tree)
-    run = Run(tree)
-    observed = observe(login(top), state.read(tree), root=top.node)
-    repos = observed.value.live.get(REPOSITORY, {})
-    unread = isinstance(repos, Unknown)  # nothing of them is planned, so nobody's is enough
-    wanted = with_owners(
-        desired(compiled.tree, run), {} if unread else repos, org=top.node, run=run
-    )
-    kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node, wanted=wanted)
-    found = (*compiled.findings, *observed.findings, *kept.findings)
+    run = Run(tree, top.node, runner_repo_id)
+    observed = observe(login(top), state.read(run), root=top.node)
+    found = (*compiled.findings, *observed.findings)
     reconciled = reconcile(
-        wanted,
+        desired(compiled.tree, run),
         observed.value,
         OBJECT_TYPES,
         findings=found,
         barred=frozenset((ORG_MEMBER, str(each)) for each in barred(top)),
         wanted_alone=wanted_alone(top),
-        spared=spared(None if state.account is None else state.account.id) | kept.value,
+        spared=spared(None if state.account is None else state.account.id),
         account=None if state.account is None else state.account.id,
         run=run,
     )

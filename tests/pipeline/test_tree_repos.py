@@ -3,7 +3,7 @@ tree manages."""
 
 from collections.abc import Mapping
 
-from tests.support.repo import MARKS, TREE_ID, repo
+from tests.support.repo import MARKS, RUN, repo
 
 from treepos.adapters.memory_github.repos import ReposReader
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -21,7 +21,7 @@ def read() -> Mapping[str, Repo]:
     repos = [repo("api", marks=MARKS, provider=UNLISTED), repo("web", provider=UNLISTED)]
     github.seed_repos("acme", repos)
     github.properties("acme").update(PROPERTIES)
-    return tree_repos(lambda full: ReposReader(github, full), TREE_ID).read("acme")
+    return tree_repos(lambda full: ReposReader(github, full), RUN).read("acme")
 
 
 def test_only_a_repo_the_tree_manages_is_read_in_full() -> None:

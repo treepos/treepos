@@ -10,7 +10,6 @@ from treepos.ports.github import Reader
 type Full = Callable[[Repo], bool]  # whether a repo is read in full
 
 
-def tree_repos(make: Callable[[Full], Reader[Repo]], tree: str) -> Reader[Repo]:
-    """The repos reader `make` builds, for the tree whose ID is `tree`."""
-    run = Run(tree)
+def tree_repos(make: Callable[[Full], Reader[Repo]], run: Run) -> Reader[Repo]:
+    """The repos reader `make` builds, for the tree `run` plans."""
     return make(lambda repo: managed(repo, run))

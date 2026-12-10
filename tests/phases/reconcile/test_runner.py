@@ -1,6 +1,7 @@
 """Reconcile: what's wanted against what's live, paired by address, as ordered operations."""
 
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -12,7 +13,7 @@ from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.paths import NodePath
 from treepos.framework.notice import Notice
-from treepos.framework.object_type import ObjectType, Seen
+from treepos.framework.object_type import ObjectType, Seen, Spared
 from treepos.framework.run import Run
 from treepos.framework.tree import Own, Wanted
 from treepos.phases.observe.runner import Snapshot
@@ -443,6 +444,60 @@ def left_over(
     desired: Dir, live: Dir | None, unwanted: Sequence[Dir], run: Run
 ) -> tuple[Notice, ...]:
     return tuple(Notice(Code.REPO_REPLACED, {"old": d.name, "new": desired.name}) for d in unwanted)
+
+
+def spare_runner(live: Mapping[str, Dir], declared: AbstractSet[str], run: Run) -> Spared:
+    """The dir `runner`, spared, with a notice of what's declared, as a type tells the root."""
+    told = Notice(Code.RUNNER_REPO_UNDECLARED, {"name": ",".join(sorted(declared))})
+    return Spared(frozenset({"runner"}) & set(live), (told,))
+
+
+def test_what_a_type_spares_is_never_removed_and_its_notices_are_the_roots_first() -> None:
+    sparing = replace(DIRS, spare=spare_runner)
+    live = {name: Dir(name) for name in ("a", "old", "own", "runner", "gone")}
+    wanted = [
+        Wanted(sparing, Dir("a"), ACME),
+        Wanted(sparing, Dir("new"), SUB, former=("old",)),
+        Wanted(sparing, Dir("b"), SUB, own=Own("own", sure=True)),
+    ]
+    outcome = reconcile(wanted, Snapshot("acme", {"dir": live}), {"dir": sparing}, run=RUN)
+    assert [p.operation for p in outcome.value.operations] == [Rename("old", "new"), Drop("gone")]
+    first = outcome.findings[0]
+    assert (first.code, first.node, dict(first.params)) == (
+        Code.RUNNER_REPO_UNDECLARED,
+        RUN.root,
+        {"name": "a,old,own"},
+    )
+
+
+def owning(
+    wanted: Sequence[Wanted[Dir]], live: Mapping[str, Dir], run: Run
+) -> tuple[Wanted[Dir], ...]:
+    """Each wanted dir's own: the live dir with its name upper-cased, where there's one."""
+    return tuple(
+        replace(w, own=Own(w.model.name.upper(), sure=True)) if w.model.name.upper() in live else w
+        for w in wanted
+    )
+
+
+def test_a_type_says_what_each_wanted_one_owns_already_before_anything_is_paired() -> None:
+    owned = replace(DIRS, own=owning)
+    live = {"WEB": Dir("WEB"), "web": Dir("web")}
+    outcome = reconcile(
+        [Wanted(owned, Dir("web"), ACME)], Snapshot("acme", {"dir": live}), {"dir": owned}, run=RUN
+    )
+    assert [f.code for f in outcome.findings] == [Code.NAME_CHANGED]
+    assert outcome.value.operations == ()
+
+
+def test_a_type_says_what_its_own_is_and_what_it_spares_only_where_it_was_read() -> None:
+    def never(*asked: object) -> Any:
+        raise AssertionError("asked of a type that wasn't read")
+
+    unread = replace(DIRS, own=never, spare=never)
+    snapshot = Snapshot("acme", {"dir": Unknown("no access")})
+    outcome = reconcile([Wanted(unread, Dir("a"), ACME)], snapshot, {"dir": unread}, run=RUN)
+    assert (outcome.value.operations, outcome.findings) == ((), ())
 
 
 def test_a_type_is_told_of_the_live_objects_nobody_wants_but_for_those_never_removed() -> None:

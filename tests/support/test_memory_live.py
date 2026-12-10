@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from tests.support.memory_live import signed_in_as
+from tests.support.repo import RUN
 from treepos.adapters.github_api.api import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_source import MemorySource
@@ -28,7 +29,7 @@ def test_live_github_opens_as_the_account_with_no_snapshot_or_preview() -> None:
     services = signed_in_as(MemoryGitHub(orgs=["acme"]), BOT)
     live = services.open_live(LiveGitHub("runner"), folder=FOLDER)
     assert (live.account, live.snapshot, live.preview) == (BOT, None, ())
-    assert {"team", "organization"} <= set(live.read("1"))
+    assert {"team", "organization"} <= set(live.read(RUN))
 
 
 def test_only_live_github_is_opened() -> None:

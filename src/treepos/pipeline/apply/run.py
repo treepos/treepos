@@ -20,6 +20,7 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.framework.built import Built
+from treepos.framework.run import Run
 from treepos.phases.apply.runner import Applied, apply
 from treepos.pipeline import credential
 from treepos.pipeline.apply.plan_file import read_plan
@@ -98,7 +99,7 @@ def _to_github(
         tree_id=tree,
         identity=None if account is None else account.id,
     )
-    reading = state.read(tree)
+    reading = state.read(Run(tree, top.node))
     applied = apply(applying.plan, OBJECT_TYPES, reading, state.write(), root=top.node)
     return applied, applying.plan_id, tree, account
 
@@ -111,7 +112,7 @@ def _to_file(plan: Path, live_state: Path, compiled: RunnerTree, top: Built) -> 
     applying = read_plan(plan, org=login(top), snapshot=state.snapshot, tree_id=tree)
     before = dump(github)
     try:
-        reading = readers(github, tree)
+        reading = readers(github, Run(tree, top.node))
         applied = apply(applying.plan, OBJECT_TYPES, reading, writers(github), root=top.node)
         return applied, applying.plan_id, tree, None
     finally:
