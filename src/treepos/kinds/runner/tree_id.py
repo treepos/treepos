@@ -1,14 +1,15 @@
 """A tree's ID: its identity, which its runner object declares and its marks name it by, written
-once. Lowercase letters, digits and single hyphens, at most 75, such as a UUID, so it
-fits in a mark."""
+once. Lowercase letters, digits and single hyphens, such as a UUID, no longer than a custom
+property's value, so it fits in a mark."""
 
 import re
 from typing import Annotated
 
 from pydantic import AfterValidator, WithJsonSchema
 
+from treepos.github.mark_properties.value_length import VALUE_MAX as MAX
+
 _TREE_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-MAX = 75  # characters, a custom property value's most
 
 
 def _tree_id(text: str) -> str:

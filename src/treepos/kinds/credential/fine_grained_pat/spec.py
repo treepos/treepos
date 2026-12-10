@@ -8,7 +8,7 @@ from typing import Self
 
 from pydantic import model_validator
 
-from treepos.framework.login import Login
+from treepos.github.values.login import Login
 from treepos.kinds.credential.spec import CredentialSpec
 
 

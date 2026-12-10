@@ -12,7 +12,7 @@ from typing import Any, cast
 from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 
-from treepos.framework.patterns.field_path import EACH, Concrete, FieldPathPattern
+from treepos.kinds.policy.patterns.field_path import EACH, Concrete, FieldPathPattern
 
 MISSING = object()  # no value at a path
 

@@ -1,6 +1,6 @@
 """Whether two rules can meet the same kind: one of their kind patterns lies inside another."""
 
-from treepos.framework.patterns.segments import kind_pattern
+from treepos.kinds.policy.patterns.segments import kind_pattern
 from treepos.kinds.policy.rule import Rule
 
 

@@ -2,9 +2,9 @@
 ends up, a refused write back to its default."""
 
 from treepos.framework.many import Many
-from treepos.framework.patterns.field_path import field_path
 from treepos.framework.spec import Spec
 from treepos.kinds.policy.evaluate.values import MISSING, at, default_at, effective, written
+from treepos.kinds.policy.patterns.field_path import field_path
 
 
 class Github(Spec):

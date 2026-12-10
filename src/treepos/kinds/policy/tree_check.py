@@ -10,10 +10,10 @@ from collections.abc import Iterator, Sequence
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
-from treepos.framework.patterns.field_path import field_path
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.kinds.policy.overlap import overlap
+from treepos.kinds.policy.patterns.field_path import field_path
 from treepos.kinds.policy.rule import DENIED, Rule
 from treepos.kinds.policy.spec import PolicySpec
 

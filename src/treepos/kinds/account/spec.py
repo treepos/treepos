@@ -4,11 +4,11 @@ The username is display-only, so a renamed account changes nothing and someone w
 username gains nothing.
 """
 
-from treepos.framework.account_id import AccountId
 from treepos.framework.handle import Handle
-from treepos.framework.host import HostName
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
+from treepos.github.values.account_id import AccountId
+from treepos.github.values.host import HostName
 
 
 class AccountSpec(Spec):

@@ -17,15 +17,15 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, model_validator
 
-from treepos.framework.account_id import AccountId
 from treepos.framework.handle import Handle
 from treepos.framework.holds import Held, Holds
-from treepos.framework.login import Login
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.github.organization.model import WRITTEN, Permission
 from treepos.github.organization.provider import OrgProviderSettings
+from treepos.github.values.account_id import AccountId
+from treepos.github.values.login import Login
 
 
 class Oidc(Spec):

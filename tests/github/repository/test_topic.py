@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.topic import Topic
+from treepos.github.repository.topic import Topic
 
 TOPIC = TypeAdapter[str](Topic)
 

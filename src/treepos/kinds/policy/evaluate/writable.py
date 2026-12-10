@@ -7,9 +7,9 @@ across the policy, whatever else the rule matches by.
 
 from collections.abc import Iterator
 
-from treepos.framework.patterns.field_path import Concrete, FieldPathPattern, field_path
 from treepos.kinds.policy.evaluate.matches import matches, matches_kind
 from treepos.kinds.policy.evaluate.target import Target
+from treepos.kinds.policy.patterns.field_path import Concrete, FieldPathPattern, field_path
 from treepos.kinds.policy.rule import DENIED, Rule
 from treepos.kinds.policy.spec import PolicySpec
 

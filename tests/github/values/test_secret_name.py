@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.secret_name import SecretName
+from treepos.github.values.secret_name import SecretName
 
 NAME = TypeAdapter[str](SecretName)
 

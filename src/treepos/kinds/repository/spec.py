@@ -11,9 +11,9 @@ from typing import Annotated, Self
 from pydantic import model_validator
 
 from treepos.framework.holds import Held, Holds
-from treepos.framework.repo_name import RepoName
 from treepos.framework.sets import Set, written_twice
 from treepos.framework.spec import Spec
+from treepos.github.repository.repo_name import RepoName
 
 
 class RepositoryGitHub(Spec):

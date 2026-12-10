@@ -12,7 +12,8 @@ from pydantic import AfterValidator, WithJsonSchema
 _NAME = re.compile(r"[A-Za-z0-9._-]{1,100}")
 
 
-def _repo_name(name: str) -> str:
+def repo_name(name: str) -> str:
+    """`name`, if it's a repo's name; a `ValueError` if not."""
     if not _NAME.fullmatch(name) or name in (".", "..") or name.lower().endswith(".git"):
         raise ValueError(
             f"{name!r} isn't a repo name: ASCII letters, digits, ., - and _, at most 100,"
@@ -23,6 +24,6 @@ def _repo_name(name: str) -> str:
 
 type RepoName = Annotated[
     str,
-    AfterValidator(_repo_name),
+    AfterValidator(repo_name),
     WithJsonSchema({"type": "string", "pattern": f"^{_NAME.pattern}$"}),
 ]

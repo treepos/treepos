@@ -11,9 +11,9 @@ from typing import Annotated
 from pydantic import Field
 
 from treepos.framework.many import OneOrMany
-from treepos.framework.patterns.name import NamePatternText
-from treepos.framework.patterns.segments import KindPatternText
 from treepos.framework.spec import Spec
+from treepos.kinds.policy.patterns.name import NamePatternText
+from treepos.kinds.policy.patterns.segments import KindPatternText
 
 type Key = Annotated[str, Field(min_length=1)]  # an entry's key, exactly
 

@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.framework.repo_name import RepoName
+from treepos.github.repository.repo_name import RepoName
 
 NAME = TypeAdapter[str](RepoName)
 

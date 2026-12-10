@@ -13,13 +13,13 @@ from collections.abc import Iterator, Sequence
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.pass_through import Wrapping
-from treepos.framework.patterns.field_path import Concrete
 from treepos.framework.problem import Problem
 from treepos.kinds.policy.evaluate.checks import applies, holds
 from treepos.kinds.policy.evaluate.matches import matches
 from treepos.kinds.policy.evaluate.target import Target
 from treepos.kinds.policy.evaluate.values import effective
 from treepos.kinds.policy.evaluate.writable import allows, explicit, writable
+from treepos.kinds.policy.patterns.field_path import Concrete
 from treepos.kinds.policy.problems import named, spec_of, violation
 
 
