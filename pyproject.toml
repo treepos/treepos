@@ -99,9 +99,10 @@ skip_empty = true
 # that pyright proves unreachable.
 exclude_also = ['^\s*\.\.\.$', '^\s*raise NotImplementedError', '^\s*assert_never\(']
 
-# --- import-linter: the layers in docs/architecture.md -------------------------
+# --- import-linter: the layers in docs/architecture.md, and what each may import --
 [tool.importlinter]
 root_package = "treepos"
+include_external_packages = true  # so a contract can name githubkit and httpx
 
 [[tool.importlinter.contracts]]
 name = "Each layer imports only from the layers below it"
@@ -130,3 +131,28 @@ type = "forbidden"
 source_modules = ["treepos.cli"]
 forbidden_modules = ["treepos.phases", "treepos.adapters"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "An adapter reads no config: it translates for a port, and never imports a kind"
+type = "forbidden"
+source_modules = ["treepos.adapters"]
+forbidden_modules = ["treepos.kinds"]
+
+[[tool.importlinter.contracts]]
+name = "The in-memory GitHub and the real one depend on neither the other"
+type = "independence"
+modules = ["treepos.adapters.github_api", "treepos.adapters.memory_github"]
+
+[[tool.importlinter.contracts]]
+name = "Only the GitHub adapter talks to GitHub's client libraries"
+type = "forbidden"
+source_modules = ["treepos"]
+forbidden_modules = ["githubkit", "httpx"]
+allow_indirect_imports = true  # through the adapter is how they're reached
+ignore_imports = [
+    "treepos.adapters.github_api.** -> githubkit",
+    "treepos.adapters.github_api.** -> httpx",
+    # Signing in is still the pipeline's, until it moves into the adapter; these only go.
+    "treepos.pipeline.sign_in.app_installation -> githubkit",
+    "treepos.pipeline.sign_in.fine_grained_pat -> githubkit",
+]

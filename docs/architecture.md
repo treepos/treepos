@@ -158,7 +158,7 @@ authority; this table says what each layer holds.
 | `cli` | The command line: arguments, running the pipeline, reporting. It reaches phases and adapters only through the pipeline |
 | `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order, reaching the world through the `Services` it's given |
 | `catalogue` | The list of every kind and object type the engine ships |
-| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, and a phase never imports a kind or an object type |
+| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, a phase never imports a kind or an object type, and an adapter never imports a kind |
 | `kinds` | One package per kind: its spec and its logic. It may import the object types it produces |
 | `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure. It never imports a kind |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type |
