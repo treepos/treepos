@@ -6,13 +6,13 @@ from collections.abc import Sequence
 from treepos.framework.object_type import Key
 from treepos.framework.run import Run
 from treepos.github.org_member.diff import seen
+from treepos.github.org_member.key import key
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove
-from treepos.github.org_member.type_name import TYPE_NAME
 
 
 def provides(operation: OrgMemberOperation) -> tuple[Key, ...]:
-    return ((TYPE_NAME, str(operation.account)),) if isinstance(operation, Invite) else ()
+    return (key(operation.account),) if isinstance(operation, Invite) else ()
 
 
 def remove(live: Sequence[OrgMember], run: Run) -> tuple[Remove, ...]:

@@ -7,7 +7,7 @@ from tests.support.repo import RUN
 from tests.support.walk import built
 from treepos.adapters.memory_github.live_state import load
 from treepos.catalogue import OBJECT_TYPES
-from treepos.framework.tree import DesiredContext
+from treepos.framework.tree import DesiredContext, Wanted
 from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
 from treepos.github.repository.marks import PROPERTIES
 from treepos.kinds.organization.desired import desired
@@ -20,10 +20,12 @@ def test_a_settled_org_plans_nothing_for_an_org_that_writes_no_settings() -> Non
     tree, _ = built(organization())
     assert tree is not None
     wanted = [
-        w for w in desired(tree, DesiredContext(tree=tree, run=RUN)) if w.type.name == ORGANIZATION
+        w
+        for w in desired(tree, DesiredContext(tree=tree, run=RUN))
+        if isinstance(w, Wanted) and w.type.name == ORGANIZATION
     ]
     github = settled_github("acme")
-    snapshot = observe("acme", readers(github, RUN), root=tree.node)
+    snapshot = observe("acme", readers(github, RUN), run=RUN)
     plan = reconcile(wanted, snapshot.value, OBJECT_TYPES, run=RUN).value
     assert [p for p in plan.operations if p.type == ORGANIZATION] == []
 

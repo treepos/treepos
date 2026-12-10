@@ -1,4 +1,5 @@
-"""What a part that reads the whole tree is given, and what a desired part says a kind wants."""
+"""What a part that reads the whole tree is given, and what a desired part says: what a kind wants,
+what's barred, and what only its node can want."""
 
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -6,7 +7,7 @@ from typing import Any
 
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
-from treepos.framework.object_type import ObjectType
+from treepos.framework.object_type import Key, ObjectType
 from treepos.framework.run import Run
 
 
@@ -35,6 +36,23 @@ class Wanted[M]:
     # wasn't, so nothing is planned for it.
     whole: bool = True
     own: Own | None = None  # the live one that's its own already, where GitHub says
+
+
+@dataclass(frozen=True)
+class Barred:
+    """A live object a desired part bars, such as someone the org suspends, which reconcile removes
+    first (`phases/reconcile/runner.py`)."""
+
+    key: Key
+
+
+@dataclass(frozen=True)
+class OnlyHere:
+    """A type only the node of the object saying so can want, such as an org's members, whose
+    removals reconcile waits on that node for alone (`phases/reconcile/runner.py`). Two nodes saying
+    so of one type is a bug in their kinds."""
+
+    type: ObjectType[Any, Any]
 
 
 @dataclass(frozen=True)

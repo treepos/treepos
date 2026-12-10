@@ -22,6 +22,7 @@ from typing import Literal, assert_never
 
 from treepos.adapters.github_api.api import ApiError, OrgMembersApi
 from treepos.adapters.github_api.writing import Done, gone, write
+from treepos.github.org_member.key import address
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
 from treepos.ports.github import ReadError, WriteRefused
@@ -51,13 +52,15 @@ class OrgMembersReader:
         except ApiError as error:
             raise ReadError(f"{org}'s members can't be read: {error}") from error
         members = {
-            str(member.account): member
+            address(member.account): member
             for member in (
                 *(OrgMember(account, "owner") for account in owners),
                 *(OrgMember(account, "member") for account in plain),
             )
         }
-        return members | {str(i.account): i for i in invited if str(i.account) not in members}
+        return members | {
+            address(i.account): i for i in invited if address(i.account) not in members
+        }
 
 
 class OrgMembersWriter:
@@ -90,7 +93,7 @@ class OrgMembersWriter:
         """Whether `account` reads back invited as `role`, or a member in it, as an invitation of
         them GitHub took leaves them."""
         try:
-            found = OrgMembersReader(self._api).read(org).get(str(account))
+            found = OrgMembersReader(self._api).read(org).get(address(account))
         except ReadError:
             return False
         return found is not None and found.role == role

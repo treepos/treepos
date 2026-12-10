@@ -20,8 +20,9 @@ repo on GitHub Free, is an error for each such setting: it's still paired, so it
 removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
 operation of another object that needs what a left-out one provides is left out too, an error of its
 own.
-What a type spares (`ObjectType.spare`), such as the runner repo, is never removed either, and what
-it says of them is a finding for the run's root.
+What a type spares (`ObjectType.spare`), such as the runner repo or the runner's own account, is
+never removed, whoever declares it, and even if it's barred; what it says of them is a finding for
+the run's root.
 What GitHub makes by itself as the plan runs, as the account it's applied as, such as a team's
 creator, is live too, once the operation that makes it has run, and is changed or removed.
 """
@@ -56,23 +57,20 @@ def reconcile(
     types: Mapping[str, ObjectType[Any, Any]],
     *,
     findings: Sequence[Finding] = (),
-    spared: frozenset[Key] = frozenset(),
     barred: frozenset[Key] = frozenset(),
     wanted_alone: Mapping[str, NodePath] | None = None,
-    account: int | None = None,
     run: Run,
 ) -> Outcome[Plan]:
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
-    live objects `spared` names are never removed, whoever declares them, such as the runner's
-    own account; the others `barred` names are removed first, whatever is held, such as someone
-    suspended; `wanted_alone` names each type only one node can want, with that node;
-    `account` is the one the plan is applied as, if it's one; `run` is the run planning."""
+    live objects `barred` names are removed first, whatever is held, such as someone suspended, but
+    for what a type spares; `wanted_alone` names each type only one node can want, with that node;
+    `run` is the run planning, applied as its account, if it's one."""
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     wanted = _owned(wanted, live, run)
     known = [w for w in wanted if w.type.name in live]
     meant = _meant(known, live)
     spares = [types[name].spare(found, meant.get(name, set()), run) for name, found in live.items()]
-    spared |= {(name, at) for name, s in zip(live, spares, strict=True) for at in s.addresses}
+    spared = {(name, at) for name, s in zip(live, spares, strict=True) for at in s.addresses}
     claims = claimed_twice(wanted, live)
     holds = held((*findings, *claims))
     settled = not holds and all(w.whole for w in wanted)
@@ -80,9 +78,9 @@ def reconcile(
     leaving = left(ready, live, settled=settled, run=run)
     planning = leaving.planning
     followed = _followed(live, types, _renames(planning, live))
-    if account is not None:
+    if run.account is not None:
         diffs, _ = _diffs(planning, _pair(planning, followed), followed, live)
-        followed = _made(planning, diffs, account, followed, types)
+        followed = _made(planning, diffs, run.account, followed, types)
     paired = _pair(planning, followed)
     unwanted = _unwanted(live, meant, spared)
     limited = [

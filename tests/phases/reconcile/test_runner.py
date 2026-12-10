@@ -324,12 +324,6 @@ def test_two_live_objects_following_to_one_address_are_a_bug_in_their_type() -> 
         reconcile((), snapshot, {"dir": buggy}, run=RUN)
 
 
-def test_what_is_spared_is_never_removed_though_nobody_wants_it() -> None:
-    snapshot = Snapshot("acme", {"dir": {"runner": Dir("runner"), "gone": Dir("gone")}})
-    outcome = reconcile((), snapshot, {"dir": DIRS}, spared=frozenset({("dir", "runner")}), run=RUN)
-    assert [p.operation for p in outcome.value.operations] == [Drop("gone")]
-
-
 BARRED = frozenset({("dir", "barred"), ("dir", "nowhere")})
 
 
@@ -359,9 +353,14 @@ def test_what_is_barred_is_removed_and_nothing_else_while_any_node_is_held(node:
     assert [p.operation for p in outcome.value.operations] == [Drop("barred")]
 
 
-def test_what_is_spared_isnt_removed_though_its_barred() -> None:
+def spare_barred(live: Mapping[str, Dir], declared: AbstractSet[str], run: Run) -> Spared:
+    return Spared(frozenset({"barred"}))
+
+
+def test_what_a_type_spares_isnt_removed_though_its_barred() -> None:
+    sparing = replace(DIRS, spare=spare_barred)
     snapshot = Snapshot("acme", {"dir": {"barred": Dir("barred")}})
-    outcome = reconcile((), snapshot, {"dir": DIRS}, spared=BARRED, barred=BARRED, run=RUN)
+    outcome = reconcile((), snapshot, {"dir": sparing}, barred=BARRED, run=RUN)
     assert outcome.value.operations == ()
 
 
@@ -501,7 +500,7 @@ def test_a_type_says_what_its_own_is_and_what_it_spares_only_where_it_was_read()
 
 
 def test_a_type_is_told_of_the_live_objects_nobody_wants_but_for_those_never_removed() -> None:
-    telling = replace(DIRS, notice=left_over)
+    telling = replace(DIRS, notice=left_over, spare=spare_runner)
     live = {name: Dir(name) for name in ("a", "old", "own", "gone", "runner")}
     wanted = [
         Wanted(telling, Dir("a"), ACME),
@@ -513,7 +512,6 @@ def test_a_type_is_told_of_the_live_objects_nobody_wants_but_for_those_never_rem
         Snapshot("acme", {"dir": live}),
         {"dir": telling},
         findings=[Finding(Code.SCHEMA_INVALID, SUB)],
-        spared=frozenset({("dir", "runner")}),
         run=RUN,
     )
     replaced = [f for f in outcome.findings if f.code is Code.REPO_REPLACED]

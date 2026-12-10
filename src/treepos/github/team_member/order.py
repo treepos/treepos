@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 from treepos.framework.object_type import Key
 from treepos.framework.run import Run
-from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
+from treepos.github.org_member.key import key as membership
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.diff import seen
 from treepos.github.team_member.model import TeamMember
@@ -19,11 +19,11 @@ from treepos.github.team_member.operations import Add, Remove, TeamMemberOperati
 
 def needs(operation: TeamMemberOperation) -> tuple[Key, ...]:
     team: Key = (TEAM, operation.team)
-    return (team, (ORG_MEMBER, str(operation.account))) if isinstance(operation, Add) else (team,)
+    return (team, membership(operation.account)) if isinstance(operation, Add) else (team,)
 
 
 def within(member: TeamMember) -> tuple[Key, ...]:
-    return ((TEAM, member.team), (ORG_MEMBER, str(member.account)))
+    return ((TEAM, member.team), membership(member.account))
 
 
 def remove(live: Sequence[TeamMember], run: Run) -> tuple[Remove, ...]:

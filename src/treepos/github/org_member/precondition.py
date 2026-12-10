@@ -5,13 +5,14 @@ An invitation needs them neither a member nor invited; a change needs them as it
 
 from collections.abc import Mapping
 
+from treepos.github.org_member.key import address
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
 
 
 def unmet(operation: OrgMemberOperation, live: Mapping[str, OrgMember]) -> str | None:
     """Why `operation` can't be written now, or none if it can; `live` is by account ID."""
-    member = live.get(str(operation.account))
+    member = live.get(address(operation.account))
     match operation:
         case Invite(account=account):
             return None if member is None else f"account {account} is a member, or invited, already"

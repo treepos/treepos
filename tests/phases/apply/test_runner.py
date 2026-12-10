@@ -7,16 +7,15 @@ refused, as GitHub refuses a write; how a real type's writes reach GitHub is its
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from tests.support.toy_type import toy_type
+from tests.support.toy_type import RUN, toy_type
 
 from treepos.core.codes import Code
 from treepos.core.outcome import Outcome
-from treepos.core.paths import NodePath
 from treepos.phases.apply.runner import Applied, Status, apply
 from treepos.phases.reconcile.plan import Plan, Planned
 from treepos.ports.github import Reader, ReadError, WriteRefused
 
-ACME = NodePath(("acme",))
+ACME = RUN.root
 BOX = "box"
 REFUSED = "refused"
 
@@ -75,7 +74,7 @@ def plan_for(*operations: BoxOperation, needs: Mapping[int, tuple[int, ...]] | N
 
 
 def run(boxes: Boxes, plan: Plan, reader: Reader[str] | None = None) -> Outcome[Applied]:
-    return apply(plan, {BOX: BOX_TYPE}, {BOX: reader or boxes}, {BOX: boxes}, root=ACME)
+    return apply(plan, {BOX: BOX_TYPE}, {BOX: reader or boxes}, {BOX: boxes}, run=RUN)
 
 
 def statuses(outcome: Outcome[Applied]) -> list[Status]:

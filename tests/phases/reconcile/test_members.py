@@ -5,6 +5,7 @@ Each plan is applied by the apply phase, which re-checks each operation's precon
 applies every operation, and a second reconcile plans nothing.
 """
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -59,9 +60,9 @@ def in_team(slug: str, account: int) -> Wanted[Any]:
 def plan_for(
     github: MemoryGitHub, wanted: list[Wanted[Any]], *, account: int | None = None
 ) -> Plan:
-    snapshot = observe("acme", readers_of(github), root=ACME)
+    snapshot = observe("acme", readers_of(github), run=RUN)
     assert snapshot.findings == ()
-    outcome = reconcile(tuple(wanted), snapshot.value, TYPES, account=account, run=RUN)
+    outcome = reconcile(tuple(wanted), snapshot.value, TYPES, run=replace(RUN, account=account))
     assert outcome.findings == ()
     return outcome.value
 
@@ -172,7 +173,7 @@ def test_a_team_created_by_an_owner_in_it_needs_nothing_more_as_owners_read_as_p
 
 
 def apply_all(github: MemoryGitHub, plan: Plan) -> bool:
-    outcome = apply(plan, TYPES, readers_of(github), writers(github), root=ACME)
+    outcome = apply(plan, TYPES, readers_of(github), writers(github), run=RUN)
     assert outcome.findings == ()
     return outcome.value.complete
 

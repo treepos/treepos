@@ -3,13 +3,14 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from tests.support.toy_type import RUN
+
 from treepos.core.codes import Code
 from treepos.core.live import Unknown
-from treepos.core.paths import NodePath
 from treepos.phases.observe.runner import observe
 from treepos.ports.github import Reader, ReadError
 
-ROOT = NodePath(("acme",))
+ROOT = RUN.root
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,7 @@ class Failing:
 
 
 def test_each_types_live_objects_are_read_by_address() -> None:
-    outcome = observe("acme", {"dir": Listing(Dir("docs"))}, root=ROOT)
+    outcome = observe("acme", {"dir": Listing(Dir("docs"))}, run=RUN)
     assert (outcome.findings, outcome.value.org) == ((), "acme")
     dirs = outcome.value.live["dir"]
     assert not isinstance(dirs, Unknown)
@@ -45,19 +46,19 @@ def test_each_types_live_objects_are_read_by_address() -> None:
 
 
 def test_an_org_with_none_of_a_type_reads_as_none_not_unknown() -> None:
-    outcome = observe("acme", {"dir": Listing()}, root=ROOT)
+    outcome = observe("acme", {"dir": Listing()}, run=RUN)
     assert (outcome.value.live["dir"], outcome.findings) == ({}, ())
 
 
 def test_a_failed_read_doesnt_stop_the_others() -> None:
     readers: dict[str, Reader[Dir]] = {"broken": Failing(), "dir": Listing(Dir("docs"))}
-    outcome = observe("acme", readers, root=ROOT)
+    outcome = observe("acme", readers, run=RUN)
     assert isinstance(outcome.value.live["broken"], Unknown)
     assert outcome.value.live["dir"] == {"docs": Dir("docs")}
 
 
 def test_a_read_that_fails_is_unknown_never_empty_and_holds_the_org() -> None:
-    outcome = observe("acme", {"dir": Failing()}, root=ROOT)
+    outcome = observe("acme", {"dir": Failing()}, run=RUN)
     assert outcome.value.live["dir"] == Unknown("GitHub answered 502 on page 2")
     [finding] = outcome.findings
     assert (finding.code, finding.node) == (Code.LIVE_UNREADABLE, ROOT)

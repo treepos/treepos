@@ -3,15 +3,16 @@
 from typing import Any
 
 from tests.support.org import organization
-from tests.support.people import people
+from tests.support.people import account, people
 from tests.support.repo import RUN
-from tests.support.walk import built_ok, written
+from tests.support.walk import built, built_ok, written
 
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import ObjectType
-from treepos.framework.tree import DesiredContext, Wanted
+from treepos.framework.tree import Barred, DesiredContext, OnlyHere, Wanted
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
+from treepos.github.org_member.key import key
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.organization.object_type import ORG_TYPE
@@ -19,9 +20,13 @@ from treepos.github.organization.provider import OrgProviderSettings
 from treepos.kinds.organization.desired import desired
 
 
-def wanted_of(org: dict[str, Any], type_: ObjectType[Any, Any]) -> list[Wanted[Any]]:
+def said(org: dict[str, Any]) -> list[Wanted[Any] | Barred | OnlyHere]:
     tree = built_ok(org)
-    return [w for w in desired(tree, DesiredContext(tree=tree, run=RUN)) if w.type is type_]
+    return list(desired(tree, DesiredContext(tree=tree, run=RUN)))
+
+
+def wanted_of(org: dict[str, Any], type_: ObjectType[Any, Any]) -> list[Wanted[Any]]:
+    return [w for w in said(org) if isinstance(w, Wanted) and w.type is type_]
 
 
 def members(*, registry: bool = True, **github: Any) -> list[Wanted[Any]]:
@@ -45,6 +50,24 @@ def test_its_members_are_those_its_list_keeps_of_what_it_names_and_excludes() ->
     github = {"members": ["bob", "will", "alice", "ally"], "exclude_members": ["alice"]}
     org = organization(github=github, people=people(), suspended=[3])
     assert [w.model.account for w in wanted_of(org, ORG_MEMBER_TYPE)] == [1]
+
+
+def test_only_the_orgs_node_wants_its_members() -> None:
+    assert OnlyHere(ORG_MEMBER_TYPE) in said(organization(people=people()))
+
+
+def test_who_it_bars_is_barred_as_an_org_member() -> None:
+    org = organization(github={"members": ["will"]}, people=people(), suspended=[3])
+    assert [s for s in said(org) if isinstance(s, Barred)] == [Barred(key(3))]
+
+
+def test_who_it_bars_is_barred_though_its_registry_isnt_built_whole() -> None:
+    wrong = people([account("will", 1), account("alice", 2, host=7)])
+    tree, _ = built(organization(github={"members": ["will"]}, people=wrong, suspended=[3]))
+    assert tree is not None
+    told = list(desired(tree, DesiredContext(tree=tree, run=RUN)))
+    members = [w for w in told if isinstance(w, Wanted) and w.type is ORG_MEMBER_TYPE]
+    assert (Barred(key(3)) in told, members) == (True, [])
 
 
 def test_with_no_registry_nothing_is_wanted_as_its_errors_hold_the_org() -> None:
