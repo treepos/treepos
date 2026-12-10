@@ -1,7 +1,7 @@
 """What a team wants of GitHub: its GitHub team, with GitHub's defaults made explicit, and its
 members.
 
-Its privacy, where it writes none, is GitHub's default (`github/team/privacy.py`). Whether it's a
+Its privacy, where it writes none, is GitHub's default (`github/team/nesting.py`). Whether it's a
 parent itself isn't asked here, as a live team can be under it that the tree doesn't show
 (`github/team/as_parent.py`). Its parent is named by slug, and its former names are the slugs a
 live team may still be under. Its members are those its list names, by account, but for those it
@@ -17,8 +17,8 @@ from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.tree import DesiredContext, TreeContext, Wanted
 from treepos.github.team.model import Team
+from treepos.github.team.nesting import privacy as team_privacy
 from treepos.github.team.object_type import TEAM_TYPE
-from treepos.github.team.privacy import privacy as team_privacy
 from treepos.github.team.provider import PROVIDER
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import TeamMember

@@ -1,8 +1,8 @@
 """How a team's operations depend on each other: through parents, each keyed `("team", slug)`.
 
-A team is made or moved only once its parent is there, and closed, as GitHub puts none under a
-secret team; and changed only once the parent it expects is there, such as one the plan renames
-first. A team is within its parent, which GitHub deletes it with.
+A team is made or moved only once its parent is there, and nests (`nesting.py`); and changed only
+once the parent it expects is there, such as one the plan renames first. A team is within its
+parent, which GitHub deletes it with.
 """
 
 from collections.abc import Sequence
@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from treepos.framework.object_type import Key
 from treepos.framework.run import Run
 from treepos.github.team.model import Team
+from treepos.github.team.nesting import nests
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.settings import as_seen
 from treepos.github.team.slug import slug
@@ -33,7 +34,7 @@ def provides(operation: TeamOperation) -> tuple[Key, ...]:
             return ((TYPE_NAME, team.slug),)
         case UpdateTeam(changes={"name": str(name)}):
             return ((TYPE_NAME, slug(name)),)
-        case UpdateTeam(slug=at, changes={"privacy": "closed"}):
+        case UpdateTeam(slug=at, changes={"privacy": str(privacy)}) if nests(privacy):
             return ((TYPE_NAME, at),)
         case _:
             return ()

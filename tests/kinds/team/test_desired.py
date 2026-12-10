@@ -10,8 +10,8 @@ from tests.support.walk import built_ok
 
 from treepos.core.paths import NodePath
 from treepos.framework.tree import DesiredContext, Wanted
+from treepos.github.team.nesting import privacy
 from treepos.github.team.object_type import TEAM_TYPE
-from treepos.github.team.privacy import privacy
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
 from treepos.kinds.team.desired import desired
