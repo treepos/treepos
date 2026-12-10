@@ -7,7 +7,8 @@ from typing import Literal
 import pytest
 from tests.contracts.team_members import ORG, TeamMembersContract
 from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
-from tests.support.fake_github_api import FakeGitHubApi
+from tests.support.fake_github_api.shared import SharedFake
+from tests.support.fake_github_api.team_members import FakeTeamMembersApi
 from tests.support.github_data import team_data
 
 from treepos.adapters.github_api.api.people import InvitationData
@@ -27,11 +28,11 @@ def fake_with(
     teams: Iterable[Team] = (DEVS,),
     members: Iterable[OrgMember] = MEMBERS,
     in_teams: Iterable[TeamMember] = (),
-) -> FakeGitHubApi:
-    api = FakeGitHubApi(ORG, accounts=ACCOUNTS)
-    api.github.seed_teams(ORG, teams)
-    api.github.seed_members(ORG, members)
-    api.github.seed_team_members(ORG, in_teams)
+) -> FakeTeamMembersApi:
+    api = FakeTeamMembersApi(SharedFake(ORG, accounts=ACCOUNTS))
+    api.shared.github.seed_teams(ORG, teams)
+    api.shared.github.seed_members(ORG, members)
+    api.shared.github.seed_team_members(ORG, in_teams)
     return api
 
 
@@ -69,26 +70,26 @@ def test_an_org_owner_listed_as_a_maintainer_is_read_as_a_plain_member() -> None
 
 def test_someone_invited_with_the_team_is_in_it_as_a_plain_member() -> None:
     api = fake_with(in_teams=[TeamMember("devs", 2, "maintainer")])
-    api.github.seed_members(ORG, [OrgMember(9, "member", pending=True)])
-    api.github.seed_team_members(ORG, [TeamMember("devs", 9)])
+    api.shared.github.seed_members(ORG, [OrgMember(9, "member", pending=True)])
+    api.shared.github.seed_team_members(ORG, [TeamMember("devs", 9)])
     assert TeamMembersReader(api).read(ORG)["devs/9"] == TeamMember("devs", 9)
 
 
 def test_someone_invited_with_the_team_and_listed_in_it_is_read_as_listed() -> None:
     api = fake_with(in_teams=[TeamMember("devs", 2, "maintainer")])
-    api.lists_invitation_also(ORG, InvitationData("alice", "admin"), team="devs")
+    api.shared.lists_invitation_also(ORG, InvitationData("alice", "admin"), team="devs")
     assert TeamMembersReader(api).read(ORG) == {"devs/2": TeamMember("devs", 2, "maintainer")}
 
 
 def test_an_invitation_by_email_adds_no_one_to_the_team() -> None:
     api = fake_with()
-    api.lists_invitation_also(ORG, InvitationData(None, "direct_member"), team="devs")
+    api.shared.lists_invitation_also(ORG, InvitationData(None, "direct_member"), team="devs")
     assert TeamMembersReader(api).read(ORG) == {}
 
 
 def test_a_read_that_fails_is_a_read_error_never_teams_with_no_members() -> None:
     api = fake_with()
-    api.fail(bad_gateway())
+    api.shared.fail(bad_gateway())
     with pytest.raises(ReadError, match="acme's team members can't be read: GitHub answered 502"):
         TeamMembersReader(api).read(ORG)
 
@@ -104,26 +105,26 @@ def test_someone_not_in_the_team_is_neither_made_plain_nor_removed(
     api = fake_with()
     with pytest.raises(WriteRefused, match="account 2 isn't in acme's team devs"):
         TeamMembersWriter(api).run(ORG, operation)
-    assert api.writes == []
+    assert api.shared.writes == []
 
 
 def test_an_account_with_no_login_is_refused_naming_it() -> None:
     api = fake_with()
-    api.account_is_gone(9)
+    api.shared.account_is_gone(9)
     with pytest.raises(WriteRefused, match="account 9 in acme has no login"):
         TeamMembersWriter(api).run(ORG, Add("devs", 9))
 
 
 def test_a_write_github_refuses_is_refused_naming_the_membership() -> None:
     api = fake_with(in_teams=[TeamMember("devs", 2)])
-    api.fail(unprocessable(), on=["remove_team_membership"])
+    api.shared.fail(unprocessable(), on=["remove_team_membership"])
     with pytest.raises(WriteRefused, match="account 2 in acme's team devs: GitHub answered 422"):
         TeamMembersWriter(api).run(ORG, Remove("devs", 2, expect={}))
 
 
-def engineering_with_a_slug_of_githubs() -> FakeGitHubApi:
+def engineering_with_a_slug_of_githubs() -> FakeTeamMembersApi:
     api = fake_with([Team("Engineering", "closed")], in_teams=[TeamMember("engineering", 2)])
-    api.reslug(ORG, "engineering", "engineering-1")
+    api.shared.reslug(ORG, "engineering", "engineering-1")
     return api
 
 
@@ -138,9 +139,9 @@ def test_a_team_github_gave_another_slug_is_written_by_the_slug_github_gave() ->
     assert set(TeamMembersReader(api).read(ORG)) == {"engineering/2", "engineering/3"}
 
 
-def listing_two_teams_of_one_slug() -> FakeGitHubApi:
+def listing_two_teams_of_one_slug() -> FakeTeamMembersApi:
     api = fake_with([Team("Engineering", "closed")])
-    api.lists_team_also(ORG, team_data("engineering", id=99, name="Engineering!"))
+    api.shared.lists_team_also(ORG, team_data("engineering", id=99, name="Engineering!"))
     return api
 
 
@@ -153,17 +154,17 @@ def test_two_teams_that_give_one_slug_are_not_written() -> None:
     api = listing_two_teams_of_one_slug()
     with pytest.raises(WriteRefused, match="both engineering"):
         TeamMembersWriter(api).run(ORG, Add("engineering", 3))
-    assert api.writes == []
+    assert api.shared.writes == []
 
 
 def test_a_removal_tried_again_that_github_then_cant_find_was_carried_out() -> None:
     api = fake_with(in_teams=[TeamMember("devs", 2)])
-    api.fail(retried(404), on=["remove_team_membership"])
+    api.shared.fail(retried(404), on=["remove_team_membership"])
     TeamMembersWriter(api).run(ORG, Remove("devs", 2, expect={}))
 
 
 def test_a_removal_github_cant_find_without_trying_it_again_is_refused() -> None:
     api = fake_with(in_teams=[TeamMember("devs", 2)])
-    api.fail(not_found(), on=["remove_team_membership"])
+    api.shared.fail(not_found(), on=["remove_team_membership"])
     with pytest.raises(WriteRefused, match="404"):
         TeamMembersWriter(api).run(ORG, Remove("devs", 2, expect={}))

@@ -61,7 +61,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `github_answers.py`, `api_errors.py` | GitHub's answers, for respx, and the client's errors |
 | `githubkit_client.py` | A transport whose retries are quick, and what a request sent, for the githubkit clients' tests |
 | `retrying.py` | The run's retry policy with waits of a millisecond, for a test of what's tried again |
-| `fake_github_api.py` | A fake of the GitHub client, through the in-memory GitHub |
+| `fake_github_api/` | A fake of each kind's GitHub client, through the in-memory GitHub, and `FakeGitHubApi`, all of them at once for a test that spans kinds |
 | `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, and waiting for GitHub to settle; a key to sign with |
 | `toy_type.py` | A toy object type, with inert hooks but those a test gives, and a run to give them |
 | `plans.py` | A plan's operations by what each is, never by where it is (`planned`, `operation`), an apply's `statuses`, and `edited_plan` to change a plan file |
@@ -107,14 +107,15 @@ So a fake can't drift from the real adapter: if one behaved differently, the sam
 for it. An adapter's own test file adds only what's particular to it.
 
 **The GitHub adapter runs its contract suites over a fake of the GitHub client**, in every run:
-`tests/support/fake_github_api.py`, which writes and reads through the in-memory GitHub, so GitHub's
-rules are kept in one place and the adapter's readers and writers are held to the same contracts as
-the fake they stand beside. The fake owns only what GitHub's API shows that the in-memory GitHub has
-no place for, such as slugs and how a listing reports a team's members, and its docstring names
-each. A test checks the calls it sends only where what isn't sent, the order, or what a read costs
-is the behaviour. **It runs them against a sandbox org too**, marked `sandbox`, and only where
-`TREEPOS_SANDBOX_ORG` names an org whose objects it may delete and make, with a token for it in
-`TREEPOS_SANDBOX_TOKEN`, and never against an org anyone uses: in CI, nightly and by hand, in
+`tests/support/fake_github_api/`, one for each kind's client, which writes and reads through the
+in-memory GitHub, so GitHub's rules are kept in one place and the adapter's readers and writers are
+held to the same contracts as the fake they stand beside. The fakes own only what GitHub's API
+shows that the in-memory GitHub has no place for, such as slugs and how a listing reports a team's
+members, and each module's docstring names what its fake owns. A test checks the calls it sends
+only where what isn't sent, the order, or what a read costs is the behaviour. **It runs them
+against a sandbox org too**, marked `sandbox`, and only where `TREEPOS_SANDBOX_ORG` names an org
+whose objects it may delete and make, with a token for it in `TREEPOS_SANDBOX_TOKEN`, and never
+against an org anyone uses: in CI, nightly and by hand, in
 [github-api-sandbox-tests.yml](../../.github/workflows/github-api-sandbox-tests.yml), against the
 org its environment names ([github-setup.md](github-setup.md#7-make-the-sandbox-environment)), never
 for a pull request.
@@ -142,9 +143,10 @@ it:
   `src/treepos/pipeline/sign_in/`);
 - the in-memory GitHub (`src/treepos/adapters/memory_github/`,
   `src/treepos/pipeline/memory_github.py`);
-- the test doubles of GitHub (`tests/support/fake_github_api.py`, `github_answers.py`,
-  `api_errors.py`, `github_state.py`, `memory_live.py`, `retrying.py`), the contracts
-  (`tests/contracts/`), and the sandbox tests and their support (`tests/support/sandbox.py`);
+- the test doubles of GitHub (`tests/support/fake_github_api/`, `github_answers.py`,
+  `githubkit_client.py`, `api_errors.py`, `github_state.py`, `memory_live.py`, `retrying.py`),
+  the contracts (`tests/contracts/`), and the sandbox tests and their support
+  (`tests/support/sandbox.py`);
 - githubkit, in `pyproject.toml` and `uv.lock`.
 
 A pull request that touches any of it has a passing sandbox run of its last commit before it's

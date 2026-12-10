@@ -8,7 +8,7 @@ from typing import Literal
 import pytest
 
 from tests.support.api_errors import bad_gateway, forbidden
-from tests.support.fake_github_api import FakeGitHubApi
+from tests.support.fake_github_api.facade import FakeGitHubApi
 from tests.support.github_data import repo_data, team_data
 from tests.support.repo import MARKS, repo
 from treepos.adapters.github_api.api.errors import ApiError
@@ -40,11 +40,11 @@ def fake(
 ) -> FakeGitHubApi:
     """The org `acme` holding exactly these, and defining these custom properties."""
     api = FakeGitHubApi(ORG)
-    api.github.seed_teams(ORG, teams)
-    api.github.seed_members(ORG, members)
-    api.github.seed_team_members(ORG, in_teams)
-    api.github.seed_repos(ORG, repos)
-    api.github.properties(ORG).update(defined)
+    api.shared.github.seed_teams(ORG, teams)
+    api.shared.github.seed_members(ORG, members)
+    api.shared.github.seed_team_members(ORG, in_teams)
+    api.shared.github.seed_repos(ORG, repos)
+    api.shared.github.properties(ORG).update(defined)
     return api
 
 
@@ -60,27 +60,27 @@ def status_of(call: Callable[[], object]) -> int | None:
 
 def test_with_no_calls_named_a_failure_fails_every_call() -> None:
     api = fake()
-    api.fail(bad_gateway())
+    api.shared.fail(bad_gateway())
     assert [status_of(lambda: api.teams(ORG)), status_of(lambda: api.repos(ORG))] == [502, 502]
 
 
 def test_a_failure_fails_only_the_calls_it_names() -> None:
     api = fake()
-    api.fail(bad_gateway(), on=["repos"])
+    api.shared.fail(bad_gateway(), on=["repos"])
     assert api.teams(ORG) == []
     assert status_of(lambda: api.repos(ORG)) == 502
 
 
 def test_a_failure_for_some_times_fails_that_many_calls_then_the_calls_succeed() -> None:
     api = fake()
-    api.fail(bad_gateway(), times=2)
+    api.shared.fail(bad_gateway(), times=2)
     failed = [status_of(lambda: api.teams(ORG)), status_of(lambda: api.teams(ORG))]
     assert (failed, api.teams(ORG)) == ([502, 502], [])
 
 
 def test_a_failure_counts_only_the_calls_it_names() -> None:
     api = fake()
-    api.fail(bad_gateway(), on=["repos"], times=1)
+    api.shared.fail(bad_gateway(), on=["repos"], times=1)
     assert api.teams(ORG) == []  # not counted
     assert status_of(lambda: api.repos(ORG)) == 502
     assert api.repos(ORG) == []
@@ -88,16 +88,16 @@ def test_a_failure_counts_only_the_calls_it_names() -> None:
 
 def test_a_call_that_fails_is_logged_all_the_same() -> None:
     api = fake()
-    api.fail(forbidden())
+    api.shared.fail(forbidden())
     status_of(lambda: api.teams(ORG))
-    assert api.calls == [("teams", ORG)]
+    assert api.shared.calls == [("teams", ORG)]
 
 
 def test_a_write_that_fails_changes_nothing() -> None:
     api = fake()
-    api.fail(bad_gateway(), on=["create_repo"])
+    api.shared.fail(bad_gateway(), on=["create_repo"])
     status_of(lambda: api.create_repo(ORG, name="api", visibility="private", properties={}))
-    assert api.github.repos(ORG) == {}
+    assert api.shared.github.repos(ORG) == {}
 
 
 # --- what a test says GitHub holds ------------------------------------------------------------
@@ -105,34 +105,34 @@ def test_a_write_that_fails_changes_nothing() -> None:
 
 def test_a_team_github_gave_another_slug_is_listed_with_it() -> None:
     api = fake(teams=[Team("Engineering", "closed")])
-    api.reslug(ORG, "engineering", "engineering-1")
+    api.shared.reslug(ORG, "engineering", "engineering-1")
     assert [each.slug for each in api.teams(ORG)] == ["engineering-1"]
 
 
 def test_a_team_github_gave_another_slug_is_known_only_by_it() -> None:
     api = fake(teams=[Team("Engineering", "closed")])
-    api.reslug(ORG, "engineering", "engineering-1")
+    api.shared.reslug(ORG, "engineering", "engineering-1")
     assert api.team_members(ORG, "engineering-1") == []
     assert status_of(lambda: api.team_members(ORG, "engineering")) == 404
 
 
 def test_a_renamed_team_has_the_slug_of_its_new_name_again() -> None:
     api = fake(teams=[Team("Engineering", "closed")])
-    api.reslug(ORG, "engineering", "engineering-1")
+    api.shared.reslug(ORG, "engineering", "engineering-1")
     api.update_team(ORG, "engineering-1", {"name": "Platform"})
     assert [each.slug for each in api.teams(ORG)] == ["platform"]
 
 
 def test_a_team_is_listed_with_the_fields_a_test_says_instead() -> None:
     api = fake(teams=[ENG])
-    api.lists_team_as(ORG, "eng", privacy="visible")
+    api.shared.lists_team_as(ORG, "eng", privacy="visible")
     assert [each.privacy for each in api.teams(ORG)] == ["visible"]
 
 
 def test_a_team_only_github_lists_is_listed_after_the_teams_it_holds() -> None:
     api = fake(teams=[ENG])
     other = team_data("other", id=99)
-    api.lists_team_also(ORG, other)
+    api.shared.lists_team_also(ORG, other)
     assert api.teams(ORG)[1:] == [other]
 
 
@@ -147,14 +147,14 @@ def test_a_repo_is_listed_with_the_fields_a_test_says_instead_by_its_name_whatev
 def test_an_invitation_only_github_lists_is_listed_with_the_orgs() -> None:
     api = fake()
     by_email = InvitationData(None, "direct_member")
-    api.lists_invitation_also(ORG, by_email)
+    api.shared.lists_invitation_also(ORG, by_email)
     assert api.invitations(ORG) == [by_email]
 
 
 def test_an_invitation_only_github_lists_for_a_team_is_listed_with_the_teams_alone() -> None:
     api = fake(teams=[ENG])
     to_the_team = InvitationData("alice", "admin")
-    api.lists_invitation_also(ORG, to_the_team, team="eng")
+    api.shared.lists_invitation_also(ORG, to_the_team, team="eng")
     assert (api.team_invitations(ORG, "eng"), api.invitations(ORG)) == ([to_the_team], [])
 
 
@@ -173,7 +173,7 @@ def test_the_org_defines_a_property_as_a_test_says_someone_may_have_changed_it()
 
 def test_an_account_with_no_login_is_unknown_to_github() -> None:
     api = fake()
-    api.account_is_gone(2)
+    api.shared.account_is_gone(2)
     assert status_of(lambda: api.login(2)) == 404
     assert api.login(3) == "user-3"
 
@@ -199,7 +199,7 @@ def test_every_call_is_logged_in_order_with_its_arguments() -> None:
     api.teams(ORG)
     api.create_repo(ORG, name="api", visibility="private", properties={})
     api.repos(ORG)
-    assert api.calls == [
+    assert api.shared.calls == [
         ("teams", ORG),
         ("create_repo", ORG, "api", "private", {}),
         ("repos", ORG),
@@ -212,7 +212,7 @@ def test_the_writes_are_the_calls_that_change_github_and_no_read() -> None:
     api.create_repo(ORG, name="api", visibility="private", properties={})
     api.repos(ORG)
     api.set_topics(ORG, "api", ("a",))
-    assert api.writes == [
+    assert api.shared.writes == [
         ("create_repo", ORG, "api", "private", {}),
         ("set_topics", ORG, "api", ("a",)),
     ]
@@ -221,7 +221,7 @@ def test_the_writes_are_the_calls_that_change_github_and_no_read() -> None:
 def test_a_write_github_refuses_is_among_the_writes() -> None:
     api = fake(repos=[repo("api")])
     status_of(lambda: api.create_repo(ORG, name="api", visibility="private", properties={}))
-    assert api.writes == [("create_repo", ORG, "api", "private", {})]
+    assert api.shared.writes == [("create_repo", ORG, "api", "private", {})]
 
 
 def test_the_calls_to_one_name_are_those_calls_alone() -> None:
@@ -229,7 +229,7 @@ def test_the_calls_to_one_name_are_those_calls_alone() -> None:
     api.teams(ORG)
     api.repos(ORG)
     api.teams(ORG)
-    assert api.calls_to("teams") == [("teams", ORG), ("teams", ORG)]
+    assert api.shared.calls_to("teams") == [("teams", ORG), ("teams", ORG)]
 
 
 # --- what GitHub answers with ----------------------------------------------------------------
@@ -353,27 +353,27 @@ def test_a_write_the_in_memory_github_refuses_is_a_422(
 def test_an_archive_keeps_the_repos_marks() -> None:
     api = fake(repos=[repo("api", marks=MARKS)], defined=PROPERTIES)
     api.update_repo(ORG, "api", {"archived": True})
-    [archived] = api.github.repos(ORG).values()
+    [archived] = api.shared.github.repos(ORG).values()
     assert (archived.archived, archived.marks) == (True, MARKS)
 
 
 def test_a_repo_with_no_marks_is_archived_with_none() -> None:
     api = fake(repos=[repo("api")])
     api.update_repo(ORG, "api", {"archived": True})
-    [archived] = api.github.repos(ORG).values()
+    [archived] = api.shared.github.repos(ORG).values()
     assert (archived.archived, archived.marks) == (True, None)
 
 
 def test_a_marked_repo_is_not_archived_where_the_org_doesnt_define_the_marks() -> None:
     api = fake(repos=[repo("api", marks=MARKS)])
     assert status_of(lambda: api.update_repo(ORG, "api", {"archived": True})) == 422
-    assert [each.archived for each in api.github.repos(ORG).values()] == [False]
+    assert [each.archived for each in api.shared.github.repos(ORG).values()] == [False]
 
 
 def test_a_repo_is_unarchived() -> None:
     api = fake(repos=[repo("api", archived=True)])
     api.update_repo(ORG, "api", {"archived": False})
-    assert [each.archived for each in api.github.repos(ORG).values()] == [False]
+    assert [each.archived for each in api.shared.github.repos(ORG).values()] == [False]
 
 
 @pytest.mark.parametrize("given", [DEFINITIONS[:1], DEFINITIONS], ids=["one", "all"])
@@ -429,7 +429,9 @@ def test_removing_a_member_takes_them_out_of_the_orgs_teams_too() -> None:
 
 def test_a_team_is_listed_with_its_slug_its_parents_name_and_null_for_what_is_empty() -> None:
     api = fake(teams=[ENG, DEVS])
-    api.github.teams(ORG)["devs"] = replace(DEVS, id=2, description="", notification_setting=None)
+    api.shared.github.teams(ORG)["devs"] = replace(
+        DEVS, id=2, description="", notification_setting=None
+    )
     assert api.teams(ORG)[1] == team_data("devs", id=2, parent="Eng", description=None)
 
 
@@ -526,9 +528,9 @@ def test_someone_invited_as_an_owner_is_an_admin_invitation() -> None:
 
 def test_an_invitation_to_a_team_is_listed_by_the_login_a_test_names() -> None:
     api = FakeGitHubApi(ORG, accounts={3: "bob"})
-    api.github.seed_teams(ORG, [ENG])
-    api.github.seed_members(ORG, [OrgMember(3, "member", pending=True)])
-    api.github.seed_team_members(ORG, [TeamMember("eng", 3)])
+    api.shared.github.seed_teams(ORG, [ENG])
+    api.shared.github.seed_members(ORG, [OrgMember(3, "member", pending=True)])
+    api.shared.github.seed_team_members(ORG, [TeamMember("eng", 3)])
     assert api.team_invitations(ORG, "eng") == [InvitationData("bob", "direct_member")]
 
 
@@ -664,7 +666,7 @@ def test_a_login_is_the_account_it_names() -> None:
 
 def test_the_org_is_given_with_its_plan_and_settings() -> None:
     api = fake()
-    api.github.plans[ORG] = "team"
+    api.shared.github.plans[ORG] = "team"
     answer = api.org(ORG)
     assert (answer.plan, answer.settings["default_repository_permission"]) == ("team", "read")
 
