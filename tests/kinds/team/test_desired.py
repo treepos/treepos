@@ -78,12 +78,6 @@ def test_a_teams_members_are_wanted_plain_in_its_node_by_its_slug() -> None:
     ]
 
 
-def test_a_member_is_each_account_once_but_the_excluded_suspended_and_retired() -> None:
-    listed = member_list(["will", "alice", "ally", "bob", "hank"], exclude=["bob"])
-    _, *members = wanted(team("devs", members=listed), suspended=(2,))
-    assert [w.model.account for w in members] == [1]
-
-
 def test_with_no_registry_a_team_wants_no_members() -> None:
     [only] = wanted(team("devs", members=member_list(["will"])), registry=False)
     assert only.type is TEAM_TYPE

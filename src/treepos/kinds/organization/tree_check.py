@@ -59,7 +59,7 @@ def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
             )
     yield from suspended_in(names, github.owners, item_at("github.owners"), out, quiet=glass)
     yield from suspended_in(names, github.members, item_at("github.members"), out, quiet=glass)
-    members = member_accounts(org, names)
+    members = frozenset(member_accounts(org, names))
     for index, owner in enumerate(github.owners):
         account = names.account(owner)
         if account is not None and account not in members and account not in out:
