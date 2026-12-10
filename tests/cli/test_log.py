@@ -38,3 +38,8 @@ def test_each_finding_is_a_line_on_stderr_and_nothing_goes_to_stdout(
     log([root, root])
     captured = capsys.readouterr()
     assert (captured.out, captured.err) == ("", f"{line(root)}\n{line(root)}\n")
+
+
+def test_a_finding_a_command_line_option_answers_says_which() -> None:
+    unnamed = line(Finding(Code.RUNNER_REPO_UNNAMED, NodePath(("acme",))))
+    assert unnamed.endswith(": name one with --runner-repo-id")
