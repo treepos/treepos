@@ -6,7 +6,7 @@ import pytest
 
 from tests.support.memory_live import signed_in_as
 from tests.support.repo import RUN
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_source import MemorySource
 from treepos.core.files import Branch, Checkout, FileAt

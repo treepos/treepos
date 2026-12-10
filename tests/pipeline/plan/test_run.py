@@ -11,7 +11,7 @@ from tests.support.runner import pat, runner
 from tests.support.runner_repo import ORG_REF, RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_source import MemorySource
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.codes import Code

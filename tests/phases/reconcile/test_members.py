@@ -13,6 +13,7 @@ from tests.support.repo import RUN
 from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.tables import writers
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.framework.tree import Wanted
@@ -30,7 +31,7 @@ from treepos.phases.apply.runner import apply
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
-from treepos.pipeline.memory_github import readers, writers
+from treepos.pipeline.memory_github import readers
 from treepos.ports.github import Reader
 
 ACME = NodePath(("acme",))

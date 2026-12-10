@@ -18,7 +18,8 @@ from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.support.sandbox import MARKS, ORG, clear_repos, eventually, once_settled, sandbox
 
-from treepos.adapters.github_api.api import ApiError
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.githubkit_api.source import SourceClient
 from treepos.adapters.github_api.source import GitHubSource
 from treepos.core.files import Branch, Commit, FileAt
 from treepos.ports.source import SourceError
@@ -55,11 +56,11 @@ def committed(github: GitHub[Any], org: str) -> tuple[str, str]:
 
 def test_a_committed_file_is_read_at_its_branch_and_its_commit() -> None:
     org = ORG or "unset"
-    api, github = sandbox()
-    clear_repos(api, github, org)
+    transport, github = sandbox()
+    clear_repos(transport, github, org)
     try:
         branch, sha = committed(github, org)
-        source = GitHubSource(api, org)
+        source = GitHubSource(SourceClient(transport), org)
         for revision in (Branch(branch), Commit(sha)):
             at = FileAt(REPO, revision, "teams/ops.yaml")
             assert eventually(partial(_read, source, at), lambda text: text == TEXT) == TEXT
@@ -71,7 +72,7 @@ def test_a_committed_file_is_read_at_its_branch_and_its_commit() -> None:
             with pytest.raises(SourceError, match=f"repo {org}/never-made doesn't exist"):
                 source.read(FileAt("never-made", revision, "teams/ops.yaml"))
     finally:  # no repo is left to hold a custom property up (test_sandbox_repos's `_undefine`)
-        clear_repos(api, github, org)
+        clear_repos(transport, github, org)
 
 
 def _branch(github: GitHub[Any], org: str, branch: str) -> str | None:

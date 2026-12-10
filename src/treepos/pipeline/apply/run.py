@@ -14,8 +14,9 @@ for the tree the runner object declares.
 from dataclasses import dataclass
 from pathlib import Path
 
-from treepos.adapters.github_api.api import Account
+from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.live_state import dump
+from treepos.adapters.memory_github.tables import writers
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
@@ -26,12 +27,7 @@ from treepos.pipeline import credential
 from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile, Opener
-from treepos.pipeline.memory_github import (
-    from_live_state,
-    readers,
-    write_back,
-    writers,
-)
+from treepos.pipeline.memory_github import from_live_state, readers, write_back
 from treepos.pipeline.runner_folder import RunnerFolder, runner_folder
 from treepos.pipeline.runner_tree import (
     RunnerTree,

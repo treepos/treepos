@@ -13,7 +13,8 @@ privacy and parent, in the org's list of teams, which can show a new team only s
 from collections.abc import Callable, Mapping
 from typing import assert_never, cast, get_args
 
-from treepos.adapters.github_api.api import ApiError, TeamData, TeamsApi
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.teams import TeamData, TeamsApi
 from treepos.adapters.github_api.team_names import TeamsClash, by_name
 from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.team.model import PRIVACIES, Team

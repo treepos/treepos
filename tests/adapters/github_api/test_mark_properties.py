@@ -6,7 +6,8 @@ from dataclasses import replace
 import pytest
 from tests.contracts.mark_properties import ORG, MarkPropertiesContract
 from tests.support.api_errors import bad_gateway, forbidden
-from tests.support.fake_github_api import FakeGitHubApi
+from tests.support.fake_github_api.mark_properties import FakeMarkPropertiesApi
+from tests.support.fake_github_api.shared import SharedFake
 
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
@@ -21,14 +22,14 @@ class TestApiMarkProperties(MarkPropertiesContract):
     def make(
         self, defined: frozenset[str]
     ) -> tuple[Reader[MarkProperties], Writer[MarkPropertiesOperation]]:
-        api = FakeGitHubApi(ORG)
-        api.github.properties(ORG).update(defined)
+        api = FakeMarkPropertiesApi(SharedFake(ORG))
+        api.shared.github.properties(ORG).update(defined)
         return MarkPropertiesReader(api), MarkPropertiesWriter(api)
 
 
-def defined_by_hand(*definitions: Definition) -> FakeGitHubApi:
+def defined_by_hand(*definitions: Definition) -> FakeMarkPropertiesApi:
     """The org with exactly these definitions, as someone may have set them."""
-    api = FakeGitHubApi(ORG)
+    api = FakeMarkPropertiesApi(SharedFake(ORG))
     for each in definitions:
         api.defined_as(ORG, each)
     return api
@@ -58,14 +59,14 @@ def test_another_property_the_org_defines_is_no_matter_to_reading_them_all() -> 
 
 
 def test_a_read_that_fails_is_a_read_error() -> None:
-    api = FakeGitHubApi(ORG)
-    api.fail(bad_gateway())
+    api = FakeMarkPropertiesApi(SharedFake(ORG))
+    api.shared.fail(bad_gateway())
     with pytest.raises(ReadError, match="502"):
         MarkPropertiesReader(api).read(ORG)
 
 
 def test_a_refused_definition_is_a_write_refused() -> None:
-    api = FakeGitHubApi(ORG)
-    api.fail(forbidden())
+    api = FakeMarkPropertiesApi(SharedFake(ORG))
+    api.shared.fail(forbidden())
     with pytest.raises(WriteRefused, match="403"):
         MarkPropertiesWriter(api).run(ORG, DefineMarkProperties())

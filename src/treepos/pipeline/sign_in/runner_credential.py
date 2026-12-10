@@ -10,7 +10,7 @@ import os
 from collections.abc import Mapping
 from functools import partial
 
-from treepos.adapters.github_api.githubkit_api import app_client, client
+from treepos.adapters.github_api.githubkit_api.clients import app_client, client
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built

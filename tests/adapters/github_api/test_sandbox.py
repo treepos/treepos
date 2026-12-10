@@ -26,8 +26,11 @@ from tests.support.sandbox import (
     sandbox,
 )
 
-from treepos.adapters.github_api.api import ApiError, TeamData
-from treepos.adapters.github_api.githubkit_api import GithubkitApi
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.teams import TeamData
+from treepos.adapters.github_api.githubkit_api.session import SessionClient
+from treepos.adapters.github_api.githubkit_api.team_members import TeamMembersClient
+from treepos.adapters.github_api.githubkit_api.teams import TeamsClient
 from treepos.adapters.github_api.team_members import TeamMembersReader
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
 from treepos.github.team.model import Team
@@ -38,7 +41,7 @@ from treepos.ports.github import Reader, Writer
 pytestmark = MARKS
 
 
-def clear(api: GithubkitApi, org: str) -> None:
+def clear(api: TeamsClient, org: str) -> None:
     """Every team in `org` deleted, as GitHub lists them, so an org the reader refuses, such as two
     teams treepos would know as one, is cleared too: children first, since GitHub may still be
     deleting a parent's children after it answers, and then waited for until none is listed."""
@@ -68,7 +71,7 @@ class TestSandboxTeams(SettlesInSandbox, TeamsContract):
     org = ORG or "unset"
 
     def make(self, teams: Iterable[Team]) -> tuple[Reader[Team], Writer[TeamOperation]]:
-        api, _ = sandbox()
+        api = TeamsClient(sandbox()[0])
         reader, writer = TeamsReader(api), TeamsWriter(api)
         clear(api, self.org)
         made = [team.slug for team in teams]
@@ -82,15 +85,17 @@ class TestSandboxTeams(SettlesInSandbox, TeamsContract):
 
 
 def test_github_makes_the_account_that_creates_a_team_its_maintainer() -> None:
-    api, github = sandbox()
+    transport, github = sandbox()
+    api = TeamsClient(transport)
     clear(api, ORG or "unset")
     TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name="made-by", privacy="closed")))
-    creator = api.identity()
+    creator = SessionClient(transport).identity()
     # Asked of GitHub itself, as the reader reads an org owner, as this account is, otherwise.
     role = eventually(partial(_role, github, "made-by", creator.login), "maintainer".__eq__)
     assert role == "maintainer"
     plain = {f"made-by/{creator.id}": TeamMember("made-by", creator.id, "member")}
-    read = eventually(lambda: TeamMembersReader(api).read(ORG or "unset"), plain.__eq__)
+    members = TeamMembersReader(TeamMembersClient(transport))
+    read = eventually(lambda: members.read(ORG or "unset"), plain.__eq__)
     assert read == plain
 
 

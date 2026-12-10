@@ -15,7 +15,8 @@ file. One for a repo that isn't there says how a tree makes a repo and then read
 ref written before its repo is made is the likeliest cause.
 """
 
-from treepos.adapters.github_api.api import NOT_FOUND, ApiError, SourceApi
+from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
+from treepos.adapters.github_api.api.source import SourceApi
 from treepos.core.files import Branch, Checkout, Commit, FileAt, PathError, repo_path
 from treepos.ports.source import SourceError
 

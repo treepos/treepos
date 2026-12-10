@@ -13,8 +13,10 @@ from typing import Any
 
 from githubkit import GitHub
 
-from treepos.adapters.github_api.api import UNAUTHENTICATED, ApiError
-from treepos.adapters.github_api.githubkit_api import GithubkitApi, app_client, signs
+from treepos.adapters.github_api.api.errors import UNAUTHENTICATED, ApiError
+from treepos.adapters.github_api.githubkit_api.clients import app_client, signs
+from treepos.adapters.github_api.githubkit_api.session import SessionClient
+from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.framework.built import Built
 from treepos.kinds.credential.app_installation.spec import AppInstallationSpec
 from treepos.pipeline.errors import BootstrapError
@@ -35,7 +37,8 @@ def sign_in(
         if not signs(key):
             raise BootstrapError(f"{where} holds no private key an App signs with: a PEM file")
         try:
-            installation = GithubkitApi(connect(spec.app_id, key)).org_installation(org)
+            app = SessionClient(Transport(connect(spec.app_id, key)))
+            installation = app.org_installation(org)
         except ApiError as error:
             if error.status == UNAUTHENTICATED:
                 continue
@@ -45,9 +48,9 @@ def sign_in(
                 f"the App's installation on {org} is {installation}, not the credential's"
                 f" {spec.installation_id}"
             )
-        signed = GithubkitApi(connect(spec.app_id, key, installation))
+        signed = Transport(connect(spec.app_id, key, installation))
         try:
-            signed.installation_reads()
+            SessionClient(signed).installation_reads()
         except ApiError as error:
             raise BootstrapError(
                 f"the App can't sign in as its installation on {org}: {error}"

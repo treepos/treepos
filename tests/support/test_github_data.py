@@ -3,7 +3,8 @@
 import re
 
 from tests.support.github_data import SHA, repo_data, team_data
-from treepos.adapters.github_api.api import RepoData, TeamData
+from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.teams import TeamData
 
 
 def test_a_team_is_closed_with_no_parent_and_named_and_slugged_as_given() -> None:

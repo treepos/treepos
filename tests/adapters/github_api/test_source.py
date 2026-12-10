@@ -8,7 +8,8 @@ from tests.contracts.source import MAIN, SourceContract
 from tests.support.api_errors import bad_gateway, not_found, unprocessable
 from tests.support.github_data import SHA
 
-from treepos.adapters.github_api.api import ApiError, FileData
+from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.source import FileData
 from treepos.adapters.github_api.source import GitHubSource
 from treepos.core.files import Branch, Checkout, Commit, FileAt
 from treepos.ports.source import Source, SourceError
