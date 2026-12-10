@@ -7,11 +7,13 @@ from pydantic_core import PydanticCustomError
 
 from treepos.framework.many import as_tuple
 
+WRITTEN_TWICE = "duplicate_entry"  # the type of the error for a value written twice
+
 
 def written_twice(value: object, why: str) -> PydanticCustomError:
-    """The error for a value written twice, which validation reports as a `duplicate_entry`."""
+    """The error for a value written twice, of the type `WRITTEN_TWICE`."""
     return PydanticCustomError(
-        "duplicate_entry", "{value} is written twice: {why}", {"value": repr(value), "why": why}
+        WRITTEN_TWICE, "{value} is written twice: {why}", {"value": repr(value), "why": why}
     )
 
 

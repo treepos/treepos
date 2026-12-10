@@ -9,6 +9,7 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.provider import ProviderSettings
 
 type Visibility = Literal["private", "public", "internal"]
+MOST_TOPICS = 20  # a repo has, at most
 
 
 @dataclass(frozen=True)

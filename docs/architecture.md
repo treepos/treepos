@@ -172,7 +172,7 @@ known in two layers is written twice.
 | `kinds` | One package per kind: its spec and its logic. It may import the object types it produces, and the forms of GitHub's values it takes | Config: its kind's fields and their rules, and what it produces | GitHub's own rules and its values' forms, which are the object types', and what's the same for every kind, which is the phases' |
 | `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure; and `values`, the forms of GitHub's values that no one object owns. It never imports a kind | GitHub's objects and rules: what each may be, how it changes, the order GitHub needs, the forms of its values, and how GitHub's API shows each, which both GitHub adapters share | Config's own fields and rules, which are the kinds'; how GitHub's API is called, which is the GitHub adapter's; and a writer's state |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type | How kinds and object types are declared and what a phase gives them, with none in mind | Any kind's or GitHub's own values and their rules |
-| `ports` | The interfaces to the outside world: reading files, rendering them, and a reader and a writer for each GitHub object type | What a phase asks of the world, in the types of the layers below | How any adapter does it, and any one file format |
+| `ports` | The interfaces to the outside world: reading files, rendering them, and a reader and a writer for each GitHub object type | What a phase asks of the world, in the types of the layers below, and the one form a render's text takes, which the renderer port names | How any adapter does it, and any other file format |
 | `core` | Values every layer shares: paths, findings, JSON values | Values every layer shares, and every finding code with its words and level, as the one list a runner's checks set levels on | When a code is raised, which is the layer's that raises it |
 
 Where the code doesn't keep to this yet, each line only goes:
@@ -183,10 +183,6 @@ Where the code doesn't keep to this yet, each line only goes:
   `runner_tree.py` reads the runner and organization kinds' specs, and checks the runner file holds
   a `runner`. `read_in_full.py` asks the repository object type which repos a tree reads in full.
 - Compile reads a ref's `renderer` field by name (`phases/compile/read.py`).
-- `ports/renderer.py`'s failures are YAML's, and compile maps one to `yaml_not_strict`.
-- Kinds write some of GitHub's rules themselves: `kinds/repository/spec.py` compares repos' names
-  ignoring case, `kinds/repository_config/spec.py` holds the most topics a repo has, and
-  `kinds/team/spec.py` the longest name a team has.
 - The GitHub adapter's source (`adapters/github_api/source.py`) names a repo given alone with the
   tree's org, and says how a tree makes a repo it can't find, or shares a folder with `ref/file`.
 
