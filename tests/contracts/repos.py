@@ -10,7 +10,6 @@ from dataclasses import replace
 import pytest
 
 from tests.contracts.settling import Settles
-from treepos.github.repository.marks import ORG as ORG_OWNED
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo, managed_by
 from treepos.github.repository.operations import (
@@ -21,6 +20,8 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
+from treepos.github.repository.owner import ORG as ORG_OWNED
+from treepos.github.repository.owner import PendingOwner, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.repository.settings import value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
@@ -103,13 +104,15 @@ class ReposContract(Settles):
     def test_a_repo_made_in_the_same_run_owns_one_marked_with_its_id(self) -> None:
         reader, writer = self.make([Repo("docs")])
         writer.run(self.org, CreateRepo(Repo("api", marks=MARKS)))
-        owned = Marks(TREE, None, "web", owner_name="api")
+        owned = Marks(TREE, PendingOwner("api"), "web")
         writer.run(self.org, CreateRepo(Repo("web", marks=owned)))
         writer.run(self.org, SetMarks("docs", replace(owned, handle="docs"), expect={}))
 
         def shows() -> None:
             repos = self.by_name(reader)
-            owner = str(repos["api"].id)
+            made = repos["api"].id
+            assert made is not None
+            owner = RepoOwner(made)
             assert repos["web"].marks == Marks(TREE, owner, "web")
             assert repos["docs"].marks == Marks(TREE, owner, "docs")
 

@@ -13,6 +13,7 @@ from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.repository.marks import PROPERTIES, STATUSES, Marks
 from treepos.github.repository.model import Repo, Visibility
+from treepos.github.repository.owner import ORG, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
@@ -179,7 +180,7 @@ def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
 
 
 NAMES = st.text(st.characters(codec="utf-8"), min_size=1, max_size=12)
-OWNERS = st.just("org") | st.integers(1, 2**40).map(str)
+OWNERS = st.just(ORG) | st.integers(1, 2**40).map(RepoOwner)
 PRIVACIES: list[Privacy] = ["secret", "closed"]
 
 
@@ -252,7 +253,7 @@ def test_each_orgs_repos_keep_their_ids_settings_and_marks() -> None:
         "api",
         "public",
         ("config",),
-        Marks("812044", "org", "api"),
+        Marks("812044", ORG, "api"),
     )
 
 

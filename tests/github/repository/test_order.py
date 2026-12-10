@@ -14,6 +14,7 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.order import needs, provides
+from treepos.github.repository.owner import PendingOwner
 
 
 def test_each_operation_writing_a_mark_needs_the_properties_defined_and_no_other() -> None:
@@ -26,7 +27,7 @@ def test_each_operation_writing_a_mark_needs_the_properties_defined_and_no_other
 
 
 def test_marks_whose_owner_the_plan_makes_wait_for_it_and_a_create_provides_its_repo() -> None:
-    owned = replace(MARKS, owner=None, owner_name="Data")
+    owned = replace(MARKS, owner=PendingOwner("Data"))
     assert provides(CreateRepo(repo("Data", marks=MARKS))) == (("repository", "data"),)
     assert needs(CreateRepo(repo("etl", marks=owned))) == (DEFINED, ("repository", "data"))
     assert needs(SetMarks("etl", owned, {"id": 9})) == (DEFINED, ("repository", "data"))

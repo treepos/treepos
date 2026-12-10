@@ -6,9 +6,9 @@ at least one setting and expects every setting of the repo's own as its plan saw
 provider setting it changes that its plan read; a mark expects the marks it read, an archive those
 and the repo unarchived, and a restore the repo archived; a mark or an archive sets marks that
 parse, and a restore sets nothing. A create or a mark may name the repo that owns it, and does where
-the marks' owner is none, as the plan makes that repo (`made.py`). Each value is checked against the
-`Repo` model. Whatever else is written, or another org named, is a `PlanError`, so apply never runs
-an operation it can't account for."""
+the marks' owner is pending, as the plan makes that repo (`made.py`). Each value is checked against
+the `Repo` model. Whatever else is written, or another org named, is a `PlanError`, so apply never
+runs an operation it can't account for."""
 
 from collections.abc import Mapping, Set
 from typing import Any, cast, get_args

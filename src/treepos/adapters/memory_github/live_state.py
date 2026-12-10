@@ -31,8 +31,10 @@ from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.organization.model import FREE, Permission
 from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.organization.settings import SETTINGS
-from treepos.github.repository.marks import OWNER, Marks, Status
+from treepos.github.repository.marks import Marks, Status
 from treepos.github.repository.model import Repo, Visibility
+from treepos.github.repository.owner import PATTERN as OWNER
+from treepos.github.repository.owner import parse as parse_owner
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
@@ -160,7 +162,7 @@ def load(text: str, *, file: str) -> MemoryGitHub:
                 tuple(r.topics),
                 r.archived,
                 r.id,
-                None if r.marks is None else Marks(**r.marks.model_dump()),
+                None if r.marks is None else _read_marks(r.marks),
                 provider=ProviderSettings(**{name: getattr(r, name) for name in PROVIDER}),
             )
             for r in settings.repos
@@ -238,6 +240,11 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
         ),
         custom_properties=tuple(sorted(github.properties(org))),
     )
+
+
+def _read_marks(marks: _Marks) -> Marks:
+    """`marks` as the file holds them: an owner as GitHub's value."""
+    return Marks(marks.tree, parse_owner(marks.owner), marks.handle, marks.status)
 
 
 def _marks(marks: Marks) -> _Marks:

@@ -1,7 +1,7 @@
 """An owner the plan makes: a repo whose file declares repos, made in the same run as they are, so
 it has no ID when the plan is made, which their marks name it by.
 
-Such marks have no owner, and name it (`marks.py`). Here is what follows from that: the plan writes
+Such marks name a pending owner (`owner.py`). Here is what follows from that: the plan writes
 their owner as null, beside the owner's name, and reads that back; each operation that writes them
 waits for the owner's create; and a writer fills in the ID the create answered with, never one
 looked up by name, so it's always the repo this run made.
@@ -14,21 +14,22 @@ from treepos.core.json import JSON
 from treepos.framework.object_type import Key
 from treepos.framework.plan_error import PlanError
 from treepos.github.repository.address import at
-from treepos.github.repository.marks import ORG, Marks
+from treepos.github.repository.marks import Marks
+from treepos.github.repository.owner import ORG, OrgOwner, PendingOwner, RepoOwner, made, value_of
 from treepos.github.repository.type_name import TYPE_NAME
 from treepos.ports.github import WriteRefused
 
 
 def waits_for(marks: Marks) -> tuple[Key, ...]:
     """The create of the owner `marks` name, if the plan makes it."""
-    if marks.owner is not None or marks.owner_name is None:
+    if not isinstance(marks.owner, PendingOwner):
         return ()
-    return ((TYPE_NAME, at(marks.owner_name)),)
+    return ((TYPE_NAME, at(marks.owner.name)),)
 
 
 def written(marks: Marks) -> dict[str, JSON]:
     """`marks` as the plan writes them: GitHub's values, the owner's null if it's to be made."""
-    if marks.owner is None:
+    if isinstance(marks.owner, PendingOwner):
         return {**replace(marks, owner=ORG).values(), "treepos_owner": None}
     return dict(marks.values())
 
@@ -39,10 +40,18 @@ def read(values: JSON, owner: JSON, parse: Callable[[JSON], Marks]) -> Marks:
     if owner is not None and (not isinstance(owner, str) or not owner):
         raise PlanError(f"a repo's owner is a repo's name, not {owner!r}")
     if not isinstance(values, dict) or values.get("treepos_owner", "") is not None:
-        return replace(parse(values), owner_name=owner)
+        marks = parse(values)
+        if isinstance(marks.owner, OrgOwner) and owner is not None:
+            raise PlanError(
+                f"a repo's marks say the org owns it, so it names no repo as its owner, not"
+                f" {owner!r}"
+            )
+        if isinstance(marks.owner, RepoOwner) and owner is not None:
+            return replace(marks, owner=replace(marks.owner, name=owner))
+        return marks
     if owner is None:
         raise PlanError("a repo's marks have no owner, and it names none")
-    return replace(parse({**values, "treepos_owner": ORG}), owner=None, owner_name=owner)
+    return replace(parse({**values, "treepos_owner": value_of(ORG)}), owner=PendingOwner(owner))
 
 
 class Made:
@@ -56,9 +65,11 @@ class Made:
 
     def owned(self, org: str, marks: Marks) -> Marks:
         """`marks` with their owner's ID, or a `WriteRefused` if this writer didn't make it."""
-        if marks.owner is not None:
+        if marks.owner is None:
+            raise WriteRefused(f"repo {marks.handle}'s owner isn't worked out")
+        if not isinstance(marks.owner, PendingOwner):
             return marks
-        repo_id = self._ids.get((org, at(marks.owner_name or "")))
+        repo_id = self._ids.get((org, at(marks.owner.name)))
         if repo_id is None:
-            raise WriteRefused(f"its owner, repo {marks.owner_name}, wasn't made by this run")
-        return replace(marks, owner=str(repo_id))
+            raise WriteRefused(f"its owner, repo {marks.owner.name}, wasn't made by this run")
+        return replace(marks, owner=made(marks.owner, repo_id))

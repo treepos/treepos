@@ -14,6 +14,7 @@ from treepos.github.repository.operations import (
     SetMarks,
     UpdateRepo,
 )
+from treepos.github.repository.owner import PendingOwner, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
 
 VALUES: dict[str, JSON] = {
@@ -84,7 +85,7 @@ CASES: list[tuple[RepoOperation, Described]] = [
         Described("mark", BY_ID, {"marks": None}, {"marks": VALUES}),
     ),
     (
-        SetMarks("api", replace(MARKS, owner="7", owner_name="data"), {"id": 9, "marks": MARKS}),
+        SetMarks("api", replace(MARKS, owner=RepoOwner(7, "data")), {"id": 9, "marks": MARKS}),
         Described(
             "mark",
             BY_ID,
@@ -93,7 +94,7 @@ CASES: list[tuple[RepoOperation, Described]] = [
         ),
     ),
     (
-        CreateRepo(repo(marks=replace(MARKS, owner=None, owner_name="data"))),
+        CreateRepo(repo(marks=replace(MARKS, owner=PendingOwner("data")))),
         Described(
             "create",
             {"kind": "repository", "org": "acme", "name": "api"},
