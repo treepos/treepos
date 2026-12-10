@@ -3,11 +3,11 @@ members.
 
 Its privacy, where it writes none, is GitHub's default (`github/team/privacy.py`). Whether it's a
 parent itself isn't asked here, as a live team can be under it that the tree doesn't show
-(`github/team/as_parent.py`). Its parent is named by slug, and its former names are the slugs a
-live team may still be under. Its members are those its list names, by account, but for those it
-excludes or the org suspends, in the order first named, each a plain member. With no list or
-registry built, none are read, and their errors hold the team. The tree is one org for now, so its
-org is looked for across the tree; with several, it's the one the team is in.
+(`github/team/as_parent.py`). Its parent is named by slug, and its former names are the slugs a live
+team may still be under. Its members are its list's (`member_source/list/members.py`), each a plain
+member. With no list or registry built, none are read, and their errors hold the team. The tree is
+one org for now, so its org is looked for across the tree; with several, it's the one the team is
+in.
 """
 
 from collections.abc import Iterator
@@ -23,10 +23,8 @@ from treepos.github.team.provider import PROVIDER
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
-from treepos.kinds.member_source.list.spec import ListSpec
+from treepos.kinds.member_source.list.members import members_of
 from treepos.kinds.organization.people import org_registry
-from treepos.kinds.organization.suspended import suspended
-from treepos.kinds.people.resolve import in_order, kept
 from treepos.kinds.team.spec import TeamSpec
 
 MEMBERS = FieldPath(("github", "members"))
@@ -48,7 +46,5 @@ def _members(team: Built, at: str, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     names = None if org is None else org_registry(org)
     if source is None or org is None or names is None:
         return
-    listed: ListSpec = source.placed.spec
-    keep = kept(names, listed.members, listed.exclude) - suspended(org)
-    for account in in_order(names, listed.members, keep):
+    for account in members_of(source, org, names):
         yield Wanted(TEAM_MEMBER_TYPE, TeamMember(at, account), team.node)
