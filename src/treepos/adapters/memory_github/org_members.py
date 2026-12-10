@@ -12,6 +12,7 @@ from dataclasses import replace
 from typing import assert_never
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.github.org_member.key import address
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
 from treepos.ports.github import ReadError, WriteRefused
@@ -22,7 +23,7 @@ class OrgMembersReader:
         self._github = github
 
     def read(self, org: str) -> Mapping[str, OrgMember]:
-        return {str(account): member for account, member in self._github.members(org).items()}
+        return {address(account): member for account, member in self._github.members(org).items()}
 
 
 class OrgMembersWriter:

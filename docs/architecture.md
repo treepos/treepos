@@ -10,7 +10,8 @@ phase never edits every kind.
 ```
 compile    files -> each object validated, policies checked, refs rendered -> the built tree
 desired    the built tree -> the GitHub objects it describes, each with its node, its settings' node
-           and its former addresses, and whether it was built whole
+           and its former addresses, and whether it was built whole; what's barred, such as someone
+           suspended; and each type only one node can want, such as an org's members
 observe    GitHub -> each object type's live objects, by address, the org itself among them; a type
            it couldn't read is unknown
 reconcile  desired + observed -> plan limits, holds, linking, diff, order -> the plan
@@ -118,8 +119,9 @@ team or a team's member, has a package in `github/` holding pure parts, each in 
   its live object isn't removed.
 - **What each wanted one owns already**, given the live ones, such as the repo its marks say is a
   declared repo's, whatever its name is now.
-- **What it spares**: the live ones no plan removes, whoever declares them, such as the runner
-  repo, with a warning for the org where none is named or the tree doesn't declare it.
+- **What it spares**: the live ones no plan removes, whoever declares them, such as the account
+  the run reads as, or the runner repo, with a warning for the org where none is named or the tree
+  doesn't declare it.
 - **What GitHub makes alongside** an operation run as an account, such as a team's creator, made
   its maintainer, which the plan then changes or removes like anything else live.
 

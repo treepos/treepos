@@ -5,6 +5,7 @@ Each plan is applied by the apply phase, which re-checks each operation's precon
 applies every operation, and a second reconcile plans nothing.
 """
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -61,7 +62,7 @@ def plan_for(
 ) -> Plan:
     snapshot = observe("acme", readers_of(github), root=ACME)
     assert snapshot.findings == ()
-    outcome = reconcile(tuple(wanted), snapshot.value, TYPES, account=account, run=RUN)
+    outcome = reconcile(tuple(wanted), snapshot.value, TYPES, run=replace(RUN, account=account))
     assert outcome.findings == ()
     return outcome.value
 
