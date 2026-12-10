@@ -1,0 +1,2 @@
+warning node_held acme/docs: held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: team_direction
+error team_direction acme/docs: the parent eng isn't a team this one can be under: its node or a node above has to declare it, with privacy: closed unless it has a parent of its own (.treepos@local:docs.yaml:6, spec.teams[0].spec.github.parent)

@@ -23,8 +23,8 @@ parent, or a team member's team and their org membership; what nobody declares i
 where nothing it's within is removed too.
 
 `as_parent` is what a wanted object has to be while another of its type, planned or live, is within
-it: a parent team has to be closed. One whose last child the plan removes or moves out is still a
-parent in that plan, so the next run makes it what's wanted.
+it: a parent team has to be closed. One whose last child the plan removes or moves out, or whose
+child's node is held, is still a parent in that plan, so a later run makes it what's wanted.
 
 `managed` is whether a live one is some object's of the tree already, such as a repo the tree marks:
 taking it over from that object waits while anything is held.

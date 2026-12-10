@@ -14,7 +14,7 @@ from treepos.cli.main import main
 
 TEAMS = [
     written("team", "devs", github={"name": "devs", "parent": "eng"}),
-    written("team", "eng", github={"name": "eng"}),
+    written("team", "eng", github={"name": "eng", "privacy": "closed"}),
 ]
 LIVE = live_state(acme={"teams": [{"name": "old", "privacy": "secret"}], "members": [OWNER]})
 

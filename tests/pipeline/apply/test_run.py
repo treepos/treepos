@@ -26,7 +26,9 @@ from treepos.pipeline.services import Services
 
 TEAMS = [
     written("team", "devs", github={"name": "devs", "parent": "Platform"}),
-    written("team", "platform", github={"name": "Platform"}, previously=["eng"]),
+    written(
+        "team", "platform", github={"name": "Platform", "privacy": "closed"}, previously=["eng"]
+    ),
 ]
 LIVE = live_state(
     acme={

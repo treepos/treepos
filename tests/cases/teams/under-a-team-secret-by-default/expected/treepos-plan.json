@@ -1,0 +1,88 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme/docs",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: team_direction",
+      "location": null,
+      "params": {
+        "codes": "team_direction"
+      }
+    },
+    {
+      "code": "team_direction",
+      "level": "error",
+      "node": "acme/docs",
+      "summary": "the parent eng isn't a team this one can be under: its node or a node above has to declare it, with privacy: closed unless it has a parent of its own",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "docs.yaml",
+        "line": 6
+      },
+      "params": {
+        "path": "spec.teams[0].spec.github.parent",
+        "problem": "the parent eng isn't a team this one can be under: its node or a node above has to declare it, with privacy: closed unless it has a parent of its own"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme/docs",
+      "codes": [
+        "team_direction"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "team",
+        "org": "acme",
+        "name": "eng"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "privacy": "secret",
+        "parent": null
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "web"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "marks": {
+          "treepos_tree": "812044",
+          "treepos_owner": "org",
+          "treepos_handle": "web",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    }
+  ]
+}

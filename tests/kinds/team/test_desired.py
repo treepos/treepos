@@ -10,6 +10,7 @@ from tests.support.walk import built_ok
 from treepos.core.paths import NodePath
 from treepos.framework.tree import TreeContext, Wanted
 from treepos.github.team.object_type import TEAM_TYPE
+from treepos.github.team.privacy import privacy
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
 from treepos.kinds.team.desired import desired
@@ -40,14 +41,12 @@ def test_a_team_wants_its_github_team_in_its_node() -> None:
     )
 
 
-def test_a_team_with_no_parent_is_secret_by_default() -> None:
-    [only] = wanted(team("devs"))
-    assert only.model.privacy == "secret"
-
-
-def test_a_team_with_a_parent_names_it_by_slug_and_is_closed() -> None:
+def test_a_team_with_a_parent_names_it_by_slug_and_takes_the_default_privacy() -> None:
     _, child = wanted(team("Engineering"), team("devs", parent="Engineering"))
-    assert (child.model.parent, child.model.privacy) == ("engineering", "closed")
+    assert (child.model.parent, child.model.privacy) == (
+        "engineering",
+        privacy(None, parent="engineering"),
+    )
 
 
 def test_a_privacy_written_is_kept() -> None:
