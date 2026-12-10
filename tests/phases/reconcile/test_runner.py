@@ -185,7 +185,7 @@ def test_nothing_is_planned_for_a_held_node_and_nothing_is_removed_while_any_is_
 
 def test_nothing_is_planned_for_an_object_whose_settings_are_written_in_a_held_node() -> None:
     held = (Finding(Code.POLICY_VIOLATION, SUB),)
-    wanted = [want("a", size=1), replace(want("b", size=2), settings_node=SUB)]
+    wanted = [want("a", size=1), replace(want("b", size=2), declares=SUB)]
     ops, _ = plan(wanted, {"b": Dir("b", size=1)}, findings=held)
     assert ops == [Make(Dir("a", size=1))]
 
@@ -415,7 +415,7 @@ def test_what_one_node_alone_wants_is_removed_though_something_else_isnt_whole(
 
 
 def test_what_one_node_alone_wants_isnt_removed_while_its_settings_are_in_a_held_node() -> None:
-    assert removals(replace(file("d", "x"), settings_node=SUB), held=SUB) == []
+    assert removals(replace(file("d", "x"), declares=SUB), held=SUB) == []
 
 
 def every(file: File, run: Run) -> bool:

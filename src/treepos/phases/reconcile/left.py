@@ -38,7 +38,7 @@ def left(
     planning: list[Wanted[Any]] = []
     findings: list[Finding] = []
     kept: set[Key] = set()
-    waiting: dict[NodePath, None] = {}  # the nodes that wait with what they're the config of
+    waiting: dict[NodePath, None] = {}  # the nodes opened by what waits, which wait with it
     for w in wanted:
         found = live[w.type.name]
         at = paired(w, found)
@@ -48,8 +48,8 @@ def left(
         elif not settled and at is not None and _others(w, found[at], run):
             params = {"type": w.type.name, "address": at}
             findings.append(Finding(Code.OWNER_CHANGE_WAITING, w.node, params))
-            if w.settings_node is not None and w.settings_node != w.node:
-                waiting[w.settings_node] = None
+            if w.declares is not None:
+                waiting[w.declares] = None
         else:
             planning.append(w)
     return Left(

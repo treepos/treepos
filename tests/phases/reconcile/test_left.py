@@ -64,7 +64,7 @@ def test_where_another_has_the_name_it_wants_it_says_so_and_both_are_kept() -> N
 
 
 def test_what_it_declares_below_goes_on_as_its_own_is_still_its_own() -> None:
-    wanted = [want("new", own=Own("web", sure=True), settings_node=DATA), want("etl", DATA)]
+    wanted = [want("new", own=Own("web", sure=True), declares=DATA), want("etl", DATA)]
     assert names(run(wanted, Dir("web", owned=True))) == ["etl"]
 
 
@@ -97,7 +97,7 @@ def test_a_new_one_or_one_that_was_nobodys_never_waits() -> None:
 
 def test_everything_below_what_waits_waits_with_it_and_only_it_is_an_error() -> None:
     wanted = [
-        want("data", settings_node=DATA),
+        want("data", declares=DATA),
         want("new", DATA),
         want("etl", DATA),
         want("models", DATA.child("ml")),
