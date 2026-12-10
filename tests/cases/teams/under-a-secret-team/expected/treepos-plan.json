@@ -20,7 +20,7 @@
       "code": "team_direction",
       "level": "error",
       "node": "acme/docs",
-      "summary": "the parent eng isn't a team this one can be under: its node or a node above has to declare it, and not as secret",
+      "summary": "the parent eng isn't a team this one can be under: its node or a node above has to declare it, with privacy: closed unless it has a parent of its own",
       "location": {
         "repo": ".treepos",
         "revision": "local",
@@ -29,7 +29,7 @@
       },
       "params": {
         "path": "spec.teams[0].spec.github.parent",
-        "problem": "the parent eng isn't a team this one can be under: its node or a node above has to declare it, and not as secret"
+        "problem": "the parent eng isn't a team this one can be under: its node or a node above has to declare it, with privacy: closed unless it has a parent of its own"
       }
     }
   ],

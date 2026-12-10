@@ -12,4 +12,4 @@ spec:
   teams:
     - {kind: team, handle: web, spec: {github: {name: web, parent: devs}}}
     - {kind: team, handle: devs, spec: {github: {name: devs, parent: Engineering}}}
-    - {kind: team, handle: eng, spec: {github: {name: Engineering}}}
+    - {kind: team, handle: eng, spec: {github: {name: Engineering, privacy: closed}}}

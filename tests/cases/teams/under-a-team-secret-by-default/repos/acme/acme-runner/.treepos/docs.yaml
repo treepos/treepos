@@ -1,0 +1,6 @@
+kind: repository_config
+handle: docs
+spec:
+  github: {visibility: public, topics: [guides]}
+  teams:
+    - {kind: team, handle: docs-devs, spec: {github: {name: docs-devs, parent: eng}}}

@@ -1,0 +1,5 @@
+# docs's own config puts its team under eng, which writes no privacy, so is secret, as GitHub makes a team
+# with no parent: the same error as under one written secret, and eng isn't made closed for it.
+run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: [team, repository], findings: [team_direction, node_held]}

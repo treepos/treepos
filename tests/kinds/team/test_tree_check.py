@@ -1,5 +1,5 @@
 """A team's rule that needs the whole tree: its parent is declared, at its node or above, and isn't
-secret."""
+secret, by what it writes or by GitHub's default."""
 
 from typing import Any
 
@@ -33,7 +33,12 @@ def problems(
 
 
 def test_a_team_and_its_declared_parent_pass() -> None:
-    assert problems(team("eng"), team("devs", parent="ENG")) == []
+    assert problems(team("eng", privacy="closed"), team("devs", parent="ENG")) == []
+
+
+def test_a_parent_with_a_parent_of_its_own_is_closed_by_default_so_may_be_one() -> None:
+    eng, devs = team("eng", privacy="closed"), team("devs", parent="eng")
+    assert problems(eng, devs, team("leads", parent="devs")) == []
 
 
 def test_a_parent_no_team_in_the_tree_declares_is_an_error() -> None:
@@ -42,9 +47,13 @@ def test_a_parent_no_team_in_the_tree_declares_is_an_error() -> None:
     ]
 
 
+@pytest.mark.parametrize("written", ["secret", None], ids=["written", "by default"])
 @pytest.mark.parametrize("below", [False, True], ids=["in its own node", "in a node above"])
-def test_a_secret_parent_is_the_same_error_as_one_that_isnt_there(below: bool) -> None:
-    devs, eng = team("devs", parent="eng"), team("eng", privacy="secret")
+def test_a_secret_parent_is_the_same_error_as_one_that_isnt_there(
+    below: bool, written: str | None
+) -> None:
+    privacy: dict[str, Any] = {} if written is None else {"privacy": written}
+    devs, eng = team("devs", parent="eng"), team("eng", **privacy)
     teams, repos = ((), (repo("platform", devs),)) if below else ((devs,), ())
     missing = checked(*teams, repos=repos)
     assert [on for on, _ in missing] == ["devs"]
@@ -52,11 +61,13 @@ def test_a_secret_parent_is_the_same_error_as_one_that_isnt_there(below: bool) -
 
 
 def test_a_team_nests_under_its_own_nodes_teams_or_a_node_aboves() -> None:
-    assert problems(team("eng"), repos=(repo("platform", team("devs", parent="eng")),)) == []
+    eng = team("eng", privacy="closed")
+    assert problems(eng, repos=(repo("platform", team("devs", parent="eng")),)) == []
 
 
 def test_a_team_never_nests_under_a_descendants_or_a_siblings_team() -> None:
-    below = problems(team("eng", parent="devs"), repos=(repo("platform", team("devs")),))
+    devs = team("devs", privacy="closed")
+    below = problems(team("eng", parent="devs"), repos=(repo("platform", devs),))
     assert below == [("eng", "spec.github.parent", "team_direction")]
-    beside = problems(repos=(repo("a", team("devs")), repo("b", team("web", parent="devs"))))
+    beside = problems(repos=(repo("a", devs), repo("b", team("web", parent="devs"))))
     assert beside == [("web", "spec.github.parent", "team_direction")]

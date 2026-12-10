@@ -19,7 +19,7 @@ def test_only_a_name_is_required_and_the_rest_default() -> None:
     assert (team.github.name, team.github.parent, team.github.privacy, team.previously) == (
         "devs",
         None,
-        None,  # GitHub's default: closed with a parent or a child, else secret
+        None,  # GitHub's default: closed with a parent, else secret
         (),
     )
 

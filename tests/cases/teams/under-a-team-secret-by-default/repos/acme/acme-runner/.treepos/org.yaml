@@ -1,0 +1,24 @@
+kind: organization
+handle: acme
+spec:
+  github: {login: acme, owners: [will], members: [will]}
+  break_glass: [will]
+  people:
+    kind: people
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, handle: will, spec: {host: github.com, id: 1}}
+  teams:
+    - {kind: team, handle: eng, spec: {github: {name: eng}}}
+  repositories:
+    - kind: repository
+      handle: acme-runner
+      spec:
+        github: {name: acme-runner}
+    - kind: repository
+      handle: docs
+      spec:
+        github: {name: docs}
+        config: {kind: ref/file, handle: docs, spec: {file: docs.yaml}}
+    - {kind: repository, handle: web, spec: {github: {name: web}}}

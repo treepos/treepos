@@ -27,7 +27,7 @@ from treepos.pipeline.plan.run import PlanRun, run_plan
 ACME = NodePath(("acme",))
 
 DEVS = written("team", "devs", github={"name": "devs", "parent": "Engineering"})
-ENG = written("team", "eng", github={"name": "Engineering"})
+ENG = written("team", "eng", github={"name": "Engineering", "privacy": "closed"})
 TEAMS = [DEVS, ENG]
 LIVE = live_state(
     acme={

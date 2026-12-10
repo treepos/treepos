@@ -12,7 +12,7 @@ spec:
   teams:
     - kind: team
       handle: platform
-      spec: {github: {name: Platform Engineering}, previously: [eng]}
+      spec: {github: {name: Platform Engineering, privacy: closed}, previously: [eng]}
     - kind: team
       handle: devs
       spec: {github: {name: devs, parent: Platform Engineering}}

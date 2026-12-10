@@ -1,7 +1,7 @@
 """What a team wants of GitHub: its GitHub team, with GitHub's defaults made explicit, and its
 members.
 
-Unless it's told, GitHub makes a team with a parent closed, and one without secret. Whether it's a
+Its privacy, where it writes none, is GitHub's default (`github/team/privacy.py`). Whether it's a
 parent itself isn't asked here, as a live team can be under it that the tree doesn't show
 (`github/team/as_parent.py`). Its parent is named by slug, and its former names are the slugs a
 live team may still be under. Its members are those its list names, by account, but for those it
@@ -18,6 +18,7 @@ from treepos.framework.built import Built
 from treepos.framework.tree import TreeContext, Wanted
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
+from treepos.github.team.privacy import privacy as team_privacy
 from treepos.github.team.provider import PROVIDER
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import TeamMember
@@ -35,7 +36,7 @@ def desired(team: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
     spec: TeamSpec = team.placed.spec
     github = spec.github
     parent = slug(github.parent) if github.parent is not None else None
-    privacy = github.privacy or ("secret" if parent is None else "closed")
+    privacy = team_privacy(github.privacy, parent=parent)
     provider = {name: getattr(github, name) for name in PROVIDER}
     model = Team(name=github.name, privacy=privacy, parent=parent, **provider)
     yield Wanted(TEAM_TYPE, model, team.node, former=tuple(slug(name) for name in spec.previously))
