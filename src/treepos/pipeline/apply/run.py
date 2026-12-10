@@ -99,8 +99,8 @@ def _to_github(
         tree_id=tree,
         identity=None if account is None else account.id,
     )
-    reading = state.read(Run(tree, top.node))
-    applied = apply(applying.plan, OBJECT_TYPES, reading, state.write(), root=top.node)
+    run = Run(tree, top.node)
+    applied = apply(applying.plan, OBJECT_TYPES, state.read(run), state.write(), run=run)
     return applied, applying.plan_id, tree, account
 
 
@@ -112,8 +112,8 @@ def _to_file(plan: Path, live_state: Path, compiled: RunnerTree, top: Built) -> 
     applying = read_plan(plan, org=login(top), snapshot=state.snapshot, tree_id=tree)
     before = dump(github)
     try:
-        reading = readers(github, Run(tree, top.node))
-        applied = apply(applying.plan, OBJECT_TYPES, reading, writers(github), root=top.node)
+        run = Run(tree, top.node)
+        applied = apply(applying.plan, OBJECT_TYPES, readers(github, run), writers(github), run=run)
         return applied, applying.plan_id, tree, None
     finally:
         if dump(github) != before:

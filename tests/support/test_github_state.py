@@ -25,7 +25,7 @@ def test_a_settled_org_plans_nothing_for_an_org_that_writes_no_settings() -> Non
         if isinstance(w, Wanted) and w.type.name == ORGANIZATION
     ]
     github = settled_github("acme")
-    snapshot = observe("acme", readers(github, RUN), root=tree.node)
+    snapshot = observe("acme", readers(github, RUN), run=RUN)
     plan = reconcile(wanted, snapshot.value, OBJECT_TYPES, run=RUN).value
     assert [p for p in plan.operations if p.type == ORGANIZATION] == []
 

@@ -17,6 +17,7 @@ from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import ObjectType
+from treepos.framework.run import Run
 from treepos.phases.reconcile.plan import Plan, Planned, operation_id
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
@@ -50,10 +51,10 @@ def apply(
     readers: Mapping[str, Reader[Any]],
     writers: Mapping[str, Writer[Any]],
     *,
-    root: NodePath,
+    run: Run,
 ) -> Outcome[Applied]:
-    """`plan` applied to its org; `root` is the node a removal's findings are about."""
-    applying = _Applying(plan.org, types, readers, writers, root)
+    """`plan` applied to its org in `run`, whose root a removal's findings are about."""
+    applying = _Applying(plan.org, types, readers, writers, run.root)
     steps: list[Step] = []
     findings: list[Finding] = []
     for index, planned in enumerate(plan.operations):

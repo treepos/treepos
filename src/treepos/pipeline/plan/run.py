@@ -77,7 +77,7 @@ def run_plan(
         return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
     tree = tree_id(compiled.tree)
     run = Run(tree, top.node, runner_repo_id, None if state.account is None else state.account.id)
-    observed = observe(login(top), state.read(run), root=top.node)
+    observed = observe(login(top), state.read(run), run=run)
     found = (*compiled.findings, *observed.findings)
     wanted = desired(compiled.tree, run)
     reconciled = reconcile(

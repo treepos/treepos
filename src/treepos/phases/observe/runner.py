@@ -14,7 +14,7 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
-from treepos.core.paths import NodePath
+from treepos.framework.run import Run
 from treepos.ports.github import Reader, ReadError
 
 
@@ -24,8 +24,8 @@ class Snapshot:
     live: Mapping[str, Mapping[str, Any] | Unknown]  # by object type, then by address
 
 
-def observe(org: str, readers: Mapping[str, Reader[Any]], *, root: NodePath) -> Outcome[Snapshot]:
-    """What GitHub has of each object type in `org`; `root` is the node a failed read holds."""
+def observe(org: str, readers: Mapping[str, Reader[Any]], *, run: Run) -> Outcome[Snapshot]:
+    """What GitHub has of each object type in `org`; a failed read holds `run`'s root."""
     live: dict[str, Mapping[str, Any] | Unknown] = {}
     findings: list[Finding] = []
     for name, reader in readers.items():
@@ -34,5 +34,5 @@ def observe(org: str, readers: Mapping[str, Reader[Any]], *, root: NodePath) -> 
         except ReadError as error:
             unknown = live[name] = Unknown(str(error))
             params = {"type": name, "reason": unknown.reason}
-            findings.append(Finding(Code.LIVE_UNREADABLE, root, params))
+            findings.append(Finding(Code.LIVE_UNREADABLE, run.root, params))
     return Outcome(Snapshot(org, live), tuple(findings))

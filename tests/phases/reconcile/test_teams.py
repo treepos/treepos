@@ -39,7 +39,7 @@ def run(github: MemoryGitHub, plan: Plan) -> None:
         {"team": TEAM_TYPE},
         {"team": TeamsReader(github)},
         {"team": TeamsWriter(github)},
-        root=ACME,
+        run=RUN,
     )
     assert (outcome.findings, outcome.value.complete) == ((), True)
 
