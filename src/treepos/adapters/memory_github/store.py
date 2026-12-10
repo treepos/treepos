@@ -87,6 +87,16 @@ class MemoryGitHub:
         self.members(org)  # an org there's none of is a read error
         return self._in_teams[org]
 
+    def held_team_members(self, org: str) -> list[TeamMember]:
+        """Each team's members as GitHub holds them, by the team's slug: a team's creator as its
+        maintainer, though an org owner is read as a plain member."""
+        slugs = {team.id: slug for slug, team in self.teams(org).items()}
+        return [
+            TeamMember(slugs[team_id], account, role)
+            for (team_id, account), role in self.team_members(org).items()
+            if team_id in slugs
+        ]
+
     def seed_team_members(self, org: str, members: Iterable[TeamMember]) -> None:
         """Start the org's teams with these members, as if added earlier; one in no team, not in
         the org, or in a team twice, is a mistake in the test, so it's refused."""
