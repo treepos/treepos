@@ -62,19 +62,6 @@ def test_a_team_whose_list_doesnt_say_whos_in_it_directly_isnt_read(
         TeamMembersReader(api).read(ORG)
 
 
-@pytest.mark.unverified
-def test_an_org_owner_listed_as_a_maintainer_is_read_as_a_plain_member() -> None:
-    api = fake_with(members=[OrgMember(1, "owner")], in_teams=[TeamMember("devs", 1, "maintainer")])
-    assert TeamMembersReader(api).read(ORG) == {"devs/1": TeamMember("devs", 1)}
-
-
-def test_someone_invited_with_the_team_is_in_it_as_a_plain_member() -> None:
-    api = fake_with(in_teams=[TeamMember("devs", 2, "maintainer")])
-    api.shared.github.seed_members(ORG, [OrgMember(9, "member", pending=True)])
-    api.shared.github.seed_team_members(ORG, [TeamMember("devs", 9)])
-    assert TeamMembersReader(api).read(ORG)["devs/9"] == TeamMember("devs", 9)
-
-
 def test_someone_invited_with_the_team_and_listed_in_it_is_read_as_listed() -> None:
     api = fake_with(in_teams=[TeamMember("devs", 2, "maintainer")])
     api.shared.lists_invitation_also(ORG, InvitationData("alice", "admin"), team="devs")

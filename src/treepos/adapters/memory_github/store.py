@@ -14,8 +14,10 @@ from itertools import count
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.model import FREE
 from treepos.github.organization.provider import TEXT
+from treepos.github.repository.address import at
 from treepos.github.repository.model import Repo
 from treepos.github.team.model import Team
+from treepos.github.team.nesting import nests
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import ReadError
@@ -87,6 +89,16 @@ class MemoryGitHub:
         self.members(org)  # an org there's none of is a read error
         return self._in_teams[org]
 
+    def held_team_members(self, org: str) -> list[TeamMember]:
+        """Each team's members as GitHub holds them, by the team's slug: a team's creator as its
+        maintainer, though an org owner is read as a plain member."""
+        slugs = {team.id: slug for slug, team in self.teams(org).items()}
+        return [
+            TeamMember(slugs[team_id], account, role)
+            for (team_id, account), role in self.team_members(org).items()
+            if team_id in slugs
+        ]
+
     def seed_team_members(self, org: str, members: Iterable[TeamMember]) -> None:
         """Start the org's teams with these members, as if added earlier; one in no team, not in
         the org, or in a team twice, is a mistake in the test, so it's refused."""
@@ -133,7 +145,7 @@ class MemoryGitHub:
         refused. The custom properties a marked repo needs are the org's to define apart."""
         seeded = self.repos(org)
         for repo in repos:
-            if any(r.name.lower() == repo.name.lower() for r in seeded.values()):
+            if any(at(r.name) == at(repo.name) for r in seeded.values()):
                 raise ValueError(f"two seeded repos are named {repo.name}")
             if repo.id is not None and repo.id in seeded:
                 raise ValueError(f"two seeded repos have the ID {repo.id}")
@@ -163,5 +175,7 @@ class MemoryGitHub:
         for team in seeded.values():
             if team.parent is not None and team.parent not in seeded:
                 raise ValueError(f"{team.name} has no parent team {team.parent}")
-            if team.parent is not None and "secret" in (team.privacy, seeded[team.parent].privacy):
+            if team.parent is not None and not (
+                nests(team.privacy) and nests(seeded[team.parent].privacy)
+            ):
                 raise ValueError(f"{team.name} is under {team.parent}, so neither can be secret")

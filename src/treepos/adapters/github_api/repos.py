@@ -29,8 +29,8 @@ from pydantic import ValidationError
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.repos import RepoData, ReposApi
 from treepos.adapters.github_api.writing import Done, write
-from treepos.github.repository.address import by_address
-from treepos.github.repository.made import Made
+from treepos.github.repository.address import at, by_address
+from treepos.github.repository.made import Made, note, owned
 from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
@@ -54,13 +54,13 @@ class AloneReads:
         self._read: dict[tuple[str, str], RepoData] = {}
 
     def get(self, api: ReposApi, org: str, name: str) -> RepoData:
-        key = (org, name.lower())
+        key = (org, at(name))
         if key not in self._read:
             self._read[key] = api.repo(org, name)
         return self._read[key]
 
     def forget(self, org: str, name: str) -> None:
-        self._read.pop((org, name.lower()), None)
+        self._read.pop((org, at(name)), None)
 
 
 class ReposReader:
@@ -129,15 +129,15 @@ class ReposWriter:
     def __init__(self, api: ReposApi, *, alone: AloneReads | None = None) -> None:
         self._api = api
         self._alone = AloneReads() if alone is None else alone
-        self._made = Made()
+        self._made: Made = {}
 
     def run(self, org: str, operation: RepoOperation) -> None:
         api = self._api
         match operation:
             case CreateRepo(repo=repo):
-                owned = None if repo.marks is None else self._made.owned(org, repo.marks)
-                made: Done = lambda _: self._found(org, repo.name, owned)  # noqa: E731
-                self._write(org, repo.name, lambda: self._create(org, repo, owned), done=made)
+                marks = None if repo.marks is None else self._owned(org, repo.marks)
+                made: Done = lambda _: self._found(org, repo.name, marks)  # noqa: E731
+                self._write(org, repo.name, lambda: self._create(org, repo, marks), done=made)
                 if settings := repo.provider.model_dump(exclude_none=True):
                     self._write(org, repo.name, lambda: api.update_repo(org, repo.name, settings))
                 if repo.topics:
@@ -167,7 +167,7 @@ class ReposWriter:
         made = self._api.create_repo(
             org, name=repo.name, visibility=repo.visibility, properties=values
         )
-        self._made.add(org, repo.name, made)
+        note(self._made, org, repo.name, made)
 
     def _found(self, org: str, name: str, marks: Marks | None) -> bool:
         """Whether the repo `name` reads back with `marks`, so it's the one a create of it with
@@ -182,11 +182,14 @@ class ReposWriter:
         sent, held = marks.values(), there.properties
         if held is None or {k: held.get(k) for k in sent} != sent:
             return False
-        self._made.add(org, name, there.id)
+        note(self._made, org, name, there.id)
         return True
 
+    def _owned(self, org: str, marks: Marks) -> Marks:
+        return owned(marks, self._made, org)
+
     def _mark(self, org: str, name: str, marks: Marks) -> None:
-        values = self._made.owned(org, marks).values()
+        values = self._owned(org, marks).values()
         self._write(org, name, lambda: self._api.set_properties(org, name, values))
 
     def _write(

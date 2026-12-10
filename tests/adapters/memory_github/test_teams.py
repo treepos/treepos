@@ -8,6 +8,7 @@ from tests.contracts.teams import ORG, TeamsContract
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
+from treepos.github.org_member.model import OrgMember
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, TeamOperation, UpdateTeam
 from treepos.github.team_member.model import TeamMember
@@ -26,6 +27,14 @@ def test_a_team_created_as_an_account_has_that_account_as_its_maintainer_as_on_g
     github = MemoryGitHub(orgs=[ORG], creator=7)
     TeamsWriter(github).run(ORG, CreateTeam(Team(name="devs", privacy="closed")))
     assert TeamMembersReader(github).read(ORG) == {"devs/7": TeamMember("devs", 7, "maintainer")}
+
+
+def test_a_team_created_as_an_org_owner_holds_them_as_its_maintainer_read_as_a_member() -> None:
+    github = MemoryGitHub(orgs=[ORG], creator=7)
+    github.seed_members(ORG, [OrgMember(7, "owner")])
+    TeamsWriter(github).run(ORG, CreateTeam(Team(name="devs", privacy="closed")))
+    assert github.held_team_members(ORG) == [TeamMember("devs", 7, "maintainer")]
+    assert TeamMembersReader(github).read(ORG) == {"devs/7": TeamMember("devs", 7)}
 
 
 def test_a_team_created_as_no_account_has_no_one_in_it() -> None:

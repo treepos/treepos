@@ -40,6 +40,17 @@ class TeamMembersContract:
             "devs/8": TeamMember("devs", 8, "maintainer"),
         }
 
+    @pytest.mark.unverified
+    def test_an_org_owner_is_read_as_a_plain_member_whatever_the_team_holds_them_as(self) -> None:
+        owner = OrgMember(9, "owner")
+        reader, _ = self.make((DEVS,), (ALICE, owner), (TeamMember("devs", 9, "maintainer"),))
+        assert reader.read(self.org) == {"devs/9": TeamMember("devs", 9)}
+
+    def test_someone_only_invited_to_the_org_is_read_as_a_plain_member_of_the_team(self) -> None:
+        invited = OrgMember(9, "owner", pending=True)
+        reader, _ = self.make((DEVS,), (ALICE, invited), (TeamMember("devs", 9, "maintainer"),))
+        assert reader.read(self.org) == {"devs/9": TeamMember("devs", 9)}
+
     def test_an_org_that_cant_be_read_is_a_read_error_never_one_with_no_team_members(
         self,
     ) -> None:

@@ -2,15 +2,15 @@
 
 Interim, and GitHub-shaped: each org by login, with its plan, GitHub Free unless written, or null
 where the account can't see it, its settings, GitHub's for a new org unless written, its teams as
-GitHub keeps them, a parent written before its children and each with its members, the org's members
-and invitees, each by account ID, its repos, each with its ID, settings, provider settings and
-marks, and the custom properties it defines. A repo's ID is written, since marks name an owner by
-its ID; a team's isn't. Each team is made through the in-memory GitHub's own writer, so a state
-GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would; an account listed
-twice in the org or in a team, or in a team and not the org, is refused too, and so are two repos
-with one name or ID. A state is written back in the same form, from the same models, each value as
-JSON that YAML reads as written, so applying a plan to the file it was made from leaves the file as
-GitHub would be. The form `import` writes, objects of the kinds, replaces it."""
+GitHub keeps them, a parent written before its children and each with its members as GitHub holds
+them, the org's members and invitees, each by account ID, its repos, each with its ID, settings,
+provider settings and marks, and the custom properties it defines. A repo's ID is written, since
+marks name an owner by its ID; a team's isn't. Each team is made through the in-memory GitHub's own
+writer, so a state GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would; an
+account listed twice in the org or in a team, or in a team and not the org, is refused too, and so
+are two repos with one name or ID. A state is written back in the same form, from the same models,
+each value as JSON that YAML reads as written, so applying a plan to the file it was made from
+leaves the file as GitHub would be. The form `import` writes, objects of the kinds, replaces it."""
 
 import json
 from collections.abc import Iterable, Iterator, Mapping
@@ -20,7 +20,6 @@ from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
 from treepos.adapters.memory_github.store import NEW_ORG, MemoryGitHub
-from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import NOTIFIED, TeamsWriter
 from treepos.adapters.renderer_none.parse import parse
 from treepos.core.paths import FieldPath
@@ -207,7 +206,7 @@ def dump(github: MemoryGitHub) -> str:
 
 
 def _org(github: MemoryGitHub, org: str) -> _Org:
-    in_teams = TeamMembersReader(github).read(org).values()
+    in_teams = github.held_team_members(org)  # as GitHub holds them, so a load gives them back
     return _Org(
         plan=github.plan(org),
         **_settings_of(github, org),

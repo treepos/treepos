@@ -8,7 +8,6 @@ from hypothesis import strategies as st
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.repository.marks import PROPERTIES, STATUSES, Marks
@@ -123,11 +122,12 @@ def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | Non
 
 
 def held(github: MemoryGitHub) -> tuple[object, ...]:
-    """Each org's teams, members, repos and custom properties, whatever order they're kept in."""
+    """Each org's teams, members, team members as GitHub holds them, repos and custom properties,
+    whatever order they're kept in."""
     members = {org: github.members(org) for org in github.orgs}
-    reader = TeamMembersReader(github)
+    in_teams = {org: set(github.held_team_members(org)) for org in github.orgs}
     repos = {org: (github.repos(org), github.properties(org)) for org in github.orgs}
-    return team_names(github), members, {org: reader.read(org) for org in github.orgs}, repos
+    return team_names(github), members, in_teams, repos
 
 
 def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said() -> None:

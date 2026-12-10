@@ -184,13 +184,7 @@ Where the code doesn't keep to this yet, each line only goes:
   a `runner`. `read_in_full.py` asks the repository object type which repos a tree reads in full.
 - Compile reads a ref's `renderer` field by name (`phases/compile/read.py`).
 - `ports/renderer.py`'s failures are YAML's, and compile maps one to `yaml_not_strict`.
-- Both GitHub adapters compare repos' names ignoring case themselves
-  (`adapters/github_api/repos.py`, `adapters/memory_github/repos.py` and `store.py`), not by
-  `github/repository/address.py`, and the in-memory GitHub's teams
-  (`adapters/memory_github/teams.py`) write out GitHub's nesting rule rather than call
-  `github/team/nesting.py`.
 - The GitHub adapter's source (`adapters/github_api/source.py`) names a repo given alone with the
   tree's org, and says how a tree makes a repo it can't find, or shares a folder with `ref/file`.
-- `github/repository/made.py`'s `Made` is a writer's state.
 
 A layer is a package even before it holds code, so where new code goes is never a question.
