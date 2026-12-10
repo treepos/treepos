@@ -10,8 +10,9 @@ from dataclasses import replace
 import pytest
 
 from tests.contracts.settling import Settles
+from treepos.framework.run import Run
 from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Repo, managed_by
+from treepos.github.repository.model import Repo, managed
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -33,7 +34,7 @@ MARKS = Marks(TREE, ORG_OWNED, "api")
 
 def tree_manages(repo: Repo) -> bool:
     """Whether `repo` is read in full: the tree a contract's repos are marked for manages it."""
-    return managed_by(repo, TREE)
+    return managed(repo, Run(TREE))
 
 
 REMOVED = replace(MARKS, status="removed")

@@ -11,9 +11,10 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.people import WILL
+from tests.support.repo import RUN
 from tests.support.walk import built
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.framework.tree import TreeContext
+from treepos.framework.tree import DesiredContext
 from treepos.github.organization.model import Org
 from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.organization.settings import SETTINGS, value
@@ -28,7 +29,9 @@ def settled() -> dict[str, object]:
     """The settings a tree that writes none of them wants of its org."""
     tree, _ = built(organization())
     assert tree is not None, "the org a test writes builds"
-    [wanted] = [w.model for w in desired(tree, TreeContext(tree=tree)) if w.type is ORG_TYPE]
+    [wanted] = [
+        w.model for w in desired(tree, DesiredContext(tree=tree, run=RUN)) if w.type is ORG_TYPE
+    ]
     assert isinstance(wanted, Org)
     return {name: v for name in SETTINGS if (v := value(wanted, name)) is not None}
 

@@ -5,6 +5,7 @@ GitHub has first. Then a second reconcile plans nothing, or what had to wait for
 """
 
 import pytest
+from tests.support.repo import RUN
 from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -27,7 +28,7 @@ def want(name: str, parent: str | None = None, *, former: tuple[str, ...] = ()) 
 
 def plan_for(github: MemoryGitHub, wanted: list[Wanted[Team]]) -> Plan:
     snapshot = Snapshot("acme", {"team": TeamsReader(github).read("acme")})
-    outcome = reconcile(tuple(wanted), snapshot, {"team": TEAM_TYPE})
+    outcome = reconcile(tuple(wanted), snapshot, {"team": TEAM_TYPE}, run=RUN)
     assert outcome.findings == ()
     return outcome.value
 

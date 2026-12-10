@@ -4,17 +4,16 @@ from collections.abc import Iterator
 from typing import Any
 
 from treepos.framework.built import Built
-from treepos.framework.tree import TreeContext, Wanted
+from treepos.framework.run import Run
+from treepos.framework.tree import DesiredContext, Wanted
 
 
-def desired(tree: Built, tree_id: str | None = None) -> tuple[Wanted[Any], ...]:
-    """What every object in `tree` wants of GitHub, each with the node it's declared in; the
-    `tree_id` is what a part that marks what it makes reads."""
-    ctx = TreeContext(tree=tree, id=tree_id)
-    return tuple(_wanted(tree, ctx))
+def desired(tree: Built, run: Run) -> tuple[Wanted[Any], ...]:
+    """What every object in `tree` wants of GitHub in `run`, each with the node it's declared in."""
+    return tuple(_wanted(tree, DesiredContext(tree=tree, run=run)))
 
 
-def _wanted(built: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
+def _wanted(built: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
     part = built.placed.definition.kind.desired
     if part is not None:
         yield from part(built, ctx)

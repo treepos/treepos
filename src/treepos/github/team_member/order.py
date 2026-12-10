@@ -9,6 +9,7 @@ it with; each one nobody declares is removed on its own.
 from collections.abc import Sequence
 
 from treepos.framework.object_type import Key
+from treepos.framework.run import Run
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.diff import seen
@@ -25,6 +26,6 @@ def within(member: TeamMember) -> tuple[Key, ...]:
     return ((TEAM, member.team), (ORG_MEMBER, str(member.account)))
 
 
-def remove(live: Sequence[TeamMember]) -> tuple[Remove, ...]:
+def remove(live: Sequence[TeamMember], run: Run) -> tuple[Remove, ...]:
     """Remove each membership nobody declares, expecting it as seen."""
     return tuple(Remove(member.team, member.account, expect=seen(member)) for member in live)

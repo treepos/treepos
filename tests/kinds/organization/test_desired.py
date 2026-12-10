@@ -4,11 +4,12 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.people import people
+from tests.support.repo import RUN
 from tests.support.walk import built_ok, written
 
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import ObjectType
-from treepos.framework.tree import TreeContext, Wanted
+from treepos.framework.tree import DesiredContext, Wanted
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.model import OrgMember
@@ -20,7 +21,7 @@ from treepos.kinds.organization.desired import desired
 
 def wanted_of(org: dict[str, Any], type_: ObjectType[Any, Any]) -> list[Wanted[Any]]:
     tree = built_ok(org)
-    return [w for w in desired(tree, TreeContext(tree=tree)) if w.type is type_]
+    return [w for w in desired(tree, DesiredContext(tree=tree, run=RUN)) if w.type is type_]
 
 
 def members(*, registry: bool = True, **github: Any) -> list[Wanted[Any]]:

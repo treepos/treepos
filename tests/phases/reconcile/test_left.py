@@ -4,7 +4,7 @@ change of owner while anything is held."""
 from dataclasses import dataclass
 from typing import Any
 
-from tests.support.toy_type import toy_type
+from tests.support.toy_type import RUN, toy_type
 
 from treepos.core.codes import Code
 from treepos.core.paths import NodePath
@@ -25,7 +25,7 @@ class Dir:
 
 
 DIRS: ObjectType[Dir, Any] = toy_type(
-    "dir", lambda d: d.name, lambda desired, live: (), managed=lambda d: d.owned
+    "dir", lambda d: d.name, lambda desired, live: (), managed=lambda d, run: d.owned
 )
 
 
@@ -34,7 +34,7 @@ def want(name: str, node: NodePath = ACME, **fields: Any) -> Wanted[Dir]:
 
 
 def run(wanted: list[Wanted[Dir]], *live: Dir, settled: bool = True) -> Left:
-    return left(wanted, {"dir": {d.name: d for d in live}}, settled=settled)
+    return left(wanted, {"dir": {d.name: d for d in live}}, settled=settled, run=RUN)
 
 
 def names(found: Left) -> list[str]:

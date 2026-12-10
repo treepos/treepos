@@ -1,5 +1,5 @@
-"""The repos reader for a tree: the adapter's, which knows no tree, each repo it reads given the
-tree's ID, and read in full where the tree manages it."""
+"""The repos reader for a tree: the adapter's, which knows no tree, reading in full each repo the
+tree manages."""
 
 from collections.abc import Mapping
 
@@ -22,10 +22,6 @@ def read() -> Mapping[str, Repo]:
     github.seed_repos("acme", repos)
     github.properties("acme").update(PROPERTIES)
     return tree_repos(lambda full: ReposReader(github, full), TREE_ID).read("acme")
-
-
-def test_each_repo_read_is_given_the_trees_id() -> None:
-    assert {at: each.read_by for at, each in read().items()} == {"api": TREE_ID, "web": TREE_ID}
 
 
 def test_only_a_repo_the_tree_manages_is_read_in_full() -> None:

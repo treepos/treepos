@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from treepos.framework.built import Built
-from treepos.framework.tree import TreeContext, Wanted
+from treepos.framework.tree import DesiredContext, Wanted
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.model import OrgMember
@@ -24,7 +24,7 @@ from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.people.resolve import accounts, in_order
 
 
-def desired(org: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
+def desired(org: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
     spec: OrganizationSpec = org.placed.spec
     yield Wanted(ORG_TYPE, _org(spec), org.node)
     yield Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), org.node)

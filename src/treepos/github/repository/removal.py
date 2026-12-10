@@ -10,21 +10,22 @@ archive the repo unarchived, so marks changed since are never written over.
 from collections.abc import Sequence
 from dataclasses import replace
 
+from treepos.framework.run import Run
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import ArchiveRepo, RepoOperation, SetMarks
 from treepos.github.repository.owner import ORG
 
 
-def remove(live: Sequence[Repo]) -> tuple[RepoOperation, ...]:
+def remove(live: Sequence[Repo], run: Run) -> tuple[RepoOperation, ...]:
     """The live repos nobody declares, removed."""
-    return tuple(operation for repo in live for operation in _remove(repo))
+    return tuple(operation for repo in live for operation in _remove(repo, run))
 
 
-def _remove(repo: Repo) -> tuple[RepoOperation, ...]:
+def _remove(repo: Repo, run: Run) -> tuple[RepoOperation, ...]:
     """`repo` removed: archived and marked, or only marked if it's archived, or nothing if the
     tree has removed it already."""
-    marks = removed_marks(repo)
+    marks = removed_marks(repo, run)
     if repo.archived and repo.marks == marks:
         return ()
     if repo.archived:
@@ -37,11 +38,9 @@ def marked(repo: Repo) -> dict[str, object]:
     return {"id": repo.id, "marks": repo.marks}
 
 
-def removed_marks(repo: Repo) -> Marks:
-    """The marks `repo` has once the tree that reads it removes it."""
-    tree = repo.read_by
-    if tree is None:
-        raise ValueError(f"repo {repo.name} is removed by no tree: a live repo is read by one")
+def removed_marks(repo: Repo, run: Run) -> Marks:
+    """The marks `repo` has once the tree `run` plans for removes it."""
+    tree = run.tree_id
     if repo.marks is not None and repo.marks.tree == tree:
         return replace(repo.marks, status="removed")
     return Marks(tree, ORG, f"repo-{repo.id}", "removed")

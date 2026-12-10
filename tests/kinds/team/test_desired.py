@@ -4,11 +4,12 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.people import people
+from tests.support.repo import RUN
 from tests.support.trees import member_list, team
 from tests.support.walk import built_ok
 
 from treepos.core.paths import NodePath
-from treepos.framework.tree import TreeContext, Wanted
+from treepos.framework.tree import DesiredContext, Wanted
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team.privacy import privacy
 from treepos.github.team_member.model import TeamMember
@@ -29,7 +30,7 @@ def wanted(
         )
     )
     each = [child.built for child in tree.children if child.built.placed.definition.name == "team"]
-    return [w for t in each for w in desired(t, TreeContext(tree=tree))]
+    return [w for t in each for w in desired(t, DesiredContext(tree=tree, run=RUN))]
 
 
 def test_a_team_wants_its_github_team_in_its_node() -> None:

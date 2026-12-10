@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from treepos.core.paths import NodePath
+from treepos.framework.run import Run
 from treepos.framework.tree import Own, Wanted
 from treepos.github.repository.address import address
 from treepos.github.repository.model import Repo, managed
@@ -30,15 +31,16 @@ class _Owner:
 
 
 def with_owners(
-    wanted: Sequence[Wanted[Any]], live: Mapping[str, Repo], *, org: NodePath
+    wanted: Sequence[Wanted[Any]], live: Mapping[str, Repo], *, org: NodePath, run: Run
 ) -> tuple[Wanted[Any], ...]:
     """`wanted`, each repo with the node that declares it as its marks' owner, and its own live
-    repo if it has one; `org` is the org's node. A repo comes before those its config declares."""
+    repo if it has one; `org` is the org's node, and `run` the run whose tree's marks say whose a
+    repo is. A repo comes before those its config declares."""
     owners = {org: _Owner(ORG, sure=True)}
     done = list(wanted)
     owned: dict[Owner, list[Repo]] = {}
     for repo in live.values():
-        if managed(repo) and repo.marks is not None and repo.marks.owner is not None:
+        if managed(repo, run) and repo.marks is not None and repo.marks.owner is not None:
             owned.setdefault(repo.marks.owner, []).append(repo)
     by_node: dict[NodePath, list[int]] = {}
     for index, each in enumerate(wanted):

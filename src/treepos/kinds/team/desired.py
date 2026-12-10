@@ -15,7 +15,7 @@ from typing import Any
 
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
-from treepos.framework.tree import TreeContext, Wanted
+from treepos.framework.tree import DesiredContext, TreeContext, Wanted
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team.privacy import privacy as team_privacy
@@ -32,7 +32,7 @@ from treepos.kinds.team.spec import TeamSpec
 MEMBERS = FieldPath(("github", "members"))
 
 
-def desired(team: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
+def desired(team: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
     spec: TeamSpec = team.placed.spec
     github = spec.github
     parent = slug(github.parent) if github.parent is not None else None

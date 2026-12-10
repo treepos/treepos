@@ -4,10 +4,11 @@ import json
 from typing import Any
 
 from tests.support.org import organization
+from tests.support.repo import RUN
 from tests.support.walk import ACME, read_files, written
 
 from treepos.core.files import Branch, FileAt
-from treepos.framework.tree import TreeContext, Wanted
+from treepos.framework.tree import DesiredContext, Wanted
 from treepos.kinds.repository.desired import desired
 
 TOP = FileAt("org-tree", Branch("main"), ".treepos/org.yaml")
@@ -22,7 +23,7 @@ def wanted(*, docs_yaml: dict[str, Any] | None = None, **spec: Any) -> Wanted[An
         files[TOP.beside("docs.yaml")] = json.dumps(docs_yaml)
     tree = read_files(files, TOP).value
     assert tree is not None
-    ctx = TreeContext(tree=tree, id="812044")
+    ctx = DesiredContext(tree=tree, run=RUN)
     [docs] = ctx.of_kind("repository")
     [only] = desired(docs, ctx)
     return only
