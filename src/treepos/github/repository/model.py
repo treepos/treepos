@@ -1,8 +1,8 @@
 """A repo as GitHub keeps it: its name, its visibility and topics, its provider settings, whether
 it's archived, its ID once it exists, and its marks, if a tree marks it.
 
-A live repo carries the ID of the tree that reads it too, whose marks are its own, and a declared
-one its former names, which a rename may come from. GitHub keeps neither.
+A live repo carries the ID of the tree that reads it too, whose marks are its own, which GitHub
+doesn't keep.
 """
 
 from dataclasses import dataclass, field
@@ -22,7 +22,6 @@ class Repo:
     archived: bool = False
     id: int | None = None  # GitHub's, once the repo exists
     marks: Marks | None = None
-    previously: tuple[str, ...] = ()  # a declared repo's former names, which it's renamed from
     read_by: str | None = None  # the ID of the tree that reads it, if it's live
     provider: ProviderSettings = field(default_factory=ProviderSettings)  # none: unset or unread
 

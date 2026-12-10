@@ -15,7 +15,7 @@ from typing import Any
 
 from treepos.core.paths import NodePath
 from treepos.framework.tree import Own, Wanted
-from treepos.github.repository.address import address, at
+from treepos.github.repository.address import address
 from treepos.github.repository.model import Repo, managed
 from treepos.github.repository.owner import ORG, Owner, PendingOwner, RepoOwner
 from treepos.github.repository.type_name import TYPE_NAME
@@ -46,14 +46,14 @@ def with_owners(
             by_node.setdefault(each.node, []).append(index)
     for node, indexes in by_node.items():
         owner = owners[node]
-        own = _own([wanted[index].model for index in indexes], owned.get(owner.owner, ()))
+        own = _own([wanted[index] for index in indexes], owned.get(owner.owner, ()))
         for index, its in zip(indexes, own, strict=True):
             each = wanted[index]
             marks = replace(each.model.marks, owner=owner.owner)
             found = None if its is None else Own(address(its), owner.sure)
             done[index] = replace(each, model=replace(each.model, marks=marks), own=found)
             if each.settings_node is not None and each.settings_node != node:
-                means = its or _named(each.model, live)
+                means = its or _named(each, live)
                 name = each.model.name
                 owners[each.settings_node] = _Owner(
                     PendingOwner(name) if means is None else RepoOwner(_id(means), name),
@@ -69,13 +69,13 @@ def _id(live: Repo) -> int:
     return live.id
 
 
-def _own(declared: Sequence[Repo], theirs: Iterable[Repo]) -> list[Repo | None]:
+def _own(declared: Sequence[Wanted[Repo]], theirs: Iterable[Repo]) -> list[Repo | None]:
     """Each declared repo's own, of `theirs`, the live ones its node owns. Where an apply that
     stopped left two with one handle, it's the one under the declared name, or a former one."""
     left = {address(repo): repo for repo in theirs}
     own: list[Repo | None] = []
     for each in declared:
-        marked = {a: r for a, r in left.items() if _handle(r) == _handle(each)}
+        marked = {a: r for a, r in left.items() if _handle(r) == _handle(each.model)}
         found = _named(each, marked) or next(iter(marked.values()), None)
         own.append(None if found is None else left.pop(address(found)))
     for index, each in enumerate(declared):
@@ -88,7 +88,7 @@ def _handle(repo: Repo) -> str | None:
     return None if repo.marks is None else repo.marks.handle
 
 
-def _named(declared: Repo, live: Mapping[str, Repo]) -> Repo | None:
+def _named(declared: Wanted[Repo], live: Mapping[str, Repo]) -> Repo | None:
     """The live repo with `declared`'s name, or else with a former one."""
-    names = (at(name) for name in (declared.name, *declared.previously))
-    return next((live[name] for name in names if name in live), None)
+    addresses = (address(declared.model), *declared.former)
+    return next((live[each] for each in addresses if each in live), None)

@@ -40,14 +40,13 @@ def desired(repository: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
         visibility=github.visibility,
         topics=tuple(sorted(github.topics)),
         marks=marks,
-        previously=tuple(spec.previously),
         provider=ProviderSettings.model_validate(github.model_dump(include=set(PROVIDER))),
     )
     yield Wanted(
         REPOSITORY_TYPE,
         repo,
         repository.node,
-        former=tuple(at(name) for name in repo.previously),
+        former=tuple(at(name) for name in spec.previously),
         settings_node=None if config is None else config.node,
         whole=config is not None or spec.config is None,
     )

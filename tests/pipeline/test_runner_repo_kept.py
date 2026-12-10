@@ -17,9 +17,10 @@ ACME = NodePath(("acme",))
 REPOS = {"acme-runner": Repo("acme-runner", id=812044), "web": Repo("web", id=9)}
 
 
-def declares(repo: Repo, own: Own | None = None) -> list[Wanted[Repo]]:
-    """A node declaring `repo`, as the repository kind does, its own live one being `own`."""
-    return [Wanted(REPOSITORY_TYPE, repo, ACME, former=repo.previously, own=own)]
+def declares(repo: Repo, *former: str, own: Own | None = None) -> list[Wanted[Repo]]:
+    """A node declaring `repo`, as the repository kind does, with its `former` addresses, its own
+    live one being `own`."""
+    return [Wanted(REPOSITORY_TYPE, repo, ACME, former=former, own=own)]
 
 
 def test_the_runner_repo_is_kept_by_its_id_whatever_its_name() -> None:
@@ -42,12 +43,14 @@ def test_a_runner_repo_kept_with_no_node_declaring_it_is_a_warning_naming_it() -
 
 @pytest.mark.parametrize(
     "declared",
-    [Repo("ACME-Runner"), Repo("runner", previously=("acme-runner",))],
+    [declares(Repo("ACME-Runner")), declares(Repo("runner"), "acme-runner")],
     ids=["by its name, as GitHub compares it", "by a former name"],
 )
-def test_a_runner_repo_is_declared_by_its_name_or_a_former_one(declared: Repo) -> None:
+def test_a_runner_repo_is_declared_by_its_name_or_a_former_one(
+    declared: list[Wanted[Repo]],
+) -> None:
     snapshot = Snapshot("acme", {"repository": REPOS})
-    assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=declares(declared)).findings == ()
+    assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=declared).findings == ()
 
 
 def test_with_none_named_a_warning_says_no_repo_is_spared_where_there_are_repos() -> None:
@@ -68,6 +71,6 @@ def test_nothing_is_kept_where_no_repos_were_read() -> None:
 
 
 def test_a_runner_repo_an_object_owns_is_declared_whatever_its_name_there() -> None:
-    wanted = declares(Repo("runner"), Own("acme-runner", sure=True))
+    wanted = declares(Repo("runner"), own=Own("acme-runner", sure=True))
     snapshot = Snapshot("acme", {"repository": REPOS})
     assert runner_repo_kept(snapshot, 812044, root=ACME, wanted=wanted).findings == ()
