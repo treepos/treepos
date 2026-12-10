@@ -13,6 +13,7 @@ from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.core.paths import NodePath
+from treepos.framework.run import Run
 from treepos.framework.tree import Wanted
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
@@ -33,7 +34,7 @@ from treepos.ports.github import Reader
 
 ACME = NodePath(("acme",))
 # Repos are what a tree places and none are read here, so who places them is never looked at.
-NO_REPOS = "no-tree"
+NO_REPOS = Run("no-tree", NodePath(("acme",)))
 TYPES = {t.name: t for t in (TEAM_TYPE, ORG_MEMBER_TYPE, TEAM_MEMBER_TYPE)}
 DEVS = team_model("devs")
 ALICE, BOB = OrgMember(7, "member"), OrgMember(8, "member")

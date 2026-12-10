@@ -11,15 +11,14 @@ A repo is marked with its owner (`owner.py`): pending where the plan has yet to 
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
 
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.framework.tree import Own, Wanted
 from treepos.github.repository.address import address
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo, managed
 from treepos.github.repository.owner import ORG, Owner, PendingOwner, RepoOwner
-from treepos.github.repository.type_name import TYPE_NAME
 
 
 @dataclass(frozen=True)
@@ -31,12 +30,12 @@ class _Owner:
 
 
 def with_owners(
-    wanted: Sequence[Wanted[Any]], live: Mapping[str, Repo], *, org: NodePath, run: Run
-) -> tuple[Wanted[Any], ...]:
-    """`wanted`, each repo with the node that declares it as its marks' owner, and its own live
-    repo if it has one; `org` is the org's node, and `run` the run whose tree's marks say whose a
+    wanted: Sequence[Wanted[Repo]], live: Mapping[str, Repo], run: Run
+) -> tuple[Wanted[Repo], ...]:
+    """The repos `wanted`, each with the node that declares it as its marks' owner, and its own
+    live repo if it has one; the run's root is the org's node, and its tree's marks say whose a
     repo is. A repo comes before those its config declares."""
-    owners = {org: _Owner(ORG, sure=True)}
+    owners = {run.root: _Owner(ORG, sure=True)}
     done = list(wanted)
     owned: dict[Owner, list[Repo]] = {}
     for repo in live.values():
@@ -44,14 +43,13 @@ def with_owners(
             owned.setdefault(repo.marks.owner, []).append(repo)
     by_node: dict[NodePath, list[int]] = {}
     for index, each in enumerate(wanted):
-        if each.type.name == TYPE_NAME:
-            by_node.setdefault(each.node, []).append(index)
+        by_node.setdefault(each.node, []).append(index)
     for node, indexes in by_node.items():
         owner = owners[node]
         own = _own([wanted[index] for index in indexes], owned.get(owner.owner, ()))
         for index, its in zip(indexes, own, strict=True):
             each = wanted[index]
-            marks = replace(each.model.marks, owner=owner.owner)
+            marks = replace(_marks(each.model), owner=owner.owner)
             found = None if its is None else Own(address(its), owner.sure)
             done[index] = replace(each, model=replace(each.model, marks=marks), own=found)
             if each.declares is not None:
@@ -62,6 +60,13 @@ def with_owners(
                     sure=its is not None and owner.sure,
                 )
     return tuple(done)
+
+
+def _marks(declared: Repo) -> Marks:
+    """`declared`'s marks, which every declared repo has."""
+    if declared.marks is None:
+        raise ValueError(f"declared repo {declared.name} has no marks, which it's declared with")
+    return declared.marks
 
 
 def _id(live: Repo) -> int:

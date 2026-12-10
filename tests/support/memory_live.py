@@ -26,7 +26,7 @@ def signed_in_as(
     def opened(source: LiveSource, *, folder: RunnerFolder, runner: Built | None = None) -> Live:
         assert isinstance(source, LiveGitHub), f"only live GitHub is opened as {account.login}"
         return Live(
-            lambda tree: readers(github, tree),
+            lambda run: readers(github, run),
             None,
             (),
             account,

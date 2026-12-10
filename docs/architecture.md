@@ -116,6 +116,10 @@ team or a team's member, has a package in `github/` holding pure parts, each in 
   so nothing is silently unenforced. Nothing of that object is planned, nor what needs it, an error
   too, since only its author can say which half of what it asks for was meant; it's still paired, so
   its live object isn't removed.
+- **What each wanted one owns already**, given the live ones, such as the repo its marks say is a
+  declared repo's, whatever its name is now.
+- **What it spares**: the live ones no plan removes, whoever declares them, such as the runner
+  repo, with a warning for the org where none is named or the tree doesn't declare it.
 - **What GitHub makes alongside** an operation run as an account, such as a team's creator, made
   its maintainer, which the plan then changes or removes like anything else live.
 
@@ -137,10 +141,11 @@ phase names only the generic protocols, never a team, as the layers require.
 
 ## What belongs to the phases
 
-**Whose a live repo is comes before reconcile**: `plan` reads each repo's owner and handle from its
-marks (`github/repository/own.py`) and gives each wanted repo its own live one. To the reconciler it's
-an object like any other that may have one of its own: a changed name is then an error, never a second
-object, and no other object can take it.
+**Whose a live object is comes first in reconcile**: before anything is paired, each type that was
+read gives its wanted objects their own live ones, as the repo type reads each repo's owner and
+handle from its marks (`github/repository/own.py`). From then on it's an object like any other that
+may have one of its own: a changed name is then an error, never a second object, and no other
+object can take it.
 
 What's the same for every object is a phase's, never repeated in a kind or an object type: holding
 a broken subtree, matching renames by `previously`, fields left unmanaged, and what happens to a

@@ -76,7 +76,7 @@ def wanted(document: dict[str, Any]) -> tuple[Wanted[Any], ...]:
         document, catalogue=CATALOGUE, within=NodePath(), file_node=NodePath(("acme",))
     ).value
     assert tree is not None
-    return desired(tree, Run("1"))
+    return desired(tree, Run("1", NodePath(("acme",))))
 
 
 def test_each_object_says_what_it_wants_before_what_it_holds_in_its_fields_order() -> None:

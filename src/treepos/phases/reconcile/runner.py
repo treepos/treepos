@@ -1,24 +1,27 @@
 """The reconcile phase: what the tree wants against what GitHub has, as an ordered plan.
 
-Each wanted object is paired with the live one under its address, or else under a former one from
-`previously`. Each live object is then taken as it will be once the plan's renames, of every type,
-have run, and paired at the address it will have: a team's member follows the team's rename. What
-differs is changed; what's missing is made. Some objects are left as they are, each with an error,
-and the rest of their node goes on (`left.py`). A live object nobody wants is removed, after every
-other operation and waiting for each, so a change that fails, such as moving a team off a parent
-being removed, keeps anything from being removed. A wanted object is left as it is while the node
-it's declared in, or the one its settings are written in, is held, or if it wasn't built whole.
-Nothing is removed while any node is held or any object isn't whole: what wasn't built could want
-anything. What only one node can want, such as an org's members, waits for that node alone: while
-it's held, or wants one it can't plan yet, or another node wants one, none of that type is
-removed. What's barred, such as someone suspended, is the exception: it's removed first, waiting
-for nothing, whatever is held. A type GitHub couldn't be read for plans nothing. What a type says
-about a pairing, such as a claim, is a finding beside the plan.
+Each wanted object of a type read is first given what's its own already, as its type says
+(`ObjectType.own`), such as a repo's owner. Each is then paired with the live one under its address,
+or else under a former one from `previously`. Each live object is then taken as it will be once the
+plan's renames, of every type, have run, and paired at the address it will have: a team's member
+follows the team's rename. What differs is changed; what's missing is made. Some objects are left as
+they are, each with an error, and the rest of their node goes on (`left.py`). A live object nobody
+wants is removed, after every other operation and waiting for each, so a change that fails, such as
+moving a team off a parent being removed, keeps anything from being removed. A wanted object is left
+as it is while the node it's declared in, or the one its settings are written in, is held, or if it
+wasn't built whole. Nothing is removed while any node is held or any object isn't whole: what wasn't
+built could want anything. What only one node can want, such as an org's members, waits for that
+node alone: while it's held, or wants one it can't plan yet, or another node wants one, none of that
+type is removed. What's barred, such as someone suspended, is the exception: it's removed first,
+waiting for nothing, whatever is held. A type GitHub couldn't be read for plans nothing. What a type
+says about a pairing, such as a claim, is a finding beside the plan.
 A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
 repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
 removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
 operation of another object that needs what a left-out one provides is left out too, an error of its
 own.
+What a type spares (`ObjectType.spare`), such as the runner repo, is never removed either, and what
+it says of them is a finding for the run's root.
 What GitHub makes by itself as the plan runs, as the account it's applied as, such as a team's
 creator, is live too, once the operation that makes it has run, and is changed or removed.
 """
@@ -65,7 +68,11 @@ def reconcile(
     suspended; `wanted_alone` names each type only one node can want, with that node;
     `account` is the one the plan is applied as, if it's one; `run` is the run planning."""
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
+    wanted = _owned(wanted, live, run)
     known = [w for w in wanted if w.type.name in live]
+    meant = _meant(known, live)
+    spares = [types[name].spare(found, meant.get(name, set()), run) for name, found in live.items()]
+    spared |= {(name, at) for name, s in zip(live, spares, strict=True) for at in s.addresses}
     claims = claimed_twice(wanted, live)
     holds = held((*findings, *claims))
     settled = not holds and all(w.whole for w in wanted)
@@ -77,7 +84,7 @@ def reconcile(
         diffs, _ = _diffs(planning, _pair(planning, followed), followed, live)
         followed = _made(planning, diffs, account, followed, types)
     paired = _pair(planning, followed)
-    unwanted = _unwanted(known, live, spared)
+    unwanted = _unwanted(live, meant, spared)
     limited = [
         Finding(notice.code, w.node, notice.params)
         for w in planning
@@ -111,7 +118,16 @@ def reconcile(
     removals = _removals(removable, staying, out, types, run)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
-        plan, (*claims, *leaving.findings, *limited, *waiting, *notices, *reported(holds))
+        plan,
+        (
+            *(Finding(n.code, run.root, n.params) for s in spares for n in s.notices),
+            *claims,
+            *leaving.findings,
+            *limited,
+            *waiting,
+            *notices,
+            *reported(holds),
+        ),
     )
 
 
@@ -225,15 +241,40 @@ def _pair(planning: Sequence[Wanted[Any]], live: Live) -> list[str | None]:
     return [pair(w, live[w.type.name]) for w in planning]
 
 
+def _owned(wanted: Sequence[Wanted[Any]], live: Live, run: Run) -> list[Wanted[Any]]:
+    """`wanted`, each of a type read given what's its own already, as its type says, in order."""
+    by_type: dict[str, list[int]] = {}
+    for index, w in enumerate(wanted):
+        if w.type.name in live:
+            by_type.setdefault(w.type.name, []).append(index)
+    done = list(wanted)
+    for name, indexes in by_type.items():
+        owned = wanted[indexes[0]].type.own([wanted[i] for i in indexes], live[name], run)
+        for index, each in zip(indexes, owned, strict=True):
+            done[index] = each
+    return done
+
+
+def _meant(known: Sequence[Wanted[Any]], live: Live) -> dict[str, set[str]]:
+    """The address of each live object of each type that a wanted one is or owns, held or not."""
+    meant: dict[str, set[str]] = {}
+    for w in known:
+        at = pair(w, live[w.type.name])
+        own = None if w.own is None else w.own.address
+        meant.setdefault(w.type.name, set()).update(a for a in (at, own) if a is not None)
+    return meant
+
+
 def _unwanted(
-    known: Sequence[Wanted[Any]], live: Live, spared: frozenset[Key]
+    live: Live, meant: Mapping[str, AbstractSet[str]], spared: AbstractSet[Key]
 ) -> dict[str, list[Any]]:
-    """The live objects of each type that no wanted one is or owns, held or not, but for those
-    never removed."""
-    meant = {(w.type.name, pair(w, live[w.type.name])) for w in known}
-    meant |= {(w.type.name, w.own.address) for w in known if w.own is not None}
+    """The live objects of each type that no wanted one is or owns, but for those never removed."""
     return {
-        name: [each for at, each in found.items() if (name, at) not in meant | spared]
+        name: [
+            each
+            for at, each in found.items()
+            if at not in meant.get(name, ()) and (name, at) not in spared
+        ]
         for name, found in live.items()
     }
 
