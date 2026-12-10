@@ -5,29 +5,19 @@ Teams are told apart by slug, as GitHub tells them apart, so names are compared 
 setting that's neither the team's own nor a provider setting is refused as unknown.
 """
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 
-from pydantic import AfterValidator, model_validator
+from pydantic import model_validator
 
 from treepos.framework.former_names import check_former_names
 from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
+from treepos.github.team.model import Privacy
+from treepos.github.team.name import TeamName
 from treepos.github.team.nesting import NESTS, nests
 from treepos.github.team.provider import TeamProviderSettings
 from treepos.github.team.slug import slug
-
-
-def _team_name(name: str) -> str:
-    # At most 255 characters is reported by the community, not documented by GitHub.
-    if not slug(name) or len(name) > 255:
-        raise ValueError(
-            f"{name!r} isn't a team's name: some text with a letter or digit, at most 255 long"
-        )
-    return name
-
-
-type TeamName = Annotated[str, AfterValidator(_team_name)]
 
 
 def _no_members() -> Held:
@@ -38,7 +28,7 @@ def _no_members() -> Held:
 class TeamGitHub(TeamProviderSettings):
     name: TeamName
     parent: TeamName | None = None
-    privacy: Literal["secret", "closed"] | None = None  # GitHub's default when left out
+    privacy: Privacy | None = None  # GitHub's default when left out
     members: Annotated[Held, Holds("member_source")] = _no_members()
 
     @model_validator(mode="after")

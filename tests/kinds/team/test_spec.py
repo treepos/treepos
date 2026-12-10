@@ -47,9 +47,6 @@ def test_a_team_with_a_parent_is_closed_as_github_nests_no_secret_team() -> None
     ("github", "problem"),
     [
         ({"name": ""}, "a team's name"),
-        ({"name": "   "}, "a team's name"),
-        ({"name": "チーム"}, "a team's name"),  # it would have no slug
-        ({"name": "x" * 256}, "a team's name"),  # 255 is reported, not documented
         ({"privacy": "visible"}, "'secret' or 'closed'"),
     ],
 )

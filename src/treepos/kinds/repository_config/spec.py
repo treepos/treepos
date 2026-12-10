@@ -8,7 +8,7 @@ features and OIDC claims. A bundle, a config with no `github` standing in a list
 comes with splicing lists.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field
 
@@ -16,13 +16,14 @@ from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
+from treepos.github.repository.model import MOST_TOPICS, Visibility
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.repository.topic import Topic
 
 
 class RepositoryConfigGitHub(ProviderSettings):
-    visibility: Literal["private", "public", "internal"] = "private"
-    topics: Annotated[Set[Topic], Field(max_length=20)] = ()  # GitHub's most per repo
+    visibility: Visibility = "private"
+    topics: Annotated[Set[Topic], Field(max_length=MOST_TOPICS)] = ()
 
 
 class RepositoryConfigSpec(Spec):
