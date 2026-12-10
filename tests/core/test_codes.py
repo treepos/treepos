@@ -20,3 +20,7 @@ def test_a_broken_runner_object_stops_the_run() -> None:
 @pytest.mark.parametrize("code", WARNINGS)
 def test_a_warning_only_reports(code: Code) -> None:
     assert code.info.effect is Effect.REPORT
+
+
+def test_no_code_names_a_command_line_option_as_the_cli_does_that() -> None:
+    assert not any("--" in code.info.summary for code in Code)
