@@ -2,17 +2,20 @@
 former names, and its config, every other setting.
 
 Its config is in place or in the repo's own file through a ref; absent, every setting is its
-default. Names are compared as GitHub compares them, ignoring case. Where a new repo starts,
-`origin`, comes with templates; until then it's refused as an unknown field, never ignored.
+default. Names are compared as GitHub compares them (`github/repository/address.py`). Where a new
+repo starts, `origin`, comes with templates; until then it's refused as an unknown field, never
+ignored.
 """
 
 from typing import Annotated, Self
 
 from pydantic import model_validator
 
+from treepos.framework.former_names import check_former_names
 from treepos.framework.holds import Held, Holds
-from treepos.framework.sets import Set, written_twice
+from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
+from treepos.github.repository.address import at
 from treepos.github.repository.repo_name import RepoName
 
 
@@ -27,11 +30,5 @@ class RepositorySpec(Spec):
 
     @model_validator(mode="after")
     def _former_names(self) -> Self:
-        seen = {self.github.name.lower(): self.github.name}
-        for name in self.previously:
-            if (earlier := seen.get(name.lower())) == self.github.name:
-                raise ValueError(f"{name!r} is its name now, so it isn't a former one")
-            if earlier is not None:
-                raise written_twice(name, f"GitHub reads it as {earlier!r}")
-            seen[name.lower()] = name
+        check_former_names(self.github.name, self.previously, at)
         return self

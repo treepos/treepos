@@ -184,9 +184,8 @@ Where the code doesn't keep to this yet, each line only goes:
   a `runner`. `read_in_full.py` asks the repository object type which repos a tree reads in full.
 - Compile reads a ref's `renderer` field by name (`phases/compile/read.py`).
 - `ports/renderer.py`'s failures are YAML's, and compile maps one to `yaml_not_strict`.
-- Kinds write some of GitHub's rules themselves: `kinds/repository/spec.py` compares repos' names
-  ignoring case, `kinds/repository_config/spec.py` holds the most topics a repo has, and
-  `kinds/team/spec.py` the longest name a team has.
+- Kinds write some of GitHub's rules themselves: `kinds/repository_config/spec.py` holds the most
+  topics a repo has, and `kinds/team/spec.py` the longest name a team has.
 - Both GitHub adapters compare repos' names ignoring case themselves
   (`adapters/github_api/repos.py`, `adapters/memory_github/repos.py` and `store.py`), not by
   `github/repository/address.py`, and the in-memory GitHub's teams

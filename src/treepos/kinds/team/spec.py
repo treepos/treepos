@@ -9,9 +9,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, model_validator
 
+from treepos.framework.former_names import check_former_names
 from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
-from treepos.framework.sets import written_twice
 from treepos.framework.spec import Spec
 from treepos.github.team.nesting import NESTS, nests
 from treepos.github.team.provider import TeamProviderSettings
@@ -58,11 +58,5 @@ class TeamSpec(Spec):
 
     @model_validator(mode="after")
     def _former_names(self) -> Self:
-        seen = {slug(self.github.name): self.github.name}
-        for name in self.previously:
-            if (earlier := seen.get(slug(name))) == self.github.name:
-                raise ValueError(f"{name!r} is its name now, so it isn't a former one")
-            if earlier is not None:
-                raise written_twice(name, f"GitHub reads it as {earlier!r}")
-            seen[slug(name)] = name
+        check_former_names(self.github.name, self.previously, slug)
         return self

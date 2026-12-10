@@ -58,21 +58,10 @@ def test_a_name_or_privacy_github_refuses_is_refused(github: dict[str, str], pro
         spec(**github)
 
 
-@pytest.mark.parametrize(
-    "previously",
-    [["old", "old"], ["Old Devs", "old  devs"]],
-    ids=["the same name", "names GitHub reads as one"],
-)
-def test_its_former_names_are_each_written_once_compared_as_github_does(
-    previously: list[str],
-) -> None:
+def test_its_former_names_are_compared_as_github_compares_names() -> None:
+    previously = ["Old Devs", "old  devs"]
     with pytest.raises(ValidationError, match="is written twice"):
         TeamSpec.model_validate({"github": {"name": "devs"}, "previously": previously})
-
-
-def test_its_current_name_isnt_one_of_its_former_names() -> None:
-    with pytest.raises(ValidationError, match="'Devs' is its name now"):
-        TeamSpec.model_validate({"github": {"name": "devs"}, "previously": ["Devs"]})
 
 
 def test_a_team_is_never_its_own_parent() -> None:
