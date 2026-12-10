@@ -19,9 +19,9 @@ from typing import Any, assert_never
 from pydantic import ValidationError
 
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.github.repository.address import by_address
+from treepos.github.repository.address import at, by_address
 from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
-from treepos.github.repository.made import Made
+from treepos.github.repository.made import Made, note, owned
 from treepos.github.repository.marks import PROPERTIES, Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
@@ -64,7 +64,8 @@ def _as_read(repo: Repo, full: bool) -> Repo:
 
 class ReposWriter:
     def __init__(self, github: MemoryGitHub) -> None:
-        self._github, self._made = github, Made()
+        self._github = github
+        self._made: Made = {}
 
     def run(self, org: str, operation: RepoOperation) -> None:
         try:
@@ -75,11 +76,11 @@ class ReposWriter:
             case CreateRepo(repo=repo):
                 _free(repos, repo.name)
                 _markable(properties, repo.marks)
-                marks = None if repo.marks is None else self._made.owned(org, repo.marks)
+                marks = None if repo.marks is None else self._owned(org, repo.marks)
                 repo_id = self._github.new_repo_id()
                 made = replace(repo, id=repo_id, marks=marks, archived=False)
                 repos[repo_id] = _offered(self._github.plan(org), made, ProviderSettings())
-                self._made.add(org, repo.name, repo_id)
+                note(self._made, org, repo.name, repo_id)
             case UpdateRepo(name=name, changes=changes):
                 repo = _writable(repos, name)
                 _changed(repos, repo, changes)
@@ -88,7 +89,7 @@ class ReposWriter:
             case SetMarks(name=name, marks=marks):
                 repo = _existing(repos, name)
                 _markable(properties, marks)
-                repos[repo.id or 0] = replace(repo, marks=self._made.owned(org, marks))
+                repos[repo.id or 0] = replace(repo, marks=self._owned(org, marks))
             case ArchiveRepo(name=name, marks=marks):
                 repo = _existing(repos, name)
                 _markable(properties, marks)
@@ -99,9 +100,12 @@ class ReposWriter:
             case _:
                 assert_never(operation)
 
+    def _owned(self, org: str, marks: Marks) -> Marks:
+        return owned(marks, self._made, org)
+
 
 def _existing(repos: Mapping[int, Repo], name: str) -> Repo:
-    found = next((r for r in repos.values() if r.name.lower() == name.lower()), None)
+    found = next((r for r in repos.values() if at(r.name) == at(name)), None)
     if found is None:
         raise WriteRefused(f"there's no repo {name}")
     return found
@@ -115,7 +119,7 @@ def _writable(repos: Mapping[int, Repo], name: str) -> Repo:
 
 
 def _free(repos: Mapping[int, Repo], name: str) -> None:
-    if any(r.name.lower() == name.lower() for r in repos.values()):
+    if any(at(r.name) == at(name) for r in repos.values()):
         raise WriteRefused(f"a repo is named {name} already")
 
 
@@ -141,7 +145,7 @@ def _changed(repos: dict[int, Repo], repo: Repo, changes: Mapping[str, Any]) -> 
     if unknown := sorted(set(changes) - {*SETTINGS, *PROVIDER}):
         raise WriteRefused(f"a repo's {', '.join(unknown)} can't be changed here")
     name = changes.get("name", repo.name)
-    if str(name).lower() != repo.name.lower():
+    if at(str(name)) != at(repo.name):
         _free(repos, str(name))
     own = {k: v for k, v in changes.items() if k in SETTINGS}
     changed = own | {"topics": tuple(changes.get("topics", repo.topics))}
