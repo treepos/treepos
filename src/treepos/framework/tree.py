@@ -7,6 +7,7 @@ from typing import Any
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.object_type import ObjectType
+from treepos.framework.run import Run
 
 
 @dataclass(frozen=True)
@@ -37,16 +38,21 @@ class Wanted[M]:
 
 @dataclass(frozen=True)
 class TreeContext:
-    """What a part may read beyond its own object: the tree it's in, and the ID its marks name it
-    by, where a run knows it."""
+    """What a part may read beyond its own object: the tree it's in."""
 
     tree: Built
-    id: str | None = None
 
     def of_kind(self, kind: str) -> Iterator[Built]:
         """Every object of `kind` in the tree, in tree order: each pass-through before the
         object it stands around."""
         return _of_kind(self.tree, kind)
+
+
+@dataclass(frozen=True)
+class DesiredContext(TreeContext):
+    """What a desired part may read too: the run it's planned in."""
+
+    run: Run
 
 
 def _of_kind(built: Built, kind: str) -> Iterator[Built]:

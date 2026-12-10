@@ -4,7 +4,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from tests.support.repo import MARKS, TREE_ID, repo
+from tests.support.repo import MARKS, repo
 
 from treepos.github.repository.diff import diff
 from treepos.github.repository.model import Repo
@@ -24,7 +24,7 @@ def public(**fields: Any) -> Repo:
 
 
 DECLARED = public()
-LIVE = public(id=9, read_by=TREE_ID)
+LIVE = public(id=9)
 
 
 def test_a_repo_that_isnt_there_is_made_with_its_settings_and_marks() -> None:

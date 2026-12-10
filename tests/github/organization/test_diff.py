@@ -2,6 +2,8 @@
 expecting what was read; one the account couldn't see is never written; an org is never
 removed."""
 
+from tests.support.repo import RUN
+
 from treepos.github.organization.diff import diff, remove
 from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.organization.object_type import ORG_TYPE
@@ -53,4 +55,4 @@ def test_an_org_unread_is_never_made() -> None:
 
 
 def test_an_org_is_never_removed() -> None:
-    assert remove([LIVE]) == ()
+    assert remove([LIVE], RUN) == ()

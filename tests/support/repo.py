@@ -2,11 +2,13 @@
 
 from typing import Any
 
+from treepos.framework.run import Run
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.owner import ORG
 
 TREE_ID = "812044"  # the tree's ID, as a runner object declares it
+RUN = Run(TREE_ID)  # a run of that tree
 MARKS = Marks(TREE_ID, ORG, "api")  # the marks the tree puts on its org's repo `api`
 
 

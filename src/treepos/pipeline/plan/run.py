@@ -20,6 +20,7 @@ from treepos.adapters.github_api.api import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
+from treepos.framework.run import Run
 from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.repository.own import with_owners
 from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
@@ -83,10 +84,13 @@ def run_plan(
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
     tree = tree_id(compiled.tree)
+    run = Run(tree)
     observed = observe(login(top), state.read(tree), root=top.node)
     repos = observed.value.live.get(REPOSITORY, {})
     unread = isinstance(repos, Unknown)  # nothing of them is planned, so nobody's is enough
-    wanted = with_owners(desired(compiled.tree, tree), {} if unread else repos, org=top.node)
+    wanted = with_owners(
+        desired(compiled.tree, run), {} if unread else repos, org=top.node, run=run
+    )
     kept = runner_repo_kept(observed.value, runner_repo_id, root=top.node, wanted=wanted)
     found = (*compiled.findings, *observed.findings, *kept.findings)
     reconciled = reconcile(
@@ -98,6 +102,7 @@ def run_plan(
         wanted_alone=wanted_alone(top),
         spared=spared(None if state.account is None else state.account.id) | kept.value,
         account=None if state.account is None else state.account.id,
+        run=run,
     )
     findings = (*found, *reconciled.findings)
     return PlanRun(

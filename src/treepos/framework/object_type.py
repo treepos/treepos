@@ -26,6 +26,9 @@ where nothing it's within is removed too.
 it: a parent team has to be closed. One whose last child the plan removes or moves out, or whose
 child's node is held, is still a parent in that plan, so a later run makes it what's wanted.
 
+`remove`, `managed` and `notice` are given the run (`run.py`), such as the tree's ID a repo's marks
+name.
+
 `managed` is whether a live one is some object's of the tree already, such as a repo the tree marks:
 taking it over from that object waits while anything is held.
 
@@ -48,6 +51,7 @@ from dataclasses import dataclass
 
 from treepos.framework.described import Described
 from treepos.framework.notice import Notice
+from treepos.framework.run import Run
 
 type Key = tuple[str, str]  # an object type's name, and a key within it
 type Renames = Mapping[str, Mapping[str, str]]  # by object type, each old address to its new
@@ -69,12 +73,12 @@ def _nowhere(live: object) -> tuple[Key, ...]:
     return ()
 
 
-def _nobodys(live: object) -> bool:
+def _nobodys(live: object, run: Run) -> bool:
     return False
 
 
 def _nothing_to_say(
-    desired: object, live: object, unwanted: Sequence[object]
+    desired: object, live: object, unwanted: Sequence[object], run: Run
 ) -> tuple[Notice, ...]:
     return ()
 
@@ -96,7 +100,7 @@ class ObjectType[M, Op]:
     address: Callable[[M], str]  # what GitHub tells two of the type apart by, such as a slug
     diff: Callable[[M, M | None], tuple[Op, ...]]  # desired and live: the operations between them
     # The live ones nobody declares: operations independent of each other, as each runs alone.
-    remove: Callable[[Sequence[M]], tuple[Op, ...]]
+    remove: Callable[[Sequence[M], Run], tuple[Op, ...]]
     describe: Callable[[Op, str], Described]  # an operation in the org, as the plan writes it
     read_back: Callable[[Described, str], Op]
     unmet: Callable[[Op, Mapping[str, M]], str | None]
@@ -105,7 +109,7 @@ class ObjectType[M, Op]:
     follow: Callable[[M, Renames], M] = _as_is
     within: Callable[[M], tuple[Key, ...]] = _nowhere
     as_parent: Callable[[M], M] = _no_different
-    managed: Callable[[M], bool] = _nobodys
-    notice: Callable[[M, M | None, Sequence[M]], tuple[Notice, ...]] = _nothing_to_say
+    managed: Callable[[M, Run], bool] = _nobodys
+    notice: Callable[[M, M | None, Sequence[M], Run], tuple[Notice, ...]] = _nothing_to_say
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made

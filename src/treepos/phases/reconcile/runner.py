@@ -34,6 +34,7 @@ from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import Key, ObjectType, Renames
+from treepos.framework.run import Run
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.claims import claimed_twice
@@ -56,19 +57,20 @@ def reconcile(
     barred: frozenset[Key] = frozenset(),
     wanted_alone: Mapping[str, NodePath] | None = None,
     account: int | None = None,
+    run: Run,
 ) -> Outcome[Plan]:
     """The plan for `snapshot`'s org. Errors in `findings`, the earlier phases', hold nodes; the
     live objects `spared` names are never removed, whoever declares them, such as the runner's
     own account; the others `barred` names are removed first, whatever is held, such as someone
     suspended; `wanted_alone` names each type only one node can want, with that node;
-    `account` is the one the plan is applied as, if it's one."""
+    `account` is the one the plan is applied as, if it's one; `run` is the run planning."""
     live = {name: each for name, each in snapshot.live.items() if not isinstance(each, Unknown)}
     known = [w for w in wanted if w.type.name in live]
     claims = claimed_twice(wanted, live)
     holds = held((*findings, *claims))
     settled = not holds and all(w.whole for w in wanted)
     ready = [w for w in known if w.whole and not is_held(w.settings_node or w.node, holds)]
-    leaving = left(ready, live, settled=settled)
+    leaving = left(ready, live, settled=settled, run=run)
     planning = leaving.planning
     followed = _followed(live, types, _renames(planning, live))
     if account is not None:
@@ -86,12 +88,12 @@ def reconcile(
         for w, at in zip(planning, paired, strict=True)
         if not _refused(w, live)
         for notice in w.type.notice(
-            w.model, None if at is None else followed[w.type.name][at], unwanted[w.type.name]
+            w.model, None if at is None else followed[w.type.name][at], unwanted[w.type.name], run
         )
     ]
     diffs, waiting = _diffs(planning, paired, followed, live)
     out = barred - spared
-    chains = [[step(types[each.type], each)] for each in _barred(followed, out, types)]
+    chains = [[step(types[each.type], each)] for each in _barred(followed, out, types, run)]
     chains += [
         [step(w.type, Planned(w.type.name, op, w.node)) for op in ops]
         for w, ops in zip(planning, diffs, strict=True)
@@ -106,7 +108,7 @@ def reconcile(
         for name, found in followed.items()
         if settled or (name in alone and _ready(name, alone[name], wanted, planning, holds))
     }
-    removals = _removals(removable, staying, out, types)
+    removals = _removals(removable, staying, out, types, run)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
         plan, (*claims, *leaving.findings, *limited, *waiting, *notices, *reported(holds))
@@ -262,13 +264,13 @@ def _renames(planning: Sequence[Wanted[Any]], live: Live) -> Renames:
 
 
 def _barred(
-    live: Live, out: AbstractSet[Key], types: Mapping[str, ObjectType[Any, Any]]
+    live: Live, out: AbstractSet[Key], types: Mapping[str, ObjectType[Any, Any]], run: Run
 ) -> Iterator[Planned]:
     """The removal of each live object `out` names."""
     for name, found in live.items():
         barred = [each for address, each in found.items() if (name, address) in out]
         if barred:
-            yield from (Planned(name, op, None) for op in types[name].remove(barred))
+            yield from (Planned(name, op, None) for op in types[name].remove(barred, run))
 
 
 def _removals(
@@ -276,6 +278,7 @@ def _removals(
     kept: AbstractSet[tuple[str, str | None]],
     out: AbstractSet[Key],
     types: Mapping[str, ObjectType[Any, Any]],
+    run: Run,
 ) -> tuple[Planned, ...]:
     """What nobody wants, removed as it will be once the plan's changes have run, but for what's
     `out` by then, and what's within something removed, which GitHub removes with it."""
@@ -296,5 +299,5 @@ def _removals(
             and not any(key in gone for key in type.within(each))
         ]
         if alone:
-            removals += (Planned(name, op, None) for op in type.remove(alone))
+            removals += (Planned(name, op, None) for op in type.remove(alone, run))
     return tuple(removals)

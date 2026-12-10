@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from tests.support.repo import MARKS, TREE_ID, repo
+from tests.support.repo import MARKS, RUN, repo
 
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.operations import ArchiveRepo, SetMarks
@@ -12,8 +12,8 @@ from treepos.github.repository.removal import remove
 
 
 def test_a_repo_the_tree_marks_keeps_its_marks_removed() -> None:
-    live = repo(id=9, marks=MARKS, read_by=TREE_ID)
-    assert remove([live]) == (
+    live = repo(id=9, marks=MARKS)
+    assert remove([live], RUN) == (
         ArchiveRepo(
             "api", replace(MARKS, status="removed"), {"id": 9, "marks": MARKS, "archived": False}
         ),
@@ -26,8 +26,8 @@ def test_a_repo_the_tree_marks_keeps_its_marks_removed() -> None:
 def test_a_repo_the_tree_never_marked_is_marked_as_its_own_owned_by_its_org(
     marks: Marks | None,
 ) -> None:
-    live = repo("web", id=12, marks=marks, read_by=TREE_ID)
-    assert remove([live]) == (
+    live = repo("web", id=12, marks=marks)
+    assert remove([live], RUN) == (
         ArchiveRepo(
             "web",
             Marks("812044", ORG, "repo-12", "removed"),
@@ -37,13 +37,8 @@ def test_a_repo_the_tree_never_marked_is_marked_as_its_own_owned_by_its_org(
 
 
 def test_an_archived_repo_is_only_marked_and_one_already_removed_is_left_alone() -> None:
-    archived = repo("web", archived=True, id=12, read_by=TREE_ID)
-    removed = repo(archived=True, id=9, marks=replace(MARKS, status="removed"), read_by=TREE_ID)
-    assert remove([archived, removed]) == (
+    archived = repo("web", archived=True, id=12)
+    removed = repo(archived=True, id=9, marks=replace(MARKS, status="removed"))
+    assert remove([archived, removed], RUN) == (
         SetMarks("web", Marks("812044", ORG, "repo-12", "removed"), {"id": 12, "marks": None}),
     )
-
-
-def test_a_repo_no_tree_read_is_a_bug() -> None:
-    with pytest.raises(ValueError, match="removed by no tree"):
-        remove([repo("web", id=12)])

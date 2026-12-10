@@ -8,6 +8,7 @@ first. A team is within its parent, which GitHub deletes it with.
 from collections.abc import Sequence
 
 from treepos.framework.object_type import Key
+from treepos.framework.run import Run
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.settings import as_seen
@@ -42,6 +43,6 @@ def within(team: Team) -> tuple[Key, ...]:
     return () if team.parent is None else ((TYPE_NAME, team.parent),)
 
 
-def remove(live: Sequence[Team]) -> tuple[DeleteTeam, ...]:
+def remove(live: Sequence[Team], run: Run) -> tuple[DeleteTeam, ...]:
     """Delete the live teams nobody declares, each expected as the plan saw it, ID and settings."""
     return tuple(DeleteTeam(team.slug, expect=as_seen(team)) for team in live)

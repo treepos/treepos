@@ -17,7 +17,7 @@ if TYPE_CHECKING:  # the built tree names the kinds, so it's named here only for
     from treepos.framework.built import Built
     from treepos.framework.pass_through import Wrapping
     from treepos.framework.problem import Problem
-    from treepos.framework.tree import TreeContext, Wanted
+    from treepos.framework.tree import DesiredContext, TreeContext, Wanted
 
 type Locate = Callable[[Built, FileAt], FileAt]
 """A ref's part: the file it points at, given the ref as built and the file it's written in.
@@ -30,8 +30,9 @@ class LocateError(ValueError):
     """Why a ref points nowhere: reported as the ref's finding."""
 
 
-type Desire = Callable[[Built, TreeContext], Iterable[Wanted[Any]]]
-"""A kind's part in planning: the GitHub objects one of its objects wants, given the tree."""
+type Desire = Callable[[Built, DesiredContext], Iterable[Wanted[Any]]]
+"""A kind's part in planning: the GitHub objects one of its objects wants, given the tree and the
+run."""
 
 
 type TreeCheck = Callable[[Built, TreeContext], Iterable[Problem]]

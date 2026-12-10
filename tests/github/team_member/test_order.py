@@ -1,5 +1,7 @@
 """How a team member's operations are ordered, what they're within, and how they're removed."""
 
+from tests.support.repo import RUN
+
 from treepos.github.team_member.follow import follow
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.operations import Add, Demote, Remove
@@ -22,7 +24,7 @@ def test_a_membership_is_within_its_team_and_the_members_org_membership() -> Non
 
 def test_each_membership_nobody_declares_is_removed_expecting_it_as_seen() -> None:
     lead = TeamMember("ops", 8, "maintainer")
-    assert remove((ALICE, lead)) == (
+    assert remove((ALICE, lead), RUN) == (
         Remove("devs", 7, expect={"role": "member"}),
         Remove("ops", 8, expect={"role": "maintainer"}),
     )

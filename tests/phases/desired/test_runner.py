@@ -15,8 +15,9 @@ from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.object_type import ObjectType
+from treepos.framework.run import Run
 from treepos.framework.spec import Spec
-from treepos.framework.tree import TreeContext, Wanted
+from treepos.framework.tree import DesiredContext, Wanted
 from treepos.phases.compile.walk import build
 from treepos.phases.desired.runner import desired
 
@@ -46,7 +47,7 @@ class Shade(Spec):
     child: Held
 
 
-def lamp_light(lamp: Built, ctx: TreeContext) -> Iterator[Wanted[Any]]:
+def lamp_light(lamp: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
     yield Wanted(LIGHTS, Light(lamp.placed.spec.name), lamp.node)
 
 
@@ -75,7 +76,7 @@ def wanted(document: dict[str, Any]) -> tuple[Wanted[Any], ...]:
         document, catalogue=CATALOGUE, within=NodePath(), file_node=NodePath(("acme",))
     ).value
     assert tree is not None
-    return desired(tree)
+    return desired(tree, Run("1"))
 
 
 def test_each_object_says_what_it_wants_before_what_it_holds_in_its_fields_order() -> None:

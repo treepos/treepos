@@ -17,6 +17,7 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import Key
+from treepos.framework.run import Run
 from treepos.framework.tree import Wanted
 from treepos.phases.reconcile.holds import is_held
 from treepos.phases.reconcile.pairing import paired
@@ -30,10 +31,10 @@ class Left:
 
 
 def left(
-    wanted: Sequence[Wanted[Any]], live: Mapping[str, Mapping[str, Any]], *, settled: bool
+    wanted: Sequence[Wanted[Any]], live: Mapping[str, Mapping[str, Any]], *, settled: bool, run: Run
 ) -> Left:
     """`wanted` without what's left as it is, given the live objects of each type, by address;
-    `settled` is whether everything the tree declares is known."""
+    `settled` is whether everything the tree declares is known, and `run` the run planning."""
     planning: list[Wanted[Any]] = []
     findings: list[Finding] = []
     kept: set[Key] = set()
@@ -44,7 +45,7 @@ def left(
         if w.own is not None and at != w.own.address:
             findings.append(_name_changed(w, w.own.address, found))
             kept |= {(w.type.name, each) for each in (at, w.own.address) if each is not None}
-        elif not settled and at is not None and _others(w, found[at]):
+        elif not settled and at is not None and _others(w, found[at], run):
             params = {"type": w.type.name, "address": at}
             findings.append(Finding(Code.OWNER_CHANGE_WAITING, w.node, params))
             if w.settings_node is not None and w.settings_node != w.node:
@@ -58,9 +59,9 @@ def left(
     )
 
 
-def _others(w: Wanted[Any], live: Any) -> bool:
+def _others(w: Wanted[Any], live: Any, run: Run) -> bool:
     """Whether `live`, which `w` is paired with, could be another object's of the tree."""
-    return w.type.managed(live) and not (w.own is not None and w.own.sure)
+    return w.type.managed(live, run) and not (w.own is not None and w.own.sure)
 
 
 def _name_changed(w: Wanted[Any], own: str, live: Mapping[str, Any]) -> Finding:

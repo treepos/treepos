@@ -8,12 +8,15 @@ from typing import Any, TypedDict, Unpack
 from treepos.framework.described import Described
 from treepos.framework.notice import Notice
 from treepos.framework.object_type import Key, ObjectType, Renames, Seen
+from treepos.framework.run import Run
+
+RUN = Run("1")  # a run, which a toy type's hooks are given and never read
 
 
 class Hooks[M, Op](TypedDict, total=False):
     """The parts of an `ObjectType` beyond the three every toy gives."""
 
-    remove: Callable[[Sequence[M]], tuple[Op, ...]]
+    remove: Callable[[Sequence[M], Run], tuple[Op, ...]]
     describe: Callable[[Op, str], Described]
     read_back: Callable[[Described, str], Op]
     unmet: Callable[[Op, Mapping[str, M]], str | None]
@@ -22,13 +25,13 @@ class Hooks[M, Op](TypedDict, total=False):
     follow: Callable[[M, Renames], M]
     within: Callable[[M], tuple[Key, ...]]
     as_parent: Callable[[M], M]
-    managed: Callable[[M], bool]
-    notice: Callable[[M, M | None, Sequence[M]], tuple[Notice, ...]]
+    managed: Callable[[M, Run], bool]
+    notice: Callable[[M, M | None, Sequence[M], Run], tuple[Notice, ...]]
     limits: Callable[[M, Seen], tuple[Notice, ...]]
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]]
 
 
-def _remove_nothing(lives: Sequence[Any]) -> tuple[Any, ...]:
+def _remove_nothing(lives: Sequence[Any], run: Run) -> tuple[Any, ...]:
     return ()
 
 

@@ -5,6 +5,7 @@ couldn't see is never written blind: `notice` says which. treepos never removes 
 
 from collections.abc import Sequence
 
+from treepos.framework.run import Run
 from treepos.github.organization.model import Org
 from treepos.github.organization.operations import OrgOperation, UpdateOrg
 from treepos.github.organization.provider import PRIVATE
@@ -26,5 +27,5 @@ def diff(desired: Org, live: Org | None) -> tuple[OrgOperation, ...]:
     return (UpdateOrg(changes, {k: value(live, k) for k in changes if k not in PRIVATE}),)
 
 
-def remove(live: Sequence[Org]) -> tuple[()]:
+def remove(live: Sequence[Org], run: Run) -> tuple[()]:
     return ()

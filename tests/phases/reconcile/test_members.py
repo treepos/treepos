@@ -8,6 +8,7 @@ applies every operation, and a second reconcile plans nothing.
 from typing import Any
 
 import pytest
+from tests.support.repo import RUN
 from tests.support.team_models import team_model, wanted_team
 
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -59,7 +60,7 @@ def plan_for(
 ) -> Plan:
     snapshot = observe("acme", readers_of(github), root=ACME)
     assert snapshot.findings == ()
-    outcome = reconcile(tuple(wanted), snapshot.value, TYPES, account=account)
+    outcome = reconcile(tuple(wanted), snapshot.value, TYPES, account=account, run=RUN)
     assert outcome.findings == ()
     return outcome.value
 

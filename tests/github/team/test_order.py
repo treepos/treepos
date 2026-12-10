@@ -1,5 +1,7 @@
 """How a team's operations are ordered: a parent before its children, which are within it."""
 
+from tests.support.repo import RUN
+
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
 from treepos.github.team.order import needs, provides, remove, within
@@ -30,7 +32,7 @@ def test_a_change_waits_for_the_parent_it_expects_as_a_parent_renamed_first_woul
 
 
 def test_a_team_nobody_declares_is_deleted_expecting_it_as_seen() -> None:
-    assert remove((ENG,)) == (
+    assert remove((ENG,), RUN) == (
         DeleteTeam(
             "engineering",
             expect={"id": 1, "name": "Engineering", "privacy": "closed", "parent": None},
