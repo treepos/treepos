@@ -15,6 +15,7 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.kind import KindDef, Role
 from treepos.framework.placed import Placed
+from treepos.framework.sets import WRITTEN_TWICE
 from treepos.phases.compile.wording import wording
 
 
@@ -58,7 +59,7 @@ def _findings(error: ValidationError, definition: KindDef[Any], node: NodePath) 
     found: list[Finding] = []
     for problem in error.errors():
         at = FieldPath(tuple(problem["loc"]))
-        if problem["type"] == "duplicate_entry":
+        if problem["type"] == WRITTEN_TWICE:
             found.append(Finding(Code.DUPLICATE_ENTRY, node, {"problem": problem["msg"]}, at))
         elif problem["type"] == "extra_forbidden":
             params = {"kind": definition.name}
