@@ -10,9 +10,10 @@ from collections.abc import Callable
 
 from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.tables import writers
 from treepos.framework.built import Built
 from treepos.pipeline.live import Live, LiveGitHub, LiveSource
-from treepos.pipeline.memory_github import readers, writers
+from treepos.pipeline.memory_github import readers
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.services import Services
 from treepos.ports.source import Source

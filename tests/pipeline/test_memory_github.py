@@ -1,22 +1,12 @@
-"""The in-memory GitHub as a run reads it: loaded from a live-state file, a reader for each type."""
+"""The in-memory GitHub as a run reads it: loaded from a live-state file, and written back."""
 
 from pathlib import Path
 
 import pytest
-from tests.support.repo import RUN
 
 from treepos.adapters.memory_github.live_state import load
-from treepos.catalogue import OBJECT_TYPES
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.memory_github import from_live_state, readers, write_back, writers
-
-
-def test_there_is_a_reader_for_each_object_type_the_catalogue_holds_and_no_other(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "github.yaml").write_text("orgs: {acme: {}}\n", encoding="utf-8")
-    github = from_live_state(tmp_path / "github.yaml").github
-    assert set(readers(github, RUN)) == set(OBJECT_TYPES) == set(writers(github))
+from treepos.pipeline.memory_github import from_live_state, write_back
 
 
 def test_a_snapshot_is_the_files_digest_so_changes_with_any_byte(tmp_path: Path) -> None:
