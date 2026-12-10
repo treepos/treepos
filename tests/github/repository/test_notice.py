@@ -12,7 +12,7 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.notice import notice
 from treepos.github.repository.owner import ORG, RepoOwner
 
-DECLARED = repo(marks=MARKS, previously=("old-api",))
+DECLARED = repo(marks=MARKS)
 
 
 def test_the_trees_own_repo_says_nothing() -> None:

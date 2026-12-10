@@ -25,7 +25,7 @@ from treepos.github.repository.settings import SETTINGS, as_seen, value
 
 def diff(desired: Repo, live: Repo | None) -> tuple[RepoOperation, ...]:
     if live is None:
-        return (CreateRepo(replace(desired, previously=(), archived=False, id=None)),)
+        return (CreateRepo(replace(desired, archived=False, id=None)),)
     operations: list[RepoOperation] = []
     if desired.marks is not None and live.marks != desired.marks:
         operations.append(SetMarks(live.name, desired.marks, expect=marked(live)))

@@ -20,11 +20,12 @@ DATA, ML = ACME.child("data"), ACME.child("data").child("ml")
 
 
 def declared(
-    handle: str, node: NodePath, name: str, *previously: str, config: NodePath | None = None
+    handle: str, node: NodePath, name: str, *former: str, config: NodePath | None = None
 ) -> Wanted[Repo]:
-    """The repo `name` as `handle` in `node`; `config` is its own node, if its config is one."""
-    model = repo(name, marks=Marks(TREE_ID, None, handle), previously=previously)
-    return Wanted(REPOSITORY_TYPE, model, node, previously, settings_node=config)
+    """The repo `name` as `handle` in `node`, with its `former` addresses; `config` is its own node,
+    if its config is one."""
+    model = repo(name, marks=Marks(TREE_ID, None, handle))
+    return Wanted(REPOSITORY_TYPE, model, node, former=former, settings_node=config)
 
 
 def read(repos: Sequence[Repo]) -> dict[str, Repo]:

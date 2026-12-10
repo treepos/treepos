@@ -23,12 +23,12 @@ def public(**fields: Any) -> Repo:
     return repo(visibility="public", topics=("config",), marks=MARKS, **fields)
 
 
-DECLARED = public(previously=("old-api",))
+DECLARED = public()
 LIVE = public(id=9, read_by=TREE_ID)
 
 
 def test_a_repo_that_isnt_there_is_made_with_its_settings_and_marks() -> None:
-    assert diff(DECLARED, None) == (CreateRepo(public()),)
+    assert diff(DECLARED, None) == (CreateRepo(DECLARED),)
 
 
 def test_a_repo_as_declared_changes_nothing() -> None:
