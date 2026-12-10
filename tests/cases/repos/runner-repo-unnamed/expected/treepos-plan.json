@@ -10,7 +10,7 @@
       "code": "runner_repo_unnamed",
       "level": "warning",
       "node": "acme",
-      "summary": "no runner repo was named with --runner-repo-id, so none of the org's repos is spared as the runner's",
+      "summary": "no runner repo was named, so none of the org's repos is spared as the runner's",
       "location": null,
       "params": {}
     }

@@ -123,8 +123,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.REPORT,
     ),
     Code.RUNNER_REPO_UNNAMED: CodeInfo(
-        "no runner repo was named with --runner-repo-id, so none of the org's repos is spared as"
-        " the runner's",
+        "no runner repo was named, so none of the org's repos is spared as the runner's",
         Severity.WARNING,
         Effect.REPORT,
     ),
