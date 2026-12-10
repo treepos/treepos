@@ -181,8 +181,7 @@ Where the code doesn't keep to this yet, each line only goes:
   `credential` and `top` fields, which `plan/run.py`, `apply/run.py` and `runner_tree.py` read too.
   `runner_tree.py` reads the runner and organization kinds' specs, and checks the runner file holds
   a `runner`. `tree_repos.py` asks the repository object type which repos a tree reads in full.
-- Compile names the `renderer/none` kind as the default renderer (`phases/compile/reading.py`), and
-  reads a ref's `renderer` field by name (`phases/compile/read.py`).
+- Compile reads a ref's `renderer` field by name (`phases/compile/read.py`).
 - `ports/renderer.py`'s failures are YAML's, and compile maps one to `yaml_not_strict`.
 - Kinds write some of GitHub's rules themselves: `kinds/ref/repo/spec.py` copies the forms of a
   repo's name and a login, `kinds/repository/spec.py` compares repos' names ignoring case,

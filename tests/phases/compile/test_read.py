@@ -36,7 +36,10 @@ CATALOGUE = Catalogue.build(
 def read(files: dict[str, str]) -> tuple[Built | None, list[Finding]]:
     source = MemorySource({BASE.repo: {BASE.revision: files}})
     reading = Reading(
-        catalogue=CATALOGUE, source=source, renderers={"renderer/none": NoneRenderer()}
+        catalogue=CATALOGUE,
+        source=source,
+        renderers={"renderer/none": NoneRenderer()},
+        default_renderer="renderer/none",
     )
     outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=NODE)
     return outcome.value, list(outcome.findings)
