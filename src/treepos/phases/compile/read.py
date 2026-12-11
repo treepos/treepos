@@ -81,7 +81,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
         locate = ref.placed.definition.kind.locate
         assert locate is not None  # every ref's kind locates, which the catalogue checks
         try:
-            located = locate(ref, file)
+            located = locate(ref, file, reading.org)
         except LocateError as error:
             params = {"problem": f"the ref points nowhere: {error}"}
             where = at / FieldPath(("spec",))

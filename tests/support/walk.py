@@ -48,9 +48,10 @@ def read_files(
     *,
     catalogue: Catalogue = CATALOGUE,
     file_node: NodePath = ACME,
+    org: str | None = None,
 ) -> Outcome[Built | None]:
     """`top` read as a node's file would be, its refs read from `files`, each the text at its
-    place, with the `none` renderer."""
+    place, with the `none` renderer, for the tree's org `org`, if it's known."""
     repos: dict[str, dict[Any, dict[str, str]]] = {}
     for at, text in files.items():
         repos.setdefault(at.repo, {}).setdefault(at.revision, {})[at.path] = text
@@ -59,6 +60,7 @@ def read_files(
         source=MemorySource(repos),
         renderers={"renderer/none": NoneRenderer()},
         default_renderer="renderer/none",
+        org=org,
     )
     return read_file(top, reading, renderer="renderer/none", within=NodePath(), file_node=file_node)
 

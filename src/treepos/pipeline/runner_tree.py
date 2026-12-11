@@ -39,7 +39,7 @@ def compile_runner(folder: RunnerFolder, github: OtherRepos | None = None) -> Ru
     renderers = {none: NoneRenderer()}
     reading = Reading(CATALOGUE, source, renderers, default_renderer=none)
     if github is not None:
-        reading = replace(reading, in_tree_org=github.in_org)
+        reading = replace(reading, org=github.org, in_tree_org=github.in_org)
     compiled = compile_tree(folder.file, reading, file_node=NodePath())
     tree = compiled.value
     problem = None if tree is None else file_problem(tree)

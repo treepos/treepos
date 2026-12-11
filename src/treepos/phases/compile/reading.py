@@ -15,5 +15,7 @@ class Reading:
     source: Source
     renderers: Mapping[str, Renderer]  # by the renderer kind a ref names
     default_renderer: str  # the renderer kind for a ref naming none, until the runner's is read
-    # Whether a repo, as the source names it, is in the tree's org, so one the tree could make.
+    # The login of the tree's org, once the runner has named it, for a ref's kind to name a repo in;
+    # and whether a repo, as the source names it, is in it, so one the tree could make.
+    org: str | None = None
     in_tree_org: Callable[[str], bool] = lambda repo: False
