@@ -28,7 +28,7 @@ from treepos.phases.apply.runner import Applied, apply
 from treepos.pipeline import credential
 from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile, Opener
+from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
 from treepos.pipeline.memory_github import from_live_state, readers, write_back
 from treepos.pipeline.runner_folder import RunnerFolder, runner_folder
 from treepos.pipeline.runner_tree import (
@@ -65,9 +65,7 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
         case LiveStateFile(path=path):
             applied, plan_id, tree, account = _to_file(plan, path, compiled, top)
         case LiveGitHub(credential=credential.RUNNER):
-            applied, plan_id, tree, account = _to_github(
-                plan, folder, compiled, top, services.open_live
-            )
+            applied, plan_id, tree, account = _to_github(plan, folder, compiled, top, services)
         case LiveGitHub():
             raise BootstrapError(
                 "apply signs in with the runner object's credential, never a token"
@@ -76,7 +74,7 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
 
 
 def _to_github(
-    plan: Path, folder: RunnerFolder, compiled: RunnerTree, top: Built, opened: Opener
+    plan: Path, folder: RunnerFolder, compiled: RunnerTree, top: Built, services: Services
 ) -> Applying:
     runner = compiled.tree
     assert runner is not None  # its top was read, so it was
@@ -85,7 +83,8 @@ def _to_github(
             "applying to GitHub signs in with the runner object's credential, which it doesn't"
             " declare; pass --live-state <file> to apply to the live-state file instead"
         )
-    state = opened(LiveGitHub(credential.RUNNER), folder=folder, runner=runner)
+    live = LiveGitHub(credential.RUNNER)
+    state = services.open_live(live, folder=folder, secrets=services.secrets, runner=runner)
     tree, account = held.tree_id(runner), state.account
     applying = read_plan(
         plan,

@@ -3,50 +3,46 @@
 A value on the command line would end up in shell history, process listings and CI logs, so a
 form only says where the token is: `env:<VAR>`, `file:<path>`, `stdin` or `gh`. Each is a raw
 token, which can only read, and makes a result a preview. A file inside the repo's working copy
-is refused, and on POSIX so is one anyone but its owner may read or write; Windows files carry no
-such bits, so there it's the folder's permissions that keep it private. `RUNNER` names the runner
-object's own credential, which signs in as its kind says.
+is refused, as is one others may read or write (`adapters/host/secrets.py`). `RUNNER` names the
+runner object's own credential, which signs in as its kind says.
 
 Nothing here ever repeats what `--credential` was given, or what a token holds: either could be a
 token pasted in the wrong place. A malformed token is refused before any HTTP library can quote it
 in an error (`adapters/github_api/sign_in/token.py`).
 """
 
-import os
-import stat
-import subprocess
-import sys
-from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, TextIO
 
 from treepos.adapters.github_api.sign_in.token import token as checked
 from treepos.pipeline.errors import BootstrapError
+from treepos.ports.secrets import Secrets, SecretUnreadable
 from treepos.ports.sign_in import SignInError
 
 FORMS = "env:<VAR>, file:<path>, stdin or gh"
 RUNNER = "runner"  # the form naming the runner object's own credential
 
-type Run = Callable[..., subprocess.CompletedProcess[str]]
+
+def read_token(form: str, *, repo: Path, secrets: Secrets) -> str:
+    """The token `form` names, read from `secrets`; `repo` is the runner file's folder, which a
+    file may not be in."""
+    try:
+        return _read(form, repo, secrets)
+    except SecretUnreadable as error:
+        raise BootstrapError(str(error)) from None
 
 
-def read_token(
-    form: str,
-    *,
-    repo: Path,
-    environ: Mapping[str, str] = os.environ,
-    stdin: TextIO = sys.stdin,
-    run: Run = subprocess.run,
-) -> str:
-    """The token `form` names; `repo` is the runner file's folder, which a file may not be in."""
+def _read(form: str, repo: Path, secrets: Secrets) -> str:
     if form.startswith("env:") and form != "env:":
-        return token(environ.get(form[4:], ""), "the environment variable --credential names")
+        where = "the environment variable --credential names"
+        return token(secrets.variable(form[4:]) or "", where)
     if form.startswith("file:") and form != "file:":
-        return token(_file(Path(form[5:]), repo), "the file --credential names")
+        where = "the token file --credential names"
+        text = secrets.file(Path(form[5:]), repo=repo, where=where)
+        return token(text, "the file --credential names")
     if form == "stdin":
-        return token(stdin.read(), "standard input")
+        return token(secrets.standard_input(), "standard input")
     if form == "gh":
-        return token(_gh(run), "gh auth token")
+        return token(secrets.gh_token(), "gh auth token")
     raise BootstrapError(
         f"a credential is one of these forms, which say where its token is: {FORMS}"
     )
@@ -58,36 +54,3 @@ def token(text: str, where: str) -> str:
         return checked(text, where)
     except SignInError as error:
         raise BootstrapError(str(error)) from None
-
-
-def _file(path: Path, repo: Path) -> str:
-    where = "the token file --credential names"
-    try:
-        resolved = path.resolve(strict=True)
-    except OSError as error:
-        raise BootstrapError(f"{where} can't be read: {error.strerror}") from None
-    if resolved.is_relative_to(repo.resolve()):
-        raise BootstrapError(
-            f"{where} is inside the repo's working copy, where it could be committed or "
-            "rendered: keep it outside"
-        )
-    if os.name != "nt" and resolved.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
-        raise BootstrapError(f"others may read or write {where}: make it yours alone (600)")
-    try:
-        return resolved.read_text(encoding="utf-8")
-    except OSError as error:
-        raise BootstrapError(f"{where} can't be read: {error.strerror}") from None
-    except UnicodeDecodeError:
-        raise BootstrapError(f"{where} isn't UTF-8 text") from None
-
-
-def _gh(run: Run) -> str:
-    try:
-        done: subprocess.CompletedProcess[Any] = run(
-            ["gh", "auth", "token"], capture_output=True, text=True, check=False
-        )
-    except OSError as error:
-        raise BootstrapError(f"gh auth token couldn't run: {error.strerror}") from None
-    if done.returncode != 0:
-        raise BootstrapError(f"gh auth token failed: {str(done.stderr).strip()}")
-    return str(done.stdout)

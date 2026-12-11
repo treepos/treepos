@@ -1,12 +1,13 @@
 """Reading a credential's token, from where its form says: never the token on the command line."""
 
 import io
-import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from treepos.adapters.host.secrets import HostSecrets
 from treepos.pipeline.credential import read_token
 from treepos.pipeline.errors import BootstrapError
 
@@ -21,12 +22,9 @@ def gh_says(out: str, *, code: int = 0) -> object:
     return run
 
 
-def gh_missing(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-    raise FileNotFoundError(2, "No such file or directory", "gh")
-
-
-def read(form: str, tmp_path: Path, **sources: object) -> str:
-    return read_token(form, repo=tmp_path / "repo", **sources)  # type: ignore[arg-type]
+def read(form: str, tmp_path: Path, **sources: Any) -> str:
+    """The token `form` names, read from the host's `sources`."""
+    return read_token(form, repo=tmp_path / "repo", secrets=HostSecrets(**sources))
 
 
 def refused(form: str, tmp_path: Path, **sources: object) -> str:
@@ -74,46 +72,16 @@ def test_a_file_holds_the_token(tmp_path: Path) -> None:
     assert read(f"file:{private(tmp_path / 'token', TOKEN)}", tmp_path) == TOKEN
 
 
-def test_a_file_is_found_from_the_working_directory(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    private(tmp_path / "token", TOKEN)
-    monkeypatch.chdir(tmp_path)
-    assert read("file:token", tmp_path) == TOKEN
-
-
-def test_a_file_in_the_repos_working_copy_is_refused(tmp_path: Path) -> None:
+def test_a_file_in_the_repos_working_copy_is_refused_never_naming_it(tmp_path: Path) -> None:
     (tmp_path / "repo").mkdir()
     path = private(tmp_path / "repo" / "token", TOKEN)
-    assert "inside the repo" in refused(f"file:{path}", tmp_path)
-
-
-def test_a_link_in_the_repo_to_a_file_outside_it_is_the_file_it_reaches(tmp_path: Path) -> None:
-    (tmp_path / "repo").mkdir()
-    link = tmp_path / "repo" / "token"
-    try:
-        link.symlink_to(private(tmp_path / "token", TOKEN))
-    except OSError as error:  # Windows makes one only with developer mode or admin rights
-        pytest.skip(f"this system can't make a symlink: {error}")
-    assert read(f"file:{link}", tmp_path) == TOKEN
-
-
-@pytest.mark.skipif(os.name == "nt", reason="Windows files have no group or world bits to check")
-@pytest.mark.parametrize("mode", [0o644, 0o620], ids=["read", "write"])
-def test_a_file_others_may_read_or_write_is_refused(tmp_path: Path, mode: int) -> None:
-    path = tmp_path / "token"
-    path.write_text(TOKEN, encoding="utf-8")
-    path.chmod(mode)
-    assert "others may read or write" in refused(f"file:{path}", tmp_path)
+    message = refused(f"file:{path}", tmp_path)
+    assert "the token file --credential names is inside the repo's working copy" in message
+    assert str(path) not in message
 
 
 def test_a_token_pasted_as_a_files_path_is_never_echoed(tmp_path: Path) -> None:
     assert "can't be read" in refused(f"file:{TOKEN}", tmp_path)
-
-
-def test_a_file_that_isnt_utf8_is_a_bootstrap_error(tmp_path: Path) -> None:
-    path = private(tmp_path / "token", b"\xff\xfe")
-    assert "isn't UTF-8" in refused(f"file:{path}", tmp_path)
 
 
 def test_standard_input_holds_the_token(tmp_path: Path) -> None:
@@ -128,17 +96,12 @@ def test_ghs_login_holds_the_token(tmp_path: Path) -> None:
     assert read("gh", tmp_path, run=gh_says(f"{TOKEN}\n")) == TOKEN
 
 
-@pytest.mark.parametrize(
-    ("run", "says"),
-    [
-        (gh_says("", code=1), "gh auth token failed: not logged in"),
-        (gh_says(""), "gh auth token holds no token"),
-        (gh_missing, "gh auth token couldn't run"),
-    ],
-    ids=["not logged in", "no answer", "not installed"],
-)
-def test_gh_without_a_token_is_a_bootstrap_error(tmp_path: Path, run: object, says: str) -> None:
-    assert says in refused("gh", tmp_path, run=run)
+def test_gh_giving_no_token_holds_none(tmp_path: Path) -> None:
+    assert "gh auth token holds no token" in refused("gh", tmp_path, run=gh_says(""))
+
+
+def test_what_keeps_the_host_from_giving_a_token_is_a_bootstrap_error(tmp_path: Path) -> None:
+    assert "gh auth token failed: not logged in" in refused("gh", tmp_path, run=gh_says("", code=1))
 
 
 def test_the_runners_credential_isnt_read_yet_and_says_what_to_pass(tmp_path: Path) -> None:

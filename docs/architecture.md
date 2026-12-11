@@ -27,9 +27,10 @@ apply      the plan -> each operation re-checked, then written
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.
-- **Only reading files, observing GitHub and applying reach outside**, through the ports.
-  Everything else is pure, and a test runs it on plain values. Every adapter of a port, an in-memory one for tests included,
-  runs the port's contract tests ([testing](contributing/testing.md#ports-fakes-and-contract-tests)).
+- **Only reading files and secrets, observing GitHub and applying reach outside**, through the
+  ports. Everything else is pure, and a test runs it on plain values. Every adapter of a port, an
+  in-memory one for tests included, runs the port's contract tests
+  ([testing](contributing/testing.md#ports-fakes-and-contract-tests)).
 
 ## How a kind is written
 
@@ -169,17 +170,15 @@ known in two layers is written twice.
 | `cli` | The command line: arguments, running the pipeline, reporting. It reaches phases and adapters only through the pipeline | Its flags, and how a result is shown: output, exit codes, the words that name a flag | What a command does, which is the pipeline's, and every rule of a kind, an object type or GitHub |
 | `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order, reaching the world through the `Services` it's given | Which adapter fills each port, and the renderer kind each renderer is; the phases' order; where live state comes from; and the run's facts: the tree, its runner repo, the account | Anything particular to a kind or an object type: its name, keys, fields and rules; which object types an adapter reads and writes, which is the adapter's table; and how GitHub is signed in to |
 | `catalogue` | The list of every kind and object type the engine ships | Each kind and object type, by name | What any of them does |
-| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator. Neither imports the other, a phase never imports a kind or an object type, an adapter never imports a kind, and only the GitHub adapter imports GitHub's client libraries | A phase: what's the same for every kind and object type ([above](#what-belongs-to-the-phases)). An adapter: the world behind its port, such as GitHub's API, and the object types' models it translates to | A phase: any one kind or object type, and the world, which it reaches through ports. An adapter: config, which is the kinds', and a rule of GitHub's an object type writes, which it calls rather than writes again |
+| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator, and the host a run reads its secrets from. Neither imports the other, a phase never imports a kind or an object type, an adapter never imports a kind, and only the GitHub adapter imports GitHub's client libraries | A phase: what's the same for every kind and object type ([above](#what-belongs-to-the-phases)). An adapter: the world behind its port, such as GitHub's API, and the object types' models it translates to | A phase: any one kind or object type, and the world, which it reaches through ports. An adapter: config, which is the kinds', and a rule of GitHub's an object type writes, which it calls rather than writes again |
 | `kinds` | One package per kind: its spec and its logic. It may import the object types it produces, and the forms of GitHub's values it takes | Config: its kind's fields and their rules, and what it produces | GitHub's own rules and its values' forms, which are the object types', and what's the same for every kind, which is the phases' |
 | `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure; and `values`, the forms of GitHub's values that no one object owns. It never imports a kind | GitHub's objects and rules: what each may be, how it changes, the order GitHub needs, the forms of its values, and how GitHub's API shows each, which both GitHub adapters share | Config's own fields and rules, which are the kinds'; how GitHub's API is called, which is the GitHub adapter's; and a writer's state |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type | How kinds and object types are declared and what a phase gives them, with none in mind | Any kind's or GitHub's own values and their rules |
-| `ports` | The interfaces to the outside world: reading files, rendering them, signing in to GitHub, and a reader and a writer for each GitHub object type | What a phase asks of the world, in the types of the layers below, and the one form a render's text takes, which the renderer port names | How any adapter does it, and any other file format |
+| `ports` | The interfaces to the outside world: reading files, rendering them, reading secrets and signing in to GitHub with them, and a reader and a writer for each GitHub object type | What a phase asks of the world, in the types of the layers below, and the one form a render's text takes, which the renderer port names | How any adapter does it, and any other file format |
 | `core` | Values every layer shares: paths, findings, JSON values | Values every layer shares, and every finding code with its words and level, as the one list a runner's checks set levels on | When a code is raised, which is the layer's that raises it |
 
 Where the code doesn't keep to this yet, each line only goes:
 
-- The pipeline reads a credential's keys from the job itself (`pipeline/sign_in/keys.py`), not
-  through a port.
 - The pipeline names a repo a ref gives alone with the tree's org (`pipeline/runner_source.py`),
   which is what the `ref/repo` kind's `repo` field means.
 

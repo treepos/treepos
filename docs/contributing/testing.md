@@ -78,7 +78,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 ## Ports, fakes and contract tests
 
 **Code that reaches outside does it through a port**, a `Protocol` in `src/treepos/ports/`: reading a
-file, rendering it, and a reader and a writer for each GitHub object type
+file, rendering it, reading secrets, and a reader and a writer for each GitHub object type
 ([architecture](../architecture.md#how-a-github-object-is-written)). A GitHub object type's
 contract suite is GitHub's rules for it; a test marked `unverified` states one research doesn't
 record from GitHub's docs, for a sandbox org run to confirm (`pytest -m unverified`). The rest is pure ([architecture](../architecture.md#the-phases)),
