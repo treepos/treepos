@@ -49,8 +49,8 @@ class Barred:
 @dataclass(frozen=True)
 class OnlyHere:
     """A type only the node of the object saying so can want, such as an org's members, whose
-    removals reconcile waits on that node for alone (`phases/reconcile/runner.py`). Two nodes saying
-    so of one type is a bug in their kinds."""
+    removals reconcile waits on that node for alone (`phases/reconcile/removals.py`). Two nodes
+    saying so of one type is a bug in their kinds."""
 
     type: ObjectType[Any, Any]
 
