@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
+from treepos.framework.tree import TreeContext
 from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import suspended
@@ -30,6 +31,14 @@ def org_registry(org: Built) -> Registry | None:
     if len(people.children) != len(spec.accounts) + len(spec.retired):
         return None
     return registry(people, HOST)
+
+
+def tree_org(ctx: TreeContext) -> tuple[Built, Registry] | None:
+    """The org every object of the tree is in, as a tree is one org for now, and its registry; none
+    if either wasn't built whole."""
+    org = next(ctx.of_kind("organization"), None)
+    names = None if org is None else org_registry(org)
+    return None if org is None or names is None else (org, names)
 
 
 def member_accounts(org: Built, names: Registry) -> tuple[int, ...]:

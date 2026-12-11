@@ -30,7 +30,7 @@ from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.repos import RepoData, ReposApi
 from treepos.adapters.github_api.writing import Done, write
 from treepos.github.repository.address import at, by_address
-from treepos.github.repository.made import Made, note, owned
+from treepos.github.repository.made import OwnerUnknown, owned
 from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
@@ -129,7 +129,7 @@ class ReposWriter:
     def __init__(self, api: ReposApi, *, alone: AloneReads | None = None) -> None:
         self._api = api
         self._alone = AloneReads() if alone is None else alone
-        self._made: Made = {}
+        self._made: dict[str, dict[str, int]] = {}  # by org, the ID of each repo made, by address
 
     def run(self, org: str, operation: RepoOperation) -> None:
         api = self._api
@@ -167,7 +167,7 @@ class ReposWriter:
         made = self._api.create_repo(
             org, name=repo.name, visibility=repo.visibility, properties=values
         )
-        note(self._made, org, repo.name, made)
+        self._note(org, repo.name, made)
 
     def _found(self, org: str, name: str, marks: Marks | None) -> bool:
         """Whether the repo `name` reads back with `marks`, so it's the one a create of it with
@@ -182,11 +182,18 @@ class ReposWriter:
         sent, held = marks.values(), there.properties
         if held is None or {k: held.get(k) for k in sent} != sent:
             return False
-        note(self._made, org, name, there.id)
+        self._note(org, name, there.id)
         return True
 
+    def _note(self, org: str, name: str, repo_id: int) -> None:
+        """Note that this made repo `name`, which GitHub gave the ID `repo_id`."""
+        self._made.setdefault(org, {})[at(name)] = repo_id
+
     def _owned(self, org: str, marks: Marks) -> Marks:
-        return owned(marks, self._made, org)
+        try:
+            return owned(marks, self._made.get(org, {}))
+        except OwnerUnknown as error:
+            raise WriteRefused(str(error)) from error
 
     def _mark(self, org: str, name: str, marks: Marks) -> None:
         values = self._owned(org, marks).values()

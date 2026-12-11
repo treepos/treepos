@@ -9,7 +9,9 @@ creates or updates.
 from collections.abc import Mapping
 
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.github.mark_properties.model import ADDRESS, MarkProperties
+from treepos.github.mark_properties.as_read import ChangedByHand, as_read
+from treepos.github.mark_properties.definitions import DEFINITIONS
+from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.github.repository.marks import PROPERTIES
 from treepos.ports.github import ReadError, WriteRefused
@@ -20,12 +22,11 @@ class MarkPropertiesReader:
         self._github = github
 
     def read(self, org: str) -> Mapping[str, MarkProperties]:
-        defined = self._github.properties(org) & set(PROPERTIES)
-        if not defined:
-            return {}
-        if missing := sorted(set(PROPERTIES) - defined):
-            raise ReadError(f"the org doesn't define the mark properties {', '.join(missing)}")
-        return {ADDRESS: MarkProperties()}
+        defined = self._github.properties(org)  # by name: each is taken to be as treepos defines it
+        try:
+            return as_read(d for d in DEFINITIONS if d.name in defined)
+        except ChangedByHand as error:
+            raise ReadError(f"{org}'s {error}") from error
 
 
 class MarkPropertiesWriter:

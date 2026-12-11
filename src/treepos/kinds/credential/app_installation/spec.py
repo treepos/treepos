@@ -9,6 +9,7 @@ from typing import Annotated, Self
 from pydantic import Field, model_validator
 
 from treepos.kinds.credential.spec import CredentialSpec
+from treepos.ports.sign_in import AppInstallation
 
 
 class AppInstallationSpec(CredentialSpec):
@@ -20,3 +21,6 @@ class AppInstallationSpec(CredentialSpec):
         if not self.keys:
             raise ValueError("an App signs in with its private keys: list at least one")
         return self
+
+    def signs_in_as(self) -> AppInstallation:
+        return AppInstallation(self.app_id, self.installation_id)

@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.repository.address import at, by_address
 from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
-from treepos.github.repository.made import Made, note, owned
+from treepos.github.repository.made import OwnerUnknown, owned
 from treepos.github.repository.marks import PROPERTIES, Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
@@ -65,7 +65,7 @@ def _as_read(repo: Repo, full: bool) -> Repo:
 class ReposWriter:
     def __init__(self, github: MemoryGitHub) -> None:
         self._github = github
-        self._made: Made = {}
+        self._made: dict[str, dict[str, int]] = {}  # by org, the ID of each repo made, by address
 
     def run(self, org: str, operation: RepoOperation) -> None:
         try:
@@ -80,7 +80,7 @@ class ReposWriter:
                 repo_id = self._github.new_repo_id()
                 made = replace(repo, id=repo_id, marks=marks, archived=False)
                 repos[repo_id] = _offered(self._github.plan(org), made, ProviderSettings())
-                note(self._made, org, repo.name, repo_id)
+                self._made.setdefault(org, {})[at(repo.name)] = repo_id
             case UpdateRepo(name=name, changes=changes):
                 repo = _writable(repos, name)
                 _changed(repos, repo, changes)
@@ -101,7 +101,10 @@ class ReposWriter:
                 assert_never(operation)
 
     def _owned(self, org: str, marks: Marks) -> Marks:
-        return owned(marks, self._made, org)
+        try:
+            return owned(marks, self._made.get(org, {}))
+        except OwnerUnknown as error:
+            raise WriteRefused(str(error)) from error
 
 
 def _existing(repos: Mapping[int, Repo], name: str) -> Repo:

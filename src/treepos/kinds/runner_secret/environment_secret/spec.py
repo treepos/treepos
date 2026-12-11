@@ -6,3 +6,6 @@ from treepos.kinds.runner_secret.spec import RunnerSecretSpec
 
 class EnvironmentSecretSpec(RunnerSecretSpec):
     secret: SecretName
+
+    def job_secret(self) -> str:
+        return self.secret

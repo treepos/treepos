@@ -1,10 +1,10 @@
 """The in-memory GitHub's table: a reader and a writer for each object type the catalogue holds, and
 no other, since a type with no reader would be no part of a snapshot, and nothing planned for it.
-Its repos reader reads in full only the repos the tree manages."""
+Its repos reader reads in full only the repos it's told the tree manages."""
 
 from collections.abc import Mapping
 
-from tests.support.repo import MARKS, RUN, repo
+from tests.support.repo import MARKS, repo
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.tables import readers, writers
@@ -17,9 +17,14 @@ from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
 UNLISTED = ProviderSettings(delete_branch_on_merge=True)  # only the repo read alone holds it
 
 
+def managed(type_name: str, live: object) -> bool:
+    """Whether a live object is the repo `api`, the one the tree manages here."""
+    return type_name == REPOSITORY and isinstance(live, Repo) and live.name == "api"
+
+
 def test_it_reads_and_writes_each_object_type_the_catalogue_holds_and_no_other() -> None:
     github = MemoryGitHub(orgs=["acme"])
-    read = readers(github, run=RUN)
+    read = readers(github, managed=managed)
     assert set(read) == set(OBJECT_TYPES) == set(writers(github))
 
 
@@ -28,6 +33,6 @@ def test_only_a_repo_the_tree_manages_is_read_in_full() -> None:
     repos = [repo("api", marks=MARKS, provider=UNLISTED), repo("web", provider=UNLISTED)]
     github.seed_repos("acme", repos)
     github.properties("acme").update(PROPERTIES)
-    read: Mapping[str, Repo] = readers(github, run=RUN)[REPOSITORY].read("acme")
+    read: Mapping[str, Repo] = readers(github, managed=managed)[REPOSITORY].read("acme")
     settings = {at: each.provider.delete_branch_on_merge for at, each in read.items()}
     assert settings == {"api": True, "web": None}

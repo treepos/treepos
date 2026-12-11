@@ -10,6 +10,7 @@ from pydantic import model_validator
 
 from treepos.github.values.login import Login
 from treepos.kinds.credential.spec import CredentialSpec
+from treepos.ports.sign_in import FineGrainedPat
 
 
 class FineGrainedPatSpec(CredentialSpec):
@@ -20,3 +21,6 @@ class FineGrainedPatSpec(CredentialSpec):
         if not self.keys:
             raise ValueError("a fine-grained PAT signs in with keys: list at least one")
         return self
+
+    def signs_in_as(self) -> FineGrainedPat:
+        return FineGrainedPat(self.account)

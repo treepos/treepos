@@ -290,3 +290,12 @@ def test_a_create_refused_without_being_tried_again_is_refused_whatever_reads() 
     api.shared.fail(unprocessable("Validation Failed: name already exists"), on=["create_repo"])
     with pytest.raises(WriteRefused, match="already exists"):
         ReposWriter(api).run(ORG, CreateRepo(API))
+
+
+def test_a_repo_isnt_made_for_an_owner_this_run_didnt_make() -> None:
+    api = fake_with(Repo("api", marks=MARKS))  # there already, but whose ID nobody has told it
+    with pytest.raises(WriteRefused, match="repo api, wasn't made by this run"):
+        ReposWriter(api).run(
+            ORG, CreateRepo(Repo("web", marks=Marks(TREE, PendingOwner("api"), "web")))
+        )
+    assert list(ReposReader(api, tree_manages).read(ORG)) == ["api"]
