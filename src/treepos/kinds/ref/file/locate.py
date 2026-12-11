@@ -2,13 +2,15 @@
 
 from treepos.core.files import FileAt, PathError
 from treepos.framework.built import Built
-from treepos.framework.parts import LocateError
+from treepos.framework.parts import Located, LocateError
 from treepos.kinds.ref.file.spec import RefFileSpec
+from treepos.kinds.ref.renderer import named_renderer
 
 
-def locate(ref: Built, within: FileAt) -> FileAt:
+def locate(ref: Built, within: FileAt) -> Located:
     spec: RefFileSpec = ref.placed.spec
     try:
-        return within.beside(spec.file)
+        file = within.beside(spec.file)
     except PathError as error:  # `..` out of the repo, from where this file is
         raise LocateError(str(error)) from error
+    return Located(file, named_renderer(ref))

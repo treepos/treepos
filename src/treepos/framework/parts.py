@@ -19,8 +19,17 @@ if TYPE_CHECKING:  # the built tree names the kinds, so it's named here only for
     from treepos.framework.problem import Problem
     from treepos.framework.tree import Barred, DesiredContext, OnlyHere, TreeContext, Wanted
 
-type Locate = Callable[[Built, FileAt], FileAt]
-"""A ref's part: the file it points at, given the ref as built and the file it's written in.
+
+@dataclass(frozen=True)
+class Located:
+    """Where a ref points: its file, and the renderer kind it names to read it, if any."""
+
+    file: FileAt
+    renderer: str | None
+
+
+type Locate = Callable[[Built, FileAt], Located]
+"""A ref's part: where it points, given the ref as built and the file it's written in.
 
 A ref that points nowhere it may, such as `..` out of its repo, raises `LocateError`.
 """

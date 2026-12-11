@@ -60,10 +60,11 @@ WIDGET = Kind(
   field holds.
 - **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
   extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
-  `locate`, the file it points at; a pass-through's gives `bounds`, its verdict on each object
-  below it, given every pass-through of its kind above that object; `subtree_bounds`, its
-  verdict across its own subtree, given the nodes held already; and `admits`, its verdict on a ref
-  below it before it's fetched, so the phases that run them never name a policy.
+  `locate`, the file it points at and the renderer it names; a pass-through's gives `bounds`, its
+  verdict on each object below it, given every pass-through of its kind above that object;
+  `subtree_bounds`, its verdict across its own subtree, given the nodes held already; and
+  `admits`, its verdict on a ref below it before it's fetched, so the phases that run them never
+  name a policy.
 - **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
   holds the fields every implementation shares, and is never written itself. An implementation
   is named `<contract>/<name>` and extends the contract's spec. A field holding a contract takes
@@ -182,7 +183,6 @@ Where the code doesn't keep to this yet, each line only goes:
   `credential` and `top` fields, which `plan/run.py`, `apply/run.py` and `runner_tree.py` read too.
   `runner_tree.py` reads the runner and organization kinds' specs, and checks the runner file holds
   a `runner`. `read_in_full.py` asks the repository object type which repos a tree reads in full.
-- Compile reads a ref's `renderer` field by name (`phases/compile/read.py`).
 - The pipeline names a repo a ref gives alone with the tree's org (`pipeline/runner_source.py`),
   which is what the `ref/repo` kind's `repo` field means.
 
