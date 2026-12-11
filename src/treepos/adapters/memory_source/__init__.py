@@ -1,9 +1,10 @@
-"""A source held in memory: files by repo, revision and path, for tests and previews."""
+"""A source held in memory: files by repo, revision and path, for tests and previews. A path
+that's a folder of the files it holds isn't a file."""
 
 from collections.abc import Mapping
 
 from treepos.core.files import FileAt, Revision
-from treepos.ports.source import SourceError
+from treepos.ports.source import NoRepo, NotAFile, SourceError
 
 
 class MemorySource:
@@ -12,11 +13,13 @@ class MemorySource:
 
     def read(self, at: FileAt) -> str:
         if at.repo not in self._repos:
-            raise SourceError(f"there's no repo {at.repo}")
+            raise NoRepo(f"there's no repo {at.repo}", repo=at.repo)
         revisions = self._repos[at.repo]
         if at.revision not in revisions:
             raise SourceError(f"{at.repo} has no {at.revision}")
         files = revisions[at.revision]
-        if at.path not in files:
-            raise SourceError(f"{at} doesn't exist")
-        return files[at.path]
+        if at.path in files:
+            return files[at.path]
+        if any(path.startswith(f"{at.path}/") for path in files):
+            raise NotAFile(f"{at} is a folder, not a file")
+        raise SourceError(f"{at} doesn't exist")

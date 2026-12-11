@@ -6,8 +6,6 @@ account, as GitHub's do; signing in again as another account changes it, as anot
 Only live GitHub is opened this way, and other repos' files are read from `elsewhere`, if given.
 """
 
-from collections.abc import Callable
-
 from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.tables import writers
@@ -32,12 +30,7 @@ def signed_in_as(
             (),
             account,
             write=lambda: writers(github),
-            source=None if elsewhere is None else _reading(elsewhere),
+            source=elsewhere,
         )
 
     return Services(open_live=opened)
-
-
-def _reading(source: Source) -> Callable[[str], Source]:
-    """`source` for whichever org a run reads other repos in."""
-    return lambda owner: source

@@ -10,7 +10,7 @@ from tests.contracts.source import MAIN, SourceContract
 
 from treepos.adapters.local_source import LocalSource
 from treepos.core.files import FileAt, Revision
-from treepos.ports.source import Source, SourceError
+from treepos.ports.source import NotAFile, Source, SourceError
 
 
 class TestLocalSource(SourceContract):
@@ -80,7 +80,7 @@ def test_a_file_read_through_a_symlink_is_refused_wherever_it_points(
     write(repo / "real.yaml", "a: 1\n")
     write(tmp_path / "outside.yaml", "a: 1\n")
     symlink(repo / MAIN.path, repo / target)
-    with pytest.raises(SourceError, match=r"symlink.*ref/file"):
+    with pytest.raises(NotAFile, match="read through a symlink or junction"):
         source(repo).read(MAIN)
 
 

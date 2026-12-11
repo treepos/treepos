@@ -44,6 +44,6 @@ new one takes three steps:
              at: {kind: revision/branch, handle: main, spec: {name: main}}
    ```
 
-A ref written before its repo is made is an error, `ref_unreadable`, which lists these steps. Nothing is
-made or changed for that repo, and nothing in the org is archived or removed, until the ref is taken
-out or the repo and its file are there.
+A ref written before its repo is made is an error, `ref_repo_missing`, which lists these steps.
+Nothing is made or changed for that repo, and nothing in the org is archived or removed, until the
+ref is taken out or the repo and its file are there.

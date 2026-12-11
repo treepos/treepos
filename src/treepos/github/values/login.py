@@ -18,6 +18,11 @@ def login(text: str) -> str:
     return text
 
 
+def same_login(one: str, other: str) -> bool:
+    """Whether two logins name one account, as GitHub compares them: ignoring case (unverified)."""
+    return one.lower() == other.lower()
+
+
 type Login = Annotated[
     str,
     AfterValidator(login),

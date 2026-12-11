@@ -15,6 +15,7 @@ from treepos.adapters.github_api.githubkit_api.clients import client
 from treepos.adapters.github_api.githubkit_api.session import SessionClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.framework.built import Built
+from treepos.github.values.login import same_login
 from treepos.kinds.credential.fine_grained_pat.spec import FineGrainedPatSpec
 from treepos.pipeline.credential import token
 from treepos.pipeline.errors import BootstrapError
@@ -37,7 +38,7 @@ def sign_in(
             if error.status == UNAUTHENTICATED:
                 continue
             raise BootstrapError(f"key {number} can't sign in: {error}") from error
-        if account.login.lower() != spec.account.lower():
+        if not same_login(account.login, spec.account):
             raise BootstrapError(
                 f"key {number} signs in as {account.login}, not the credential's account,"
                 f" {spec.account}"

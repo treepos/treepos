@@ -38,12 +38,12 @@ def test_only_live_github_is_opened() -> None:
         services.open_live(LiveStateFile(Path("github.yaml")), folder=FOLDER)
 
 
-def test_other_repos_are_read_from_the_source_given_for_any_org() -> None:
-    elsewhere = MemorySource({"platform": {Branch("main"): {"a.yaml": "kind: team\n"}}})
+def test_other_repos_are_read_from_the_source_given() -> None:
+    elsewhere = MemorySource({"acme/platform": {Branch("main"): {"a.yaml": "kind: team\n"}}})
     services = signed_in_as(MemoryGitHub(orgs=["acme"]), BOT, elsewhere=elsewhere)
     live = services.open_live(LiveGitHub("runner"), folder=FOLDER)
     assert live.source is not None
-    assert live.source("acme").read(FileAt("platform", Branch("main"), "a.yaml")) == "kind: team\n"
+    assert live.source.read(FileAt("acme/platform", Branch("main"), "a.yaml")) == "kind: team\n"
     assert (
         signed_in_as(MemoryGitHub(orgs=[]), BOT)
         .open_live(LiveGitHub("runner"), folder=FOLDER)

@@ -29,6 +29,7 @@ from treepos.pipeline.live import LiveGitHub, LiveSource
 from treepos.pipeline.plan.stamp import Stamp, new
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
+from treepos.pipeline.runner_source import OtherRepos
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
@@ -70,7 +71,7 @@ def run_plan(
         return PlanRun(compiled.findings, None, (), stamp=stamped)
     state = services.open_live(live, folder=folder, runner=compiled.tree)
     if state.source is not None and top is not None:  # signed in: other repos can be read now
-        compiled = compile_runner(folder, state.source(login(top)))
+        compiled = compile_runner(folder, OtherRepos(state.source, login(top)))
         top = compiled.top
     reasons = preview(state.preview)
     if compiled.tree is None or top is None:

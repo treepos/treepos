@@ -158,7 +158,7 @@ def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Pa
         at=written("revision/branch", name="main"),
     )
     shared = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
-    elsewhere = MemorySource({"platform-config": {Branch("main"): {"teams/ops.yaml": shared}}})
+    elsewhere = MemorySource({"acme/platform-config": {Branch("main"): {"teams/ops.yaml": shared}}})
     github = settled_github("acme")
     github.seed_members("acme", [OrgMember(1, "owner")])
     services = signed_in_as(github, Account(1, "will"), elsewhere=elsewhere)

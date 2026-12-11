@@ -253,6 +253,19 @@ def test_a_refs_file_that_cant_be_read_is_reported_at_the_ref_for_its_node() -> 
     assert top.children == ()
 
 
+def test_a_ref_to_a_folder_is_reported_at_the_ref_as_not_a_file() -> None:
+    written: dict[FileAt, dict[str, Any] | str] = {
+        BASE: realm("acme", widgets=[file_ref("docs", "widgets")]),
+        DOCS: widget("docs"),
+    }
+    _, [finding] = read(written)
+    assert (finding.code, finding.file, finding.at) == (
+        Code.REF_NOT_A_FILE,
+        BASE,
+        FieldPath(("spec", "widgets", 0)),
+    )
+
+
 def test_a_refs_file_that_isnt_yaml_is_a_render_error_in_that_file() -> None:
     _, [finding] = read(
         {
