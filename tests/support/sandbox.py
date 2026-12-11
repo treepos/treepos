@@ -1,7 +1,7 @@
 """What every sandbox test shares: the org and token it runs with, the marks that skip it where
 they're unset, a client that refuses an org not named as a sandbox, waiting for GitHub to finish
 what a write set off, with a contract's `settled` for the sandbox (`SettlesInSandbox`), and
-clearing the org's repos.
+giving the org no repos, only the custom properties a test wants, or a new org's settings.
 
 A sandbox test deletes what it finds in the org, so it refuses an org without `sandbox` in its
 name, which a mistyped name of a real org won't have.
@@ -9,7 +9,7 @@ name, which a mistyped name of a real org won't have.
 
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
@@ -18,10 +18,21 @@ from githubkit import GitHub
 from githubkit.exception import RequestFailed
 
 from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
+from treepos.adapters.github_api.api.organization import OrgData
 from treepos.adapters.github_api.githubkit_api.clients import client
+from treepos.adapters.github_api.githubkit_api.mark_properties import MarkPropertiesClient
+from treepos.adapters.github_api.githubkit_api.organization import OrgClient
 from treepos.adapters.github_api.githubkit_api.repos import ReposClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
+from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.github_api.retrying import Retrying
+from treepos.adapters.memory_github.store import NEW_ORG
+from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
+from treepos.github.organization.diff import diff
+from treepos.github.organization.model import ADDRESS
+from treepos.github.organization.operations import OrgOperation
+from treepos.github.organization.provider import PRIVATE
+from treepos.github.organization.settings import org_as_read
 from treepos.ports.github import ReadError
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
@@ -128,3 +139,72 @@ class SettlesInSandbox:
                 if time.monotonic() > deadline:
                     raise
             pause = _waited(pause)
+
+
+def define_only(transport: Transport, github: GitHub[Any], org: str, names: Iterable[str]) -> None:
+    """The org defining exactly these custom properties: treepos's as `DEFINITIONS` says, any
+    other as a string. Its repos go first, as a repo can hold a property up (`_undefine`)."""
+    refuse_unless_sandbox(org)
+    clear_repos(transport, github, org)
+    api = MarkPropertiesClient(transport)
+    wanted = set(names)
+    for each in api.property_definitions(org):
+        if each.name not in wanted:
+            _undefine(api, github, org, each.name)
+    ours = {d.name: d for d in DEFINITIONS}
+    definitions = tuple(ours.get(name, Definition(name, "string")) for name in sorted(wanted))
+    if definitions:
+        api.define_properties(org, definitions)
+
+
+def _undefine(api: MarkPropertiesClient, github: GitHub[Any], org: str, name: str) -> None:
+    """A custom property no longer defined. GitHub can answer 500 while a repo holds the property
+    up, and take it away once the repo is gone, with no second delete, and go on answering 500 for
+    minutes meanwhile, as sandbox runs found; so the org's list is read after each delete, and
+    until it's gone from there, the delete is made again, taking a 5xx or 404 in stride."""
+
+    def gone() -> bool:
+        try:
+            github.rest.orgs.custom_properties_for_repos_delete_organization_definition(org, name)
+        except RequestFailed as failed:
+            if failed.response.status_code != 404 and failed.response.status_code < 500:
+                raise
+        try:
+            return name not in {d.name for d in api.property_definitions(org)}
+        except ApiError as error:
+            if error.status is None or error.status < 500:
+                raise
+            return False
+
+    if not eventually(gone, bool):
+        raise AssertionError(f"{org}'s property {name} is still defined {SETTLES_WITHIN}s on")
+
+
+def settings_as_new(api: OrgClient, org: str) -> None:
+    """The org with GitHub's settings for a new one, but for its billing email, which is a
+    person's, whatever a test or a run cut short left there."""
+    refuse_unless_sandbox(org)
+    new = org_as_read(None, {k: v for k, v in NEW_ORG.items() if k not in PRIVATE})
+    reader, writer = OrgReader(api), OrgWriter(OrgUpdatesSettling(api))
+
+    def differences() -> tuple[OrgOperation, ...]:
+        return diff(new, reader.read(org)[ADDRESS])
+
+    for operation in differences():
+        writer.run(org, operation)
+    if left := eventually(differences, lambda left: not left):
+        raise AssertionError(f"{org}'s settings never showed as a new org's: {left}")
+
+
+class OrgUpdatesSettling:
+    """The adapter's client, an org update tried again while GitHub answers that another is still
+    being made (409), as the tests make several in a row; a refusal (422) is never tried again."""
+
+    def __init__(self, api: OrgClient) -> None:
+        self._api = api
+
+    def org(self, org: str) -> OrgData:
+        return self._api.org(org)
+
+    def update_org(self, org: str, changes: Mapping[str, object]) -> None:
+        once_settled(partial(self._api.update_org, org, changes), busy=(409,))

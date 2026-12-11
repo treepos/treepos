@@ -33,11 +33,32 @@ a validation error into a finding at its field.
 
 | Kind of test | Where | Tests |
 |---|---|---|
-| **Unit** | `tests/<path of the module>/test_<module>.py` | One module's behaviour, through its public functions and types |
-| **Contract** | `tests/contracts/<port>.py`, run from each adapter's test | What every implementation of a port keeps ([below](#ports-fakes-and-contract-tests)) |
-| **Walk** | `tests/phases/<phase>/` | A phase over several objects, with a small catalogue the test builds |
+| **Unit** | `tests/<path of the module>/test_<module>.py`; for what a package's `__init__.py` holds, such as a kind's declaration, `test_<package>.py` in the package's own folder | One module's behaviour, through its public functions and types |
+| **Contract** | `tests/contracts/<port or object type>.py`, run from each adapter's test | What every implementation of a port keeps ([below](#ports-fakes-and-contract-tests)) |
+| **Sandbox** | `tests/<path of the module>/test_<module>_sandbox.py`, beside the module's unit tests | One GitHub adapter module against the sandbox org: its contract suite, and what only GitHub shows ([below](#ports-fakes-and-contract-tests)) |
+| **Walk** | `tests/phases/<phase>/`, named for what it walks | One phase's modules over several objects, with a small catalogue the test builds |
 | **Property** | Beside the unit tests of what they test | An invariant over every input Hypothesis builds ([below](#property-tests)) |
+| **Scenario** | `tests/scenarios/test_<behaviour>.py` | Kinds or object types working together, planned and applied over the in-memory GitHub, where the cases are too many for case folders: what a doc promises, or types reconciled together until nothing is left to plan |
 | **Case** | `tests/cases/<area>/<case>/`, run by `tests/test_cases.py` | A command run end to end from a folder of files, against golden files ([below](#test-cases)) |
+| **Support** | `tests/support/test_<helper>.py` | A helper in `tests/support/`, as a unit test does a module |
+
+**To check where a test goes**, ask of each test in a file:
+
+1. **What does it check, and where is that decided?** Name the one module that decides it: the
+   mechanism, not the kind that gives it its input, and the code that makes a change, not what
+   reads it back. A scenario has none, as what it checks is the modules together.
+2. **Is it in that module's file, by the table?** If not, move it there, making the file if there
+   is none. A file that tests several modules is split, and one named for a topic, or for when it
+   was written, is renamed for its module.
+3. **Is the same behaviour tested in another file too?** Keep the test where the behaviour is
+   decided; a larger step keeps only the case that shows what it does with it. An adapter's own
+   tests leave out what its contract suite tests.
+4. **Does a module with behaviour have no test file?** That's a gap, even if other tests reach it:
+   test it in its own file.
+
+`tests/test_layout.py` checks each test file's name: it's a module's, a package's or a helper's,
+with `_sandbox` after it for a sandbox test, or a scenario, or one of the few files the check lists
+with its reason. The rest is for a reader to check.
 
 **Functions more than one test file needs live in `tests/support/`**, imported as
 `tests.support`. Example kinds and data stay in the test file that uses them, so it shows what it
@@ -64,6 +85,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `fake_github_api/` | A fake of each kind's GitHub client, through the in-memory GitHub, and `FakeGitHubApi`, all of them at once for a test that spans kinds |
 | `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, and waiting for GitHub to settle; a key to sign with |
 | `toy_type.py` | A toy object type, with inert hooks but those a test gives, and a run to give them |
+| `cases.py` | What a test case compares: `masked`, and `scoped` to what it's about |
 | `plans.py` | A plan's operations by what each is, never by where it is (`planned`, `operation`), an apply's `statuses`, and `edited_plan` to change a plan file |
 
 - **A settled org is as treepos keeps one unless written**, read from the `organization` kind
@@ -154,8 +176,8 @@ merged, and says so under *How it's tested*. The maintainer, who holds the CI or
 the run with `pytest -m sandbox` against that org from a terminal, though not while the nightly run
 is running, as two runs undo each other's work. A failure GitHub's timing explains is run again,
 never merged past. The run signs in with its token as a fine-grained PAT
-(`tests/adapters/github_api/sign_in/test_sandbox.py`); signing in as an App isn't tested against
-GitHub yet, since no App is installed on the CI org.
+(`tests/adapters/github_api/sign_in/test_fine_grained_pat_sandbox.py`); signing in as an App isn't
+tested against GitHub yet, since no App is installed on the CI org.
 
 **A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
 happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the

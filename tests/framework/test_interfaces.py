@@ -33,17 +33,6 @@ def implementation(spec: type[Spec] = ListSource, name: str = "source/list") -> 
     return Kind(name=name, role=Role.VALUE, spec=spec)
 
 
-def test_the_catalogue_knows_a_contract_and_its_implementations() -> None:
-    catalogue = Catalogue.build([CONTRACT, implementation()])
-    assert catalogue.role("source") is Role.CONTRACT
-    assert catalogue.implementations("source") == ("source/list",)
-    assert catalogue.implementations("source/list") == ()
-
-
-def test_a_contract_may_have_no_implementation_yet() -> None:
-    assert Catalogue.build([CONTRACT]).implementations("source") == ()
-
-
 @pytest.mark.parametrize(
     ("kinds", "problem"),
     [

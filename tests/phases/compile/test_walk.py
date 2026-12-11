@@ -1,4 +1,5 @@
-"""Walking a file's object and every object written inside it."""
+"""Walking a file's object and every object written inside it, a pass-through's child in its
+place."""
 
 from functools import partial
 from typing import Annotated, Any
@@ -35,6 +36,13 @@ class Widget(Spec):
     size: int = 1
 
 
+class Wrap(Spec):
+    """A pass-through, as a policy is."""
+
+    note: str = ""
+    child: Held
+
+
 CATALOGUE = Catalogue.build(
     [
         Kind(
@@ -48,11 +56,16 @@ CATALOGUE = Catalogue.build(
             role=Role.OBJECT,
             spec=Widget,
         ),
+        Kind(
+            name="wrap",
+            role=Role.PASS_THROUGH,
+            spec=Wrap,
+        ),
     ]
 )
 
 
-widget, realm = partial(written, "widget"), partial(written, "realm")
+widget, realm, wrap = (partial(written, kind) for kind in ("widget", "realm", "wrap"))
 
 
 def walked(document: object) -> tuple[Built | None, list[Finding]]:
@@ -131,6 +144,45 @@ def test_a_held_value_that_isnt_a_mapping_is_the_holders_error() -> None:
     top, findings = walked(realm("acme", widgets=["w"]))
     assert found(findings) == [(Code.SCHEMA_INVALID, "spec.widgets[0]")]
     assert top is None
+
+
+def test_a_childs_place_is_kept_and_what_wraps_it_comes_with_it_outermost_first() -> None:
+    inner = wrap("inner", note="b", child=widget("w", size=3))
+    top, findings = walked(realm("acme", widgets=[wrap("outer", note="a", child=inner)]))
+    assert findings == []
+    assert top is not None
+    [held] = top.children
+    assert (held.at, held.built.placed.handle, held.built.placed.spec) == (
+        FieldPath(("widgets", 0)),
+        "w",
+        Widget(size=3),
+    )
+    assert [(w.placed.handle, w.placed.spec.note) for w in held.built.wrapped_by] == [
+        ("outer", "a"),
+        ("inner", "b"),
+    ]
+    assert all(w.node == FILE for w in held.built.wrapped_by)
+
+
+def test_a_wrapped_node_is_a_node_of_its_own_and_its_wrapper_is_in_the_node_holding_it() -> None:
+    top, _ = walked(realm("acme", realms=[wrap("p", child=realm("sub"))]))
+    assert top is not None
+    sub = top.children[0].built
+    assert (sub.node, sub.wrapped_by[0].node) == (FILE.child("sub"), FILE)
+
+
+def test_a_child_is_held_as_the_position_takes_it_as_if_written_there() -> None:
+    top, findings = walked(realm("acme", widgets=[wrap("p", child=realm("r"))]))
+    assert found(findings) == [(Code.SCHEMA_INVALID, "spec.widgets[0].spec.child")]
+    assert top is not None
+    assert top.children == ()
+
+
+def test_a_broken_wrapper_or_child_is_left_out_with_its_findings() -> None:
+    _, findings = walked(realm("acme", widgets=[wrap("p", note=3, child=widget("w"))]))
+    assert found(findings) == [(Code.SCHEMA_INVALID, "spec.widgets[0].spec.note")]
+    _, findings = walked(realm("acme", widgets=[wrap("p", child=widget("w", size="big"))]))
+    assert found(findings) == [(Code.SCHEMA_INVALID, "spec.widgets[0].spec.child.spec.size")]
 
 
 class Source(Spec):

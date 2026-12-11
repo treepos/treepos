@@ -66,9 +66,8 @@ def test_a_broken_org_file_holds_the_org_so_nothing_is_planned(tmp_path: Path) -
     assert run.plan is None
 
 
-def test_a_runner_file_holding_another_kind_is_an_invalid_runner_object(tmp_path: Path) -> None:
-    repo = runner_repo(tmp_path, runner=acme())
-    run = planned_from_file(repo)
+def test_a_runner_file_holding_no_runner_plans_nothing(tmp_path: Path) -> None:
+    run = planned_from_file(runner_repo(tmp_path, runner=acme()))
     assert Code.RUNNER_OBJECT_INVALID in {f.code for f in run.findings}
     assert run.plan is None
 
@@ -124,15 +123,6 @@ def test_a_runner_that_declares_no_credential_cant_sign_in_and_says_what_to_do(
 ) -> None:
     with pytest.raises(BootstrapError, match="declares no credential that could be read"):
         run_plan(runner_repo(tmp_path).runner, live=LiveGitHub("runner"))
-
-
-def test_a_runner_file_holding_a_policy_around_the_runner_is_refused(tmp_path: Path) -> None:
-    wrapped = written("policy", "around", child=runner(ORG_REF))
-    repo = runner_repo(tmp_path, runner=wrapped)
-    run = planned_from_file(repo)
-    assert run.plan is None
-    codes = {f.code for f in run.findings}  # a policy with no rules denies everything
-    assert {Code.POLICY_VIOLATION, Code.RUNNER_OBJECT_INVALID} <= codes
 
 
 def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(

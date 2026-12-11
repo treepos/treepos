@@ -60,6 +60,14 @@ def test_a_models_fields_holding_objects_are_named_by_their_paths() -> None:
     }
 
 
+class Cabinet(Spec):
+    by_name: dict[str, Held]
+
+
+class Empty(Spec):
+    plants: Annotated[Many[Held], Holds()] = ()
+
+
 class InASet(Spec):
     beds: frozenset[Bed] = frozenset()
 
@@ -70,7 +78,12 @@ class Twice(Spec):
 
 @pytest.mark.parametrize(
     ("model", "problem"),
-    [(InASet, "keeps objects in a set"), (Twice, "says what it holds twice")],
+    [
+        (InASet, "keeps objects in a set"),
+        (Cabinet, "keeps objects in a mapping"),
+        (Twice, "says what it holds twice"),
+        (Empty, "Empty.plants holds no kinds"),
+    ],
 )
 def test_a_model_holding_objects_where_nothing_reads_them_is_refused(
     model: type[Spec], problem: str

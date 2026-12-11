@@ -53,18 +53,6 @@ def apply(made: RunnerRepo) -> Any:
     return run_apply(made.plan, runner=made.runner, live=LiveStateFile(made.live))
 
 
-def test_the_result_says_each_operations_status_and_whether_all_applied(tmp_path: Path) -> None:
-    made = repo(tmp_path)
-    plan_made = plan(made)
-    result: Any = apply_result(apply(made))
-    assert (result["command"], result["ok"], result["complete"]) == ("apply", True, True)
-    assert result["plan_id"] == plan_made["plan_id"]
-    assert set(statuses(result)) == {op["id"] for op in plan_made["operations"]}
-    assert [(op["status"], op["reason"]) for op in result["operations"]] == [
-        ("applied", None)
-    ] * len(plan_made["operations"])
-
-
 def test_a_plan_applied_twice_is_refused_the_second_time_as_its_state_has_moved_on(
     tmp_path: Path,
 ) -> None:
