@@ -81,12 +81,12 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
         locate = ref.placed.definition.kind.locate
         assert locate is not None  # every ref's kind locates, which the catalogue checks
         try:
-            target = locate(ref, file)
+            located = locate(ref, file)
         except LocateError as error:
             params = {"problem": f"the ref points nowhere: {error}"}
             where = at / FieldPath(("spec",))
             return Outcome(None, (Finding(Code.SCHEMA_INVALID, file_node, params, where),))
-        renderer = _renderer(ref, reading.default_renderer)
+        target, renderer = located.file, located.renderer or reading.default_renderer
         if (target, renderer) in line:
             steps = " → ".join(str(each) for each, _ in (*line, (target, renderer)))
             params = {"file": str(file), "target": str(target), "steps": steps}
@@ -130,12 +130,6 @@ def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:
         return replace(built, wrapped_by=wrapped)  # brought in by a ref, and marked by its file
     children = tuple(replace(c, built=_written(c.built, at, rendered)) for c in built.children)
     return replace(built, children=children, file=at, lines=rendered.lines, wrapped_by=wrapped)
-
-
-def _renderer(ref: Built, default: str) -> str:
-    """The renderer a ref names, or the default when it names none."""
-    named = ref.child(FieldPath(("renderer",)))
-    return default if named is None else named.placed.definition.name
 
 
 def _unreadable(error: SourceError, at: FileAt, node: NodePath, reading: Reading) -> Finding:
