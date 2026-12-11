@@ -4,8 +4,12 @@
 phase names only these, never a team. Only apply is given writers.
 """
 
-from collections.abc import Mapping
-from typing import Protocol
+from collections.abc import Callable, Mapping
+from typing import Any, Protocol
+
+# Whether a live object of the type named is one the run's tree manages, such as a repo its marks
+# say is, which an adapter may read more of.
+type Managed = Callable[[str, Any], bool]
 
 
 class ReadError(Exception):

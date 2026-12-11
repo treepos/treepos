@@ -41,6 +41,7 @@ from treepos.github.team.provider import Notification
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
+from treepos.github.values.account_id import AccountId
 from treepos.ports.github import WriteRefused
 from treepos.ports.renderer import RenderFailure
 
@@ -49,12 +50,9 @@ class LiveStateError(Exception):
     """A live-state file that can't be read, or holds a state GitHub couldn't."""
 
 
-type _AccountId = Annotated[int, Field(ge=1)]  # as GitHub numbers accounts
-
-
 class _TeamMember(BaseModel):
     model_config = STRICT
-    id: _AccountId
+    id: AccountId
     role: TeamRole = "member"
 
 
@@ -70,7 +68,7 @@ class _Team(BaseModel):
 
 class _Member(BaseModel):
     model_config = STRICT
-    id: _AccountId
+    id: AccountId
     role: Role = "member"
     pending: bool = False  # invited, not yet accepted
 

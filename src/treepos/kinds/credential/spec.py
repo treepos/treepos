@@ -12,6 +12,7 @@ from pydantic import Field
 from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.spec import Spec
+from treepos.ports.sign_in import Credential
 
 
 class Key(Spec):
@@ -20,3 +21,7 @@ class Key(Spec):
 
 class CredentialSpec(Spec):
     keys: Many[Key] = ()
+
+    def signs_in_as(self) -> Credential:
+        """What a run signs in as. Each implementation says which."""
+        raise NotImplementedError

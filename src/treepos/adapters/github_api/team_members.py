@@ -29,7 +29,7 @@ from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.team_member.address import address
 from treepos.github.team_member.model import ROLES, TeamMember
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
-from treepos.github.team_member.read_as import read_as
+from treepos.github.team_member.read_as import INVITED_AS, read_as
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -61,7 +61,7 @@ class TeamMembersReader:
         for invited in self._api.team_invitations(org, named):
             if invited.login is not None:
                 account = self._api.account_id(invited.login)
-                listed.setdefault(account, TeamMember(at, account))
+                listed.setdefault(account, TeamMember(at, account, INVITED_AS))
         return list(listed.values())
 
 

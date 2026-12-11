@@ -4,10 +4,9 @@ members.
 Its privacy, where it writes none, is GitHub's default (`github/team/nesting.py`). Whether it's a
 parent itself isn't asked here, as a live team can be under it that the tree doesn't show
 (`github/team/as_parent.py`). Its parent is named by slug, and its former names are the slugs a live
-team may still be under. Its members are its list's (`member_source/list/members.py`), each a plain
-member, since treepos's teams have no maintainers. With no list or registry built, none are read,
-and their errors hold the team. The tree is one org for now, so its org is looked for across the
-tree; with several, it's the one the team is in.
+team may still be under. Its members are its member source's, each a plain member, since treepos's
+teams have no maintainers. With no member source or registry built, none are read, and their errors
+hold the team.
 """
 
 from collections.abc import Iterator
@@ -23,8 +22,8 @@ from treepos.github.team.provider import PROVIDER
 from treepos.github.team.slug import slug
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
-from treepos.kinds.member_source.list.members import members_of
-from treepos.kinds.organization.people import org_registry
+from treepos.kinds.member_source.spec import MemberSourceSpec
+from treepos.kinds.organization.people import tree_org
 from treepos.kinds.team.spec import TeamSpec
 
 MEMBERS = FieldPath(("github", "members"))
@@ -42,9 +41,9 @@ def desired(team: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
 
 
 def _members(team: Built, at: str, ctx: TreeContext) -> Iterator[Wanted[Any]]:
-    source, org = team.child(MEMBERS), next(ctx.of_kind("organization"), None)
-    names = None if org is None else org_registry(org)
-    if source is None or org is None or names is None:
+    source, found = team.child(MEMBERS), tree_org(ctx)
+    if source is None or found is None:
         return
-    for account in members_of(source, org, names):
+    spec: MemberSourceSpec = source.placed.spec
+    for account in spec.accounts(*found):
         yield Wanted(TEAM_MEMBER_TYPE, TeamMember(at, account), team.node)

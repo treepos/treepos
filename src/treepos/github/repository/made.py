@@ -7,7 +7,7 @@ waits for the owner's create; and a writer fills in the ID the create answered w
 looked up by name, so it's always the repo this run made.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 from treepos.core.json import JSON
@@ -17,7 +17,6 @@ from treepos.github.repository.address import at
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.owner import ORG, OrgOwner, PendingOwner, RepoOwner, made, value_of
 from treepos.github.repository.type_name import TYPE_NAME
-from treepos.ports.github import WriteRefused
 
 
 def waits_for(marks: Marks) -> tuple[Key, ...]:
@@ -54,23 +53,19 @@ def read(values: JSON, owner: JSON, parse: Callable[[JSON], Marks]) -> Marks:
     return replace(parse({**values, "treepos_owner": value_of(ORG)}), owner=PendingOwner(owner))
 
 
-type Made = dict[str, dict[str, int]]  # a writer's: by org, the ID of each repo it made, by address
+class OwnerUnknown(Exception):
+    """Why a repo's marks can't be written: their owner has no ID to name it by."""
 
 
-def note(noted: Made, org: str, name: str, repo_id: int) -> None:
-    """Note in `noted` that the writer made repo `name` in `org`, and GitHub gave it `repo_id`."""
-    noted.setdefault(org, {})[at(name)] = repo_id
-
-
-def owned(marks: Marks, noted: Made, org: str) -> Marks:
-    """`marks`, written in `org`, with their owner's ID, where this run makes the owner and the
-    writer has noted it in `noted`. A `WriteRefused` where the owner isn't worked out, or the writer
-    didn't make it in `org`."""
+def owned(marks: Marks, made_here: Mapping[str, int]) -> Marks:
+    """`marks`, to be written, with their owner's ID, where this run makes the owner: `made_here`
+    is the ID of each repo the writer made in their org, by its address (`address.at`). An
+    `OwnerUnknown` where the owner isn't worked out, or the writer didn't make it."""
     if marks.owner is None:
-        raise WriteRefused(f"repo {marks.handle}'s owner isn't worked out")
+        raise OwnerUnknown(f"repo {marks.handle}'s owner isn't worked out")
     if not isinstance(marks.owner, PendingOwner):
         return marks
-    repo_id = noted.get(org, {}).get(at(marks.owner.name))
+    repo_id = made_here.get(at(marks.owner.name))
     if repo_id is None:
-        raise WriteRefused(f"its owner, repo {marks.owner.name}, wasn't made by this run")
+        raise OwnerUnknown(f"its owner, repo {marks.owner.name}, wasn't made by this run")
     return replace(marks, owner=made(marks.owner, repo_id))

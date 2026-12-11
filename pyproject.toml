@@ -136,10 +136,18 @@ A phase handles every kind and object type the same way, through the framework's
 its object type, as a part or a hook the phase calls."""
 
 [[tool.importlinter.contracts]]
-name = "The command line reaches the phases and adapters only through the pipeline"
+name = "The command line imports only the pipeline and core"
 type = "forbidden"
 source_modules = ["treepos.cli"]
-forbidden_modules = ["treepos.phases", "treepos.adapters"]
+forbidden_modules = [
+    "treepos.catalogue",
+    "treepos.phases",
+    "treepos.adapters",
+    "treepos.kinds",
+    "treepos.github",
+    "treepos.framework",
+    "treepos.ports",
+]
 allow_indirect_imports = true
 broken_contract_guidance = """
 The pipeline runs each command; the command line parses its arguments and reports. Add what the
@@ -195,3 +203,101 @@ allowed_importers = ["treepos.adapters.github_api"]
 broken_contract_guidance = """
 Everything else reaches GitHub through the adapter, so a change of client changes one package.
 Add what's needed to the adapter's client protocols in adapters/github_api/api/."""
+
+[[tool.importlinter.contracts]]
+name = "Only the GitHub adapter's tables and sign-in import its client"
+type = "protected"
+protected_modules = ["treepos.adapters.github_api.githubkit_api"]
+allowed_importers = [
+    "treepos.adapters.github_api.sign_in",
+    "treepos.adapters.github_api.tables",
+    "treepos.pipeline.live",  # a break docs/architecture.md lists, until it's fixed
+]
+broken_contract_guidance = """
+Everything else reaches the client through the protocols in adapters/github_api/api/, so a test
+gives it a fake. Add what's needed to the protocol, and its client in githubkit_api/."""
+
+[[tool.importlinter.contracts]]
+name = "The pipeline never imports an object type"
+type = "forbidden"
+source_modules = ["treepos.pipeline"]
+forbidden_modules = ["treepos.github"]
+allow_indirect_imports = true
+ignore_imports = [
+    # The forms of GitHub's values belong to no object type.
+    "treepos.pipeline.** -> treepos.github.values.**",
+]
+broken_contract_guidance = """
+The pipeline handles every object type the same way, through the catalogue and the adapters'
+tables. Put what's particular to one in the type, as a hook the pipeline or a phase calls."""
+
+[[tool.importlinter.contracts]]
+name = "An adapter never imports the run's facts"
+type = "forbidden"
+source_modules = ["treepos.adapters"]
+forbidden_modules = ["treepos.framework.run"]
+allow_indirect_imports = true
+broken_contract_guidance = """
+What a run's facts mean is the object types' and the pipeline's to say. Take the answer, as a
+table's `managed`, passed in by the pipeline."""
+
+[[tool.importlinter.contracts]]
+name = "A kind reaches no port, but to say what a credential signs in as"
+type = "forbidden"
+source_modules = ["treepos.kinds"]
+forbidden_modules = ["treepos.ports"]
+allow_indirect_imports = true
+ignore_imports = ["treepos.kinds.credential.** -> treepos.ports.sign_in"]
+broken_contract_guidance = """
+A kind is pure: it reads config and says what it produces. Reading files and secrets, and GitHub,
+is the adapters', which the pipeline hands what the kind says."""
+
+[[tool.importlinter.contracts]]
+name = "An object type never imports a port"
+type = "forbidden"
+source_modules = ["treepos.github"]
+forbidden_modules = ["treepos.ports"]
+allow_indirect_imports = true
+broken_contract_guidance = """
+An object type is pure, so its errors are its own: the adapter that calls it raises the port's."""
+
+[[tool.importlinter.contracts]]
+name = "Only the catalogue imports a contract's implementation"
+type = "protected"
+protected_modules = [  # a new implementation is added here
+    "treepos.kinds.credential.app_installation",
+    "treepos.kinds.credential.fine_grained_pat",
+    "treepos.kinds.member_source.list",
+    "treepos.kinds.ref.file",
+    "treepos.kinds.ref.repo",
+    "treepos.kinds.renderer.none",
+    "treepos.kinds.revision.branch",
+    "treepos.kinds.revision.commit",
+    "treepos.kinds.runner_secret.environment_secret",
+]
+allowed_importers = ["treepos.catalogue"]
+ignore_imports = [
+    # The pipeline gives each renderer kind its adapter.
+    "treepos.pipeline.runner_tree -> treepos.kinds.renderer.none",
+]
+broken_contract_guidance = """
+A field that holds a contract takes every implementation of it, so code that names one works with
+no other (docs/architecture.md, "How a kind is written"). Call a method the contract's spec
+declares, which each implementation writes."""
+
+[[tool.importlinter.contracts]]
+name = "Only the none renderer imports the YAML parser"
+type = "protected"
+protected_modules = ["ruamel"]
+allowed_importers = ["treepos.adapters.renderer_none"]
+broken_contract_guidance = """
+A renderer is the one place config is parsed, so one file never reads two ways. Take what it gives,
+through the renderer port."""
+
+[[tool.importlinter.contracts]]
+name = "Only the host adapter runs a program"
+type = "protected"
+protected_modules = ["subprocess"]
+allowed_importers = ["treepos.adapters.host"]
+broken_contract_guidance = """
+The host a run is on is the host adapter's. Reach it through a port."""

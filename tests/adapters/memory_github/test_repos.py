@@ -1,6 +1,7 @@
 """The in-memory GitHub's repos, against the repos contract."""
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 import pytest
 from tests.contracts.repos import MARKS, ORG, ReposContract, tree_manages
@@ -10,6 +11,7 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.repository.marks import PROPERTIES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation, SetMarks
+from treepos.github.repository.owner import PendingOwner
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 
@@ -36,3 +38,14 @@ def test_a_repo_isnt_marked_where_the_org_doesnt_define_the_marks() -> None:
     for operation in (SetMarks("api", MARKS, expect={}), CreateRepo(Repo("web", marks=MARKS))):
         with pytest.raises(WriteRefused, match="doesn't define treepos's custom properties"):
             writer.run(ORG, operation)
+
+
+def test_a_repo_isnt_made_for_an_owner_made_in_another_org() -> None:
+    github = MemoryGitHub(orgs=[ORG, "other"])
+    for org in (ORG, "other"):
+        github.properties(org).update(PROPERTIES)
+    writer = ReposWriter(github)
+    writer.run("other", CreateRepo(Repo("api", marks=MARKS)))
+    with pytest.raises(WriteRefused, match="repo api, wasn't made by this run"):
+        writer.run(ORG, CreateRepo(Repo("web", marks=replace(MARKS, owner=PendingOwner("api")))))
+    assert github.repos(ORG) == {}

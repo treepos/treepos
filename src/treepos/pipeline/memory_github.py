@@ -15,6 +15,7 @@ from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.framework.run import Run
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.managed import managed_by
 from treepos.ports.github import Reader
 
 
@@ -54,4 +55,4 @@ def write_back(github: MemoryGitHub, path: Path) -> None:
 
 def readers(github: MemoryGitHub, run: Run) -> Mapping[str, Reader[Any]]:
     """The in-memory GitHub's readers, its repos as the tree `run` plans reads them."""
-    return tables.readers(github, run=run)
+    return tables.readers(github, managed=managed_by(run))
