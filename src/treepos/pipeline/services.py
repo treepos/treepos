@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.pipeline.live import Opener, open_live
-from treepos.pipeline.plan.stamp import Stamp, new
+from treepos.pipeline.stamp import Stamp, new
 from treepos.ports.secrets import Secrets
 
 

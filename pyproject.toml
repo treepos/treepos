@@ -155,12 +155,37 @@ An adapter translates between a port and the outside world; config is the kinds'
 adapter needs through the port's own types, passed in by the pipeline."""
 
 [[tool.importlinter.contracts]]
-name = "The in-memory GitHub and the real one never import each other"
+name = "No adapter imports another"
 type = "independence"
-modules = ["treepos.adapters.github_api", "treepos.adapters.memory_github"]
+modules = ["treepos.adapters.*"]
+ignore_imports = [
+    # A live-state file is read as the none renderer reads YAML; this list only shrinks.
+    "treepos.adapters.memory_github.live_state -> treepos.adapters.renderer_none.parse",
+]
 broken_contract_guidance = """
-The in-memory GitHub stands in for the real one in tests and live-state files, so it can't depend
-on it. Put what both need in the github layer, or in ports."""
+Each adapter is the world behind its own port, and one changes without the others: the in-memory
+GitHub stands in for the real one, so it can't depend on it. Put what two need in a layer below
+both, such as github or ports."""
+
+[[tool.importlinter.contracts]]
+name = "No package imports a sibling that imports it back"
+type = "acyclic_siblings"
+ancestors = ["treepos"]
+ignore_imports = [
+    # Today's cycles, each broken here at one link; this list only shrinks.
+    # A kind holds its parts, and a part names what it's given, built of the kind, for types only.
+    "treepos.framework.kind -> treepos.framework.parts",
+    # An object type names what's wanted of it, which names the type, for types only.
+    "treepos.framework.object_type -> treepos.framework.tree",
+    # Repos are made once the properties that mark them are defined, which take the marks' form.
+    "treepos.github.repository.order -> treepos.github.mark_properties.order",
+    # A team's members follow the team, which reads them alongside it.
+    "treepos.github.team_member.follow -> treepos.github.team.type_name",
+    "treepos.github.team_member.order -> treepos.github.team.type_name",
+]
+broken_contract_guidance = """
+Two packages that import each other change together, so neither can be read or tested alone. Move
+what both need to one of them, or below both, or pass it in from above."""
 
 [[tool.importlinter.contracts]]
 name = "Only the GitHub adapter imports GitHub's client libraries"

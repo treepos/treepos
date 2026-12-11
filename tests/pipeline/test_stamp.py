@@ -3,7 +3,7 @@
 import re
 from uuid import UUID
 
-from treepos.pipeline.plan.stamp import new
+from treepos.pipeline.stamp import new
 
 
 def test_each_plan_run_draws_a_random_uuid_of_its_own() -> None:

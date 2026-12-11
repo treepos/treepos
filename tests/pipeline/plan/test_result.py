@@ -13,7 +13,7 @@ from treepos.framework.object_type import ObjectType
 from treepos.phases.reconcile.plan import Plan, Planned
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun
-from treepos.pipeline.plan.stamp import Stamp
+from treepos.pipeline.stamp import Stamp
 
 ACME = NodePath(("acme",))
 
