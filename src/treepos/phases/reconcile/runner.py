@@ -17,22 +17,19 @@ waiting for nothing, whatever is held. A type GitHub couldn't be read for plans 
 says about a pairing, such as a claim, is a finding beside the plan.
 A wanted object being planned that asks for what the org doesn't offer, such as a wiki on a private
 repo on GitHub Free, is an error for each such setting: it's still paired, so its live object isn't
-removed, but none of its operations is planned, nor is its rename followed or its pairing told; an
-operation of another object that needs what a left-out one provides is left out too, an error of its
-own.
+removed, but none of its operations is planned (`diffs.py`), nor is its rename followed or its
+pairing told.
 What a type spares (`ObjectType.spare`), such as the runner repo or the runner's own account, is
 never removed, whoever declares it, and even if it's barred; what it says of them is a finding for
 the run's root.
-What GitHub makes by itself as the plan runs, as the account it's applied as, such as a team's
-creator, is live too, once the operation that makes it has run, and is changed or removed.
+What GitHub makes by itself as the plan runs, such as a team's creator, is live too (`made.py`).
 """
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import replace
 from typing import Any
 
-from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.live import Unknown
 from treepos.core.outcome import Outcome
@@ -42,13 +39,15 @@ from treepos.framework.run import Run
 from treepos.framework.tree import Wanted
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.claims import claimed_twice
+from treepos.phases.reconcile.diffs import operations, refused
 from treepos.phases.reconcile.holds import held, is_held, reported
 from treepos.phases.reconcile.left import left
+from treepos.phases.reconcile.live import Live
+from treepos.phases.reconcile.made import made
 from treepos.phases.reconcile.order import in_order, step
 from treepos.phases.reconcile.pairing import paired as pair
 from treepos.phases.reconcile.plan import Plan, Planned
-
-type Live = Mapping[str, Mapping[str, Any]]  # the live objects of each type read, by address
+from treepos.phases.reconcile.removals import node_settled, remove_barred, remove_unwanted
 
 
 def reconcile(
@@ -79,8 +78,8 @@ def reconcile(
     planning = leaving.planning
     followed = _followed(live, types, _renames(planning, live))
     if run.account is not None:
-        diffs, _ = _diffs(planning, _pair(planning, followed), followed, live)
-        followed = _made(planning, diffs, run.account, followed, types)
+        diffs, _ = operations(planning, _pair(planning, followed), followed, live)
+        followed = made(planning, diffs, run.account, followed, types)
     paired = _pair(planning, followed)
     unwanted = _unwanted(live, meant, spared)
     limited = [
@@ -91,14 +90,14 @@ def reconcile(
     notices = [
         Finding(notice.code, w.node, notice.params)
         for w, at in zip(planning, paired, strict=True)
-        if not _refused(w, live)
+        if not refused(w, live)
         for notice in w.type.notice(
             w.model, None if at is None else followed[w.type.name][at], unwanted[w.type.name], run
         )
     ]
-    diffs, waiting = _diffs(planning, paired, followed, live)
+    diffs, waiting = operations(planning, paired, followed, live)
     out = barred - spared
-    chains = [[step(types[each.type], each)] for each in _barred(followed, out, types, run)]
+    chains = [[step(types[each.type], each)] for each in remove_barred(followed, out, types, run)]
     chains += [
         [step(w.type, Planned(w.type.name, op, w.node)) for op in ops]
         for w, ops in zip(planning, diffs, strict=True)
@@ -111,9 +110,9 @@ def reconcile(
     removable = {
         name: found
         for name, found in followed.items()
-        if settled or (name in alone and _ready(name, alone[name], wanted, planning, holds))
+        if settled or (name in alone and node_settled(name, alone[name], wanted, planning, holds))
     }
-    removals = _removals(removable, staying, out, types, run)
+    removals = remove_unwanted(removable, staying, out, types, run)
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
         plan,
@@ -127,111 +126,6 @@ def reconcile(
             *reported(holds),
         ),
     )
-
-
-def _ready(
-    name: str,
-    node: NodePath,
-    wanted: Sequence[Wanted[Any]],
-    planning: Sequence[Wanted[Any]],
-    holds: Mapping[NodePath, object],
-) -> bool:
-    """Whether `node`, which alone can want objects of type `name`, isn't held, and it wants each of
-    them wanted, every one of which is being planned."""
-    planned = {id(w) for w in planning}
-    mine = [w for w in wanted if w.type.name == name]
-    return not is_held(node, holds) and all(w.node == node and id(w) in planned for w in mine)
-
-
-def _refused(w: Wanted[Any], live: Live) -> bool:
-    """Whether `w` asks for what the org, of whose live objects `live` holds each type read,
-    doesn't offer it, so nothing of it is planned."""
-    return bool(w.type.limits(w.model, live))
-
-
-def _diffs(
-    planning: Sequence[Wanted[Any]], paired: Sequence[str | None], live: Live, read: Live
-) -> tuple[list[tuple[Any, ...]], list[Finding]]:
-    """Each wanted object's operations, a parent's as its type says a parent has to be, against the
-    live one it's paired with, if any: none for one asking for what the org, as `read`, doesn't
-    offer, and none that needs what one of those, or of the operations left out for it, provides;
-    and an error for each other object that loses one."""
-    parents = _parents(planning, live)
-    models = [
-        w.type.as_parent(w.model) if (w.type.name, w.type.address(w.model)) in parents else w.model
-        for w in planning
-    ]
-    found = [
-        w.type.diff(model, None if at is None else live[w.type.name][at])
-        for w, model, at in zip(planning, models, paired, strict=True)
-    ]
-    refused = [_refused(w, read) for w in planning]
-    kept = [[not no] * len(ops) for ops, no in zip(found, refused, strict=True)]
-    missing: set[Key] = set()
-    while True:  # what a left-out operation provides leaves out what needs it, in turn
-        gone = {
-            key
-            for w, ops, keeps in zip(planning, found, kept, strict=True)
-            for op, keep in zip(ops, keeps, strict=True)
-            if not keep
-            for key in w.type.provides(op)
-        }
-        if gone <= missing:
-            break
-        missing |= gone
-        for w, ops, keeps in zip(planning, found, kept, strict=True):
-            for i, op in enumerate(ops):
-                keeps[i] = keeps[i] and not missing & set(w.type.needs(op))
-    waiting = [
-        _waiting(w, ops, missing)
-        for w, ops, keeps, no in zip(planning, found, kept, refused, strict=True)
-        if not no and not all(keeps)
-    ]
-    diffs = [
-        tuple(op for op, keep in zip(ops, keeps, strict=True) if keep)
-        for ops, keeps in zip(found, kept, strict=True)
-    ]
-    return diffs, waiting
-
-
-def _parents(planning: Sequence[Wanted[Any]], live: Live) -> set[Key]:
-    """The key of each object that another of its own type, planned or live, is within."""
-    types = {w.type.name: w.type for w in planning}
-    each = [(w.type, w.model) for w in planning]
-    each += [(type, model) for name, type in types.items() for model in live[name].values()]
-    return {key for type, model in each for key in type.within(model) if key[0] == type.name}
-
-
-def _waiting(w: Wanted[Any], ops: tuple[Any, ...], missing: AbstractSet[Key]) -> Finding:
-    """The error for `w`, an operation of which needs what isn't planned, in `missing`."""
-    needed = sorted({f"{t} {k}" for op in ops for t, k in w.type.needs(op) if (t, k) in missing})
-    problem = f"it needs {', '.join(needed)}, which isn't planned"
-    params = {"type": w.type.name, "name": w.type.address(w.model), "problem": problem}
-    return Finding(Code.PLAN_LIMITATION, w.node, params)
-
-
-def _made(
-    planning: Sequence[Wanted[Any]],
-    diffs: Sequence[tuple[Any, ...]],
-    account: int,
-    live: Live,
-    types: Mapping[str, ObjectType[Any, Any]],
-) -> Live:
-    """`live`, with what GitHub makes by itself as `diffs` run as `account`, of each type read;
-    `live` itself where it makes nothing."""
-    made = [
-        (name, each)
-        for w, ops in zip(planning, diffs, strict=True)
-        for op in ops
-        for name, each in w.type.alongside(op, account, live)
-        if name in live
-    ]
-    if not made:
-        return live
-    grown = {name: dict(found) for name, found in live.items()}
-    for name, each in made:
-        grown[name][types[name].address(each)] = each
-    return grown
 
 
 def _pair(planning: Sequence[Wanted[Any]], live: Live) -> list[str | None]:
@@ -297,46 +191,6 @@ def _renames(planning: Sequence[Wanted[Any]], live: Live) -> Renames:
     renames: dict[str, dict[str, str]] = {w.type.name: {} for w in planning}
     for w, at in zip(planning, _pair(planning, live), strict=True):
         address = w.type.address(w.model)
-        if at is not None and at != address and not _refused(w, live):
+        if at is not None and at != address and not refused(w, live):
             renames[w.type.name][at] = address
     return renames
-
-
-def _barred(
-    live: Live, out: AbstractSet[Key], types: Mapping[str, ObjectType[Any, Any]], run: Run
-) -> Iterator[Planned]:
-    """The removal of each live object `out` names."""
-    for name, found in live.items():
-        barred = [each for address, each in found.items() if (name, address) in out]
-        if barred:
-            yield from (Planned(name, op, None) for op in types[name].remove(barred, run))
-
-
-def _removals(
-    followed: Live,
-    kept: AbstractSet[tuple[str, str | None]],
-    out: AbstractSet[Key],
-    types: Mapping[str, ObjectType[Any, Any]],
-    run: Run,
-) -> tuple[Planned, ...]:
-    """What nobody wants, removed as it will be once the plan's changes have run, but for what's
-    `out` by then, and what's within something removed, which GitHub removes with it."""
-    gone = {
-        (name, address): each
-        for name, found in followed.items()
-        for address, each in found.items()
-        if (name, address) not in kept
-    }
-    removals: list[Planned] = []
-    for name in followed:
-        type = types[name]
-        alone = [
-            each
-            for (of, at), each in gone.items()
-            if of == name
-            and (of, at) not in out
-            and not any(key in gone for key in type.within(each))
-        ]
-        if alone:
-            removals += (Planned(name, op, None) for op in type.remove(alone, run))
-    return tuple(removals)
