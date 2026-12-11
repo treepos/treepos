@@ -63,8 +63,8 @@ class Live:
     account: Account | None = None  # the account it's read as, where it's read as one
     # Its writers, which only apply asks for, and only with the runner object's credential.
     write: Callable[[], Mapping[str, Writer[Any]]] = _none_to_write
-    # Where other repos' files are read, for the tree's org, where it's signed in to GitHub.
-    source: Callable[[str], Source] | None = None
+    # Where other repos' files are read, each named `owner/name`, where it's signed in to GitHub.
+    source: Source | None = None
 
 
 class Opener(Protocol):
@@ -97,7 +97,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
                 (),
                 signed.identity,
                 write=lambda: writers(transport, alone=alone),
-                source=lambda owner: GitHubSource(SourceClient(transport), owner),
+                source=GitHubSource(SourceClient(transport)),
             )
         case LiveGitHub(credential=form):
             transport = Transport(client(read_token(form, repo=folder.path), retrying=Retrying()))
@@ -110,5 +110,5 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
                 None,
                 (RAW_TOKEN,),
                 account,
-                source=lambda owner: GitHubSource(SourceClient(transport), owner),
+                source=GitHubSource(SourceClient(transport)),
             )

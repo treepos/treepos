@@ -12,6 +12,7 @@ from treepos.framework.kind import Kind, Role
 from treepos.framework.spec import Spec
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
+from treepos.ports.source import NoRepo, NotAFile, SourceError
 
 BASE = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
 NODE = NodePath(("acme",))
@@ -33,13 +34,29 @@ CATALOGUE = Catalogue.build(
 )
 
 
-def read(files: dict[str, str]) -> tuple[Built | None, list[Finding]]:
-    source = MemorySource({BASE.repo: {BASE.revision: files}})
+class Refusing:
+    """A source that refuses every file, saying `why`."""
+
+    def __init__(self, why: SourceError) -> None:
+        self.why = why
+
+    def read(self, at: FileAt) -> str:
+        raise self.why
+
+
+def read(
+    files: dict[str, str] | SourceError, *, in_tree_org: bool = False
+) -> tuple[Built | None, list[Finding]]:
+    if isinstance(files, SourceError):
+        source = Refusing(files)
+    else:
+        source = MemorySource({BASE.repo: {BASE.revision: files}})
     reading = Reading(
         catalogue=CATALOGUE,
         source=source,
         renderers={"renderer/none": NoneRenderer()},
         default_renderer="renderer/none",
+        in_tree_org=lambda repo: in_tree_org,
     )
     outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=NODE)
     return outcome.value, list(outcome.findings)
@@ -89,3 +106,30 @@ def test_a_file_that_isnt_yaml_is_a_render_error_at_its_line() -> None:
     built, [finding] = read({BASE.path: "kind: [widget\n"})
     assert built is None
     assert (finding.code, finding.file, finding.line) == (Code.RENDER_ERROR, BASE, 2)
+
+
+MISSING = NoRepo("repo acme/org-tree isn't there", repo="acme/org-tree")
+
+
+def test_a_file_in_a_repo_the_tree_could_make_says_how_to_make_it_and_then_read_it() -> None:
+    _, [finding] = read(MISSING, in_tree_org=True)
+    assert (finding.code, finding.node, finding.file) == (Code.REF_REPO_MISSING, NODE, BASE)
+    assert finding.summary == (
+        "org-tree@main:.treepos/base.yaml can't be read: repo acme/org-tree isn't there. If this"
+        " tree is to make the repo, first apply its entry without this ref, then add"
+        " .treepos/base.yaml to the new repo, then put the ref back"
+    )
+    assert "path" not in finding.params  # the field path the result shows is left to it
+
+
+def test_a_missing_repo_outside_the_trees_org_is_just_unreadable() -> None:
+    _, [finding] = read(MISSING)
+    assert finding.code is Code.REF_UNREADABLE
+
+
+def test_a_path_that_isnt_a_file_says_a_ref_file_shares_one() -> None:
+    _, [finding] = read(NotAFile("it's a folder"))
+    assert (finding.code, finding.node, finding.file) == (Code.REF_NOT_A_FILE, NODE, BASE)
+    assert finding.summary.endswith(
+        "it's a folder. A ref reads one file: share a file with a ref/file"
+    )

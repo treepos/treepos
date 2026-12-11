@@ -6,10 +6,10 @@ import pytest
 
 from tests.support.github_data import SHA
 from treepos.core.files import Branch, Commit, FileAt
-from treepos.ports.source import Source, SourceError
+from treepos.ports.source import NoRepo, NotAFile, Source, SourceError
 
-MAIN = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
-PINNED = FileAt("org-tree", Commit(SHA), MAIN.path)
+MAIN = FileAt("acme/org-tree", Branch("main"), ".treepos/base.yaml")
+PINNED = FileAt(MAIN.repo, Commit(SHA), MAIN.path)
 
 
 class SourceContract:
@@ -27,18 +27,26 @@ class SourceContract:
     def test_an_empty_file_reads_as_empty_text(self) -> None:
         assert self.make({MAIN: ""}).read(MAIN) == ""
 
+    def test_a_repo_that_isnt_there_is_no_repo_naming_it(self) -> None:
+        with pytest.raises(NoRepo) as error:
+            self.make({MAIN: "a: 1\n"}).read(FileAt("acme/web", MAIN.revision, MAIN.path))
+        assert error.value.repo == "acme/web"
+
     @pytest.mark.parametrize(
         "missing",
-        [
-            FileAt("web", MAIN.revision, MAIN.path),
-            FileAt(MAIN.repo, Branch("dev"), MAIN.path),
-            FileAt(MAIN.repo, MAIN.revision, "other.yaml"),
-        ],
-        ids=["repo", "revision", "path"],
+        [FileAt(MAIN.repo, Branch("dev"), MAIN.path), FileAt(MAIN.repo, MAIN.revision, "o.yaml")],
+        ids=["revision", "path"],
     )
-    def test_anything_missing_is_an_error_never_an_empty_file(self, missing: FileAt) -> None:
-        with pytest.raises(SourceError):
+    def test_anything_else_missing_is_an_error_that_doesnt_blame_the_repo(
+        self, missing: FileAt
+    ) -> None:
+        with pytest.raises(SourceError) as error:
             self.make({MAIN: "a: 1\n"}).read(missing)
+        assert not isinstance(error.value, NoRepo)
+
+    def test_a_folder_is_not_a_file(self) -> None:
+        with pytest.raises(NotAFile):
+            self.make({MAIN: "a: 1\n"}).read(FileAt(MAIN.repo, MAIN.revision, ".treepos"))
 
     def test_a_path_in_another_case_is_another_file_as_on_github(self) -> None:
         upper = FileAt(MAIN.repo, MAIN.revision, MAIN.path.upper())

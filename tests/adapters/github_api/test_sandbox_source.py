@@ -22,7 +22,7 @@ from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.githubkit_api.source import SourceClient
 from treepos.adapters.github_api.source import GitHubSource
 from treepos.core.files import Branch, Commit, FileAt
-from treepos.ports.source import SourceError
+from treepos.ports.source import NoRepo, NotAFile, SourceError
 
 pytestmark = MARKS
 
@@ -60,17 +60,18 @@ def test_a_committed_file_is_read_at_its_branch_and_its_commit() -> None:
     clear_repos(transport, github, org)
     try:
         branch, sha = committed(github, org)
-        source = GitHubSource(SourceClient(transport), org)
+        source = GitHubSource(SourceClient(transport))
         for revision in (Branch(branch), Commit(sha)):
-            at = FileAt(REPO, revision, "teams/ops.yaml")
+            at = FileAt(f"{org}/{REPO}", revision, "teams/ops.yaml")
             assert eventually(partial(_read, source, at), lambda text: text == TEXT) == TEXT
-        with pytest.raises(SourceError, match="is a dir"):
-            source.read(FileAt(REPO, Branch(branch), "teams"))
-        with pytest.raises(SourceError, match="doesn't exist"):
-            source.read(FileAt(REPO, Branch(branch), "teams/gone.yaml"))
+        with pytest.raises(NotAFile, match="is a dir"):
+            source.read(FileAt(f"{org}/{REPO}", Branch(branch), "teams"))
+        with pytest.raises(SourceError, match="doesn't exist") as missing:
+            source.read(FileAt(f"{org}/{REPO}", Branch(branch), "teams/gone.yaml"))
+        assert not isinstance(missing.value, NoRepo)  # its repo is there
         for revision in (Branch(branch), Commit(sha)):
-            with pytest.raises(SourceError, match=f"repo {org}/never-made doesn't exist"):
-                source.read(FileAt("never-made", revision, "teams/ops.yaml"))
+            with pytest.raises(NoRepo, match=f"repo {org}/never-made doesn't exist"):
+                source.read(FileAt(f"{org}/never-made", revision, "teams/ops.yaml"))
     finally:  # no repo is left to hold a custom property up (test_sandbox_repos's `_undefine`)
         clear_repos(transport, github, org)
 

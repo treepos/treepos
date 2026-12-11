@@ -64,10 +64,11 @@ same names, though no run has tried one yet.
 | Repository: Contents | Read | Reads a ref's file, branch and commits in another repo |
 | Repository: Metadata | Read | Lists repos; GitHub grants it with any other |
 
-A permission left out never makes a blind write: what the credential can't read is a finding,
-and nothing that needs it is planned. An org setting it can't read is `setting_unread`; a whole
-kind of object it can't read, such as the repos or the members, is `live_unreadable`, which holds
-the tree; a ref's file is `ref_unreadable`; and a write GitHub refuses is an `apply_error`.
+A permission left out never makes a blind write: what the credential can't read is a finding, and
+nothing that needs it is planned. An org setting it can't read is `setting_unread`; a whole kind of
+object it can't read, such as the repos or the members, is `live_unreadable`, which holds the tree;
+a ref's file is `ref_unreadable`, or `ref_repo_missing` if its repo is in the tree's org; and a
+write GitHub refuses is an `apply_error`.
 
 ## The environment
 

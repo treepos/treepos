@@ -23,7 +23,7 @@ from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.walk import Resolve, build
 from treepos.ports.renderer import Failure, Rendered, RenderFailure, Scope
-from treepos.ports.source import SourceError
+from treepos.ports.source import NoRepo, NotAFile, SourceError
 
 MAX_HOPS = 16
 
@@ -51,8 +51,7 @@ def read_file(
     try:
         rendered = reading.renderers[renderer].render(scope)
     except SourceError as error:
-        params = {"file": str(at), "problem": str(error)}
-        return Outcome(None, (Finding(Code.REF_UNREADABLE, file_node, params, file=at),))
+        return Outcome(None, (_unreadable(error, at, file_node, reading),))
     except RenderFailure as failure:
         return Outcome(None, (_render_finding(failure, at, file_node),))
     walked = build(
@@ -139,9 +138,25 @@ def _renderer(ref: Built, default: str) -> str:
     return default if named is None else named.placed.definition.name
 
 
+def _unreadable(error: SourceError, at: FileAt, node: NodePath, reading: Reading) -> Finding:
+    """Why `at` can't be read: its repo, in the tree's org, isn't there, which the tree may make;
+    it isn't a file, which a ref/file shares; or some other reason, which the source says."""
+    params = {"file": str(at), "problem": str(error)}
+    match error:
+        case NoRepo(repo=repo) if reading.in_tree_org(repo):
+            return Finding(Code.REF_REPO_MISSING, node, params | {"file_path": at.path}, file=at)
+        case NotAFile():
+            return Finding(Code.REF_NOT_A_FILE, node, params, file=at)
+        case _:
+            return Finding(Code.REF_UNREADABLE, node, params, file=at)
+
+
+_UNREADABLE = frozenset({Code.REF_UNREADABLE, Code.REF_REPO_MISSING, Code.REF_NOT_A_FILE})
+
+
 def _at_the_ref(finding: Finding, target: FileAt, at: FieldPath) -> Finding:
     """A file that couldn't be read is reported at the ref, in the file holding it."""
-    if finding.code is Code.REF_UNREADABLE and finding.file == target and finding.at is None:
+    if finding.code in _UNREADABLE and finding.file == target and finding.at is None:
         return replace(finding, file=None, line=None, at=at)
     return finding
 

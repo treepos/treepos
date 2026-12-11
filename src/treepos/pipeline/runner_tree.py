@@ -3,7 +3,7 @@
 `plan` builds it to plan; `apply` builds it to learn the org it applies to, as the runner says.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.catalogue import CATALOGUE
@@ -17,8 +17,7 @@ from treepos.kinds.runner.spec import RunnerSpec
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.pipeline.runner_folder import RunnerFolder
-from treepos.pipeline.runner_source import RunnerSource
-from treepos.ports.source import Source
+from treepos.pipeline.runner_source import OtherRepos, RunnerSource
 
 
 @dataclass(frozen=True)
@@ -32,12 +31,15 @@ class RunnerTree:
         return None if self.tree is None else self.tree.child(FieldPath(("top",)))
 
 
-def compile_runner(folder: RunnerFolder, github: Source | None = None) -> RunnerTree:
+def compile_runner(folder: RunnerFolder, github: OtherRepos | None = None) -> RunnerTree:
     """The tree the runner file roots, if it holds a runner; `github` reads every repo but the
     runner's folder, once the run has signed in."""
     source = RunnerSource(folder, github)
     none = RENDERER_NONE.name
-    reading = Reading(CATALOGUE, source, {none: NoneRenderer()}, default_renderer=none)
+    renderers = {none: NoneRenderer()}
+    reading = Reading(CATALOGUE, source, renderers, default_renderer=none)
+    if github is not None:
+        reading = replace(reading, in_tree_org=github.in_org)
     compiled = compile_tree(folder.file, reading, file_node=NodePath())
     tree = compiled.value
     if tree is not None and tree.wrapped_by:

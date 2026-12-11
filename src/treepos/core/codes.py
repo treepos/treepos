@@ -38,6 +38,8 @@ class Code(StrEnum):
     DUPLICATE_ENTRY = "duplicate_entry"
     TEAM_DIRECTION = "team_direction"
     REF_UNREADABLE = "ref_unreadable"
+    REF_REPO_MISSING = "ref_repo_missing"
+    REF_NOT_A_FILE = "ref_not_a_file"
     RENDER_ERROR = "render_error"
     YAML_NOT_STRICT = "yaml_not_strict"
     REF_CYCLE = "ref_cycle"
@@ -83,6 +85,17 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.UNKNOWN_FIELD: CodeInfo("isn't a field of {kind}", Severity.ERROR, Effect.NODE),
     Code.TEAM_DIRECTION: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.REF_UNREADABLE: CodeInfo("{file} can't be read: {problem}", Severity.ERROR, Effect.NODE),
+    Code.REF_REPO_MISSING: CodeInfo(
+        "{file} can't be read: {problem}. If this tree is to make the repo, first apply its entry"
+        " without this ref, then add {file_path} to the new repo, then put the ref back",
+        Severity.ERROR,
+        Effect.NODE,
+    ),
+    Code.REF_NOT_A_FILE: CodeInfo(
+        "{file} can't be read: {problem}. A ref reads one file: share a file with a ref/file",
+        Severity.ERROR,
+        Effect.NODE,
+    ),
     Code.RENDER_ERROR: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.YAML_NOT_STRICT: CodeInfo("{problem}", Severity.ERROR, Effect.NODE),
     Code.REF_CYCLE: CodeInfo(
