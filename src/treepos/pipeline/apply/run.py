@@ -22,6 +22,8 @@ from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.framework.built import Built
 from treepos.framework.run import Run
+from treepos.kinds.organization.login import login
+from treepos.kinds.runner import held
 from treepos.phases.apply.runner import Applied, apply
 from treepos.pipeline import credential
 from treepos.pipeline.apply.plan_file import read_plan
@@ -32,11 +34,8 @@ from treepos.pipeline.runner_folder import RunnerFolder, runner_folder
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
-    login,
-    tree_id,
 )
 from treepos.pipeline.services import REAL, Services
-from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
 
 @dataclass(frozen=True)
@@ -81,13 +80,13 @@ def _to_github(
 ) -> Applying:
     runner = compiled.tree
     assert runner is not None  # its top was read, so it was
-    if runner.child(CREDENTIAL) is None:
+    if held.credential(runner) is None:
         raise BootstrapError(
             "applying to GitHub signs in with the runner object's credential, which it doesn't"
             " declare; pass --live-state <file> to apply to the live-state file instead"
         )
     state = opened(LiveGitHub(credential.RUNNER), folder=folder, runner=runner)
-    tree, account = tree_id(runner), state.account
+    tree, account = held.tree_id(runner), state.account
     applying = read_plan(
         plan,
         org=login(top),
@@ -102,7 +101,7 @@ def _to_github(
 
 def _to_file(plan: Path, live_state: Path, compiled: RunnerTree, top: Built) -> Applying:
     assert compiled.tree is not None  # its top was read, so it was
-    tree = tree_id(compiled.tree)
+    tree = held.tree_id(compiled.tree)
     state = from_live_state(live_state)
     github = state.github
     applying = read_plan(plan, org=login(top), snapshot=state.snapshot, tree_id=tree)

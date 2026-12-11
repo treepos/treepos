@@ -8,8 +8,8 @@ such bits, so there it's the folder's permissions that keep it private. `RUNNER`
 object's own credential, which signs in as its kind says.
 
 Nothing here ever repeats what `--credential` was given, or what a token holds: either could be a
-token pasted in the wrong place. A token must be one line of printable characters with no spaces,
-so a malformed one is refused here, before any HTTP library can quote it in an error.
+token pasted in the wrong place. A malformed token is refused before any HTTP library can quote it
+in an error (`adapters/github_api/sign_in/token.py`).
 """
 
 import os
@@ -20,7 +20,9 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, TextIO
 
+from treepos.adapters.github_api.sign_in.token import token as checked
 from treepos.pipeline.errors import BootstrapError
+from treepos.ports.sign_in import SignInError
 
 FORMS = "env:<VAR>, file:<path>, stdin or gh"
 RUNNER = "runner"  # the form naming the runner object's own credential
@@ -52,12 +54,10 @@ def read_token(
 
 def token(text: str, where: str) -> str:
     """The token `text` holds, checked to be one, read from `where`, which never names it."""
-    token = text.strip()
-    if not token:
-        raise BootstrapError(f"{where} holds no token")
-    if not all(c.isprintable() and not c.isspace() for c in token):
-        raise BootstrapError(f"{where} holds no token: a token is one line, with no spaces")
-    return token
+    try:
+        return checked(text, where)
+    except SignInError as error:
+        raise BootstrapError(str(error)) from None
 
 
 def _file(path: Path, repo: Path) -> str:

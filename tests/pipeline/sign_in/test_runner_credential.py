@@ -77,3 +77,16 @@ def test_a_runner_whose_top_couldnt_be_read_stops_the_run_with_no_org_to_sign_in
     assert tree is not None
     with pytest.raises(BootstrapError, match="top org couldn't be read"):
         signed_in(tree, {"KEY": "k-secret"})
+
+
+@respx.mock
+def test_a_key_that_cant_sign_in_stops_the_run_saying_why() -> None:
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(7, "someone")))
+    match = "key 1 signs in as someone, not the credential's account, bot"
+    with pytest.raises(BootstrapError, match=match):
+        signed_in(runner(pat("bot", "KEY")), {"KEY": "k-secret"})
+
+
+def test_a_keys_secret_the_job_lacks_stops_the_run_naming_the_secret() -> None:
+    with pytest.raises(BootstrapError, match="key 1's secret KEY isn't set in the job"):
+        signed_in(runner(pat("bot", "KEY")), {})

@@ -167,11 +167,6 @@ name = "Only the GitHub adapter imports GitHub's client libraries"
 type = "protected"
 protected_modules = ["githubkit", "httpx"]
 allowed_importers = ["treepos.adapters.github_api"]
-ignore_imports = [
-    # Signing in is still the pipeline's, until it moves into the adapter; these lines only go.
-    "treepos.pipeline.sign_in.app_installation -> githubkit",
-    "treepos.pipeline.sign_in.fine_grained_pat -> githubkit",
-]
 broken_contract_guidance = """
 Everything else reaches GitHub through the adapter, so a change of client changes one package.
 Add what's needed to the adapter's client protocols in adapters/github_api/api/."""
