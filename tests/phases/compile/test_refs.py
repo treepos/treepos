@@ -107,9 +107,11 @@ def yaml(document: dict[str, Any]) -> str:
     return json.dumps(document)
 
 
-def read(files: dict[FileAt, dict[str, Any] | str]) -> tuple[Built | None, list[Finding]]:
+def read(
+    files: dict[FileAt, dict[str, Any] | str], *, org: str | None = None
+) -> tuple[Built | None, list[Finding]]:
     texts = {at: c if isinstance(c, str) else yaml(c) for at, c in files.items()}
-    outcome = read_files(texts, BASE, catalogue=CATALOGUE, file_node=ACME)
+    outcome = read_files(texts, BASE, catalogue=CATALOGUE, file_node=ACME, org=org)
     return outcome.value, list(outcome.findings)
 
 
@@ -178,6 +180,25 @@ def test_a_repo_ref_reads_another_repo_at_its_revision() -> None:
         at=written("revision/branch", name="main"),
     )
     top, findings = read({BASE: realm("acme", widgets=[ref]), elsewhere: widget("docs", size=3)})
+    assert findings == []
+    assert top is not None
+    assert top.children[0].built.placed.spec == Widget(size=3)
+
+
+def test_a_repo_named_alone_is_read_in_the_trees_org_once_its_known() -> None:
+    elsewhere = FileAt("acme/widgets", MAIN, "docs.yaml")
+    ref = written(
+        "ref/repo",
+        "docs",
+        repo="widgets",
+        path="docs.yaml",
+        at=written("revision/branch", name="main"),
+    )
+    files: dict[FileAt, dict[str, Any] | str] = {
+        BASE: realm("acme", widgets=[ref]),
+        elsewhere: widget("docs", size=3),
+    }
+    top, findings = read(files, org="acme")
     assert findings == []
     assert top is not None
     assert top.children[0].built.placed.spec == Widget(size=3)

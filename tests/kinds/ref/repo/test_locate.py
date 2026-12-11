@@ -28,7 +28,12 @@ def test_it_points_at_its_path_in_its_repo_at_its_revision(
     at: dict[str, Any], revision: Branch | Commit
 ) -> None:
     ref = built_ok(repo_ref(at))
-    assert locate(ref, WITHIN).file == FileAt("platform-config", revision, "repos/web.yaml")
+    assert locate(ref, WITHIN, None).file == FileAt("platform-config", revision, "repos/web.yaml")
+
+
+def test_a_repo_named_alone_is_in_the_trees_org_once_the_runner_names_it() -> None:
+    ref = built_ok(repo_ref(written("revision/branch", name="main")))
+    assert locate(ref, WITHIN, "acme").file.repo == "acme/platform-config"
 
 
 def test_it_may_point_at_another_owners_repo() -> None:
@@ -41,7 +46,7 @@ def test_it_may_point_at_another_owners_repo() -> None:
     )
     ref, _ = built(document)
     assert ref is not None
-    assert locate(ref, WITHIN).file.repo == "other-org/config"
+    assert locate(ref, WITHIN, "acme").file.repo == "other-org/config"
 
 
 def test_one_whose_revision_isnt_valid_points_nowhere() -> None:
@@ -49,7 +54,7 @@ def test_one_whose_revision_isnt_valid_points_nowhere() -> None:
     assert [f.split(":")[0] for f in findings] == ["spec.at.spec.sha"]
     assert ref is not None
     with pytest.raises(LocateError, match="revision isn't valid"):
-        locate(ref, WITHIN)
+        locate(ref, WITHIN, None)
 
 
 def test_it_points_with_the_renderer_it_names() -> None:
@@ -59,4 +64,4 @@ def test_it_points_with_the_renderer_it_names() -> None:
             "ref/repo", "web", repo="r", path="a.yaml", at=at, renderer=written("renderer/none")
         )
     )
-    assert locate(ref, WITHIN).renderer == "renderer/none"
+    assert locate(ref, WITHIN, None).renderer == "renderer/none"

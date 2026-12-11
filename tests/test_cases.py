@@ -44,9 +44,9 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.cli.main import main
 from treepos.core.codes import Code
 from treepos.pipeline.memory_github import from_live_state, readers
-from treepos.pipeline.plan.stamp import Stamp
 from treepos.pipeline.result.header import RESULT
 from treepos.pipeline.services import Services
+from treepos.pipeline.stamp import Stamp
 
 CASES = Path(__file__).parent / "cases"
 SHARED = CASES / "_shared"

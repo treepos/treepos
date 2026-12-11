@@ -69,7 +69,7 @@ def test_an_implementation_is_named_for_its_contract() -> None:
     assert kind(Value, "value", Role.VALUE).implements is None
 
 
-def _nowhere(ref: Any, within: Any) -> Any:
+def _nowhere(ref: Any, within: Any, org: Any) -> Any:
     return within
 
 

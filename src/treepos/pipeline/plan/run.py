@@ -28,7 +28,6 @@ from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
 from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.live import LiveGitHub, LiveSource
-from treepos.pipeline.plan.stamp import Stamp, new
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_source import OtherRepos
@@ -37,6 +36,7 @@ from treepos.pipeline.runner_tree import (
     compile_runner,
 )
 from treepos.pipeline.services import REAL, Services
+from treepos.pipeline.stamp import Stamp, new
 
 
 @dataclass(frozen=True)
