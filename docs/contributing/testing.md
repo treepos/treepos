@@ -78,7 +78,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 ## Ports, fakes and contract tests
 
 **Code that reaches outside does it through a port**, a `Protocol` in `src/treepos/ports/`: reading a
-file, rendering it, and a reader and a writer for each GitHub object type
+file, rendering it, reading secrets, and a reader and a writer for each GitHub object type
 ([architecture](../architecture.md#how-a-github-object-is-written)). A GitHub object type's
 contract suite is GitHub's rules for it; a test marked `unverified` states one research doesn't
 record from GitHub's docs, for a sandbox org run to confirm (`pytest -m unverified`). The rest is pure ([architecture](../architecture.md#the-phases)),
@@ -153,8 +153,9 @@ A pull request that touches any of it has a passing sandbox run of its last comm
 merged, and says so under *How it's tested*. The maintainer, who holds the CI org's token, makes
 the run with `pytest -m sandbox` against that org from a terminal, though not while the nightly run
 is running, as two runs undo each other's work. A failure GitHub's timing explains is run again,
-never merged past. The run signs in with a token, so a change to signing in as an App is also tried
-by hand, as no run signs in as one yet.
+never merged past. The run signs in with its token as a fine-grained PAT
+(`tests/adapters/github_api/sign_in/test_sandbox.py`); signing in as an App isn't tested against
+GitHub yet, since no App is installed on the CI org.
 
 **A mock is for checking a call that no fake can show**, such as a write to GitHub that must not
 happen. Make it from the port, `create_autospec(Source, instance=True)`, so it fails as soon as the

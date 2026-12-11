@@ -68,7 +68,7 @@ def run_plan(
     top = compiled.top
     if _unsigned(live, compiled):
         return PlanRun(compiled.findings, None, (), stamp=stamped)
-    state = services.open_live(live, folder=folder, runner=compiled.tree)
+    state = services.open_live(live, folder=folder, secrets=services.secrets, runner=compiled.tree)
     if state.source is not None and top is not None:  # signed in: other repos can be read now
         compiled = compile_runner(folder, OtherRepos(state.source, login(top)))
         top = compiled.top

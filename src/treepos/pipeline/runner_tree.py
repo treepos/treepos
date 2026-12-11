@@ -13,6 +13,7 @@ from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.kinds.renderer.none import RENDERER_NONE
 from treepos.kinds.runner import held
+from treepos.kinds.runner.file import file_problem
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.pipeline.runner_folder import RunnerFolder
@@ -41,14 +42,8 @@ def compile_runner(folder: RunnerFolder, github: OtherRepos | None = None) -> Ru
         reading = replace(reading, in_tree_org=github.in_org)
     compiled = compile_tree(folder.file, reading, file_node=NodePath())
     tree = compiled.value
-    if tree is not None and tree.wrapped_by:
-        problem = "the runner file holds the runner, never a policy around it: wrap its top instead"
-        wrong = Finding(
-            Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=folder.file
-        )
-        return RunnerTree(None, (*compiled.findings, wrong))
-    if tree is None or tree.placed.definition.name == "runner":
+    problem = None if tree is None else file_problem(tree)
+    if problem is None:
         return RunnerTree(tree, compiled.findings)
-    problem = f"the runner file holds {tree.placed.definition.name}, not runner"
     wrong = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=folder.file)
     return RunnerTree(None, (*compiled.findings, wrong))

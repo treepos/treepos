@@ -14,6 +14,7 @@ from treepos.pipeline.live import Live, LiveGitHub, LiveSource
 from treepos.pipeline.memory_github import readers
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.services import Services
+from treepos.ports.secrets import Secrets
 from treepos.ports.source import Source
 
 
@@ -22,7 +23,13 @@ def signed_in_as(
 ) -> Services:
     github.creator = account.id
 
-    def opened(source: LiveSource, *, folder: RunnerFolder, runner: Built | None = None) -> Live:
+    def opened(
+        source: LiveSource,
+        *,
+        folder: RunnerFolder,
+        secrets: Secrets,
+        runner: Built | None = None,
+    ) -> Live:
         assert isinstance(source, LiveGitHub), f"only live GitHub is opened as {account.login}"
         return Live(
             lambda run: readers(github, run),

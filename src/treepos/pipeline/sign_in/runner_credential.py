@@ -5,9 +5,6 @@ with: the run stops, saying so, since there's nothing else it may sign in as. An
 the top org.
 """
 
-import os
-from collections.abc import Mapping
-
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.adapters.github_api.sign_in.credential import sign_in
 from treepos.adapters.github_api.sign_in.signed_in import SignedIn
@@ -18,15 +15,14 @@ from treepos.kinds.runner import held
 from treepos.pipeline import credential
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.keys import keys
+from treepos.ports.secrets import Secrets
 from treepos.ports.sign_in import SignInError
 
 
 def signed_in(
-    runner: Built | None,
-    environ: Mapping[str, str] = os.environ,
-    *,
-    retrying: Retrying | None = None,
+    runner: Built | None, secrets: Secrets, *, retrying: Retrying | None = None
 ) -> SignedIn:
+    """`runner`'s credential signed in with, its keys read from `secrets`."""
     declared = None if runner is None else held.credential(runner)
     top = None if runner is None else held.top(runner)
     if declared is None:
@@ -39,7 +35,7 @@ def signed_in(
             "the runner's top org couldn't be read, so there's no org to sign in to"
         )
     try:
-        signs_in, secrets = signs_in_as(declared)
-        return sign_in(signs_in, login(top), keys(secrets, environ), retrying or Retrying())
+        signs_in, names = signs_in_as(declared)
+        return sign_in(signs_in, login(top), keys(names, secrets), retrying or Retrying())
     except SignInError as error:
         raise BootstrapError(str(error)) from error

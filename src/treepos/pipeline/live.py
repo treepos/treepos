@@ -31,10 +31,10 @@ from treepos.pipeline import credential, memory_github
 from treepos.pipeline.credential import read_token
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.preview import RAW_TOKEN
-from treepos.pipeline.read_in_full import read_in_full
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.sign_in.runner_credential import signed_in
 from treepos.ports.github import Reader, Writer
+from treepos.ports.secrets import Secrets
 from treepos.ports.source import Source
 
 
@@ -71,14 +71,22 @@ class Opener(Protocol):
     """How a run opens live state: `open_live`, or a test's stand-in."""
 
     def __call__(
-        self, source: LiveSource, *, folder: RunnerFolder, runner: Built | None = None
+        self,
+        source: LiveSource,
+        *,
+        folder: RunnerFolder,
+        secrets: Secrets,
+        runner: Built | None = None,
     ) -> Live: ...
 
 
-def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None = None) -> Live:
+def open_live(
+    source: LiveSource, *, folder: RunnerFolder, secrets: Secrets, runner: Built | None = None
+) -> Live:
     """Readers of `source`'s live state; a `BootstrapError` if it can't be read at all. `runner`
-    is the runner object, whose credential the form `runner` signs in with. Live GitHub is read
-    and written through clients that share the run's one retry policy."""
+    is the runner object, whose credential the form `runner` signs in with; what either signs in
+    with is read from `secrets`. Live GitHub is read and written through clients that share the
+    run's one retry policy."""
     match source:
         case LiveStateFile(path=path):
             state = memory_github.from_live_state(path)
@@ -89,10 +97,10 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
                 (),
             )
         case LiveGitHub(credential=credential.RUNNER):
-            signed = signed_in(runner, retrying=Retrying())
+            signed = signed_in(runner, secrets, retrying=Retrying())
             transport, alone = signed.transport, AloneReads()  # one read of each repo alone per run
             return Live(
-                lambda run: readers(transport, full=read_in_full(run), alone=alone),
+                lambda run: readers(transport, run=run, alone=alone),
                 None,
                 (),
                 signed.identity,
@@ -100,13 +108,15 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
                 source=GitHubSource(SourceClient(transport)),
             )
         case LiveGitHub(credential=form):
-            transport = Transport(client(read_token(form, repo=folder.path), retrying=Retrying()))
+            transport = Transport(
+                client(read_token(form, repo=folder.path, secrets=secrets), retrying=Retrying())
+            )
             try:
                 account = SessionClient(transport).identity()
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             return Live(
-                lambda run: readers(transport, full=read_in_full(run), alone=AloneReads()),
+                lambda run: readers(transport, run=run, alone=AloneReads()),
                 None,
                 (RAW_TOKEN,),
                 account,
