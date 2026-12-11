@@ -179,9 +179,7 @@ known in two layers is written twice.
 Where the code doesn't keep to this yet, each line only goes:
 
 - The pipeline reads a credential's keys from the job itself (`pipeline/sign_in/keys.py`), not
-  through a port. `runner_tree.py` checks the runner file holds a `runner`, which is the runner
-  kind's to check. `read_in_full.py` asks the repository object type which repos a tree reads in
-  full.
+  through a port.
 - The pipeline names a repo a ref gives alone with the tree's org (`pipeline/runner_source.py`),
   which is what the `ref/repo` kind's `repo` field means.
 

@@ -31,7 +31,6 @@ from treepos.pipeline import credential, memory_github
 from treepos.pipeline.credential import read_token
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.preview import RAW_TOKEN
-from treepos.pipeline.read_in_full import read_in_full
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.sign_in.runner_credential import signed_in
 from treepos.ports.github import Reader, Writer
@@ -92,7 +91,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             signed = signed_in(runner, retrying=Retrying())
             transport, alone = signed.transport, AloneReads()  # one read of each repo alone per run
             return Live(
-                lambda run: readers(transport, full=read_in_full(run), alone=alone),
+                lambda run: readers(transport, run=run, alone=alone),
                 None,
                 (),
                 signed.identity,
@@ -106,7 +105,7 @@ def open_live(source: LiveSource, *, folder: RunnerFolder, runner: Built | None 
             except ApiError as error:
                 raise BootstrapError(f"the token's account can't be read: {error}") from error
             return Live(
-                lambda run: readers(transport, full=read_in_full(run), alone=AloneReads()),
+                lambda run: readers(transport, run=run, alone=AloneReads()),
                 None,
                 (RAW_TOKEN,),
                 account,
