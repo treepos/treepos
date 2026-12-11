@@ -9,11 +9,10 @@ from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.catalogue import CATALOGUE
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
-from treepos.core.paths import FieldPath, NodePath
+from treepos.core.paths import NodePath
 from treepos.framework.built import Built
-from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.renderer.none import RENDERER_NONE
-from treepos.kinds.runner.spec import RunnerSpec
+from treepos.kinds.runner import held
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.pipeline.runner_folder import RunnerFolder
@@ -28,7 +27,7 @@ class RunnerTree:
     @property
     def top(self) -> Built | None:
         """The top org, if it was read."""
-        return None if self.tree is None else self.tree.child(FieldPath(("top",)))
+        return None if self.tree is None else held.top(self.tree)
 
 
 def compile_runner(folder: RunnerFolder, github: OtherRepos | None = None) -> RunnerTree:
@@ -53,17 +52,3 @@ def compile_runner(folder: RunnerFolder, github: OtherRepos | None = None) -> Ru
     problem = f"the runner file holds {tree.placed.definition.name}, not runner"
     wrong = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": problem}, file=folder.file)
     return RunnerTree(None, (*compiled.findings, wrong))
-
-
-def tree_id(runner: Built) -> str:
-    """The tree's ID, which the runner object declares and its marks name."""
-    spec: RunnerSpec = runner.placed.spec
-    return spec.tree
-
-
-def login(top: Built) -> str:
-    """The top org's login."""
-    spec = top.placed.spec
-    if not isinstance(spec, OrganizationSpec):  # the runner holds an organization
-        raise TypeError(f"the runner's top is {top.placed.definition.name}, not an organization")
-    return spec.github.login

@@ -20,6 +20,8 @@ from treepos.adapters.github_api.api.account import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.framework.run import Run
+from treepos.kinds.organization.login import login
+from treepos.kinds.runner import held
 from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
@@ -33,11 +35,8 @@ from treepos.pipeline.runner_source import OtherRepos
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
-    login,
-    tree_id,
 )
 from treepos.pipeline.services import REAL, Services
-from treepos.pipeline.sign_in.runner_credential import CREDENTIAL
 
 
 @dataclass(frozen=True)
@@ -76,7 +75,7 @@ def run_plan(
     reasons = preview(state.preview)
     if compiled.tree is None or top is None:
         return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
-    tree = tree_id(compiled.tree)
+    tree = held.tree_id(compiled.tree)
     run = Run(tree, top.node, runner_repo_id, None if state.account is None else state.account.id)
     observed = observe(login(top), state.read(run), run=run)
     found = (*compiled.findings, *observed.findings)
@@ -107,6 +106,6 @@ def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:
     couldn't be built: their errors are the result, since there's nothing to sign in with."""
     if live != LiveGitHub(RUNNER):
         return False
-    held = None if compiled.tree is None else compiled.tree.child(CREDENTIAL)
-    unread = held is None or compiled.top is None
+    declared = None if compiled.tree is None else held.credential(compiled.tree)
+    unread = declared is None or compiled.top is None
     return unread and any(finding.effect is not None for finding in compiled.findings)
