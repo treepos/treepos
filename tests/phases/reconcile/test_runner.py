@@ -470,7 +470,10 @@ def test_what_a_type_spares_is_never_removed_and_its_notices_are_the_roots_first
 
 
 def owning(
-    wanted: Sequence[Wanted[Dir]], live: Mapping[str, Dir], run: Run
+    wanted: Sequence[Wanted[Dir]],
+    declared_by: Sequence[int | None],
+    live: Mapping[str, Dir],
+    run: Run,
 ) -> tuple[Wanted[Dir], ...]:
     """Each wanted dir's own: the live dir with its name upper-cased, where there's one."""
     return tuple(
@@ -487,6 +490,24 @@ def test_a_type_says_what_each_wanted_one_owns_already_before_anything_is_paired
     )
     assert [f.code for f in outcome.findings] == [Code.NAME_CHANGED]
     assert outcome.value.operations == ()
+
+
+def test_a_types_own_is_told_which_wanted_one_each_is_declared_by() -> None:
+    told: list[Sequence[int | None]] = []
+
+    def telling(
+        wanted: Sequence[Wanted[Dir]],
+        declared_by: Sequence[int | None],
+        live: Mapping[str, Dir],
+        run: Run,
+    ) -> tuple[Wanted[Dir], ...]:
+        told.append(declared_by)
+        return tuple(wanted)
+
+    typed = replace(DIRS, own=telling)
+    wanted = [Wanted(typed, Dir("a"), ACME, declares=SUB), Wanted(typed, Dir("b"), SUB)]
+    reconcile(wanted, Snapshot("acme", {"dir": {}}), {"dir": typed}, run=RUN)
+    assert told == [[None, 0]]
 
 
 def test_a_type_says_what_its_own_is_and_what_it_spares_only_where_it_was_read() -> None:

@@ -1,7 +1,7 @@
 """What a part that reads the whole tree is given, and what a desired part says: what a kind wants,
 what's barred, and what only its node can want."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,6 +36,13 @@ class Wanted[M]:
     # wasn't, so nothing is planned for it.
     whole: bool = True
     own: Own | None = None  # the live one that's its own already, where GitHub says
+
+
+def declarers(wanted: Sequence[Wanted[Any]]) -> list[int | None]:
+    """For each of `wanted`, the place among them of the one whose node it's declared in, as a
+    repo's config is a node of its own; none where none of them opens it, such as the run's root."""
+    opens = {w.declares: index for index, w in enumerate(wanted) if w.declares is not None}
+    return [opens.get(w.node) for w in wanted]
 
 
 @dataclass(frozen=True)

@@ -42,8 +42,8 @@ nothing is silently unenforced (I10), and the object isn't planned, nor what nee
 which half of what it asks for was meant is for its author to say, never the reconciler.
 
 `own` is the wanted objects of the type, each with what's its own already among the live ones by
-address, such as a repo's owner and the live repo its marks say is its: the first thing reconcile
-does with a type it read.
+address, such as a repo's owner and the live repo its marks say is its, given which of them each is
+declared by, if one is (`tree.declarers`): the first thing reconcile does with a type it read.
 
 `spare` is the live objects of the type no plan removes, whoever declares them, with a notice for
 the root about them, given which live ones the tree declares, such as the runner repo, with a
@@ -95,7 +95,7 @@ class Spared:
 
 
 def _owned_already[M](
-    wanted: Sequence[Wanted[M]], live: Mapping[str, M], run: Run
+    wanted: Sequence[Wanted[M]], declared_by: Sequence[int | None], live: Mapping[str, M], run: Run
 ) -> tuple[Wanted[M], ...]:
     return tuple(wanted)
 
@@ -144,7 +144,7 @@ class ObjectType[M, Op]:
     notice: Callable[[M, M | None, Sequence[M], Run], tuple[Notice, ...]] = _nothing_to_say
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made
-    own: Callable[[Sequence[Wanted[M]], Mapping[str, M], Run], tuple[Wanted[M], ...]] = (
-        _owned_already
-    )
+    own: Callable[
+        [Sequence[Wanted[M]], Sequence[int | None], Mapping[str, M], Run], tuple[Wanted[M], ...]
+    ] = _owned_already
     spare: Callable[[Mapping[str, M], Set[str], Run], Spared] = _none_spared

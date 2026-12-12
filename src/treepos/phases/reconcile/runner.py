@@ -36,7 +36,7 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import Key, ObjectType, Renames
 from treepos.framework.run import Run
-from treepos.framework.tree import Wanted
+from treepos.framework.tree import Wanted, declarers
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.claims import claimed_twice
 from treepos.phases.reconcile.diffs import operations, refused
@@ -141,7 +141,8 @@ def _owned(wanted: Sequence[Wanted[Any]], live: Live, run: Run) -> list[Wanted[A
             by_type.setdefault(w.type.name, []).append(index)
     done = list(wanted)
     for name, indexes in by_type.items():
-        owned = wanted[indexes[0]].type.own([wanted[i] for i in indexes], live[name], run)
+        of_type = [wanted[i] for i in indexes]
+        owned = of_type[0].type.own(of_type, declarers(of_type), live[name], run)
         for index, each in zip(indexes, owned, strict=True):
             done[index] = each
     return done
