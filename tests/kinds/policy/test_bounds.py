@@ -74,16 +74,6 @@ def test_every_policy_above_applies_at_once_and_the_nearest_refusing_is_named() 
     assert "policy inner doesn't allow it" in summary
 
 
-def test_a_grant_an_ancestor_doesnt_allow_is_the_lower_policys_error_naming_the_ancestor() -> None:
-    outer = TEAMS | {"writable": ["github.name"]}
-    inner = TEAMS | {"writable": ["github.privacy"]}
-    found = verdict(policy("outer", policy("inner", team("devs"), inner), outer, DELEGATION))
-    assert (
-        "spec.teams[0].spec.child.spec.rules",
-        "rule teams makes github.privacy writable on team, which policy outer doesn't allow",
-    ) in found
-
-
 def test_a_policy_below_another_is_written_only_where_a_rule_makes_policies_writable() -> None:
     outer = TEAMS | {"writable": ["*"]}
     found = verdict(
@@ -115,9 +105,20 @@ def test_a_rules_handle_and_exclude_choose_what_it_applies_to() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "outer",
+    [["github.name"], ["*", "!github.privacy"]],
+    ids=["an ancestor not granting it", "an ancestor taking it out"],
+)
 @pytest.mark.parametrize("granted", ["github.privacy", "github"])
-def test_a_grant_of_what_an_ancestor_takes_out_is_the_lower_policys_error_too(granted: str) -> None:
-    outer = TEAMS | {"writable": ["*", "!github.privacy"]}
+def test_a_grant_wider_than_an_ancestors_is_no_error_and_the_ancestor_still_refuses_the_write(
+    outer: list[str], granted: str
+) -> None:
     inner = TEAMS | {"writable": [granted]}
-    found = verdict(policy("outer", policy("inner", team("devs"), inner), outer, DELEGATION))
-    assert said(found, RULES, f"makes {granted} writable", "policy outer")
+    below = policy("inner", team("devs", privacy="closed"), inner)
+    found = verdict(policy("outer", below, TEAMS | {"writable": outer}, DELEGATION))
+    assert (
+        "spec.teams[0].spec.child.spec.child.spec.github.privacy",
+        "team devs's github.privacy isn't writable here: policy outer doesn't allow it",
+    ) in found
+    assert not any(at.startswith(RULES) for at, _ in found)

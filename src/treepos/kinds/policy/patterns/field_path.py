@@ -31,15 +31,6 @@ class FieldPathPattern:
             return False
         return all(_step(want, got) for want, got in zip(self.segments, path, strict=False))
 
-    def inside(self, other: FieldPathPattern) -> bool:
-        """Whether every field this covers, `other` covers too."""
-        if len(self.segments) < len(other.segments):
-            return False
-        same = self.segments[: len(other.segments)] == other.segments
-        if not other.open:
-            return same
-        return same and (len(self.segments) > len(other.segments) or self.open)
-
 
 def _step(want: str, got: str | int) -> bool:
     return type(got) is int if want == EACH else want == got  # an index, never a boolean

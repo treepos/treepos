@@ -1,5 +1,5 @@
-"""A policy's checks across what it passes through: distinct, required, globs inside its ancestors',
-and checks looser than theirs."""
+"""A policy's checks across what it passes through: distinct and required, and never a check
+weighed against an ancestor's."""
 
 from typing import Any
 
@@ -65,61 +65,39 @@ def names(*globs: str) -> dict[str, Any]:
     return TEAMS | {"validate": [{"path": "github.name", "glob": list(globs)}]}
 
 
-def test_a_glob_inside_every_ancestors_glob_at_the_same_path_adds_nothing_to_report() -> None:
-    inner = policy("inner", team("platform-data"), names("platform-data-*", "platform-data"))
-    assert found(policy("outer", inner, names("platform-*", "platform"), DELEGATION)) == []
-
-
-def test_a_glob_reaching_outside_an_ancestors_is_the_lower_rules_error_naming_the_ancestor() -> (
-    None
-):
-    wider = policy("inner", team("platform"), names("*"))
-    assert (
+def test_a_glob_wider_than_an_ancestors_is_no_error_and_the_ancestors_glob_still_holds() -> None:
+    wider = names("*")
+    outer = names("platform-*", "platform")
+    assert found(policy("outer", policy("inner", team("platform"), wider), outer, DELEGATION)) == []
+    [(code, at, summary)] = found(
+        policy("outer", policy("inner", team("ops"), wider), outer, DELEGATION)
+    )
+    assert (code, at) == (
         Code.POLICY_VIOLATION,
-        "spec.teams[0].spec.child.spec.rules[0].validate[0]",
-        "rule teams's glob * at github.name reaches outside rule teams of policy outer, by acme",
-    ) in found(policy("outer", wider, names("platform-*", "platform"), DELEGATION))
-
-
-def test_a_glob_is_held_inside_every_ancestors_not_only_the_nearest() -> None:
-    wider = policy("inner", team("platform"), names("*"))
-    middle = policy("outer", wider, names("*"), DELEGATION)
-    stacked = policy("top", middle, names("platform", "platform-*"), DELEGATION)
-    assert any("policy top, by acme" in summary for _, _, summary in found(stacked))
-
-
-def test_an_ancestors_check_with_no_glob_leaves_a_glob_below_it_unchecked() -> None:
-    wider = policy("inner", team("platform"), names("*"))
-    no_glob = TEAMS | {"validate": [{"path": "github.name", "in": ["platform"]}]}
-    assert codes(found(policy("outer", wider, no_glob, DELEGATION))) == []
+        "spec.teams[0].spec.child.spec.child.spec.github.name",
+    )
+    assert summary == "team ops's github.name fails rule teams of policy outer, by acme"
 
 
 def privacy(**keywords: Any) -> dict[str, Any]:
     return TEAMS | {"validate": [{"path": "github.privacy", **keywords}]}
 
 
-def nested(inner: dict[str, Any], outer: dict[str, Any]) -> list[tuple[Code, str, str]]:
-    child = policy("inner", team("devs", privacy="closed"), inner)
-    return found(policy("outer", child, outer, DELEGATION))
-
-
-CLOSED = privacy(const="closed")
-EITHER = privacy(**{"in": ["closed", "secret"]})
-
-
-def test_a_check_no_tighter_than_an_ancestors_and_looser_on_one_keyword_adds_nothing() -> None:
+def test_a_check_looser_than_an_ancestors_is_no_warning_and_both_run() -> None:
+    either = privacy(**{"in": ["closed", "secret"]})
+    closed = privacy(const="closed")
     assert (
-        Code.REDUNDANT_RULES,
-        "spec.teams[0].spec.child.spec.rules[0].validate[0]",
-        "rule teams's check on github.privacy is looser than rule teams of policy outer, by acme,"
-        " so adds nothing",
-    ) in nested(EITHER, CLOSED)
-
-
-def test_a_check_tighter_than_an_ancestors_adds_something() -> None:
-    assert Code.REDUNDANT_RULES not in codes(nested(CLOSED, EITHER))
-
-
-def test_a_glob_may_be_tighter_than_an_ancestors_so_a_check_with_one_adds_something() -> None:
-    with_glob = privacy(**{"in": ["closed", "secret"]}, glob=["c*"])
-    assert Code.REDUNDANT_RULES not in codes(nested(with_glob, CLOSED))
+        found(
+            policy(
+                "outer", policy("inner", team("devs", privacy="closed"), either), closed, DELEGATION
+            )
+        )
+        == []
+    )
+    [(code, _, summary)] = found(
+        policy("outer", policy("inner", team("devs", privacy="secret"), either), closed, DELEGATION)
+    )
+    assert (code, summary) == (
+        Code.POLICY_VIOLATION,
+        "team devs's github.privacy fails rule teams of policy outer, by acme",
+    )

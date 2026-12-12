@@ -3,8 +3,7 @@
 `*` is one or more characters and stands only as the last; `\\*` is a literal star and `\\\\` a
 literal backslash, and a `\\` before anything else, or at the end, is an error. A pattern is
 matched against the value as written, folding ASCII case only, and a value that isn't a string
-never matches. One lies inside another as research's name pattern says: anything inside `*`, a
-prefix inside a prefix its own starts with, and an exact value inside a prefix it's longer than.
+never matches.
 """
 
 from dataclasses import dataclass
@@ -26,14 +25,6 @@ class NamePattern:
         if not self.open:
             return folded == self.fixed
         return folded.startswith(self.fixed) and len(folded) > len(self.fixed)
-
-    def inside(self, other: NamePattern) -> bool:
-        """Whether everything this matches, `other` matches too."""
-        if not other.open:
-            return not self.open and self.fixed == other.fixed
-        if self.open:
-            return self.fixed.startswith(other.fixed)
-        return other.matches(self.fixed)
 
 
 def name_pattern(text: str) -> NamePattern:

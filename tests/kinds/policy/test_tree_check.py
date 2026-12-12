@@ -1,4 +1,4 @@
-"""A policy's rules on itself: `!` covering no named path, and a unique handle."""
+"""A policy's rule on itself: a unique handle, and nothing about how its entries overlap."""
 
 from typing import Any
 
@@ -13,28 +13,16 @@ from treepos.phases.compile.tree import check_tree
 def checked(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
     org = built_ok(organization(teams=list(teams)))
     return [
-        (f.code, str(f.at), f.summary)
-        for f in check_tree(org)
-        if f.code in (Code.POLICY_INVALID, Code.DUPLICATE_ENTRY)
+        (f.code, str(f.at), f.summary) for f in check_tree(org) if f.code is Code.DUPLICATE_ENTRY
     ]
 
 
-def test_a_path_taken_out_never_covers_one_another_entry_names_on_a_kind_both_match() -> None:
+def test_a_path_taken_out_may_cover_one_another_entry_names_without_an_error() -> None:
     named = {"handle": "names", "match": {"kind": "team"}, "writable": ["github.name"]}
     taken = {"handle": "none", "match": {"kind": "*"}, "writable": ["!github"]}
-    assert checked(policy("p", team("devs"), named, taken)) == [
-        (
-            Code.POLICY_INVALID,
-            "spec.teams[0].spec.rules[1].writable[0]",
-            "!github covers github.name, which rule names names: write one or the other",
-        )
-    ]
-    elsewhere = taken | {"match": {"kind": "repository"}}
-    assert checked(policy("p", team("devs"), named, elsewhere)) == []
     own = {"handle": "own", "match": {"kind": "team"}, "writable": ["github.name", "!github"]}
-    assert [at for _, at, _ in checked(policy("p", team("devs"), own))] == [
-        "spec.teams[0].spec.rules[0].writable[1]"
-    ]  # in its own rule too: `!` takes out what every rule of the policy makes writable
+    assert checked(policy("p", team("devs"), named, taken)) == []
+    assert checked(policy("p", team("devs"), own)) == []
 
 
 def test_a_policys_handle_is_unique_among_the_policies_of_its_node() -> None:
