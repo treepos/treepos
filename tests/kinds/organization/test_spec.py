@@ -59,7 +59,7 @@ def test_an_org_has_at_least_one_break_glass_owner() -> None:
     ("fields", "problem"),
     [
         ({"github": {"login": "a b"}}, "isn't a GitHub login"),
-        ({"github": {"base_permission": "write"}}, "none or read, not write"),
+        ({"github": {"base_permission": "maintain"}}, "'none', 'read', 'write' or 'admin'"),
         ({"suspended": [0]}, "greater than or equal to 1"),
     ],
     ids=["login", "base permission", "suspended"],
@@ -67,6 +67,11 @@ def test_an_org_has_at_least_one_break_glass_owner() -> None:
 def test_a_setting_outside_its_values_is_refused(fields: dict[str, Any], problem: str) -> None:
     with pytest.raises(ValidationError, match=problem):
         spec(**fields)
+
+
+@pytest.mark.parametrize("permission", ["none", "read", "write", "admin"])
+def test_any_base_permission_github_has_is_written(permission: str) -> None:
+    assert spec(github={"base_permission": permission}).github.base_permission == permission
 
 
 def test_an_org_is_the_top_node_and_its_teams_are_its_content() -> None:

@@ -7,9 +7,9 @@ Only its node can want an org member: no other kind declares one, and a team's l
 org's members, so no other file can be what lists one. Only the runner's `top` holds an org, so no
 other node is one.
 
-Its members are what `github.members` names less `github.exclude_members`, kept as every list is
-(`people.py`); an owner among them is an owner. With no registry built, no member is read, and the
-registry's errors hold the org.
+Its members are its `github.owners`, as owners, and what `github.members` names less
+`github.exclude_members`, kept as every list is (`people.py`). With no registry built, no
+member is read, and the registry's errors hold the org.
 """
 
 from collections.abc import Iterator

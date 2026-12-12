@@ -17,7 +17,6 @@ ADDRESS = "org"  # the one an org has
 FREE = "free"  # GitHub's name for GitHub Free, as an org's read gives it
 
 type Permission = Literal["none", "read", "write", "admin"]
-WRITTEN: tuple[Permission, ...] = ("none", "read")  # the base permissions a tree may set
 
 
 @dataclass(frozen=True)

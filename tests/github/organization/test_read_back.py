@@ -38,11 +38,9 @@ def test_whatever_describe_doesnt_write_is_a_plan_error(described: Described, sa
         read_back(described, "acme")
 
 
-def test_a_base_permission_a_tree_never_sets_is_refused_though_it_may_be_expected() -> None:
-    raised = Described("update", TARGET, {}, {"default_repository_permission": "admin"})
-    with pytest.raises(PlanError, match="only to none or read"):
-        read_back(raised, "acme")
-    lowered = UpdateOrg(
-        {"default_repository_permission": "none"}, {"default_repository_permission": "admin"}
+@pytest.mark.parametrize("permission", ["none", "read", "write", "admin"])
+def test_any_base_permission_is_read_back(permission: str) -> None:
+    update = UpdateOrg(
+        {"default_repository_permission": permission}, {"default_repository_permission": "read"}
     )
-    assert read_back(describe(lowered, "acme"), "acme") == lowered
+    assert read_back(describe(update, "acme"), "acme") == update

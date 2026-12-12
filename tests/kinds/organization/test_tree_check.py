@@ -1,4 +1,4 @@
-"""An organization's rules on the people it names: each handle an account, and owners members."""
+"""An organization's rules on the people it names: each handle an account, break-glass kept."""
 
 from typing import Any
 
@@ -32,7 +32,7 @@ def problems(
     ]
 
 
-def test_handles_naming_accounts_and_owners_who_are_members_pass() -> None:
+def test_handles_naming_accounts_pass() -> None:
     assert problems(members=["will", "alice", "bob"], exclude_members=["bob"]) == []
 
 
@@ -78,20 +78,12 @@ def test_a_retired_handle_is_never_break_glass() -> None:
     ]
 
 
-def test_an_owner_the_orgs_members_dont_include_is_an_error() -> None:
-    assert problems(owners=["will", "alice"], members=["will"]) == [
-        ("not_a_member", "spec.github.owners[1]", "alice")
-    ]
+def test_an_owner_needs_no_place_among_the_members() -> None:
+    assert problems(owners=["will", "alice"], members=[]) == []
 
 
-def test_an_owner_the_org_excludes_isnt_a_member() -> None:
-    assert problems(
-        owners=["will", "alice"], members=["will", "alice"], exclude_members=["alice"]
-    ) == [("not_a_member", "spec.github.owners[1]", "alice")]
-
-
-def test_an_owner_who_is_a_member_by_an_alias_is_a_member() -> None:
-    assert problems(owners=["will", "alice"], members=["will", "ally"]) == []
+def test_an_owner_the_org_also_excludes_is_no_problem() -> None:
+    assert problems(owners=["will", "alice"], exclude_members=["will", "ally"]) == []
 
 
 def test_a_retired_owner_is_warned_on_once_and_is_no_member_to_miss() -> None:

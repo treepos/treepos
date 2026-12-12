@@ -46,6 +46,32 @@ def test_each_member_is_wanted_in_the_orgs_node_an_owner_as_an_owner() -> None:
     ]
 
 
+def test_an_owner_is_wanted_as_one_without_being_listed_as_a_member() -> None:
+    assert accounts(owners=["will", "alice"], members=["bob"]) == [
+        (1, "owner"),
+        (2, "owner"),
+        (3, "member"),
+    ]
+
+
+def test_an_owner_listed_as_a_member_too_by_any_name_is_wanted_once_as_an_owner() -> None:
+    both = accounts(owners=["will", "alice"], members=["ally", "will"])
+    assert both == [(1, "owner"), (2, "owner")]
+
+
+def test_an_owner_suspended_or_retired_isnt_wanted() -> None:
+    owners = {"owners": ["will", "alice", "hank"], "members": []}
+    org = organization(github=owners, people=people(), suspended=[2])
+    assert [(w.model.account, w.model.role) for w in wanted_of(org, ORG_MEMBER_TYPE)] == [
+        (1, "owner")
+    ]
+
+
+def test_an_exclusion_takes_out_members_but_never_an_owner() -> None:
+    excluding = {"members": ["alice", "bob"], "exclude_members": ["ally", "bob"]}
+    assert accounts(owners=["will", "alice"], **excluding) == [(1, "owner"), (2, "owner")]
+
+
 def test_its_members_are_those_its_list_keeps_of_what_it_names_and_excludes() -> None:
     github = {"members": ["bob", "will", "alice", "ally"], "exclude_members": ["alice"]}
     org = organization(github=github, people=people(), suspended=[3])

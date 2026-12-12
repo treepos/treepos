@@ -5,9 +5,9 @@ Every handle it writes names an account in the registry, or is retired: in a lis
 is dropped with a warning; as break-glass, it's an error, since a break-glass owner must be
 someone, and that error is all a retired break-glass owner is told. A suspended handle in a list
 is dropped with a warning; as break-glass, it's an error, since a break-glass owner is never
-removed, and that error is all they're told. Its owners not suspended are among its members,
-compared by account, since a handle and its aliases are one person. A registry that was written
-but couldn't be built holds the org already, so nothing more is said.
+removed, and that error is all they're told. Its owners are members without being listed as
+ones, and its exclusions never drop an owner. A registry that was written but couldn't be built
+holds the org already, so nothing more is said.
 """
 
 from collections.abc import Iterator
@@ -18,7 +18,7 @@ from treepos.framework.built import Built
 from treepos.framework.handles_once import handles_once
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
-from treepos.kinds.organization.people import member_accounts, org_registry
+from treepos.kinds.organization.people import org_registry
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
 from treepos.kinds.people.resolve import item_at, unresolved
@@ -56,11 +56,6 @@ def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
             )
     yield from suspended_in(names, github.owners, item_at("github.owners"), out, quiet=glass)
     yield from suspended_in(names, github.members, item_at("github.members"), out, quiet=glass)
-    members = frozenset(member_accounts(org, names))
-    for index, owner in enumerate(github.owners):
-        account = names.account(owner)
-        if account is not None and account not in members and account not in out:
-            yield Problem(Code.NOT_A_MEMBER, {"handle": owner}, item_at("github.owners")(index))
 
 
 def _binding(problem: str, at: FieldPath) -> Problem:

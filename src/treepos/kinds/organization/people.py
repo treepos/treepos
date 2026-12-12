@@ -1,7 +1,8 @@
 """An organization's people: its registry, as built, and its members' accounts.
 
 Every member list, the org's own and a team's, keeps the same accounts of what it names and
-excludes (`list_members`), as `suspended` beats every list (`suspended.py`).
+excludes (`list_members`), as `suspended` beats every list (`suspended.py`). The org's owners are
+among its members, and its exclusions take out only those it lists as members.
 
 A registry that was written but couldn't be built, wholly or in one account, is no registry to
 read: its own errors hold the org, and nothing read through it would be right.
@@ -37,10 +38,18 @@ def tree_org(ctx: TreeContext) -> tuple[Built, Registry] | None:
 
 
 def member_accounts(org: Built, names: Registry) -> tuple[int, ...]:
-    """The accounts of the org's members, as `list_members` keeps them."""
+    """The accounts of the org's owners, then of its members, each once, as `list_members` keeps
+    them; its exclusions apply only to its members."""
+    github = _spec(org).github
+    owners = list_members(org, names, github.owners, ())
+    members = list_members(org, names, github.members, github.exclude_members)
+    return tuple(dict.fromkeys((*owners, *members)))
+
+
+def _spec(org: Built) -> OrganizationSpec:
     spec = org.placed.spec
     assert isinstance(spec, OrganizationSpec)
-    return list_members(org, names, spec.github.members, spec.github.exclude_members)
+    return spec
 
 
 def list_members(
