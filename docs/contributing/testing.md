@@ -162,7 +162,7 @@ it:
 
 - the GitHub adapter (`src/treepos/adapters/github_api/`), its ports
   (`src/treepos/ports/github.py`, `src/treepos/ports/sign_in.py`), and what picks the credential
-  and makes its clients (`src/treepos/pipeline/live.py`, `src/treepos/pipeline/sign_in/`);
+  and opens the adapter with it (`src/treepos/pipeline/live.py`, `src/treepos/pipeline/sign_in/`);
 - the in-memory GitHub (`src/treepos/adapters/memory_github/`,
   `src/treepos/pipeline/memory_github.py`);
 - the test doubles of GitHub (`tests/support/fake_github_api/`, `github_answers.py`,

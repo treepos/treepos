@@ -12,7 +12,6 @@ from tests.support.runner import pat, runner
 from tests.support.runner_repo import ORG_REF, RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.core.codes import Code
 from treepos.github.org_member.model import OrgMember
@@ -23,6 +22,7 @@ from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
+from treepos.ports.sign_in import Account
 
 TEAMS = [
     written("team", "devs", github={"name": "devs", "parent": "Platform"}),

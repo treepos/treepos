@@ -1,5 +1,5 @@
 """Signing in to GitHub, which a run does before it reads or writes: the credential it signs in
-as, each of its keys, and why it can't.
+as, each of its keys, the account it's then signed in as, and why it can't.
 
 A credential's keys are tried in order; no message ever quotes one.
 """
@@ -24,6 +24,15 @@ class AppInstallation:
 
 
 type Credential = FineGrainedPat | AppInstallation
+
+
+@dataclass(frozen=True)
+class Account:
+    """The account a run signs in as, which it reads and applies as, as GitHub's REST API names
+    it."""
+
+    id: int
+    login: str
 
 
 @dataclass(frozen=True)

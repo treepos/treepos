@@ -205,17 +205,28 @@ Everything else reaches GitHub through the adapter, so a change of client change
 Add what's needed to the adapter's client protocols in adapters/github_api/api/."""
 
 [[tool.importlinter.contracts]]
-name = "Only the GitHub adapter's tables and sign-in import its client"
+name = "Only the GitHub adapter's tables, sign-in and entry import its client"
 type = "protected"
 protected_modules = ["treepos.adapters.github_api.githubkit_api"]
 allowed_importers = [
+    "treepos.adapters.github_api.opened",
     "treepos.adapters.github_api.sign_in",
     "treepos.adapters.github_api.tables",
-    "treepos.pipeline.live",  # a break docs/architecture.md lists, until it's fixed
 ]
 broken_contract_guidance = """
 Everything else reaches the client through the protocols in adapters/github_api/api/, so a test
 gives it a fake. Add what's needed to the protocol, and its client in githubkit_api/."""
+
+[[tool.importlinter.contracts]]
+name = "The pipeline opens the GitHub adapter only through its entry"
+type = "forbidden"
+source_modules = ["treepos.pipeline"]
+forbidden_modules = ["treepos.adapters.github_api"]
+allow_indirect_imports = true
+ignore_imports = ["treepos.pipeline.** -> treepos.adapters.github_api.opened"]
+broken_contract_guidance = """
+How GitHub is signed in to, and the client, its retries and its tables, are the adapter's. Take
+what's needed from what adapters/github_api/opened.py opens, and add it there if it's missing."""
 
 [[tool.importlinter.contracts]]
 name = "The pipeline never imports an object type"

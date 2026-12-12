@@ -11,7 +11,6 @@ from tests.support.runner import pat, runner
 from tests.support.runner_repo import ORG_REF, RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_source import MemorySource
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.codes import Code
@@ -23,6 +22,7 @@ from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun, run_plan
+from treepos.ports.sign_in import Account
 
 ACME = NodePath(("acme",))
 

@@ -1,4 +1,5 @@
-"""Reading a credential's token, from where its form says: never the token on the command line."""
+"""Reading the text that holds a credential's token, from where its form says: never the token on
+the command line. The GitHub adapter checks it's a token."""
 
 import io
 import subprocess
@@ -8,7 +9,7 @@ from typing import Any
 import pytest
 
 from treepos.adapters.host.secrets import HostSecrets
-from treepos.pipeline.credential import read_token
+from treepos.pipeline.credential import TokenText, read_token
 from treepos.pipeline.errors import BootstrapError
 
 TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoed
@@ -22,8 +23,8 @@ def gh_says(out: str, *, code: int = 0) -> object:
     return run
 
 
-def read(form: str, **sources: Any) -> str:
-    """The token `form` names, read from the host's `sources`."""
+def read(form: str, **sources: Any) -> TokenText:
+    """The text that holds the token `form` names, read from the host's `sources`, and where."""
     return read_token(form, secrets=HostSecrets(**sources))
 
 
@@ -38,26 +39,21 @@ def refused(form: str, **sources: object) -> str:
 
 
 def test_an_environment_variable_holds_the_token() -> None:
-    assert read("env:TOKEN", environ={"TOKEN": f"{TOKEN}\n"}) == TOKEN
+    held = read("env:TOKEN", environ={"TOKEN": f"{TOKEN}\n"})
+    assert held == (f"{TOKEN}\n", "the environment variable --credential names")
 
 
-@pytest.mark.parametrize("environ", [{}, {"TOKEN": "  "}], ids=["unset", "blank"])
-def test_an_unset_or_blank_variable_is_a_bootstrap_error(environ: dict[str, str]) -> None:
-    assert "holds no token" in refused("env:TOKEN", environ=environ)
+def test_an_unset_variable_holds_nothing() -> None:
+    assert read("env:TOKEN", environ={})[0] == ""
 
 
 def test_a_token_pasted_as_a_variables_name_is_never_echoed() -> None:
-    assert "--credential names" in refused(f"env:{TOKEN}", environ={})
-
-
-@pytest.mark.parametrize("held", [f"{TOKEN} extra", f"{TOKEN}\nsecond", f"{TOKEN}\x07"])
-def test_a_token_that_isnt_one_line_without_spaces_is_refused_unechoed(held: str) -> None:
-    assert "one line, with no spaces" in refused("env:T", environ={"T": held})
+    assert TOKEN not in read(f"env:{TOKEN}", environ={})[1]
 
 
 def test_a_file_holds_the_token(tmp_path: Path) -> None:
     (tmp_path / "token").write_text(TOKEN, encoding="utf-8")
-    assert read(f"file:{tmp_path / 'token'}") == TOKEN
+    assert read(f"file:{tmp_path / 'token'}") == (TOKEN, "the file --credential names")
 
 
 def test_a_token_pasted_as_a_files_path_is_never_echoed() -> None:
@@ -65,19 +61,11 @@ def test_a_token_pasted_as_a_files_path_is_never_echoed() -> None:
 
 
 def test_standard_input_holds_the_token() -> None:
-    assert read("stdin", stdin=io.StringIO(f"{TOKEN}\n")) == TOKEN
-
-
-def test_empty_standard_input_holds_no_token() -> None:
-    assert "holds no token" in refused("stdin", stdin=io.StringIO(""))
+    assert read("stdin", stdin=io.StringIO(f"{TOKEN}\n")) == (f"{TOKEN}\n", "standard input")
 
 
 def test_ghs_login_holds_the_token() -> None:
-    assert read("gh", run=gh_says(f"{TOKEN}\n")) == TOKEN
-
-
-def test_gh_giving_no_token_holds_none() -> None:
-    assert "gh auth token holds no token" in refused("gh", run=gh_says(""))
+    assert read("gh", run=gh_says(f"{TOKEN}\n")) == (f"{TOKEN}\n", "gh auth token")
 
 
 def test_what_keeps_the_host_from_giving_a_token_is_a_bootstrap_error() -> None:

@@ -10,7 +10,6 @@ from tests.support.org import organization
 from tests.support.runner import pat, runner
 from tests.support.walk import built_ok
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.paths import NodePath
@@ -18,6 +17,7 @@ from treepos.framework.run import Run
 from treepos.github.organization.model import ADDRESS
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
+from treepos.ports.sign_in import Account
 
 TREE = Run("1", NodePath(("acme",)))
 
@@ -87,3 +87,13 @@ def test_live_github_read_with_a_raw_token_is_never_written_to(
     live = open_live(LiveGitHub("env:TREEPOS_TEST_TOKEN"), secrets=HostSecrets())
     with pytest.raises(BootstrapError, match="never written to"):
         live.write()
+
+
+@respx.mock  # with no route, so any request fails the test
+def test_a_raw_token_that_isnt_one_stops_the_run_before_any_request_never_echoing_it() -> None:
+    secrets = HostSecrets(environ={"T": "ghp_abc extra"})
+    match = "the environment variable --credential names holds no token"
+    with pytest.raises(BootstrapError, match=match) as raised:
+        open_live(LiveGitHub("env:T"), secrets=secrets)
+    said = (raised.value, raised.value.__cause__, raised.value.__context__)
+    assert all("ghp_abc" not in repr(each) for each in said)

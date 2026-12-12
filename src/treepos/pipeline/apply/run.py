@@ -14,7 +14,6 @@ for the tree the runner object declares.
 from dataclasses import dataclass
 from pathlib import Path
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.live_state import dump
 from treepos.adapters.memory_github.tables import writers
 from treepos.catalogue import OBJECT_TYPES
@@ -36,6 +35,7 @@ from treepos.pipeline.runner_tree import (
     compile_runner,
 )
 from treepos.pipeline.services import REAL, Services
+from treepos.ports.sign_in import Account
 
 
 @dataclass(frozen=True)

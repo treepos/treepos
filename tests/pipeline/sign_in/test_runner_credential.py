@@ -8,16 +8,15 @@ import respx
 from tests.support.github_answers import API, user
 from tests.support.org import organization
 from tests.support.private_key import private_key
-from tests.support.retrying import quick
 from tests.support.runner import app, pat
 from tests.support.runner import runner as runner_object
 from tests.support.walk import built, built_ok
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.framework.built import Built
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.runner_credential import signed_in
+from treepos.ports.sign_in import Account
 
 
 def runner(credential: Any = None) -> Built:
@@ -52,29 +51,6 @@ def test_an_app_signs_in_as_its_installation_on_the_top_org() -> None:
     )
     signed = signed_in(runner(app(123, "APP_KEY")), HostSecrets(environ={"APP_KEY": private_key()}))
     assert (found.called, signed.identity) == (True, None)
-
-
-@respx.mock
-def test_every_client_an_app_signs_in_with_retries_as_the_runs_one_policy() -> None:
-    respx.get(f"{API}/orgs/acme/installation").mock(
-        side_effect=[httpx.Response(503), httpx.Response(200, json={"id": 457})]
-    )
-    respx.post(f"{API}/app/installations/457/access_tokens").mock(
-        side_effect=[
-            httpx.Response(502),
-            httpx.Response(201, json={"token": "t", "expires_at": "2099-01-01T00:00:00Z"}),
-        ]
-    )
-    respx.get(f"{API}/installation/repositories").mock(
-        return_value=httpx.Response(200, json={"total_count": 0, "repositories": []})
-    )
-    policy = quick()  # an installation of its own, whose token githubkit hasn't cached
-    signed_in(
-        runner(app(123, "APP_KEY")),
-        HostSecrets(environ={"APP_KEY": private_key()}),
-        retrying=policy,
-    )
-    assert policy.spent == pytest.approx(0.002)  # the App's client waited once, the installation's
 
 
 def test_a_runner_whose_top_couldnt_be_read_stops_the_run_with_no_org_to_sign_in_to() -> None:

@@ -15,16 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from treepos.adapters.github_api.api.account import Account
-from treepos.adapters.github_api.api.errors import ApiError
-from treepos.adapters.github_api.githubkit_api.clients import client
-from treepos.adapters.github_api.githubkit_api.session import SessionClient
-from treepos.adapters.github_api.githubkit_api.source import SourceClient
-from treepos.adapters.github_api.githubkit_api.transport import Transport
-from treepos.adapters.github_api.repos import AloneReads
-from treepos.adapters.github_api.retrying import Retrying
-from treepos.adapters.github_api.source import GitHubSource
-from treepos.adapters.github_api.tables import readers, writers
+from treepos.adapters.github_api.opened import GitHub, with_token
 from treepos.framework.built import Built
 from treepos.framework.run import Run
 from treepos.pipeline import credential, memory_github
@@ -35,6 +26,7 @@ from treepos.pipeline.preview import RAW_TOKEN
 from treepos.pipeline.sign_in.runner_credential import signed_in
 from treepos.ports.github import Reader, Writer
 from treepos.ports.secrets import Secrets
+from treepos.ports.sign_in import Account, SignInError
 from treepos.ports.source import Source
 
 
@@ -82,38 +74,29 @@ class Opener(Protocol):
 def open_live(source: LiveSource, *, secrets: Secrets, runner: Built | None = None) -> Live:
     """Readers of `source`'s live state; a `BootstrapError` if it can't be read at all. `runner`
     is the runner object, whose credential the form `runner` signs in with; what either signs in
-    with is read from `secrets`. Live GitHub is read and written through clients that share the
-    run's one retry policy."""
+    with is read from `secrets`. Live GitHub is opened through the GitHub adapter, which signs
+    in."""
     match source:
         case LiveStateFile(path=path):
             state = memory_github.from_live_state(path)
-            github = state.github
+            memory = state.github
             return Live(
-                lambda run: memory_github.readers(github, run),
+                lambda run: memory_github.readers(memory, run),
                 state.snapshot,
                 (),
             )
         case LiveGitHub(credential=credential.RUNNER):
-            signed = signed_in(runner, secrets, retrying=Retrying())
-            transport, alone = signed.transport, AloneReads()  # one read of each repo alone per run
-            return Live(
-                lambda run: readers(transport, managed=managed_by(run), alone=alone),
-                None,
-                (),
-                signed.identity,
-                write=lambda: writers(transport, alone=alone),
-                source=GitHubSource(SourceClient(transport)),
-            )
+            github = signed_in(runner, secrets)
+            return Live(_reads(github), None, (), github.identity, github.writers, github.source)
         case LiveGitHub(credential=form):
-            transport = Transport(client(read_token(form, secrets=secrets), retrying=Retrying()))
+            token = read_token(form, secrets=secrets)
             try:
-                account = SessionClient(transport).identity()
-            except ApiError as error:
-                raise BootstrapError(f"the token's account can't be read: {error}") from error
-            return Live(
-                lambda run: readers(transport, managed=managed_by(run), alone=AloneReads()),
-                None,
-                (RAW_TOKEN,),
-                account,
-                source=GitHubSource(SourceClient(transport)),
-            )
+                github = with_token(token.text, token.where)
+            except SignInError as error:
+                raise BootstrapError(str(error)) from error
+            return Live(_reads(github), None, (RAW_TOKEN,), github.identity, source=github.source)
+
+
+def _reads(github: GitHub) -> Callable[[Run], Mapping[str, Reader[Any]]]:
+    """`github`'s readers, for the tree a run plans."""
+    return lambda run: github.readers(managed_by(run))

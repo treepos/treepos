@@ -16,7 +16,6 @@ account live state is read as, which their types spare (`github/repository/spare
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.framework.run import Run
@@ -37,6 +36,7 @@ from treepos.pipeline.runner_tree import (
 )
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.stamp import Stamp, new
+from treepos.ports.sign_in import Account
 
 
 @dataclass(frozen=True)

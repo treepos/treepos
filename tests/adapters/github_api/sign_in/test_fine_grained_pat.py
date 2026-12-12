@@ -7,9 +7,8 @@ import pytest
 import respx
 from tests.support.github_answers import API, user
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.github_api.sign_in.fine_grained_pat import sign_in
-from treepos.ports.sign_in import FineGrainedPat, Key, SignInError
+from treepos.ports.sign_in import Account, FineGrainedPat, Key, SignInError
 
 KEYS = (
     Key(1, "k1-secret", "key 1's secret KEY_ONE"),

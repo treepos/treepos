@@ -5,9 +5,7 @@ with: the run stops, saying so, since there's nothing else it may sign in as. An
 the top org.
 """
 
-from treepos.adapters.github_api.retrying import Retrying
-from treepos.adapters.github_api.sign_in.credential import sign_in
-from treepos.adapters.github_api.sign_in.signed_in import SignedIn
+from treepos.adapters.github_api import opened
 from treepos.framework.built import Built
 from treepos.kinds.credential.sign_in import signs_in_as
 from treepos.kinds.organization.login import login
@@ -19,10 +17,8 @@ from treepos.ports.secrets import Secrets
 from treepos.ports.sign_in import SignInError
 
 
-def signed_in(
-    runner: Built | None, secrets: Secrets, *, retrying: Retrying | None = None
-) -> SignedIn:
-    """`runner`'s credential signed in with, its keys read from `secrets`."""
+def signed_in(runner: Built | None, secrets: Secrets) -> opened.GitHub:
+    """GitHub signed in to with `runner`'s credential, its keys read from `secrets`."""
     declared = None if runner is None else held.credential(runner)
     top = None if runner is None else held.top(runner)
     if declared is None:
@@ -36,6 +32,6 @@ def signed_in(
         )
     try:
         signs_in, names = signs_in_as(declared)
-        return sign_in(signs_in, login(top), keys(names, secrets), retrying or Retrying())
+        return opened.signed_in(signs_in, login(top), keys(names, secrets))
     except SignInError as error:
         raise BootstrapError(str(error)) from error

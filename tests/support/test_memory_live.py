@@ -6,12 +6,12 @@ import pytest
 
 from tests.support.memory_live import signed_in_as
 from tests.support.repo import RUN
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_source import MemorySource
 from treepos.core.files import Branch, FileAt
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
+from treepos.ports.sign_in import Account
 
 BOT = Account(99, "treepos-bot")
 
