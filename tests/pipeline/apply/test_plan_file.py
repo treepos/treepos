@@ -54,21 +54,19 @@ def test_a_plan_is_read_back_with_its_id(tmp_path: Path) -> None:
     assert read.plan_id == ID
 
 
+@pytest.mark.parametrize("plan_id", ["2026-11-11T07-37Z", ID.upper(), f"urn:uuid:{ID}"])
+def test_a_plan_named_by_any_text_is_read_by_it(tmp_path: Path, plan_id: str) -> None:
+    assert read_plan(written(tmp_path, plan_id=plan_id), org="acme", snapshot=SNAPSHOT).plan_id == (
+        plan_id
+    )
+
+
 @pytest.mark.parametrize(
     "plan_id",
-    [
-        None,
-        "",
-        "2026-11-11T07-37Z",
-        7,
-        ID.upper(),
-        f"{{{ID}}}",
-        f"urn:uuid:{ID}",
-        ID.replace("-", ""),
-    ],
+    [None, "", 7, [ID]],
     ids=repr,
 )
-def test_a_plan_not_named_by_a_uuid_is_refused(tmp_path: Path, plan_id: object) -> None:
+def test_a_plan_not_named_by_some_text_is_refused(tmp_path: Path, plan_id: object) -> None:
     with pytest.raises(BootstrapError, match="isn't named by a plan_id"):
         read_plan(written(tmp_path, plan_id=plan_id), org="acme", snapshot=SNAPSHOT)
 

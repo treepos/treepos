@@ -186,7 +186,8 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.NODE,
     ),
     Code.REF_DEPTH_EXCEEDED: CodeInfo(
-        "this ref would be hop {hop} on its line, past the cap of {cap}",
+        "this ref would be file {hop} on its line of refs, deeper than treepos reads: at most"
+        " {cap} files, fewer where each nests its refs deeply",
         Severity.ERROR,
         Effect.NODE,
     ),

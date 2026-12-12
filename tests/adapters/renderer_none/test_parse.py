@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from treepos.adapters.renderer_none.parse import MAX_BYTES, MAX_DEPTH, parse
+from treepos.adapters.renderer_none.parse import MAX_DEPTH, parse
 from treepos.ports.renderer import Failure, RenderFailure
 
 FILE = ".treepos/base.yaml"
@@ -85,10 +85,9 @@ def test_what_strict_yaml_forbids_is_refused_with_its_line(
     assert problem in caught.value.message
 
 
-def test_a_file_over_the_size_limit_is_refused_before_it_is_parsed() -> None:
-    with pytest.raises(RenderFailure, match="over 1 MiB") as caught:
-        parse("a: 1\n" + "#" * MAX_BYTES, file=FILE)
-    assert (caught.value.failure, caught.value.line) == (Failure.NOT_STRICT, None)
+def test_a_file_of_any_size_is_parsed() -> None:
+    big = "x" * (2 * 1024 * 1024)
+    assert parse(f"a: {big}\n", file=FILE).value == {"a": big}
 
 
 def test_text_that_isnt_yaml_is_a_syntax_failure() -> None:

@@ -4,8 +4,8 @@ Read from ruamel's event stream, so what strict YAML forbids is refused before a
 built: anchors and aliases, which allow exponential expansion; explicit tags, some of which build
 objects; duplicate keys, which a lax parser silently resolves to the last; a key that isn't a
 string; a directive; and anything but exactly one document. A `<<` key is an ordinary key, never
-a merge, as YAML 1.2 says. A file over 1 MiB, or nested more than 64 levels deep, is refused
-too, before it costs anything.
+a merge, as YAML 1.2 says. A file nested more than 64 levels deep is refused too, since parsing
+it would crash.
 """
 
 from collections.abc import Iterator
@@ -29,14 +29,11 @@ from treepos.core.json import JSON
 from treepos.core.paths import pointer_token
 from treepos.ports.renderer import Failure, Rendered, RenderFailure
 
-MAX_BYTES = 1024 * 1024
 MAX_DEPTH = 64
 
 
 def parse(text: str, *, file: str) -> Rendered:
     """`text`'s one value, and the line of each value in it."""
-    if len(text.encode()) > MAX_BYTES:
-        raise RenderFailure(Failure.NOT_STRICT, "the file is over 1 MiB", file=file, line=None)
     parser = _Parser(file)
     yaml: Any = YAML(typ="rt", pure=True)  # ruamel has no type stubs, so its values are Any
     try:
