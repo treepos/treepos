@@ -43,7 +43,6 @@ class PlanRun:
     findings: tuple[Finding, ...]
     plan: Plan | None  # none when the tree couldn't be read as far as its org
     preview: tuple[str, ...]  # every reason it's a preview, as the result format names them
-    sources: tuple[tuple[str, str], ...] = ()  # each source override read: a repo, and its folder
     snapshot: str | None = None  # the live state's digest, which the plan was made against
     tree_id: str | None = None  # the tree's ID, which the runner object declares
     identity: Account | None = None  # the account it was read as, which it's applied as

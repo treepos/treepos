@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 from treepos.cli import options
-from treepos.cli.github_output import flag, write_outputs
 from treepos.cli.log import log
 from treepos.cli.out import OutError, write
 from treepos.pipeline.apply.result import apply_result
@@ -30,7 +29,6 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     )
     options.runner(parser)
     options.live_state(parser)
-    options.github_output(parser)
     options.out(parser, "apply")
     parser.set_defaults(run=run)
 
@@ -48,7 +46,6 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
     log(applied.findings)
     try:
         write(result, arguments.out)
-        write_outputs(arguments.github_output, {"complete": flag(bool(result["complete"]))})
     except OutError as error:
         print(f"treepos apply: {error}", file=sys.stderr)
         return 2

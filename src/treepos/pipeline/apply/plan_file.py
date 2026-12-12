@@ -1,14 +1,13 @@
 """A plan file read back for apply, or refused when it can't be applied to the state it's given.
 
-Applying to a live-state file touches nothing on GitHub, so a plan may be applied to one when it's
-a preview only because it read local sources, and always only to the file whose snapshot it names:
-that's how a test case plans, applies and plans again. A plan applied to live GitHub is no preview
-at all, and was planned against live GitHub, which a snapshot doesn't name. Either way it names
-the tree applying it, and the account it's applied as, as the plan format's rules say: none, for
-a GitHub App, which signs in as no account. It's read back with its ID, a UUID, which apply's
-result names it by. One an error stopped never applies. Each operation is read back by its object
-type, and needs only ones before it. Whatever isn't in the plan format's shape is refused, saying
-why, never applied in part.
+A preview is never applied. A plan is applied only to the live state it was planned against: a
+live-state file only to the one whose snapshot it names, which is how a test case plans, applies
+and plans again, and live GitHub only if it was planned against live GitHub, which a snapshot
+doesn't name. Either way it names the tree applying it, and the account it's applied as, as the
+plan format's rules say: none, for a GitHub App, which signs in as no account. It's read back
+with its ID, a UUID, which apply's result names it by. One an error stopped never applies. Each
+operation is read back by its object type, and needs only ones before it. Whatever isn't in the
+plan format's shape is refused, saying why, never applied in part.
 """
 
 import json
@@ -24,7 +23,6 @@ from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.phases.reconcile.plan import Plan, Planned, operation_id
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.preview import SOURCES
 from treepos.pipeline.result.header import RESULT
 
 
@@ -101,11 +99,13 @@ def _check(result: dict[str, JSON], path: Path, snapshot: str | None) -> None:
     if stopping:
         raise BootstrapError(f"{path} can't be applied: an error stopped its run: {stopping[0]}")
     preview = result.get("preview")
-    allowed = {SOURCES} if snapshot is not None else set[JSON]()
-    if not isinstance(preview, list) or not set(cast(list[JSON], preview)) <= allowed:
-        reasons = preview if isinstance(preview, list) else "none listed"
-        where = "a live-state file" if snapshot is not None else "GitHub"
-        raise BootstrapError(f"{path} is a preview, so it can't be applied to {where}: {reasons}")
+    if preview != []:
+        reasons = (
+            ", ".join(map(str, cast(list[JSON], preview)))
+            if isinstance(preview, list)
+            else "none listed"
+        )
+        raise BootstrapError(f"{path} is a preview, so it can't be applied: {reasons}")
     if result.get("snapshot") != snapshot:
         raise BootstrapError(
             f"{path} was planned against another live state, so it can't be applied to this one"

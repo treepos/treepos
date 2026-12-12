@@ -37,14 +37,14 @@ OPERATIONS = (  # one of each type's operations, so each is read back through th
 
 
 def written(tmp_path: Path, **changed: Any) -> Path:
-    """A plan file for `OPERATIONS`, previewed against `SNAPSHOT`, with `changed` fields."""
-    result = plan_result(PlanRun((), Plan("acme", OPERATIONS), ("sources",), snapshot=SNAPSHOT))
+    """A plan file for `OPERATIONS`, planned against `SNAPSHOT`, with `changed` fields."""
+    result = plan_result(PlanRun((), Plan("acme", OPERATIONS), (), snapshot=SNAPSHOT))
     path = tmp_path / "plan.json"
     path.write_text(json.dumps(result | changed), encoding="utf-8")
     return path
 
 
-def test_a_preview_reads_back_against_the_live_state_it_was_planned_from(tmp_path: Path) -> None:
+def test_a_plan_reads_back_against_the_live_state_it_was_planned_from(tmp_path: Path) -> None:
     read = read_plan(written(tmp_path), org="acme", snapshot=SNAPSHOT)
     assert read.plan == Plan("acme", OPERATIONS)
 
@@ -73,23 +73,23 @@ def test_a_plan_not_named_by_a_uuid_is_refused(tmp_path: Path, plan_id: object) 
         read_plan(written(tmp_path, plan_id=plan_id), org="acme", snapshot=SNAPSHOT)
 
 
-def test_a_preview_is_refused_against_any_other_live_state(tmp_path: Path) -> None:
+def test_a_plan_is_refused_against_any_other_live_state(tmp_path: Path) -> None:
     with pytest.raises(BootstrapError, match="planned against another live state"):
         read_plan(written(tmp_path), org="acme", snapshot="sha256:def")
 
 
-def test_a_plan_read_with_a_raw_token_is_never_applied(tmp_path: Path) -> None:
-    with pytest.raises(BootstrapError, match="raw_token"):
-        read_plan(
-            written(tmp_path, preview=["raw_token", "sources"]), org="acme", snapshot=SNAPSHOT
-        )
+@pytest.mark.parametrize("snapshot", [SNAPSHOT, None], ids=["a live-state file", "GitHub"])
+def test_a_plan_read_with_a_raw_token_is_never_applied(
+    tmp_path: Path, snapshot: str | None
+) -> None:
+    path = written(tmp_path, preview=["raw_token"], snapshot=snapshot)
+    with pytest.raises(BootstrapError, match=r"is a preview, so it can't be applied: raw_token$"):
+        read_plan(path, org="acme", snapshot=snapshot)
 
 
-def test_a_preview_for_another_reason_is_refused(tmp_path: Path) -> None:
+def test_a_preview_for_any_reason_is_refused(tmp_path: Path) -> None:
     with pytest.raises(BootstrapError, match="below_root"):
-        read_plan(
-            written(tmp_path, preview=["sources", "below_root"]), org="acme", snapshot=SNAPSHOT
-        )
+        read_plan(written(tmp_path, preview=["below_root"]), org="acme", snapshot=SNAPSHOT)
 
 
 def test_a_plan_an_error_stopped_is_refused(tmp_path: Path) -> None:
@@ -143,15 +143,9 @@ def test_a_file_that_isnt_json_is_refused(tmp_path: Path) -> None:
         read_plan(path, org="acme", snapshot=SNAPSHOT)
 
 
-def test_an_applicable_plan_is_still_refused_against_another_live_state(tmp_path: Path) -> None:
-    path = written(tmp_path, applicable=True, preview=[])
-    with pytest.raises(BootstrapError, match="another live state"):
-        read_plan(path, org="acme", snapshot="sha256:def")
-
-
 def test_a_preview_whose_reasons_arent_listed_is_refused_saying_so(tmp_path: Path) -> None:
     with pytest.raises(BootstrapError, match="none listed"):
-        read_plan(written(tmp_path, preview="sources"), org="acme", snapshot=SNAPSHOT)
+        read_plan(written(tmp_path, preview="raw_token"), org="acme", snapshot=SNAPSHOT)
 
 
 @pytest.mark.parametrize(
@@ -184,11 +178,6 @@ def test_a_plan_planned_against_github_with_no_preview_reads_back_for_github(
 ) -> None:
     read = read_plan(written(tmp_path, preview=[], snapshot=None), org="acme", snapshot=None)
     assert read.plan == Plan("acme", OPERATIONS)
-
-
-def test_a_plan_read_from_local_folders_is_never_applied_to_github(tmp_path: Path) -> None:
-    with pytest.raises(BootstrapError, match="preview, so it can't be applied to GitHub"):
-        read_plan(written(tmp_path, snapshot=None), org="acme", snapshot=None)
 
 
 def test_a_plan_made_against_a_live_state_file_isnt_applied_to_github(tmp_path: Path) -> None:

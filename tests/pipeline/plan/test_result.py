@@ -24,17 +24,13 @@ def test_the_plan_is_named_by_its_runs_id_and_says_when_it_was_planned() -> None
     assert (result["plan_id"], result["planned_at"]) == (stamp.plan_id, stamp.planned_at)
 
 
-def test_the_result_starts_with_the_header_and_names_the_sources_read() -> None:
-    run = PlanRun((), Plan("acme", ()), ("sources",), (("acme-runner", "/work/acme-runner"),))
-    result = plan_result(run)
-    assert (result["command"], result["sources"]) == (
-        "plan",
-        [{"key": "acme-runner", "path": "/work/acme-runner"}],
-    )
+def test_the_result_starts_with_the_header() -> None:
+    result = plan_result(PlanRun((), Plan("acme", ()), ("raw_token",)))
+    assert (result["command"], result["preview"]) == ("plan", ["raw_token"])
 
 
 def test_a_preview_is_never_applicable() -> None:
-    assert plan_result(PlanRun((), Plan("acme", ()), ("sources",)))["applicable"] is False
+    assert plan_result(PlanRun((), Plan("acme", ()), ("raw_token",)))["applicable"] is False
 
 
 def test_a_plan_is_applicable_with_nodes_held() -> None:
@@ -68,7 +64,7 @@ def test_with_no_plan_the_nodes_held_are_still_listed() -> None:
 
 
 def test_the_plan_names_the_live_state_snapshot_it_was_made_against() -> None:
-    run = PlanRun((), Plan("acme", ()), ("sources",), snapshot="sha256:abc")
+    run = PlanRun((), Plan("acme", ()), (), snapshot="sha256:abc")
     assert plan_result(run)["snapshot"] == "sha256:abc"
 
 

@@ -1,14 +1,13 @@
 """Why a result is a preview, from the result format's fixed set, in its order.
 
-A preview can't stand for the runner's result, so it's never applied, except a plan that's a
-preview only because it read local sources, applied to the live-state file it was made from.
+A preview can't stand for the runner's result, so it's never applied. The format's other reasons
+come with what makes them.
 """
 
 from collections.abc import Iterable
 
 RAW_TOKEN = "raw_token"  # read with a raw token, whose identity nothing declares
-SOURCES = "sources"  # read through a source override, which none reads yet
-REASONS = (RAW_TOKEN, "below_root", SOURCES, "checks_not_made", "runner_object_not_read")
+REASONS = (RAW_TOKEN,)  # every reason a run gives, or `preview` drops it
 
 
 def preview(reasons: Iterable[str]) -> tuple[str, ...]:

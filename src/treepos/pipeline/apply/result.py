@@ -14,7 +14,6 @@ def apply_result(run: ApplyRun) -> dict[str, JSON]:
     result = header(
         "apply",
         run.findings,
-        sources=run.sources,
         preview=run.preview,
         tree_id=run.tree_id,
         identity=run.identity,

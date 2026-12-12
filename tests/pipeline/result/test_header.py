@@ -25,36 +25,32 @@ HELD = Finding(Code.NODE_HELD, ACME, {"codes": "unknown_field"})
 
 
 def findings(*found: Finding) -> list[JSON]:
-    written = header("plan", found, sources=(), preview=())["findings"]
+    written = header("plan", found, preview=())["findings"]
     assert isinstance(written, list)
     return written
 
 
 def test_the_header_names_the_format_the_command_and_the_engine_by_its_version() -> None:
-    result = header("plan", (), sources=(), preview=())
+    result = header("plan", (), preview=())
     assert (result["result"], result["command"], result["engine"]) == (
-        "0.2.0",
+        "0.3.0",
         "plan",
         {"version": version("treepos")},
     )
 
 
 def test_findings_are_counted_by_level() -> None:
-    counts = header("plan", (WRONG, HELD), sources=(), preview=())["counts"]
+    counts = header("plan", (WRONG, HELD), preview=())["counts"]
     assert counts == {"error": 1, "warning": 1, "info": 0}
 
 
 def test_a_result_is_ok_only_without_errors() -> None:
-    assert header("plan", (WRONG, HELD), sources=(), preview=())["ok"] is False
-    assert header("plan", (HELD,), sources=(), preview=())["ok"] is True
+    assert header("plan", (WRONG, HELD), preview=())["ok"] is False
+    assert header("plan", (HELD,), preview=())["ok"] is True
 
 
-def test_a_preview_names_its_reasons_and_each_source_override_read() -> None:
-    result = header(
-        "plan", (), sources=(("acme-runner", "/work/acme-runner"),), preview=("sources",)
-    )
-    assert result["sources"] == [{"key": "acme-runner", "path": "/work/acme-runner"}]
-    assert result["preview"] == ["sources"]
+def test_a_preview_names_its_reasons() -> None:
+    assert header("plan", (), preview=("raw_token",))["preview"] == ["raw_token"]
 
 
 def test_a_finding_says_its_code_level_node_summary_and_where_it_was_written() -> None:
