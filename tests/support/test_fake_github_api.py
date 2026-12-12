@@ -19,11 +19,11 @@ from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.provider import PRIVATE, PROFILE
 from treepos.github.organization.settings import CREATES_PRIVATE, CREATES_PUBLIC, CREATING
-from treepos.github.repository.marks import PROPERTIES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import TeamMember
+from treepos.github.values.marks import PROPERTIES
 
 ORG = "acme"
 OWNER, ALICE, BOB = OrgMember(1, "owner"), OrgMember(2, "member"), OrgMember(3, "member")

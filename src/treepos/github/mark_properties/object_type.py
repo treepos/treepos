@@ -8,7 +8,7 @@ from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.github.mark_properties.order import provides
 from treepos.github.mark_properties.precondition import unmet
 from treepos.github.mark_properties.read_back import read_back
-from treepos.github.mark_properties.type_name import TYPE_NAME
+from treepos.github.type_names import MARK_PROPERTIES as TYPE_NAME
 
 MARK_PROPERTIES_TYPE = ObjectType[MarkProperties, MarkPropertiesOperation](
     name=TYPE_NAME,

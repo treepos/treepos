@@ -2,7 +2,7 @@
 the same way, whatever role or invitation it has."""
 
 from treepos.framework.object_type import Key
-from treepos.github.org_member.type_name import TYPE_NAME
+from treepos.github.type_names import ORG_MEMBER as TYPE_NAME
 
 
 def address(account: int) -> str:

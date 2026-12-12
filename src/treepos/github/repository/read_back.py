@@ -19,7 +19,7 @@ from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.github.repository.made import read
-from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
+from treepos.github.repository.marks import Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
     ArchiveRepo,
@@ -31,7 +31,8 @@ from treepos.github.repository.operations import (
 )
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.github.repository.settings import SETTINGS
-from treepos.github.repository.type_name import TYPE_NAME
+from treepos.github.type_names import REPOSITORY as TYPE_NAME
+from treepos.github.values.marks import PROPERTIES
 
 _BY_ID = {"kind", "repo_id", "name"}
 # What each operation on a live repo but an update expects, beside its ID.

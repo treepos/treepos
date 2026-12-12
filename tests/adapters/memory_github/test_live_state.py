@@ -12,7 +12,7 @@ from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
 from treepos.github.org_member.model import ROLES, OrgMember
-from treepos.github.repository.marks import PROPERTIES, STATUSES, Marks
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.owner import ORG, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
@@ -20,6 +20,7 @@ from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.github.team_member.model import ROLES as TEAM_ROLES
 from treepos.github.team_member.model import TeamMember
+from treepos.github.values.marks import PROPERTIES, STATUSES
 from treepos.ports.github import WriteRefused
 
 STATE = """orgs:

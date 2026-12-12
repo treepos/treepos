@@ -9,8 +9,8 @@ from treepos.adapters.memory_github.live_state import load
 from treepos.adapters.renderer_none.parse import parse
 from treepos.catalogue import OBJECT_TYPES
 from treepos.framework.tree import DesiredContext, Wanted
-from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
-from treepos.github.repository.marks import PROPERTIES
+from treepos.github.type_names import ORGANIZATION
+from treepos.github.values.marks import PROPERTIES
 from treepos.kinds.organization.desired import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.runner import reconcile

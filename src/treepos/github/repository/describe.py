@@ -22,7 +22,7 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.owner import name_of
-from treepos.github.repository.type_name import TYPE_NAME
+from treepos.github.type_names import REPOSITORY as TYPE_NAME
 
 
 def describe(operation: RepoOperation, org: str) -> Described:

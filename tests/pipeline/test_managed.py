@@ -2,7 +2,7 @@
 
 from tests.support.repo import MARKS, RUN, repo
 
-from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
+from treepos.github.type_names import REPOSITORY
 from treepos.pipeline.managed import managed_by
 
 

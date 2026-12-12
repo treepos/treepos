@@ -9,11 +9,12 @@ from tests.support.repo import RUN, TREE_ID, repo
 from treepos.core.paths import NodePath
 from treepos.framework.tree import Own, Wanted, declarers
 from treepos.github.repository.address import by_address
-from treepos.github.repository.marks import Marks, Status
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.repository.own import with_owners
 from treepos.github.repository.owner import ORG, PendingOwner, name_of, parse, value_of
+from treepos.github.values.marks import Status
 
 ACME = NodePath(("acme",))
 DATA, ML = ACME.child("data"), ACME.child("data").child("ml")

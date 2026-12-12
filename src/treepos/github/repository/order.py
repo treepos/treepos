@@ -12,7 +12,7 @@ from treepos.github.repository.operations import (
     RepoOperation,
     SetMarks,
 )
-from treepos.github.repository.type_name import TYPE_NAME
+from treepos.github.type_names import REPOSITORY as TYPE_NAME
 
 
 def needs(operation: RepoOperation) -> tuple[Key, ...]:

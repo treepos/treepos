@@ -14,12 +14,14 @@ from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
-from treepos.github.mark_properties.type_name import TYPE_NAME as MARK_PROPERTIES
-from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
-from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
-from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
-from treepos.github.team.type_name import TYPE_NAME as TEAM
-from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
+from treepos.github.type_names import (
+    MARK_PROPERTIES,
+    ORG_MEMBER,
+    ORGANIZATION,
+    REPOSITORY,
+    TEAM,
+    TEAM_MEMBER,
+)
 from treepos.ports.github import Managed, Reader, Writer
 
 

@@ -3,8 +3,8 @@
 from dataclasses import replace
 
 from treepos.framework.object_type import Renames
-from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.model import TeamMember
+from treepos.github.type_names import TEAM
 
 
 def follow(live: TeamMember, renames: Renames) -> TeamMember:

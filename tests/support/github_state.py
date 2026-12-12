@@ -18,7 +18,7 @@ from treepos.framework.tree import DesiredContext, Wanted
 from treepos.github.organization.model import Org
 from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.organization.settings import SETTINGS, value
-from treepos.github.repository.marks import PROPERTIES
+from treepos.github.values.marks import PROPERTIES
 from treepos.kinds.organization.desired import desired
 
 OWNER: dict[str, Any] = {"id": WILL, "role": "owner"}  # `will`, as a live org's owner

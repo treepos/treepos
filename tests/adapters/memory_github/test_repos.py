@@ -8,10 +8,10 @@ from tests.contracts.repos import MARKS, ORG, ReposContract, tree_manages
 
 from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.github.repository.marks import PROPERTIES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation, SetMarks
 from treepos.github.repository.owner import PendingOwner
+from treepos.github.values.marks import PROPERTIES
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 

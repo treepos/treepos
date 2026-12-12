@@ -11,7 +11,7 @@ from tests.support.fake_github_api.repos import FakeReposApi
 from tests.support.fake_github_api.shared import SharedFake
 
 from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
-from treepos.github.repository.marks import PROPERTIES, Marks
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
@@ -22,6 +22,7 @@ from treepos.github.repository.operations import (
 )
 from treepos.github.repository.owner import OrgOwner, PendingOwner, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
+from treepos.github.values.marks import PROPERTIES
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 

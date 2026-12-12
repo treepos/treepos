@@ -10,8 +10,8 @@ from treepos.core.codes import Code
 from treepos.framework.notice import Notice
 from treepos.framework.object_type import Seen
 from treepos.github.organization.model import ADDRESS, FREE, Org
-from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
 from treepos.github.repository.model import Repo, Visibility
+from treepos.github.type_names import ORGANIZATION
 
 PAID_WHEN_PRIVATE = {"has_wiki": "a wiki", "allow_auto_merge": "auto-merge"}  # by setting
 

@@ -5,7 +5,7 @@ repo admins can't. A definition treepos reads otherwise was changed by hand.
 
 from dataclasses import dataclass
 
-from treepos.github.repository.marks import FORMAT, STATUSES
+from treepos.github.values.marks import FORMAT, HANDLE, MARKS, OWNER, STATUS, STATUSES, TREE
 
 
 @dataclass(frozen=True)
@@ -19,9 +19,9 @@ class Definition:
 
 
 DEFINITIONS = (
-    Definition("treepos_tree", "string"),
-    Definition("treepos_owner", "string"),
-    Definition("treepos_handle", "string"),
-    Definition("treepos_status", "single_select", tuple(STATUSES)),
-    Definition("treepos_marks", "single_select", (FORMAT,)),
+    Definition(TREE, "string"),
+    Definition(OWNER, "string"),
+    Definition(HANDLE, "string"),
+    Definition(STATUS, "single_select", tuple(STATUSES)),
+    Definition(MARKS, "single_select", (FORMAT,)),
 )

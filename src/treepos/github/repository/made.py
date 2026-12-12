@@ -16,7 +16,8 @@ from treepos.framework.plan_error import PlanError
 from treepos.github.repository.address import at
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.owner import ORG, OrgOwner, PendingOwner, RepoOwner, made, value_of
-from treepos.github.repository.type_name import TYPE_NAME
+from treepos.github.type_names import REPOSITORY as TYPE_NAME
+from treepos.github.values.marks import OWNER
 
 
 def waits_for(marks: Marks) -> tuple[Key, ...]:
@@ -29,7 +30,7 @@ def waits_for(marks: Marks) -> tuple[Key, ...]:
 def written(marks: Marks) -> dict[str, JSON]:
     """`marks` as the plan writes them: GitHub's values, the owner's null if it's to be made."""
     if isinstance(marks.owner, PendingOwner):
-        return {**replace(marks, owner=ORG).values(), "treepos_owner": None}
+        return {**replace(marks, owner=ORG).values(), OWNER: None}
     return dict(marks.values())
 
 
@@ -38,7 +39,7 @@ def read(values: JSON, owner: JSON, parse: Callable[[JSON], Marks]) -> Marks:
     reads GitHub's values."""
     if owner is not None and (not isinstance(owner, str) or not owner):
         raise PlanError(f"a repo's owner is a repo's name, not {owner!r}")
-    if not isinstance(values, dict) or values.get("treepos_owner", "") is not None:
+    if not isinstance(values, dict) or values.get(OWNER, "") is not None:
         marks = parse(values)
         if isinstance(marks.owner, OrgOwner) and owner is not None:
             raise PlanError(
@@ -50,7 +51,7 @@ def read(values: JSON, owner: JSON, parse: Callable[[JSON], Marks]) -> Marks:
         return marks
     if owner is None:
         raise PlanError("a repo's marks have no owner, and it names none")
-    return replace(parse({**values, "treepos_owner": value_of(ORG)}), owner=PendingOwner(owner))
+    return replace(parse({**values, OWNER: value_of(ORG)}), owner=PendingOwner(owner))
 
 
 class OwnerUnknown(Exception):

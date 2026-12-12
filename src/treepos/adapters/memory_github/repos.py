@@ -22,7 +22,7 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.repository.address import at, by_address
 from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
 from treepos.github.repository.made import OwnerUnknown, owned
-from treepos.github.repository.marks import PROPERTIES, Marks
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
@@ -34,6 +34,7 @@ from treepos.github.repository.operations import (
 )
 from treepos.github.repository.provider import LISTED, PROVIDER, ProviderSettings, as_read
 from treepos.github.repository.settings import SETTINGS
+from treepos.github.values.marks import PROPERTIES
 from treepos.ports.github import ReadError, WriteRefused
 
 

@@ -10,7 +10,7 @@ from treepos.github.team_member.operations import TeamMemberOperation
 from treepos.github.team_member.order import needs, remove, within
 from treepos.github.team_member.precondition import unmet
 from treepos.github.team_member.read_back import read_back
-from treepos.github.team_member.type_name import TYPE_NAME
+from treepos.github.type_names import TEAM_MEMBER as TYPE_NAME
 
 TEAM_MEMBER_TYPE = ObjectType[TeamMember, TeamMemberOperation](
     name=TYPE_NAME,

@@ -15,7 +15,7 @@ from treepos.github.repository.precondition import unmet
 from treepos.github.repository.read_back import read_back
 from treepos.github.repository.removal import remove
 from treepos.github.repository.spare import spare
-from treepos.github.repository.type_name import TYPE_NAME
+from treepos.github.type_names import REPOSITORY as TYPE_NAME
 
 REPOSITORY_TYPE = ObjectType[Repo, RepoOperation](
     name=TYPE_NAME,

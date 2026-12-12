@@ -9,7 +9,7 @@ from treepos.github.organization.notice import notice
 from treepos.github.organization.operations import OrgOperation
 from treepos.github.organization.precondition import unmet
 from treepos.github.organization.read_back import read_back
-from treepos.github.organization.type_name import TYPE_NAME
+from treepos.github.type_names import ORGANIZATION as TYPE_NAME
 
 ORG_TYPE = ObjectType[Org, OrgOperation](
     name=TYPE_NAME,
