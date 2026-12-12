@@ -6,6 +6,7 @@ from tests.support.org import organization
 from tests.support.repo import RUN
 from tests.support.walk import built
 from treepos.adapters.memory_github.live_state import load
+from treepos.adapters.renderer_none.parse import parse
 from treepos.catalogue import OBJECT_TYPES
 from treepos.framework.tree import DesiredContext, Wanted
 from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
@@ -31,14 +32,16 @@ def test_a_settled_org_plans_nothing_for_an_org_that_writes_no_settings() -> Non
 
 
 def test_a_live_state_holds_each_org_settled_with_what_the_test_gives_it() -> None:
-    github = load(live_state(acme={"members": [OWNER]}, other={}), file="github.yaml")
+    github = load(live_state(acme={"members": [OWNER]}, other={}), file="github.yaml", parse=parse)
     held = {org: {k: github.settings(org)[k] for k in settled()} for org in ("acme", "other")}
     assert held == {"acme": settled(), "other": settled()}
     assert list(github.members("acme")) == [1]
 
 
 def test_each_org_has_the_mark_properties_defined_unless_the_test_leaves_them_out() -> None:
-    github = load(live_state(acme={}, other={"custom_properties": []}), file="github.yaml")
+    github = load(
+        live_state(acme={}, other={"custom_properties": []}), file="github.yaml", parse=parse
+    )
     assert github.properties("acme") == set(PROPERTIES)
     assert github.properties("other") == set()
     assert settled_github("acme").properties("acme") == set(PROPERTIES)

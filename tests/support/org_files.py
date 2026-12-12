@@ -16,6 +16,8 @@ from tests.support.walk import written
 from treepos.adapters.memory_github.live_state import dump, load
 from treepos.adapters.memory_github.repos import ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.renderer_none.emit import emit
+from treepos.adapters.renderer_none.parse import parse
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation, UpdateRepo
 from treepos.pipeline.apply.run import run_apply
@@ -104,10 +106,10 @@ class OrgFiles:
         self._keep(github)
 
     def _github(self) -> MemoryGitHub:
-        return load(self.on_disk.live.read_text(encoding="utf-8"), file="github.yaml")
+        return load(self.on_disk.live.read_text(encoding="utf-8"), file="github.yaml", parse=parse)
 
     def _keep(self, github: MemoryGitHub) -> None:
-        self.on_disk.live.write_text(dump(github), encoding="utf-8")
+        self.on_disk.live.write_text(dump(github, emit=emit), encoding="utf-8")
 
 
 def _document(name: str, repos: Sequence[dict[str, Any]]) -> dict[str, Any]:

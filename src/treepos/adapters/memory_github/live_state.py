@@ -9,19 +9,19 @@ marks name an owner by its ID; a team's isn't. Each team is made through the in-
 writer, so a state GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would; an
 account listed twice in the org or in a team, or in a team and not the org, is refused too, and so
 are two repos with one name or ID. A state is written back in the same form, from the same models,
-each value as JSON that YAML reads as written, so applying a plan to the file it was made from
-leaves the file as GitHub would be. The form `import` writes, objects of the kinds, replaces it."""
+so applying a plan to the file it was made from leaves the file as GitHub would be. The text is
+parsed and written by the functions a caller gives, as no adapter imports another. The form
+`import` writes, objects of the kinds, replaces it."""
 
-import json
-from collections.abc import Iterable, Iterator, Mapping
-from typing import Annotated, Any, cast
+from collections.abc import Callable, Iterable, Mapping
+from typing import Annotated, Any, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
 from treepos.adapters.memory_github.store import NEW_ORG, MemoryGitHub
 from treepos.adapters.memory_github.teams import NOTIFIED, TeamsWriter
-from treepos.adapters.renderer_none.parse import parse
+from treepos.core.json import JSON
 from treepos.core.paths import FieldPath
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
@@ -43,11 +43,21 @@ from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
 from treepos.github.values.account_id import AccountId
 from treepos.ports.github import WriteRefused
-from treepos.ports.renderer import RenderFailure
+from treepos.ports.renderer import Rendered, RenderFailure
 
 
 class LiveStateError(Exception):
     """A live-state file that can't be read, or holds a state GitHub couldn't."""
+
+
+class Parse(Protocol):
+    def __call__(self, text: str, *, file: str) -> Rendered:
+        """`text` as one JSON value; a `RenderFailure` says why there's none."""
+        ...
+
+
+type Emit = Callable[[Mapping[str, JSON]], str]
+"""A JSON object as text that a `Parse` reads back as it was."""
 
 
 class _TeamMember(BaseModel):
@@ -120,8 +130,9 @@ class _State(BaseModel):
     orgs: Mapping[str, _Org]
 
 
-def load(text: str, *, file: str) -> MemoryGitHub:
-    """The in-memory GitHub `text` describes; `file` is its name, for errors."""
+def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
+    """The in-memory GitHub `text` describes, as `parse` reads it; `file` is its name, for
+    errors."""
     try:
         rendered = parse(text, file=file)
     except RenderFailure as failure:
@@ -191,16 +202,16 @@ def _at(file: str, line: int | None) -> str:
     return file if line is None else f"{file}:{line}"
 
 
-def dump(github: MemoryGitHub) -> str:
-    """`github`'s state as a live-state file: each org's plan where it isn't GitHub Free, its
-    teams, a parent before its children, each with its members, the org's members and invitees,
-    its repos and the custom properties it defines.
+def dump(github: MemoryGitHub, *, emit: Emit) -> str:
+    """`github`'s state as a live-state file, as `emit` writes it: each org's plan where it isn't
+    GitHub Free, its teams, a parent before its children, each with its members, the org's members
+    and invitees, its repos and the custom properties it defines.
 
     A team's ID isn't written: loading gives each GitHub's next, in the order written. A repo's
     is, since marks name an owner by its ID.
     """
     state = _State(orgs={org: _org(github, org) for org in github.orgs})
-    return "\n".join(_block(state.model_dump(exclude_defaults=True), "")) + "\n"
+    return emit(state.model_dump(mode="json", exclude_defaults=True))
 
 
 def _org(github: MemoryGitHub, org: str) -> _Org:
@@ -259,39 +270,6 @@ def _settings_of(github: MemoryGitHub, org: str) -> dict[str, Any]:
 
 def _members_of(team: Team, in_teams: Iterable[TeamMember]) -> tuple[_TeamMember, ...]:
     return tuple(_TeamMember(id=m.account, role=m.role) for m in in_teams if m.team == team.slug)
-
-
-def _block(mapping: Mapping[str, object], indent: str) -> Iterator[str]:
-    """A mapping in YAML's block style, each sequence's items and each leaf as JSON."""
-    for key, value in mapping.items():
-        nested: object = value
-        if isinstance(nested, Mapping) and nested:
-            yield f"{indent}{_flow(key)}:"
-            yield from _block(cast(Mapping[str, object], nested), indent + "  ")
-        elif isinstance(nested, tuple | list) and nested:
-            yield f"{indent}{_flow(key)}:"
-            items = cast(Iterable[object], nested)
-            yield from (f"{indent}  - {_flow(item)}" for item in items)
-        else:
-            yield f"{indent}{_flow(key)}: {_flow(cast(object, nested))}"
-
-
-def _flow(value: object) -> str:
-    """`value` as JSON, which YAML reads as written once what YAML can't hold raw is escaped."""
-    text = json.dumps(value, ensure_ascii=False)
-    return "".join(c if _printable(c) else f"\\u{ord(c):04x}" for c in text)
-
-
-def _printable(c: str) -> bool:
-    """Whether YAML reads `c` back as written: its printable set, less the characters a YAML 1.1
-    reader takes as line breaks (NEL, LS and PS), which it would fold to a space."""
-    code = ord(c)
-    return (
-        0x20 <= code <= 0x7E
-        or 0xA0 <= code <= 0xD7FF
-        or 0xE000 <= code <= 0xFFFD
-        or code >= 0x10000
-    ) and code not in (0x2028, 0x2029)
 
 
 def _parents_first(org: str, teams: Iterable[Team]) -> list[Team]:
