@@ -183,7 +183,5 @@ Where the code doesn't keep to this, the break is listed here until it's fixed:
 
 - **The pipeline reads and writes the live-state file**, in `pipeline/memory_github.py`, which is
   the in-memory GitHub's; and that adapter writes the strict YAML another reads.
-- **`organization` reads `people`'s own fields**, to find the accounts its break-glass handles name
-  and whether the registry was built whole.
 
 A layer is a package even before it holds code, so where new code goes is never a question.

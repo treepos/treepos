@@ -4,7 +4,7 @@ from typing import Any
 
 from tests.support.walk import built, written
 
-from treepos.kinds.people.registry import registry
+from treepos.kinds.people.registry import named_by, registry, whole
 
 
 def account(handle: str, id: int, host: str = "github.com", **spec: Any) -> dict[str, Any]:
@@ -46,3 +46,29 @@ def test_a_retired_handle_or_alias_names_no_account_and_is_known_as_retired() ->
         False,
         False,
     ]
+
+
+def test_a_registry_is_whole_when_every_account_it_lists_was_built() -> None:
+    assert PEOPLE is not None
+    assert whole(PEOPLE)
+    broken, _ = built(written("people", "acme-people", accounts=[account("alice", 1), {"x": 1}]))
+    assert broken is not None
+    assert not whole(broken)
+
+
+def test_names_are_the_accounts_they_name_on_the_host_retired_or_not() -> None:
+    assert PEOPLE is not None
+    names = frozenset({"ally", "henry", "bob", "nobody"})
+    assert named_by(PEOPLE, names, "github.com") == (
+        frozenset({1, 9}),
+        frozenset({"ally", "henry"}),
+    )
+    assert named_by(PEOPLE, names, "ghes.acme.internal") == (frozenset({2}), frozenset({"bob"}))
+
+
+def test_a_name_given_to_two_accounts_names_both() -> None:
+    accounts = [account("will", 1), account("x", 5, aliases=["will"])]
+    twice, _ = built(written("people", "acme-people", accounts=accounts))
+    assert twice is not None
+    named = named_by(twice, frozenset({"will"}), "github.com")
+    assert named == (frozenset({1, 5}), frozenset({"will"}))
