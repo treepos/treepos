@@ -45,7 +45,7 @@ class Refusing:
 
 
 def read(
-    files: dict[str, str] | SourceError, *, in_tree_org: bool = False
+    files: dict[str, str] | SourceError, *, may_make: bool = False
 ) -> tuple[Built | None, list[Finding]]:
     if isinstance(files, SourceError):
         source = Refusing(files)
@@ -56,7 +56,7 @@ def read(
         source=source,
         renderers={"renderer/none": NoneRenderer()},
         default_renderer="renderer/none",
-        in_tree_org=lambda repo: in_tree_org,
+        may_make=lambda repo: may_make,
     )
     outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=NODE)
     return outcome.value, list(outcome.findings)
@@ -112,7 +112,7 @@ MISSING = NoRepo("repo acme/org-tree isn't there", repo="acme/org-tree")
 
 
 def test_a_file_in_a_repo_the_tree_could_make_says_how_to_make_it_and_then_read_it() -> None:
-    _, [finding] = read(MISSING, in_tree_org=True)
+    _, [finding] = read(MISSING, may_make=True)
     assert (finding.code, finding.node, finding.file) == (Code.REF_REPO_MISSING, NODE, BASE)
     assert finding.summary == (
         "org-tree@main:.treepos/base.yaml can't be read: repo acme/org-tree isn't there. If this"

@@ -6,7 +6,7 @@ from functools import partial
 from typing import Annotated, Any
 
 import pytest
-from tests.support.walk import read_files, written
+from tests.support.walk import in_acme, read_files, written
 
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt
@@ -17,6 +17,7 @@ from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
+from treepos.framework.parts import InFull
 from treepos.framework.pass_through import Wrapping
 from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
@@ -108,10 +109,10 @@ def yaml(document: dict[str, Any]) -> str:
 
 
 def read(
-    files: dict[FileAt, dict[str, Any] | str], *, org: str | None = None
+    files: dict[FileAt, dict[str, Any] | str], *, in_full: InFull | None = None
 ) -> tuple[Built | None, list[Finding]]:
     texts = {at: c if isinstance(c, str) else yaml(c) for at, c in files.items()}
-    outcome = read_files(texts, BASE, catalogue=CATALOGUE, file_node=ACME, org=org)
+    outcome = read_files(texts, BASE, catalogue=CATALOGUE, file_node=ACME, in_full=in_full)
     return outcome.value, list(outcome.findings)
 
 
@@ -185,7 +186,7 @@ def test_a_repo_ref_reads_another_repo_at_its_revision() -> None:
     assert top.children[0].built.placed.spec == Widget(size=3)
 
 
-def test_a_repo_named_alone_is_read_in_the_trees_org_once_its_known() -> None:
+def test_a_repo_named_on_its_own_is_read_as_named_in_full_once_thats_known() -> None:
     elsewhere = FileAt("acme/widgets", MAIN, "docs.yaml")
     ref = written(
         "ref/repo",
@@ -198,7 +199,7 @@ def test_a_repo_named_alone_is_read_in_the_trees_org_once_its_known() -> None:
         BASE: realm("acme", widgets=[ref]),
         elsewhere: widget("docs", size=3),
     }
-    top, findings = read(files, org="acme")
+    top, findings = read(files, in_full=in_acme)
     assert findings == []
     assert top is not None
     assert top.children[0].built.placed.spec == Widget(size=3)

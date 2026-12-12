@@ -273,6 +273,17 @@ broken_contract_guidance = """
 An object type is pure, so its errors are its own: the adapter that calls it raises the port's."""
 
 [[tool.importlinter.contracts]]
+name = "An object type never knows the tree's nodes"
+type = "forbidden"
+source_modules = ["treepos.github"]
+forbidden_modules = ["treepos.core.paths"]
+allow_indirect_imports = true
+broken_contract_guidance = """
+Which node declares what, and which field of an object a value is, are the phases' and the
+kinds'. Take what's needed from what a hook is given, such as `own`'s `declared_by`, which
+reconcile works out."""
+
+[[tool.importlinter.contracts]]
 name = "Only the catalogue imports a contract's implementation"
 type = "protected"
 protected_modules = [  # a new implementation is added here

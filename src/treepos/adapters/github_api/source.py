@@ -17,6 +17,7 @@ for anything but a file.
 from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
 from treepos.adapters.github_api.api.source import SourceApi
 from treepos.core.files import Branch, Checkout, Commit, FileAt, PathError, repo_path
+from treepos.github.values.full_name import full_name, owner_and_name
 from treepos.ports.source import NoRepo, NotAFile, SourceError
 
 NO_COMPARISON = (404, 422)  # a commit GitHub doesn't know, or a branch with no history in common
@@ -33,7 +34,7 @@ class GitHubSource:
             path = repo_path(at.path)
         except PathError as error:
             raise SourceError(f"{at} isn't a path in a repo: {error}") from error
-        owner, _, name = at.repo.rpartition("/")
+        owner, name = owner_and_name(at.repo)
         if not owner:
             raise SourceError(f"{at} names its repo without its owner, which GitHub needs")
         match at.revision:
@@ -107,5 +108,5 @@ class GitHubSource:
 
 
 def _no_repo(owner: str, repo: str) -> NoRepo:
-    message = f"repo {owner}/{repo} doesn't exist, or the credential can't read it"
-    return NoRepo(message, repo=f"{owner}/{repo}")
+    named = full_name(owner, repo)
+    return NoRepo(f"repo {named} doesn't exist, or the credential can't read it", repo=named)

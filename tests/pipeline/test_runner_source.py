@@ -32,9 +32,13 @@ def test_another_repo_with_no_github_signed_in_to_is_unresolved_saying_why(tmp_p
 
 
 @pytest.mark.parametrize(
-    ("repo", "in_org"),
+    ("repo", "may_make"),
     [("acme/data", True), ("ACME/data", True), ("shared/data", False), ("data", False)],
     ids=["the org", "the org in another case", "another owner", "no owner"],
 )
-def test_a_repo_is_in_the_trees_org_if_its_owner_is_that_org(repo: str, in_org: bool) -> None:
-    assert OtherRepos(ON_GITHUB, "acme").in_org(repo) is in_org
+def test_the_tree_may_make_a_repo_whose_owner_is_its_org(repo: str, may_make: bool) -> None:
+    assert OtherRepos(ON_GITHUB, "acme").may_make(repo) is may_make
+
+
+def test_a_repo_named_on_its_own_is_in_the_trees_org() -> None:
+    assert OtherRepos(ON_GITHUB, "acme").in_full("data") == "acme/data"

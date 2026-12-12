@@ -174,22 +174,16 @@ something only if its job needs it: a rule known in two layers is written twice.
 | `catalogue` | The list of every kind and object type the engine ships | Each kind and object type, by name | What any of them does |
 | `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator, and the host a run reads its secrets from. Neither imports the other, a phase never imports a kind or an object type, no adapter imports another or a kind, only the GitHub adapter imports GitHub's client libraries, and only the host's runs a program. The pipeline opens the GitHub adapter only through its one entry, `opened`, which signs in | A phase: what's the same for every kind and object type ([above](#what-belongs-to-the-phases)). An adapter: the world behind its port, such as GitHub's API, and the object types' models it translates to | A phase: any one kind or object type, and the world, which it reaches through ports. An adapter: config, which is the kinds', and a rule of GitHub's an object type writes, which it calls rather than writes again |
 | `kinds` | One package per kind: its spec and its logic. It may import the object types it produces, the forms of GitHub's values it takes, and, for a credential, the sign-in port's types | Config: its kind's fields and their rules, and what it produces | GitHub's own rules and its values' forms, which are the object types', and what's the same for every kind, which is the phases' |
-| `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure; and `values`, the forms of GitHub's values that no one object owns. It never imports a kind or a port | GitHub's objects and rules: what each may be, how it changes, the order GitHub needs, the forms of its values, and how GitHub's API shows each, which both GitHub adapters share | Config's own fields and rules, which are the kinds'; how GitHub's API is called, which is the GitHub adapter's; and a writer's state |
+| `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure; and `values`, the forms of GitHub's values that no one object owns. It never imports a kind, a port or the tree's paths | GitHub's objects and rules: what each may be, how it changes, the order GitHub needs, the forms of its values, and how GitHub's API shows each, which both GitHub adapters share | Config's own fields and rules, which are the kinds'; how GitHub's API is called, which is the GitHub adapter's; and a writer's state |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type | How kinds and object types are declared and what a phase gives them, with none in mind | Any kind's or GitHub's own values and their rules |
 | `ports` | The interfaces to the outside world: reading files, rendering them, reading secrets and signing in to GitHub with them as an account, and a reader and a writer for each GitHub object type | What a phase asks of the world, in the types of the layers below, and the one form a render's text takes, which the renderer port names | How any adapter does it, and any other file format |
 | `core` | Values every layer shares: paths, findings, JSON values | Values every layer shares, and every finding code with its words and level, as the one list a runner's checks set levels on | When a code is raised, which is the layer's that raises it |
 
 Where the code doesn't keep to this, the break is listed here until it's fixed:
 
-- **Compile knows the tree's org**, which it passes to each ref's `locate` so that `ref/repo` can
-  name a repo in it, and reads to say whether a missing repo is one the tree may make. And
-  `owner/name` is built or split in a kind, the pipeline and an adapter, not in `github/values`.
 - **The pipeline reads and writes the live-state file**, in `pipeline/memory_github.py`, which is
   the in-memory GitHub's; and that adapter writes the strict YAML another reads.
 - **`organization` reads `people`'s own fields**, to find the accounts its break-glass handles name
   and whether the registry was built whole.
-- **A repository config knows a rule of GitHub's**: `internal` visibility is only for an
-  enterprise's orgs.
-- **`github/repository/own.py` knows which files declare repos**, as it walks the tree's nodes.
 
 A layer is a package even before it holds code, so where new code goes is never a question.

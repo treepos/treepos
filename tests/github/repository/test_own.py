@@ -7,7 +7,7 @@ import pytest
 from tests.support.repo import RUN, TREE_ID, repo
 
 from treepos.core.paths import NodePath
-from treepos.framework.tree import Own, Wanted
+from treepos.framework.tree import Own, Wanted, declarers
 from treepos.github.repository.address import by_address
 from treepos.github.repository.marks import Marks, Status
 from treepos.github.repository.model import Repo
@@ -34,14 +34,14 @@ def live(name: str, id: int, owner: str, handle: str, status: Status = "managed"
 
 def own(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str, bool] | None]:
     """Each wanted repo's own: its address, and whether that's sure."""
-    found = with_owners(wanted, by_address(repos), run=RUN)
+    found = with_owners(wanted, declarers(wanted), by_address(repos), run=RUN)
     return [None if w.own is None else (w.own.address, w.own.sure) for w in found]
 
 
 def owners(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str | None, str | None]]:
     """The owner each wanted repo is to be marked with: GitHub's value, none while it's to be
     made, and its name."""
-    found = with_owners(wanted, by_address(repos), run=RUN)
+    found = with_owners(wanted, declarers(wanted), by_address(repos), run=RUN)
     owners = [o for w in found if w.model.marks is not None and (o := w.model.marks.owner)]
     assert len(owners) == len(found)
     return [(None if isinstance(o, PendingOwner) else value_of(o), name_of(o)) for o in owners]
@@ -136,11 +136,13 @@ def test_an_owner_the_plan_has_yet_to_make_is_named_without_an_id() -> None:
 
 def test_a_repo_that_opens_no_node_owns_nothing_and_its_own_is_found_all_the_same() -> None:
     web = declared("web", ACME, "web")
-    [found] = with_owners([web], by_address([live("web", 7, "org", "web")]), run=RUN)
+    [found] = with_owners(
+        [web], declarers([web]), by_address([live("web", 7, "org", "web")]), run=RUN
+    )
     assert found.own == Own("web", sure=True)
 
 
 def test_a_declared_repo_with_no_marks_is_a_bug() -> None:
     unmarked = Wanted(REPOSITORY_TYPE, repo("web"), ACME)
     with pytest.raises(ValueError, match="has no marks"):
-        with_owners([unmarked], {}, RUN)
+        with_owners([unmarked], declarers([unmarked]), {}, RUN)
