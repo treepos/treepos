@@ -1,4 +1,4 @@
-"""A policy's rules on itself: handle or key, `!` covering no named path, and a unique handle."""
+"""A policy's rules on itself: `!` covering no named path, and a unique handle."""
 
 from typing import Any
 
@@ -16,17 +16,6 @@ def checked(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
         (f.code, str(f.at), f.summary)
         for f in check_tree(org)
         if f.code in (Code.POLICY_INVALID, Code.DUPLICATE_ENTRY)
-    ]
-
-
-def test_a_rule_matching_by_handle_and_by_key_is_invalid() -> None:
-    rule = {"handle": "main", "match": {"kind": "team", "handle": "devs", "key": "main"}}
-    assert checked(policy("p", team("devs"), rule)) == [
-        (
-            Code.POLICY_INVALID,
-            "spec.teams[0].spec.rules[0].match",
-            "rule main matches by handle and by key: an object has a handle, an entry a key",
-        )
     ]
 
 

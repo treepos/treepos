@@ -26,7 +26,6 @@ def test_a_rule_matches_by_kind_handle_and_depth_less_its_exclude() -> None:
     assert matches(rule(match={"kind": "*", "handle": "d*", "depth": 0}), devs)
     assert not matches(rule(match={"kind": "repository"}), devs)
     assert not matches(rule(match={"kind": "team", "handle": "ops"}), devs)
-    assert not matches(rule(match={"kind": "team", "key": "main"}), devs)
     assert not matches(rule(exclude={"handle": "devs"}), devs)
     assert matches(rule(exclude={}), devs)  # an exclude that names nothing takes nothing out
     assert not matches(rule(match={"kind": "team", "depth": 0}), Target(devs.built, 1))

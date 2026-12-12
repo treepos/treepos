@@ -1,9 +1,8 @@
-"""What a rule applies to: objects in the policy's child subtree, matched by kind, handle or key,
-and depth, each a value or a list of them, any of which may match.
+"""What a rule applies to: objects in the policy's child subtree, matched by kind, handle and
+depth, each a value or a list of them, any of which may match.
 
-A handle is matched by a name pattern, and never matches an entry, which has a key; a key is
-matched exactly, since keys such as `release/*` are GitHub's own patterns. `exclude` is the shape
-of `match` with every field optional, and takes its matches back out.
+A handle is matched by a name pattern. `exclude` is the shape of `match` with every field optional,
+and takes its matches back out. Matching an entry by its key arrives with the first kind of entry.
 """
 
 from typing import Annotated
@@ -15,14 +14,11 @@ from treepos.framework.spec import Spec
 from treepos.kinds.policy.patterns.name import NamePatternText
 from treepos.kinds.policy.patterns.segments import KindPatternText
 
-type Key = Annotated[str, Field(min_length=1)]  # an entry's key, exactly
-
 
 class _Selecting(Spec):
     """The fields `match` and `exclude` share, but for `kind`, which only `match` requires."""
 
     handle: OneOrMany[NamePatternText] | None = None
-    key: OneOrMany[Key] | None = None
     depth: Annotated[int, Field(ge=0)] | None = None  # nodes below the child; none, any depth
 
 

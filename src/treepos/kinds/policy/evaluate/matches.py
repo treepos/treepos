@@ -1,5 +1,5 @@
 """Whether a rule matches an object: every field `match` gives matches, any of a list's values
-matching, and nothing `exclude` gives does. A handle never matches an entry, which has a key."""
+matching, and nothing `exclude` gives does."""
 
 from treepos.kinds.policy.evaluate.target import Target
 from treepos.kinds.policy.match import Exclude, Match
@@ -21,9 +21,7 @@ def matches_kind(rule: Rule, kind: str) -> bool:
 
 def _selects(selector: Match | Exclude, target: Target, *, empty: bool = True) -> bool:
     """Whether every field `selector` gives matches; one giving none matches only if `empty`."""
-    given = [
-        f for f in (selector.kind, selector.handle, selector.key, selector.depth) if f is not None
-    ]
+    given = [f for f in (selector.kind, selector.handle, selector.depth) if f is not None]
     if not given:
         return empty
     kind = selector.kind is None or any(kind_pattern(k).matches(target.kind) for k in selector.kind)
@@ -31,6 +29,5 @@ def _selects(selector: Match | Exclude, target: Target, *, empty: bool = True) -
         target.handle is not None
         and any(name_pattern(h).matches(target.handle) for h in selector.handle)
     )
-    key = selector.key is None  # no entry kind is built yet, so a key matches nothing
     depth = selector.depth is None or target.depth <= selector.depth
-    return kind and handle and key and depth
+    return kind and handle and depth
