@@ -12,7 +12,7 @@ from treepos.github.mark_properties.operations import (
     DefineMarkProperties,
     MarkPropertiesOperation,
 )
-from treepos.github.repository.marks import PROPERTIES
+from treepos.github.values.marks import PROPERTIES
 from treepos.ports.github import Reader, ReadError, Writer
 
 ORG = "acme"

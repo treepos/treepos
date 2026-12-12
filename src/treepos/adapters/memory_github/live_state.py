@@ -30,7 +30,7 @@ from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.organization.model import FREE, Permission
 from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.organization.settings import SETTINGS
-from treepos.github.repository.marks import Marks, Status
+from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.owner import PATTERN as OWNER
 from treepos.github.repository.owner import parse as parse_owner
@@ -42,6 +42,8 @@ from treepos.github.team.slug import slug
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
 from treepos.github.values.account_id import AccountId
+from treepos.github.values.marks import OWNER as OWNER_MARK
+from treepos.github.values.marks import Status
 from treepos.ports.github import WriteRefused
 from treepos.ports.renderer import Rendered, RenderFailure
 
@@ -259,7 +261,7 @@ def _marks(marks: Marks) -> _Marks:
     """`marks` as GitHub keeps them."""
     values = marks.values()
     return _Marks(
-        tree=marks.tree, owner=values["treepos_owner"], handle=marks.handle, status=marks.status
+        tree=marks.tree, owner=values[OWNER_MARK], handle=marks.handle, status=marks.status
     )
 
 

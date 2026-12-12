@@ -31,7 +31,7 @@ from treepos.adapters.github_api.api.repos import RepoData, ReposApi
 from treepos.adapters.github_api.writing import Done, write
 from treepos.github.repository.address import at, by_address
 from treepos.github.repository.made import OwnerUnknown, owned
-from treepos.github.repository.marks import PROPERTIES, Marks, UnreadableMarks, marks_of
+from treepos.github.repository.marks import Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
     ArchiveRepo,
@@ -42,6 +42,7 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.provider import PROVIDER, ProviderSettings, as_read
+from treepos.github.values.marks import PROPERTIES
 from treepos.ports.github import ReadError, WriteRefused
 
 _VISIBILITIES: dict[str, Visibility] = {v: v for v in get_args(Visibility.__value__)}

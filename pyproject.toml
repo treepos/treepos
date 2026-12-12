@@ -181,8 +181,6 @@ ignore_imports = [
     "treepos.framework.kind -> treepos.framework.parts",
     # An object type names what's wanted of it, which names the type, for types only.
     "treepos.framework.object_type -> treepos.framework.tree",
-    # Repos are made once the properties that mark them are defined, which take the marks' form.
-    "treepos.github.repository.order -> treepos.github.mark_properties.order",
     # A team's members follow the team, which reads them alongside it.
     "treepos.github.team_member.follow -> treepos.github.team.type_name",
     "treepos.github.team_member.order -> treepos.github.team.type_name",

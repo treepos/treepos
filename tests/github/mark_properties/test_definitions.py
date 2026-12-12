@@ -1,7 +1,7 @@
 """Each mark property's definition: one per property, set only by org actors."""
 
 from treepos.github.mark_properties.definitions import DEFINITIONS
-from treepos.github.repository.marks import PROPERTIES
+from treepos.github.values.marks import PROPERTIES
 
 
 def test_every_mark_property_has_one_definition_set_only_by_org_actors() -> None:
