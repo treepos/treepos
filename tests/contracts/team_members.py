@@ -78,17 +78,16 @@ class TeamMembersContract:
         writer.run(self.org, Remove("devs", 7, expect={}))
         assert set(reader.read(self.org)) == {"devs/8"}
 
-    @pytest.mark.parametrize(
-        "operation",
-        [Demote("devs", 7, expect={}), Remove("devs", 7, expect={})],
-        ids=["changing", "removing"],
-    )
-    def test_changing_or_removing_someone_not_in_the_team_is_refused(
-        self, operation: TeamMemberOperation
-    ) -> None:
-        _, writer = self.devs()
-        with pytest.raises(WriteRefused):
-            writer.run(self.org, operation)
+    def test_making_someone_not_in_the_team_a_plain_member_adds_them(self) -> None:
+        reader, writer = self.devs()
+        writer.run(self.org, Demote("devs", 7, expect={}))
+        assert reader.read(self.org) == {"devs/7": TeamMember("devs", 7)}
+
+    @pytest.mark.unverified
+    def test_removing_someone_not_in_the_team_leaves_it_as_it_was(self) -> None:
+        reader, writer = self.devs(TeamMember("devs", 8))
+        writer.run(self.org, Remove("devs", 7, expect={}))
+        assert reader.read(self.org) == {"devs/8": TeamMember("devs", 8)}
 
     def test_adding_to_a_team_that_isnt_there_is_refused(self) -> None:
         _, writer = self.devs()

@@ -35,13 +35,6 @@ class OrgMembersClient:
         orgs = self._t.rest.orgs
         self._t.call(lambda: orgs.create_invitation(org, invitee_id=account_id, role=role))
 
-    def membership_state(self, org: str, login: str) -> str | None:
-        orgs = self._t.rest.orgs
-        return self._shared.membership_state(
-            f"{login}'s membership of {org}",
-            lambda: orgs.get_membership_for_user(org, login).json(),
-        )
-
     def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
         orgs = self._t.rest.orgs
         self._t.call(lambda: orgs.set_membership_for_user(org, login, role=role))

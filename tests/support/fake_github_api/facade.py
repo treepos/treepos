@@ -72,9 +72,6 @@ class FakeGitHubApi:
     def invite(self, org: str, account_id: int, *, role: Literal["admin", "direct_member"]) -> None:
         self._org_members_fake.invite(org, account_id, role=role)
 
-    def membership_state(self, org: str, login: str) -> str | None:
-        return self._org_members_fake.membership_state(org, login)
-
     def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
         self._org_members_fake.set_membership(org, login, role=role)
 
@@ -89,9 +86,6 @@ class FakeGitHubApi:
 
     def team_invitations(self, org: str, slug: str) -> list[InvitationData]:
         return self._team_members_fake.team_invitations(org, slug)
-
-    def team_membership_state(self, org: str, slug: str, login: str) -> str | None:
-        return self._team_members_fake.team_membership_state(org, slug, login)
 
     def set_team_membership(self, org: str, slug: str, login: str) -> None:
         self._team_members_fake.set_team_membership(org, slug, login)

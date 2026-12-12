@@ -38,21 +38,10 @@ class FakeOrgMembersApi:
             lambda: OrgMembersWriter(self.shared.github).run(org, Invite(account_id, ROLES[role]))
         )
 
-    def membership_state(self, org: str, login: str) -> str | None:
-        self.shared.call("membership_state", org, login)
-        self.shared.known(org)
-        member = self.shared.org_members(org).get(self.shared.account_id(login))
-        return None if member is None else "pending" if member.pending else "active"
-
     def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
         self.shared.call_writing("set_membership", org, login, role)
         self.shared.known(org)
-        account = self.shared.account_id(login)
-        operation = (
-            SetRole(account, ROLES[role], expect={})
-            if account in self.shared.org_members(org)
-            else Invite(account, ROLES[role])  # GitHub invites someone not in the org
-        )
+        operation = SetRole(self.shared.account_id(login), ROLES[role], expect={})
         self.shared.write(lambda: OrgMembersWriter(self.shared.github).run(org, operation))
 
     def remove_membership(self, org: str, login: str) -> None:

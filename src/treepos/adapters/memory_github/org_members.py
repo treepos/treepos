@@ -3,8 +3,9 @@
 The rules are the org members contract's (tests/contracts/org_members.py): someone is invited
 only if they're neither a member nor invited, an invitation stays pending until accepted, and
 removing someone only invited cancels the invitation, as removing a member takes them out of
-every team too. A role is set only on someone who's accepted, a rule the contract marks
-unverified.
+every team too. Setting the role of someone not in the org invites them in it (unverified).
+What GitHub does setting the role of someone only invited isn't recorded, so the store refuses
+it: apply's precondition keeps it from being sent.
 """
 
 from collections.abc import Mapping
@@ -41,10 +42,15 @@ class OrgMembersWriter:
                     raise WriteRefused(f"account {account} is a member, or invited, already")
                 members[account] = OrgMember(account, role, pending=True)
             case SetRole(account=account, role=role):
-                member = _existing(members, account)
-                if member.pending:
-                    raise WriteRefused(f"account {account} hasn't accepted their invitation yet")
-                members[account] = replace(member, role=role)
+                if account not in members:  # GitHub invites them
+                    members[account] = OrgMember(account, role, pending=True)
+                elif members[account].pending:
+                    raise WriteRefused(
+                        f"account {account} is only invited: what setting their role does isn't"
+                        " recorded"
+                    )
+                else:
+                    members[account] = replace(members[account], role=role)
             case Remove(account=account):
                 _existing(members, account)
                 self._github.remove_member(org, account)

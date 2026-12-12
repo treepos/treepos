@@ -26,10 +26,6 @@ class TeamMembersApi(TeamsListing, MembersListing, AccountLookup, Protocol):
         """Every invitation to the org that adds its invitee to the team, every page."""
         ...
 
-    def team_membership_state(self, org: str, slug: str, login: str) -> str | None:
-        """`active` or `pending`, GitHub's state for `login` in the team; none if neither."""
-        ...
-
     def set_team_membership(self, org: str, slug: str, login: str) -> None:
         """Add someone to the team as a plain member, or make them one; GitHub invites someone
         not in the org."""

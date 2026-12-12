@@ -1,7 +1,9 @@
 """What every reader and writer of an org's members keeps: GitHub's rules for them.
 
-A test marked `unverified` states a rule research doesn't record from GitHub's docs, to confirm
-against a sandbox org; the rest are rules research records.
+A writer is sent only what apply's precondition finds still holds, so what GitHub does setting the
+role of someone only invited isn't stated: the precondition keeps it from being sent. A test marked
+`unverified` states a rule research doesn't record from GitHub's docs, to confirm against a sandbox
+org; the rest are rules research records.
 """
 
 from collections.abc import Iterable
@@ -53,12 +55,6 @@ class OrgMembersContract:
         writer.run(self.org, SetRole(7, "owner", expect={}))
         assert reader.read(self.org)["7"].role == "owner"
 
-    @pytest.mark.unverified
-    def test_the_role_of_someone_only_invited_isnt_set(self) -> None:
-        _, writer = self.members(OrgMember(account=9, role="member", pending=True))
-        with pytest.raises(WriteRefused):
-            writer.run(self.org, SetRole(9, "owner", expect={}))
-
     def test_a_member_is_removed(self) -> None:
         reader, writer = self.members(ALICE)
         writer.run(self.org, Remove(7, expect={}))
@@ -69,17 +65,16 @@ class OrgMembersContract:
         writer.run(self.org, Remove(9, expect={}))
         assert reader.read(self.org) == {}
 
-    @pytest.mark.parametrize(
-        "operation",
-        [SetRole(7, "owner", expect={}), Remove(7, expect={})],
-        ids=["changing", "removing"],
-    )
-    def test_changing_or_removing_someone_not_in_the_org_is_refused(
-        self, operation: OrgMemberOperation
-    ) -> None:
+    @pytest.mark.unverified
+    def test_setting_the_role_of_someone_not_in_the_org_invites_them_in_it(self) -> None:
+        reader, writer = self.members()
+        writer.run(self.org, SetRole(9, "owner", expect={}))
+        assert reader.read(self.org) == {"9": OrgMember(account=9, role="owner", pending=True)}
+
+    def test_removing_someone_not_in_the_org_is_refused(self) -> None:
         _, writer = self.members()
         with pytest.raises(WriteRefused):
-            writer.run(self.org, operation)
+            writer.run(self.org, Remove(7, expect={}))
 
     def test_a_write_to_an_org_that_cant_be_read_is_refused(self) -> None:
         _, writer = self.members()

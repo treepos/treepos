@@ -10,10 +10,11 @@ members, and one that isn't an owner's can't list invitations, so the credential
 a read is the org's whole. Any call failing is a `ReadError`, never an org with no members.
 
 GitHub names a member by login in a change or a removal, so the login is looked up from the ID
-first. A role is set only on someone who's accepted, as the contract says, where GitHub would
-invite anyone else. A write is made as `writing.py` says, a refusal naming the account; an
-invitation is read back by the account and its role, in the org's lists of members and
-invitations, which can show it only some moments on.
+first. Setting the role of someone not in the org invites them in it, as GitHub does: apply's
+precondition keeps a role from being sent for anyone but a member who's accepted. A write is made
+as `writing.py` says, a refusal naming the account; an invitation is read back by the account
+and its role, in the org's lists of members and invitations, which can show it only some moments
+on.
 """
 
 from collections.abc import Callable, Mapping
@@ -77,9 +78,6 @@ class OrgMembersWriter:
                 self._write(org, account, invite, done=lambda _: self._invited(org, account, role))
             case SetRole(role=role):
                 login = self._login(org, account)
-                state = self._read(org, account, lambda: self._api.membership_state(org, login))
-                if state != "active":
-                    raise WriteRefused(f"account {account} in {org} isn't a member who's accepted")
                 self._write(
                     org, account, lambda: self._api.set_membership(org, login, role=_member(role))
                 )
@@ -106,12 +104,6 @@ class OrgMembersWriter:
             raise WriteRefused(
                 f"account {account} in {org} has no login GitHub gives: {error}"
             ) from error
-
-    def _read[T](self, org: str, account: int, read: Callable[[], T]) -> T:
-        try:
-            return read()
-        except ApiError as error:
-            raise WriteRefused(f"account {account} in {org}: {error}") from error
 
     def _write(
         self,

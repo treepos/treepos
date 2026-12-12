@@ -14,10 +14,6 @@ class OrgMembersApi(MembersListing, AccountLookup, Protocol):
         self, org: str, account_id: int, *, role: Literal["admin", "direct_member"]
     ) -> None: ...
 
-    def membership_state(self, org: str, login: str) -> str | None:
-        """`active` or `pending`, GitHub's state for `login` in `org`; none if they're neither."""
-        ...
-
     def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
         """Set a member's role; GitHub invites someone not in the org instead."""
         ...

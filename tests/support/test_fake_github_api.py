@@ -274,7 +274,6 @@ def test_a_write_to_an_org_that_isnt_there_is_a_404(
 NO_TEAM: dict[str, Callable[[FakeGitHubApi], object]] = {
     "members": lambda api: api.team_members(ORG, "ops"),
     "invitations": lambda api: api.team_invitations(ORG, "ops"),
-    "membership state": lambda api: api.team_membership_state(ORG, "ops", "user-2"),
     "update": lambda api: api.update_team(ORG, "ops", {"privacy": "secret"}),
     "delete": lambda api: api.delete_team(ORG, "ops"),
     "add a member": lambda api: api.set_team_membership(ORG, "ops", "user-2"),
@@ -408,7 +407,6 @@ def test_a_property_the_org_defines_that_treepos_doesnt_keep_is_a_string() -> No
 def test_someone_not_in_the_org_is_invited_when_their_membership_is_set() -> None:
     api = fake()
     api.set_membership(ORG, "user-5", role="admin")
-    assert api.membership_state(ORG, "user-5") == "pending"
     assert api.invitations(ORG) == [InvitationData("user-5", "admin")]
 
 
@@ -540,35 +538,6 @@ def test_an_invitation_to_the_team_is_none_of_another_teams() -> None:
         teams=[ENG, Team("ops", "closed")], members=[pending], in_teams=[TeamMember("eng", 3)]
     )
     assert api.team_invitations(ORG, "ops") == []
-
-
-@pytest.mark.parametrize(
-    ("member", "state"),
-    [(OrgMember(2, "member"), "active"), (OrgMember(2, "member", pending=True), "pending")],
-    ids=["a member", "invited"],
-)
-def test_an_org_member_is_active_or_pending_and_in_the_team_the_same(
-    member: OrgMember, state: str
-) -> None:
-    api = fake(teams=[ENG], members=[member], in_teams=[TeamMember("eng", 2)])
-    assert (
-        api.membership_state(ORG, "user-2"),
-        api.team_membership_state(ORG, "eng", "user-2"),
-    ) == (
-        state,
-        state,
-    )
-
-
-def test_someone_in_no_org_or_team_has_no_membership_state() -> None:
-    api = fake(teams=[ENG], members=[ALICE])
-    assert (
-        api.membership_state(ORG, "user-9"),
-        api.team_membership_state(ORG, "eng", "user-2"),
-    ) == (
-        None,
-        None,
-    )
 
 
 def test_the_orgs_members_are_listed_by_role_as_github_names_it_and_never_those_invited() -> None:
