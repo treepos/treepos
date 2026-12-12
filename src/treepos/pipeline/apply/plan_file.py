@@ -5,7 +5,7 @@ live-state file only to the one whose snapshot it names, which is how a test cas
 and plans again, and live GitHub only if it was planned against live GitHub, which a snapshot
 doesn't name. Either way it names the tree applying it, and the account it's applied as, as the
 plan format's rules say: none, for a GitHub App, which signs in as no account. It's read back
-with its ID, a UUID, which apply's result names it by. One an error stopped never applies. Each
+with its ID, which apply's result names it by. One an error stopped never applies. Each
 operation is read back by its object type, and needs only ones before it. Whatever isn't in the
 plan format's shape is refused, saying why, never applied in part.
 """
@@ -14,7 +14,6 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
-from uuid import UUID
 
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.codes import Code, Effect, Severity
@@ -67,14 +66,11 @@ def read_plan(
 
 
 def _plan_id(result: dict[str, JSON], path: Path) -> str:
-    """The plan's ID, a UUID as `plan` writes it."""
+    """The plan's ID: whatever text names it, as `plan` writes it, though apply needs no form."""
     plan_id = result.get("plan_id")
-    try:
-        if isinstance(plan_id, str) and str(UUID(plan_id)) == plan_id:
-            return plan_id
-    except ValueError:
-        pass
-    raise BootstrapError(f"{path} isn't named by a plan_id, a UUID: {plan_id!r}")
+    if isinstance(plan_id, str) and plan_id:
+        return plan_id
+    raise BootstrapError(f"{path} isn't named by a plan_id, some text: {plan_id!r}")
 
 
 def _json(path: Path) -> JSON:

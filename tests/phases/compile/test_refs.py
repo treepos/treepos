@@ -1,6 +1,8 @@
 """Refs in the walk: a ref's file is read where the ref stands, as if written there."""
 
+import inspect
 import json
+import sys
 from collections.abc import Iterator, Sequence
 from functools import partial
 from typing import Annotated, Any
@@ -414,6 +416,24 @@ def test_a_line_deeper_than_the_engines_cap_is_refused_at_the_ref_too_far() -> N
     chain = tuple(f"r{hop}" for hop in range(1, MAX_HOPS))
     assert (deep.file, deep.node) == (realm_file(chain[-1]), NodePath(("acme", *chain)))
     assert dict(deep.params) == {"hop": str(MAX_HOPS + 1), "cap": str(MAX_HOPS)}
+
+
+def test_a_line_too_deep_to_read_short_of_the_cap_is_refused_at_the_ref_never_a_crash() -> None:
+    files: dict[FileAt, dict[str, Any] | str] = {
+        BASE: realm("acme", realms=[file_ref("r1", "realms/r1.yaml")])
+    }
+    for hop in range(1, MAX_HOPS - 2):  # a line short of the cap
+        files[realm_file(f"r{hop}")] = realm(
+            f"r{hop}", realms=[file_ref(f"r{hop + 1}", f"r{hop + 1}.yaml")]
+        )
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(len(inspect.stack(0)) + 100)  # enough to start, never to finish
+    try:
+        _, findings = read(files)
+    finally:
+        sys.setrecursionlimit(limit)
+    [deep] = [f for f in findings if f.code is Code.REF_DEPTH_EXCEEDED]
+    assert int(deep.params["hop"]) < MAX_HOPS
 
 
 def test_a_pass_throughs_child_may_be_a_ref_whose_file_is_read_in_the_pass_throughs_place() -> None:

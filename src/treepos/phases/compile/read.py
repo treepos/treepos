@@ -3,7 +3,10 @@
 A file that can't be read or rendered is a finding about the node it's an input of, which holds
 that node; every finding in a file says the file and the line it was written on. A line is the
 files read from the top down, each with its renderer: a ref back to one already on its line is a
-cycle, and a line has at most `MAX_HOPS` files, the top one counting as the first.
+cycle, and a line has at most `MAX_HOPS` files, the top one counting as the first. Each file is
+read inside the one that refs it, so the cap is treepos's own guard against a line deep enough to
+crash the read, not a rule on how a tree is laid out; a line that would crash short of it is
+refused at the ref that went too deep, the same way.
 """
 
 from dataclasses import replace
@@ -25,7 +28,7 @@ from treepos.phases.compile.walk import Resolve, build
 from treepos.ports.renderer import Failure, Rendered, RenderFailure, Scope
 from treepos.ports.source import NoRepo, NotAFile, SourceError
 
-MAX_HOPS = 16
+MAX_HOPS = 32  # well short of a crash, unless each file nests its refs very deeply
 
 type Line = tuple[tuple[FileAt, str], ...]  # each file read on the way here, and its renderer
 
@@ -92,8 +95,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
             params = {"file": str(file), "target": str(target), "steps": steps}
             return Outcome(None, (Finding(Code.REF_CYCLE, file_node, params, at),))
         if len(line) >= MAX_HOPS:
-            params = {"hop": str(len(line) + 1), "cap": str(MAX_HOPS)}
-            return Outcome(None, (Finding(Code.REF_DEPTH_EXCEEDED, file_node, params, at),))
+            return _too_deep(line, file_node, at)
         # A child node's entry file is that node's input; any other file is its referrer's.
         node = entry_node(
             reading.catalogue,
@@ -105,19 +107,28 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
         if renderer not in reading.renderers:
             params = {"renderer": renderer}
             return Outcome(None, (Finding(Code.RENDERER_NOT_ALLOWED, file_node, params, at),))
-        read = read_file(
-            target,
-            reading,
-            renderer=renderer,
-            within=within,
-            file_node=node,
-            line=line,
-            above=above,
-            entry=node == within.child(str(ref.placed.handle)),
-        )
+        try:
+            read = read_file(
+                target,
+                reading,
+                renderer=renderer,
+                within=within,
+                file_node=node,
+                line=line,
+                above=above,
+                entry=node == within.child(str(ref.placed.handle)),
+            )
+        except RecursionError:  # the line nests too deeply to read, short of the cap; a runaway
+            # recursion in what reads the file would be refused here too, as too deep
+            return _too_deep(line, file_node, at)
         return Outcome(read.value, tuple(_at_the_ref(f, target, at) for f in read.findings))
 
     return resolve
+
+
+def _too_deep(line: Line, file_node: NodePath, at: FieldPath) -> Outcome[Built | None]:
+    params = {"hop": str(len(line) + 1), "cap": str(MAX_HOPS)}
+    return Outcome(None, (Finding(Code.REF_DEPTH_EXCEEDED, file_node, params, at),))
 
 
 def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:

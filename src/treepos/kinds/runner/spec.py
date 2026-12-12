@@ -5,9 +5,8 @@ credential the runner signs in with, optional for now where the design requires 
 The runner is no node: its top object is the tree's first, and an `organization` until the
 `enterprise` and `instance` kinds are built. Its other settings arrive with what
 they set, and until then each is refused as an unknown field, never ignored: `provider` with its
-kind, `renderers` once there's a renderer other than `none`, `ref_depth`
-once the walk's cap is the runner's, and `checks`, `escalation_live` and `unmanaged` with the
-findings and fields they adjust.
+kind, `renderers` once there's a renderer other than `none`, and `checks`, `escalation_live` and
+`unmanaged` with the findings and fields they adjust.
 """
 
 from typing import Annotated

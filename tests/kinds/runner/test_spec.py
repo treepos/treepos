@@ -7,7 +7,7 @@ from treepos.catalogue import CATALOGUE
 from treepos.core.codes import Code
 
 
-@pytest.mark.parametrize("field", ["provider", "renderers", "ref_depth", "checks", "unmanaged"])
+@pytest.mark.parametrize("field", ["provider", "renderers", "checks", "unmanaged"])
 def test_a_setting_not_built_yet_is_refused_never_ignored(field: str) -> None:
     runner = written("runner", "acme-runner", tree="812044", top={}, **{field: {}})
     assert (f"spec.{field}", Code.UNKNOWN_FIELD) in built_codes(runner)
