@@ -23,7 +23,7 @@ def check_bounds(tree: Built, held: frozenset[NodePath] = frozenset()) -> tuple[
     """Every pass-through's bounds; `held` are the nodes earlier findings hold."""
     objects = _once(_objects(tree, ()))
     held = held | {f.node for f in objects if f.effect is Effect.NODE}
-    return _once((*objects, *_subtrees(tree, (), held)))
+    return _once((*objects, *_subtrees(tree, held)))
 
 
 def _objects(built: Built, chain: Above) -> Iterator[Finding]:
@@ -36,17 +36,14 @@ def _objects(built: Built, chain: Above) -> Iterator[Finding]:
         yield from _objects(child.built, here)
 
 
-def _subtrees(built: Built, chain: Above, held: frozenset[NodePath]) -> Iterator[Finding]:
-    here = chain
+def _subtrees(built: Built, held: frozenset[NodePath]) -> Iterator[Finding]:
     for wrapper in built.wrapped_by:
         kind = wrapper.placed.definition.kind
         if kind.subtree_bounds is not None:
-            above = wrappings(here, kind, len(wrapper.node.handles))
-            for about, problem in kind.subtree_bounds(wrapper, built, above, held):
+            for about, problem in kind.subtree_bounds(wrapper, built, held):
                 yield _placed(about, problem)
-        here = (*here, (wrapper, len(built.node.handles)))
     for child in built.children:
-        yield from _subtrees(child.built, here, held)
+        yield from _subtrees(child.built, held)
 
 
 def _checked(built: Built, chain: Above) -> Iterator[Finding]:

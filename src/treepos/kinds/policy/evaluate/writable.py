@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from treepos.kinds.policy.evaluate.matches import matches, matches_kind
 from treepos.kinds.policy.evaluate.target import Target
 from treepos.kinds.policy.patterns.field_path import Concrete, FieldPathPattern, field_path
-from treepos.kinds.policy.rule import DENIED, Rule
+from treepos.kinds.policy.rule import DENIED
 from treepos.kinds.policy.spec import PolicySpec
 
 
@@ -19,27 +19,10 @@ def writable(policy: PolicySpec, target: Target, path: Concrete) -> bool:
     return granted and not any(p.covers(path) for p in denied(policy, target.kind))
 
 
-def allows(policy: PolicySpec, target: Target, grant: FieldPathPattern) -> bool:
-    """Whether every field `grant` covers is writable under `policy`: it lies inside a grant, and
-    overlaps nothing the policy takes out, which it would hand over with the rest."""
-    inside = any(grant.inside(g) for g in grants(policy, target))
-    overlaps = any(grant.inside(d) or d.inside(grant) for d in denied(policy, target.kind))
-    return inside and not overlaps
-
-
 def grants(policy: PolicySpec, target: Target) -> Iterator[FieldPathPattern]:
     for rule in policy.rules:
         if matches(rule, target):
             yield from (field_path(e) for e in rule.writable if not e.startswith(DENIED))
-
-
-def explicit(policy: PolicySpec, target: Target) -> Iterator[tuple[Rule, FieldPathPattern]]:
-    """Each path a rule matching the object names, but for `*` and `!`, with its rule."""
-    for rule in policy.rules:
-        if matches(rule, target):
-            for entry in rule.writable:
-                if entry != "*" and not entry.startswith(DENIED):
-                    yield rule, field_path(entry)
 
 
 def denied(policy: PolicySpec, kind: str) -> Iterator[FieldPathPattern]:

@@ -38,3 +38,13 @@ def test_every_matching_rules_grants_less_every_taken_out_on_the_kind() -> None:
     assert writable(out, devs, ("github", "name"))
     assert not writable(out, devs, ("github", "privacy"))  # `!` holds on the kind, whatever else
     assert not writable(policy(), devs, ("github", "name"))
+
+
+def test_a_path_taken_out_wins_over_one_another_entry_names() -> None:
+    devs = team()
+    named = {"handle": "a", "match": {"kind": "team"}, "writable": ["github.name"]}
+    taken = {"handle": "b", "match": {"kind": "*"}, "writable": ["!github"]}
+    assert writable(policy(named), devs, ("github", "name"))
+    assert not writable(policy(named, taken), devs, ("github", "name"))
+    own = {"handle": "a", "match": {"kind": "team"}, "writable": ["github.name", "!github"]}
+    assert not writable(policy(own), devs, ("github", "name"))

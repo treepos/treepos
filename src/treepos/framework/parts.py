@@ -63,12 +63,10 @@ type Admits = Callable[[Sequence[Wrapping], Built], Iterable[Problem]]
 built, given every pass-through of its kind above it, outermost first."""
 
 
-type SubtreeBounds = Callable[
-    [Built, Built, Sequence[Wrapping], frozenset[NodePath]], Iterable[tuple[Built, Problem]]
-]
-"""A pass-through's part on its own subtree: given it, the child it stands around, the
-pass-throughs of its kind above it, outermost first, and the nodes held already, what's wrong
-across what it passes through; each problem with the object it's about."""
+type SubtreeBounds = Callable[[Built, Built, frozenset[NodePath]], Iterable[tuple[Built, Problem]]]
+"""A pass-through's part on its own subtree: given it, the child it stands around, and the nodes
+held already, what's wrong across what it passes through; each problem with the object it's
+about."""
 
 
 @dataclass(frozen=True, kw_only=True)

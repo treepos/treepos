@@ -1,8 +1,7 @@
 """A segment pattern: a name split at a separator, with `*` only as a whole last segment.
 
 A kind pattern splits at `/`, so `member_source/*` is every implementation of `member_source` and
-`*` every kind. `*` stands for one or more segments. One lies inside another when its segments
-start with the other's fixed ones, as a prefix does.
+`*` every kind. `*` stands for one or more segments.
 """
 
 from dataclasses import dataclass
@@ -23,13 +22,6 @@ class SegmentPattern:
         if not self.open:
             return parts == self.fixed
         return parts[: len(self.fixed)] == self.fixed and len(parts) > len(self.fixed)
-
-    def inside(self, other: SegmentPattern) -> bool:
-        """Whether everything this matches, `other` matches too."""
-        if not other.open:
-            return not self.open and self.fixed == other.fixed
-        starts = self.fixed[: len(other.fixed)] == other.fixed
-        return starts and (len(self.fixed) > len(other.fixed) or self.open)
 
 
 def segment_pattern(text: str, separator: str, what: str) -> SegmentPattern:
