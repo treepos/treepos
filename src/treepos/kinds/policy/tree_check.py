@@ -1,7 +1,6 @@
 """A policy's rules on itself, which the validator's static pass checks.
 
-A rule matches by handle or by key, never both: an object has a handle, an entry a key. A `!`
-entry never covers a path another entry of the policy names explicitly, on a kind both match.
+A `!` entry never covers a path another entry of the policy names explicitly, on a kind both match.
 And a policy's handle is unique among the policies of the node it stands in.
 """
 
@@ -20,13 +19,6 @@ from treepos.kinds.policy.spec import PolicySpec
 
 def tree_check(policy: Built, ctx: TreeContext) -> Iterator[Problem]:
     spec: PolicySpec = policy.placed.spec
-    for index, rule in enumerate(spec.rules):
-        if rule.match.handle is not None and rule.match.key is not None:
-            problem = (
-                f"rule {rule.handle} matches by handle and by key: an object has a handle,"
-                " an entry a key"
-            )
-            yield _invalid(problem, FieldPath(("spec", "rules", index, "match")))
     yield from _covered(spec.rules)
     for other in ctx.of_kind("policy"):
         if (

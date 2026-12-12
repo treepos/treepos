@@ -30,10 +30,7 @@ def test_what_it_leaves_out_defaults_as_the_design_says() -> None:
     github = settings.github
     assert (github.members, github.exclude_members, github.base_permission) == ((), (), "none")
     assert github.members_can_create_repositories is False
-    claims = ("repository_owner_id", "repository_id", "context")
-    assert github.actions.oidc.include_claim_keys == claims
-    assert (settings.untracked, settings.hand_grants, settings.suspended) == ("warn", "revert", ())
-    assert (settings.max_members, settings.teams) == (None, ())
+    assert (settings.suspended, settings.teams) == ((), ())
 
 
 @pytest.mark.parametrize(
@@ -63,23 +60,9 @@ def test_an_org_has_at_least_one_break_glass_owner() -> None:
     [
         ({"github": {"login": "a b"}}, "isn't a GitHub login"),
         ({"github": {"base_permission": "write"}}, "none or read, not write"),
-        ({"github": {"actions": {"oidc": {"include_claim_keys": ["a", "a"]}}}}, "written twice"),
-        ({"untracked": "ignore"}, "'allow' or 'warn'"),
-        ({"hand_grants": "keep"}, "'revert' or 'report'"),
-        ({"hand_grants": "report"}, "report isn't built yet"),
         ({"suspended": [0]}, "greater than or equal to 1"),
-        ({"max_members": 0}, "greater than or equal to 1"),
     ],
-    ids=[
-        "login",
-        "base permission",
-        "claim keys",
-        "untracked",
-        "hand grants",
-        "hand grants reported, not built yet",
-        "suspended",
-        "seats",
-    ],
+    ids=["login", "base permission", "suspended"],
 )
 def test_a_setting_outside_its_values_is_refused(fields: dict[str, Any], problem: str) -> None:
     with pytest.raises(ValidationError, match=problem):
@@ -107,8 +90,15 @@ def test_its_teams_hold_teams_and_nothing_else() -> None:
             {"github": {"login": "acme", "owners": ["will"], "variables": []}},
             "spec.github.variables",
         ),
+        (
+            {"github": {"login": "acme", "owners": ["will"], "actions": {}}},
+            "spec.github.actions",
+        ),
+        ({"untracked": "warn"}, "spec.untracked"),
+        ({"hand_grants": "revert"}, "spec.hand_grants"),
+        ({"max_members": 50}, "spec.max_members"),
     ],
-    ids=["roles", "variables"],
+    ids=["roles", "variables", "actions", "untracked", "hand grants", "max members"],
 )
 def test_what_isnt_built_yet_is_refused_as_unknown(fields: dict[str, Any], at: str) -> None:
     assert built_codes(org(**fields)) == [(at, Code.UNKNOWN_FIELD)]
