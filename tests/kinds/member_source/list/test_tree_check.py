@@ -17,13 +17,18 @@ def problems(
     exclude: list[str] | None = None,
     *,
     org_excludes: list[str] | None = None,
+    org_owners: list[str] | None = None,
     suspended: tuple[int, ...] = (),
     registry: bool = True,
 ) -> list[tuple[str, str, str]]:
     with_people: dict[str, Any] = {"people": people()} if registry else {}
     org = built_ok(
         organization(
-            github={"members": ["will", "alice"], "exclude_members": org_excludes or []},
+            github={
+                "owners": org_owners or ["will"],
+                "members": ["will", "alice"],
+                "exclude_members": org_excludes or [],
+            },
             teams=[team("devs", members=member_list(members, exclude))],
             suspended=list(suspended),
             **with_people,
@@ -53,6 +58,10 @@ def test_a_retired_member_is_dropped_with_a_warning() -> None:
 
 def test_a_member_the_org_doesnt_include_is_an_error() -> None:
     assert problems(["will", "bob"]) == [("not_a_member", "spec.members[1]", "bob")]
+
+
+def test_an_owner_of_the_org_is_one_of_its_members() -> None:
+    assert problems(["will", "bob"], org_owners=["will", "bob"]) == []
 
 
 def test_a_member_its_exclusion_names_is_dropped_with_a_warning_and_needs_no_membership() -> None:

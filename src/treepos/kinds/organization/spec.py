@@ -7,30 +7,23 @@ written. A setting nothing reads yet, such as the org's roles and variables, arr
 reads it; until then, it's refused as an unknown field.
 
 Of the rules on owners, this checks that a break-glass owner is in `owners`; that they're current
-owners is read live. Each handle naming an account, and owners being members, are checked over
-the built tree, against the people registry, and no team being claimed twice when what's wanted
-of GitHub is planned.
+owners is read live. Each handle naming an account is checked over the built tree, against the
+people registry, and no team being claimed twice when what's wanted of GitHub is planned.
 """
 
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, model_validator
+from pydantic import model_validator
 
 from treepos.framework.handle import Handle
 from treepos.framework.holds import Held, Holds
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
-from treepos.github.organization.model import WRITTEN, Permission
+from treepos.github.organization.model import Permission
 from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.values.account_id import AccountId
 from treepos.github.values.login import Login
-
-
-def _written(permission: Permission) -> Permission:
-    if permission not in WRITTEN:
-        raise ValueError(f"an org's base permission is none or read, not {permission}")
-    return permission
 
 
 class OrganizationGitHub(OrgProviderSettings):
@@ -38,7 +31,7 @@ class OrganizationGitHub(OrgProviderSettings):
     owners: Set[Handle] = ()
     members: Set[Handle] = ()
     exclude_members: Set[Handle] = ()
-    base_permission: Annotated[Permission, AfterValidator(_written)] = "none"
+    base_permission: Permission = "none"
     members_can_create_repositories: bool = False
 
 

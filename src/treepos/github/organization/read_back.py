@@ -1,7 +1,6 @@
 """The org's change read back from the plan format, exactly as `describe` writes it: in this org,
-changing at least one setting the org has, each to a value it can hold, its base permission only to
-one treepos sets, and expecting only values of settings it changes. Whatever else is written, or
-another org named, is a `PlanError`."""
+changing at least one setting the org has, each to a value it can hold, and expecting only values
+of settings it changes. Whatever else is written, or another org named, is a `PlanError`."""
 
 from collections.abc import Mapping
 from typing import Any, get_args
@@ -11,7 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
-from treepos.github.organization.model import WRITTEN, Permission
+from treepos.github.organization.model import Permission
 from treepos.github.organization.operations import OrgOperation, UpdateOrg
 from treepos.github.organization.provider import PROVIDER, OrgProviderSettings
 from treepos.github.organization.settings import SETTINGS
@@ -26,8 +25,6 @@ def read_back(described: Described, org: str) -> OrgOperation:
     if not described.changes:
         raise PlanError("an update to the org changes nothing")
     changes = _settings(described.changes)
-    if changes.get("default_repository_permission") not in (None, *WRITTEN):
-        raise PlanError("the org's base permission is set only to none or read")
     if extra := sorted(set(described.preconditions) - set(changes)):
         raise PlanError(f"an update to the org expects {', '.join(extra)}, which it doesn't change")
     return UpdateOrg(changes, _settings(described.preconditions))

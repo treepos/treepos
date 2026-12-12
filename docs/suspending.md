@@ -15,8 +15,8 @@ The next run that applies removes them from the org, before anything else it doe
 haven't accepted is cancelled. While they're in `suspended` they're never invited back, even if a list
 of members still names them: that's a warning, `member_suspended`.
 
-**It doesn't wait for a broken file.** Anyone else is removed once the org's `members` no longer
-lists them, and that waits only for the org's own file: while it or its people file has a mistake or
+**It doesn't wait for a broken file.** Anyone else is removed once the org's `owners` and
+`members` no longer list them, and that waits only for the org's own file: while it or its people file has a mistake or
 can't be read, nobody else is removed, since it's what lists them. A broken team's file holds
 nobody in the org, since a team can only list the org's members.
 

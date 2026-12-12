@@ -1,5 +1,5 @@
 """The people registry a test names handles from: `will` (account 1), `alice` (2, also `ally`)
-and `bob` (3), and `hank` (9) retired, all on github.com."""
+and `bob` (3), and `hank` (9) retired."""
 
 from collections.abc import Sequence
 from typing import Any
