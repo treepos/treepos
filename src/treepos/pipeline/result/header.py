@@ -5,9 +5,8 @@ runner's `checks` can change it, and says where it was written once a file was r
 revision, file and line, with the field's path among its params. The tree is named by its
 `tree_id`, the ID its runner object declares, where the run read it, and the account it read or
 applied as is its `identity`, or none. The treepos that ran is its `engine`, named by its version,
-which names a release. The format's `scope`, `overrides` and
-`not_checked`, and a finding's link, column, commit, `via`, `related` and `lowered_by`, come with
-what makes them.
+which names a release. The format's `sources`, `scope`, `overrides` and `not_checked`, and a
+finding's link, column, commit, `via`, `related` and `lowered_by`, come with what makes them.
 """
 
 from collections.abc import Iterable, Sequence
@@ -19,19 +18,17 @@ from treepos.core.findings import Finding
 from treepos.core.json import JSON
 from treepos.ports.sign_in import Account
 
-RESULT = "0.2.0"  # the result format's version
+RESULT = "0.3.0"  # the result format's version
 
 
 def header(
     command: str,
     findings: Sequence[Finding],
     *,
-    sources: Sequence[tuple[str, str]],
     preview: Sequence[str],
     tree_id: str | None = None,
     identity: Account | None = None,
 ) -> dict[str, JSON]:
-    """The header; `sources` are the source overrides read, each a repo and its local folder."""
     levels = [finding.code.info.severity.value for finding in findings]
     counts: dict[str, JSON] = {level: levels.count(level) for level in ("error", "warning", "info")}
     return {
@@ -42,7 +39,6 @@ def header(
         "counts": counts,
         "tree_id": tree_id,
         "identity": None if identity is None else {"login": identity.login, "id": identity.id},
-        "sources": [{"key": key, "path": path} for key, path in sources],
         "preview": list(preview),
         "findings": [_finding(each) for each in ordered(findings)],
     }

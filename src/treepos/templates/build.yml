@@ -117,18 +117,9 @@ jobs:
           uv tool install --exclude-newer "$TREEPOS_AS_OF" \
             --exclude-newer-package treepos=2100-01-01T00:00:00Z "treepos==$TREEPOS_VERSION"
           echo "Running $(treepos --version)" | tee -a "$GITHUB_STEP_SUMMARY"
-      - id: apply
+      - name: apply
         env:
           TREEPOS_RUNNER: ${{ inputs.runner }}
           # treepos reads the keys the runner file names, whose names this can't list
           TREEPOS_SECRETS: ${{ toJSON(secrets) }} # zizmor: ignore[overprovisioned-secrets]
-        run: |
-          set -euo pipefail
-          code=0
-          treepos apply --runner "$TREEPOS_RUNNER" --plan treepos-plan.json \
-            --github-output "$GITHUB_OUTPUT" || code=$?
-          echo "code=$code" >> "$GITHUB_OUTPUT" # so this step never fails, and its outputs hold
-      - if: ${{ steps.apply.outputs.code != '0' }}
-        env:
-          TREEPOS_CODE: ${{ steps.apply.outputs.code }}
-        run: exit "$TREEPOS_CODE"
+        run: treepos apply --runner "$TREEPOS_RUNNER" --plan treepos-plan.json

@@ -41,7 +41,6 @@ class ApplyRun:
     findings: tuple[Finding, ...]
     applied: Applied
     preview: tuple[str, ...]
-    sources: tuple[tuple[str, str], ...]
     plan_id: str  # the plan's, which the result names it by
     tree_id: str | None = None
     identity: Account | None = None
@@ -68,7 +67,7 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
             raise BootstrapError(
                 "apply signs in with the runner object's credential, never a token"
             )
-    return ApplyRun(applied.findings, applied.value, (), (), plan_id, tree, account)
+    return ApplyRun(applied.findings, applied.value, (), plan_id, tree, account)
 
 
 def _to_github(plan: Path, compiled: RunnerTree, top: Built, services: Services) -> Applying:

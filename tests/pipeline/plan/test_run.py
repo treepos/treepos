@@ -97,7 +97,7 @@ def test_the_whole_result_is_json(tmp_path: Path) -> None:
     run = planned_from_file(repo)
     result = json.loads(json.dumps(plan_result(run)))
     assert result == plan_result(run)
-    assert (result["sources"], result["applicable"]) == ([], True)
+    assert (result["preview"], result["applicable"]) == ([], True)
 
 
 def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(

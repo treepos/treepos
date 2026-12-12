@@ -29,7 +29,6 @@ def plan_result(
     result = header(
         "plan",
         run.findings,
-        sources=run.sources,
         preview=run.preview,
         tree_id=run.tree_id,
         identity=run.identity,
