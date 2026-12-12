@@ -30,5 +30,6 @@ class Reader[M](Protocol):
 class Writer[Op](Protocol):
     def run(self, org: str, operation: Op) -> None:
         """Make one change on GitHub; a `WriteRefused` says why GitHub wouldn't. A writer doesn't
-        check an operation's `expect`: apply re-reads and compares before it runs one."""
+        check an operation's `expect`: apply re-reads and compares before it runs one. Nor does it
+        check again what the plan file's read-back did, such as a setting's value."""
         ...

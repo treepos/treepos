@@ -151,7 +151,7 @@ class ReposWriter:
                     self._write(org, name, lambda: api.update_repo(org, name, body), done=done)
                 if "topics" in changes:
                     now = str(body.get("name", name))
-                    topics = tuple(str(t) for t in _topics(changes["topics"]))
+                    topics = tuple(cast("tuple[str, ...]", changes["topics"]))
                     self._write(org, now, lambda: api.set_topics(org, now, topics))
             case SetMarks(name=name, marks=marks):
                 self._mark(org, name, marks)
@@ -217,9 +217,3 @@ class ReposWriter:
             return any(repo.name == name for repo in self._api.repos(org))
         except ApiError:
             return False
-
-
-def _topics(value: object) -> tuple[object, ...]:
-    if not isinstance(value, tuple | list):
-        raise WriteRefused(f"a repo's topics are a list, not {value!r}")
-    return tuple(cast("list[object] | tuple[object, ...]", value))

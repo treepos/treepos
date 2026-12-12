@@ -20,7 +20,6 @@ from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.team.model import PRIVACIES, Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.provider import PROVIDER, Notification
-from treepos.github.team.settings import SETTINGS
 from treepos.github.team.slug import slug
 from treepos.ports.github import ReadError, WriteRefused
 
@@ -135,9 +134,6 @@ class TeamsWriter:
 
     def _body(self, org: str, slug: str, changes: Mapping[str, object]) -> dict[str, object]:
         """An update's changes as GitHub's API takes them: a parent by its ID."""
-        unknown = sorted(set(changes) - set(SETTINGS))
-        if unknown:
-            raise WriteRefused(f"team {slug}'s {', '.join(unknown)} can't be changed")
         body = {name: value for name, value in changes.items() if name != "parent"}
         if "parent" in changes:
             parent = changes["parent"]

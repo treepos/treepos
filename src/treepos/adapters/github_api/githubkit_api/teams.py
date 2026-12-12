@@ -5,11 +5,10 @@ from typing import Any, cast
 
 from githubkit.utils import UNSET
 
-from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.githubkit_api.shared import SharedClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
-from treepos.github.team.model import PRIVACIES, Privacy
+from treepos.github.team.model import Privacy
 
 
 class TeamsClient:
@@ -35,7 +34,7 @@ class TeamsClient:
             lambda: teams.create(
                 org,
                 name=name,
-                privacy=_privacy(privacy),
+                privacy=cast("Privacy", privacy),
                 parent_team_id=UNSET if parent_id is None else parent_id,
                 description=cast(Any, settings.get("description", UNSET)),
                 notification_setting=cast(Any, settings.get("notification_setting", UNSET)),
@@ -53,7 +52,7 @@ class TeamsClient:
                 org,
                 slug,
                 name=UNSET if name is UNSET else str(name),
-                privacy=UNSET if privacy is UNSET else _privacy(str(privacy)),
+                privacy=UNSET if privacy is UNSET else cast("Privacy", privacy),
                 parent_team_id=UNSET if parent is UNSET else cast(int | None, parent),
                 description=cast(Any, description),
                 notification_setting=cast(Any, notification),
@@ -62,9 +61,3 @@ class TeamsClient:
 
     def delete_team(self, org: str, slug: str) -> None:
         self._t.call(lambda: self._t.rest.teams.delete_in_org(org, slug))
-
-
-def _privacy(privacy: str) -> Privacy:
-    if privacy not in PRIVACIES:
-        raise ApiError(f"{privacy!r} isn't a privacy GitHub takes: {', '.join(PRIVACIES)}")
-    return privacy
