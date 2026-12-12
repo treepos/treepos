@@ -26,6 +26,24 @@ must stay in step, and otherwise wait for the third copy (the rule of three) to 
 really shared. The same goes for docs: two pages that use the same words for different facts
 are fine.
 
+## GitHub's rules
+
+treepos checks a rule of GitHub's itself only where a plan wouldn't otherwise show the problem:
+where GitHub would take a write and do something else, or would refuse it only at apply, after the
+plan was reviewed and merged.
+
+- **A value's form is checked from what's declared alone**, never from the org's state or the
+  account's permissions. The form is confirmed by GitHub's docs or a sandbox test, and checked once,
+  where the value is declared.
+- **What GitHub silently ignores is checked against the live state it depends on**, such as a
+  setting the org's plan doesn't offer.
+- **Anything else is left to GitHub**: permissions, state at apply time, and whatever already fails
+  at plan, such as a value treepos only reads. Apply reports GitHub's refusal as `apply_error`, and
+  where a dry run would otherwise pass what GitHub refuses, the in-memory GitHub refuses it too.
+- **treepos's own rules aren't GitHub's**, and this doesn't bind them: its handles and plan format,
+  break-glass owners, a value kept safe for a URL or a secret's lookup, and what it doesn't support
+  yet. The plan file's read-back checks the plan format, not GitHub again.
+
 ## Beyond SOLID
 
 - **Build what's needed now.** No option, layer or abstraction for a case nobody has yet.

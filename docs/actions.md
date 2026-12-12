@@ -73,7 +73,8 @@ write GitHub refuses is an `apply_error`.
 ## The environment
 
 Every job runs in the environment the pointer names, which holds the credential's keys as
-environment secrets, named as the runner file's `runner_secret/environment_secret`s name them. In
+environment secrets, named as the runner file's `runner_secret/environment_secret`s name them, so
+each name has to be one GitHub stores: letters, digits and `_`, not starting with a digit. In
 the runner repo's **Settings → Environments**, make it, add each key as a secret, and limit it to
 the `main` branch, so only what's merged can reach the keys.
 

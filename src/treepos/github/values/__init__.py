@@ -1,2 +1,1 @@
-"""The forms of GitHub's values that no one object type owns: logins, account IDs, and the names
-of secrets and variables."""
+"""The forms of GitHub's values that no one object type owns: logins and account IDs."""

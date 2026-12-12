@@ -1,6 +1,8 @@
 """A GitHub login: an account's or an org's name on GitHub, letters, digits and hyphens.
 
-GitHub's exact rules aren't recorded, so this is unverified.
+An org's login goes as it's written into the path of every request about it, so it's kept to what
+can't change that path: treepos's own rule, not GitHub's, which may be narrower. A login GitHub
+has no account for fails at plan, when it's first read.
 """
 
 import re
