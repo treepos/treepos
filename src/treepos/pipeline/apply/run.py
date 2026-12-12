@@ -14,7 +14,6 @@ for the tree the runner object declares.
 from dataclasses import dataclass
 from pathlib import Path
 
-from treepos.adapters.memory_github.live_state import dump
 from treepos.adapters.memory_github.tables import writers
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
@@ -27,7 +26,7 @@ from treepos.phases.apply.runner import Applied, apply
 from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
-from treepos.pipeline.memory_github import from_live_state, readers, write_back
+from treepos.pipeline.memory_github import from_live_state, readers, write_back, written
 from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_tree import (
     RunnerTree,
@@ -102,11 +101,11 @@ def _to_file(plan: Path, live_state: Path, compiled: RunnerTree, top: Built) -> 
     state = from_live_state(live_state)
     github = state.github
     applying = read_plan(plan, org=login(top), snapshot=state.snapshot, tree_id=tree)
-    before = dump(github)
+    before = written(github)
     try:
         run = Run(tree, top.node)
         applied = apply(applying.plan, OBJECT_TYPES, readers(github, run), writers(github), run=run)
         return applied, applying.plan_id, tree, None
     finally:
-        if dump(github) != before:
+        if written(github) != before:
             write_back(github, live_state)

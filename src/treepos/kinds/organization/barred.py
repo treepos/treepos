@@ -8,21 +8,18 @@ account, any suspended one could be that owner's, so nobody is barred.
 """
 
 from treepos.framework.built import Built
-from treepos.kinds.account.spec import AccountSpec
 from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.people import PEOPLE
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import suspended
+from treepos.kinds.people.registry import named_by
 
 
 def barred(org: Built) -> frozenset[int]:
     spec: OrganizationSpec = org.placed.spec
-    unknown, glass = set(map(str, spec.break_glass)), set[int]()
+    handles = frozenset(map(str, spec.break_glass))
     people = org.child(PEOPLE)
-    for child in () if people is None else people.children:
-        account: AccountSpec = child.built.placed.spec
-        names = {str(child.built.placed.handle), *account.aliases}
-        if account.host == HOST and names & set(spec.break_glass):
-            unknown -= names
-            glass.add(account.id)
-    return frozenset() if unknown else suspended(org) - glass
+    if people is None:
+        return frozenset() if handles else suspended(org)
+    glass, known = named_by(people, handles, HOST)
+    return frozenset() if handles - known else suspended(org) - glass

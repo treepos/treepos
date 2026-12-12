@@ -9,6 +9,8 @@ from hypothesis import strategies as st
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsWriter
+from treepos.adapters.renderer_none.emit import emit
+from treepos.adapters.renderer_none.parse import parse
 from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.repository.marks import PROPERTIES, STATUSES, Marks
 from treepos.github.repository.model import Repo, Visibility
@@ -30,7 +32,7 @@ STATE = """orgs:
 
 
 def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
-    github = load(STATE, file="github.yaml")
+    github = load(STATE, file="github.yaml", parse=parse)
     assert [(slug, team.id) for slug, team in github.teams("acme").items()] == [
         ("engineering", 1),
         ("devs", 2),
@@ -38,7 +40,7 @@ def test_each_orgs_teams_are_made_in_order_each_given_githubs_id() -> None:
 
 
 def test_an_org_written_with_no_teams_has_none() -> None:
-    assert load(STATE, file="github.yaml").teams("empty") == {}
+    assert load(STATE, file="github.yaml", parse=parse).teams("empty") == {}
 
 
 @pytest.mark.parametrize(
@@ -96,7 +98,7 @@ def test_an_org_written_with_no_teams_has_none() -> None:
 )
 def test_a_state_github_couldnt_hold_is_refused_saying_why(text: str, says: str) -> None:
     with pytest.raises(LiveStateError, match=says):
-        load(text, file="github.yaml")
+        load(text, file="github.yaml", parse=parse)
 
 
 def test_a_team_written_before_its_parent_is_refused() -> None:
@@ -104,13 +106,13 @@ def test_a_team_written_before_its_parent_is_refused() -> None:
         "orgs: {acme: {teams: [{name: b, privacy: closed, parent: a}, {name: a, privacy: closed}]}}"
     )
     with pytest.raises(LiveStateError, match="acme: team b"):
-        load(text, file="github.yaml")
+        load(text, file="github.yaml", parse=parse)
 
 
 def test_a_value_wrong_on_a_later_line_is_reported_at_its_line() -> None:
     text = "orgs:\n  acme:\n    teams:\n      - {name: a, privacy: open}\n"
     with pytest.raises(LiveStateError, match=r"^github.yaml:4: orgs.acme.teams\[0\].privacy: "):
-        load(text, file="github.yaml")
+        load(text, file="github.yaml", parse=parse)
 
 
 def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | None]]]:
@@ -134,6 +136,7 @@ def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said
     github = load(
         "orgs: {acme: {members: [{id: 7}, {id: 8, role: owner, pending: true}]}}",
         file="github.yaml",
+        parse=parse,
     )
     assert github.members("acme") == {
         7: OrgMember(account=7, role="member"),
@@ -142,31 +145,31 @@ def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said
 
 
 def test_a_state_written_back_reads_as_it_was() -> None:
-    github = load(STATE, file="github.yaml")
+    github = load(STATE, file="github.yaml", parse=parse)
     github.seed_members("acme", [OrgMember(7, "owner"), OrgMember(8, "member", pending=True)])
     github.seed_team_members("acme", [TeamMember("devs", 7, "maintainer"), TeamMember("devs", 8)])
-    assert held(load(dump(github), file="github.yaml")) == held(github)
+    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
 def test_a_parent_is_written_before_its_children_whatever_order_they_were_made_in() -> None:
-    github = load(STATE, file="github.yaml")
+    github = load(STATE, file="github.yaml", parse=parse)
     writer = TeamsWriter(github)
     writer.run("acme", CreateTeam(Team(name="platform", privacy="closed")))
     writer.run("acme", UpdateTeam("engineering", changes={"parent": "platform"}, expect={}))
-    written = load(dump(github), file="github.yaml")
+    written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
     assert [t.name for t in written.teams("acme").values()] == ["platform", "Engineering", "devs"]
 
 
 def test_a_name_yaml_would_read_otherwise_is_written_so_it_reads_back() -> None:
     github = MemoryGitHub(orgs=["acme"])
     TeamsWriter(github).run("acme", CreateTeam(Team(name='a: "b" # c', privacy="secret")))
-    assert team_names(load(dump(github), file="github.yaml")) == {
+    assert team_names(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == {
         "acme": [('a: "b" # c', "secret", None)]
     }
 
 
 def test_no_orgs_are_written_and_read_back_as_none() -> None:
-    assert load(dump(MemoryGitHub(orgs=[])), file="github.yaml").orgs == ()
+    assert load(dump(MemoryGitHub(orgs=[]), emit=emit), file="github.yaml", parse=parse).orgs == ()
 
 
 def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
@@ -176,7 +179,7 @@ def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
         b=Team(name="b", privacy="closed", parent="a"),
     )
     with pytest.raises(ValueError, match="parents loop"):
-        dump(github)
+        dump(github, emit=emit)
 
 
 NAMES = st.text(st.characters(codec="utf-8"), min_size=1, max_size=12)
@@ -231,7 +234,7 @@ VISIBILITIES: list[Visibility] = ["private", "public", "internal"]
 
 @given(states())
 def test_any_state_github_could_hold_reads_back_as_it_was_written(github: MemoryGitHub) -> None:
-    assert held(load(dump(github), file="github.yaml")) == held(github)
+    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
 REPOS = """orgs:
@@ -248,7 +251,7 @@ REPOS = """orgs:
 
 
 def test_each_orgs_repos_keep_their_ids_settings_and_marks() -> None:
-    repo = load(REPOS, file="github.yaml").repos("acme")[9]
+    repo = load(REPOS, file="github.yaml", parse=parse).repos("acme")[9]
     assert (repo.name, repo.visibility, repo.topics, repo.marks) == (
         "api",
         "public",
@@ -258,16 +261,16 @@ def test_each_orgs_repos_keep_their_ids_settings_and_marks() -> None:
 
 
 def test_each_orgs_repos_read_back_as_they_were_written() -> None:
-    github = load(REPOS, file="github.yaml")
-    assert held(load(dump(github), file="github.yaml")) == held(github)
+    github = load(REPOS, file="github.yaml", parse=parse)
+    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
 def test_an_org_with_marked_repos_defines_the_mark_properties() -> None:
-    assert load(REPOS, file="github.yaml").properties("acme") == set(PROPERTIES)
+    assert load(REPOS, file="github.yaml", parse=parse).properties("acme") == set(PROPERTIES)
 
 
 def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:
-    github = load(REPOS, file="github.yaml")
+    github = load(REPOS, file="github.yaml", parse=parse)
     assert github.new_repo_id() > 812044
 
 
@@ -281,7 +284,7 @@ def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:
 )
 def test_two_repos_with_one_name_or_one_id_are_refused(repos: str, says: str) -> None:
     with pytest.raises(LiveStateError, match=says):
-        load(f"orgs: {{acme: {{repos: {repos}}}}}", file="github.yaml")
+        load(f"orgs: {{acme: {{repos: {repos}}}}}", file="github.yaml", parse=parse)
 
 
 REPO_SETTINGS = (
@@ -291,17 +294,18 @@ REPO_SETTINGS = (
 
 
 def test_a_repos_provider_settings_are_read_and_those_left_out_stay_unset() -> None:
-    (repo,) = load(REPO_SETTINGS, file="github.yaml").repos("acme").values()
+    (repo,) = load(REPO_SETTINGS, file="github.yaml", parse=parse).repos("acme").values()
     assert repo.provider == ProviderSettings(has_wiki=False, merge_commit_title="PR_TITLE")
 
 
 def test_a_repos_provider_settings_left_out_are_left_out_of_a_state_written_back() -> None:
-    assert "has_issues" not in dump(load(REPO_SETTINGS, file="github.yaml"))
+    assert "has_issues" not in dump(load(REPO_SETTINGS, file="github.yaml", parse=parse), emit=emit)
 
 
 def test_a_repos_provider_settings_read_back_as_they_were_written() -> None:
-    github = load(REPO_SETTINGS, file="github.yaml")
-    assert load(dump(github), file="github.yaml").repos("acme") == github.repos("acme")
+    github = load(REPO_SETTINGS, file="github.yaml", parse=parse)
+    written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
+    assert written.repos("acme") == github.repos("acme")
 
 
 @pytest.mark.parametrize(
@@ -311,13 +315,13 @@ def test_a_repos_provider_settings_read_back_as_they_were_written() -> None:
 def test_an_orgs_plan_is_github_free_unless_written_and_reads_back_as_it_was(
     org: str, plan: str | None
 ) -> None:
-    github = load(f"orgs: {{acme: {org}}}", file="github.yaml")
+    github = load(f"orgs: {{acme: {org}}}", file="github.yaml", parse=parse)
     assert github.plan("acme") == plan
-    assert load(dump(github), file="github.yaml").plan("acme") == plan
+    assert load(dump(github, emit=emit), file="github.yaml", parse=parse).plan("acme") == plan
 
 
 def test_github_free_is_left_out_of_a_state_written_back() -> None:
-    assert "plan" not in dump(MemoryGitHub(orgs=["acme"]))
+    assert "plan" not in dump(MemoryGitHub(orgs=["acme"]), emit=emit)
 
 
 TEAM_SETTINGS = (
@@ -329,24 +333,25 @@ TEAM_SETTINGS = (
 
 
 def test_a_teams_provider_settings_are_read() -> None:
-    devs = load(TEAM_SETTINGS, file="github.yaml").teams("acme")["devs"]
+    devs = load(TEAM_SETTINGS, file="github.yaml", parse=parse).teams("acme")["devs"]
     assert (devs.description, devs.notification_setting) == ("The devs", "notifications_disabled")
 
 
 def test_a_team_written_with_no_provider_settings_has_githubs_own() -> None:
-    ops = load(TEAM_SETTINGS, file="github.yaml").teams("acme")["ops"]
+    ops = load(TEAM_SETTINGS, file="github.yaml", parse=parse).teams("acme")["ops"]
     assert (ops.description, ops.notification_setting) == ("", "notifications_enabled")
 
 
 def test_a_teams_provider_settings_are_written_back_githubs_own_left_out() -> None:
-    written = dump(load(TEAM_SETTINGS, file="github.yaml"))
+    written = dump(load(TEAM_SETTINGS, file="github.yaml", parse=parse), emit=emit)
     assert "The devs" in written
     assert "notifications_enabled" not in written
 
 
 def test_a_teams_provider_settings_read_back_as_they_were_written() -> None:
-    github = load(TEAM_SETTINGS, file="github.yaml")
-    assert load(dump(github), file="github.yaml").teams("acme") == github.teams("acme")
+    github = load(TEAM_SETTINGS, file="github.yaml", parse=parse)
+    written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
+    assert written.teams("acme") == github.teams("acme")
 
 
 ORG_SETTINGS = (
@@ -355,7 +360,7 @@ ORG_SETTINGS = (
 
 
 def test_an_orgs_settings_are_read() -> None:
-    settings = load(ORG_SETTINGS, file="github.yaml").settings("acme")
+    settings = load(ORG_SETTINGS, file="github.yaml", parse=parse).settings("acme")
     assert (settings["default_repository_permission"], settings["blog"]) == (
         "none",
         "https://acme.test",
@@ -363,11 +368,12 @@ def test_an_orgs_settings_are_read() -> None:
 
 
 def test_an_orgs_settings_are_written_back_githubs_for_a_new_org_left_out() -> None:
-    written = dump(load(ORG_SETTINGS, file="github.yaml"))
+    written = dump(load(ORG_SETTINGS, file="github.yaml", parse=parse), emit=emit)
     assert "blog" in written
     assert "has_repository_projects" not in written
 
 
 def test_an_orgs_settings_read_back_as_they_were_written() -> None:
-    github = load(ORG_SETTINGS, file="github.yaml")
-    assert load(dump(github), file="github.yaml").settings("acme") == github.settings("acme")
+    github = load(ORG_SETTINGS, file="github.yaml", parse=parse)
+    written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
+    assert written.settings("acme") == github.settings("acme")

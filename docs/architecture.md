@@ -179,11 +179,7 @@ something only if its job needs it: a rule known in two layers is written twice.
 | `ports` | The interfaces to the outside world: reading files, rendering them, reading secrets and signing in to GitHub with them as an account, and a reader and a writer for each GitHub object type | What a phase asks of the world, in the types of the layers below, and the one form a render's text takes, which the renderer port names | How any adapter does it, and any other file format |
 | `core` | Values every layer shares: paths, findings, JSON values | Values every layer shares, and every finding code with its words and level, as the one list a runner's checks set levels on | When a code is raised, which is the layer's that raises it |
 
-Where the code doesn't keep to this, the break is listed here until it's fixed:
-
-- **The pipeline reads and writes the live-state file**, in `pipeline/memory_github.py`, which is
-  the in-memory GitHub's; and that adapter writes the strict YAML another reads.
-- **`organization` reads `people`'s own fields**, to find the accounts its break-glass handles name
-  and whether the registry was built whole.
+Where the code doesn't keep to this, the break is listed here until it's fixed. None is listed
+today.
 
 A layer is a package even before it holds code, so where new code goes is never a question.

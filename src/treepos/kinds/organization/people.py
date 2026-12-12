@@ -15,9 +15,8 @@ from treepos.framework.tree import TreeContext
 from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import suspended
-from treepos.kinds.people.registry import Registry, registry
+from treepos.kinds.people.registry import Registry, registry, whole
 from treepos.kinds.people.resolve import in_order, kept
-from treepos.kinds.people.spec import PeopleSpec
 
 PEOPLE = FieldPath(("people",))
 
@@ -25,10 +24,7 @@ PEOPLE = FieldPath(("people",))
 def org_registry(org: Built) -> Registry | None:
     """The org's registry on its host, if it was built whole."""
     people = org.child(PEOPLE)
-    if people is None:
-        return None
-    spec: PeopleSpec = people.placed.spec
-    if len(people.children) != len(spec.accounts) + len(spec.retired):
+    if people is None or not whole(people):
         return None
     return registry(people, HOST)
 

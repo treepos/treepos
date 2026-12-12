@@ -15,6 +15,7 @@ from tests.support.runner_repo import RunnerRepo, runner_repo
 from tests.support.walk import written
 
 from treepos.adapters.memory_github.live_state import load
+from treepos.adapters.renderer_none.parse import parse
 from treepos.pipeline.apply.run import run_apply
 from treepos.pipeline.live import LiveStateFile
 from treepos.pipeline.plan.result import plan_result
@@ -48,7 +49,7 @@ def removed(
 
 
 def members(repo: RunnerRepo) -> set[int]:
-    github = load(repo.live.read_text(encoding="utf-8"), file="github.yaml")
+    github = load(repo.live.read_text(encoding="utf-8"), file="github.yaml", parse=parse)
     return set(github.members("acme"))
 
 

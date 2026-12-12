@@ -166,10 +166,6 @@ adapter needs through the port's own types, passed in by the pipeline."""
 name = "No adapter imports another"
 type = "independence"
 modules = ["treepos.adapters.*"]
-ignore_imports = [
-    # A live-state file is read as the none renderer reads YAML; this list only shrinks.
-    "treepos.adapters.memory_github.live_state -> treepos.adapters.renderer_none.parse",
-]
 broken_contract_guidance = """
 Each adapter is the world behind its own port, and one changes without the others: the in-memory
 GitHub stands in for the real one, so it can't depend on it. Put what two need in a layer below
