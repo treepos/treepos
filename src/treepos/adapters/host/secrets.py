@@ -5,15 +5,10 @@ can't know their names; a secret is read from it, or else from the environment v
 same name, as on a laptop. A `TREEPOS_SECRETS` that isn't an object of strings can't be read, never
 read as no secrets: an unreadable input is never read as nothing. What's wrong with it is never
 quoted, since it holds secrets.
-
-A file inside the repo's working copy is refused, and on POSIX so is one anyone but its owner
-may read or write; Windows files carry no such bits, so there it's the folder's permissions that
-keep it private.
 """
 
 import json
 import os
-import stat
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -47,8 +42,8 @@ class HostSecrets:
     def variable(self, name: str) -> str | None:
         return self.environ.get(name)
 
-    def file(self, path: Path, *, repo: Path, where: str) -> str:
-        return _file(path, repo, where)
+    def file(self, path: Path, *, where: str) -> str:
+        return _file(path, where)
 
     def standard_input(self) -> str:
         return self.stdin.read()
@@ -72,20 +67,9 @@ def _handed(environ: Mapping[str, str]) -> Mapping[str, str]:
     return cast(dict[str, str], handed)
 
 
-def _file(path: Path, repo: Path, where: str) -> str:
+def _file(path: Path, where: str) -> str:
     try:
-        resolved = path.resolve(strict=True)
-    except OSError as error:
-        raise SecretUnreadable(f"{where} can't be read: {error.strerror}") from None
-    if resolved.is_relative_to(repo.resolve()):
-        raise SecretUnreadable(
-            f"{where} is inside the repo's working copy, where it could be committed or "
-            "rendered: keep it outside"
-        )
-    if os.name != "nt" and resolved.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
-        raise SecretUnreadable(f"others may read or write {where}: make it yours alone (600)")
-    try:
-        return resolved.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8")
     except OSError as error:
         raise SecretUnreadable(f"{where} can't be read: {error.strerror}") from None
     except UnicodeDecodeError:

@@ -18,10 +18,9 @@ class Secrets(Protocol):
         """The environment variable `name`, or none if it's unset."""
         ...
 
-    def file(self, path: Path, *, repo: Path, where: str) -> str:
-        """The text of the file at `path`, which must be outside the repo's working copy `repo`,
-        where it could be committed, and its owner's alone; `where` names it in a message, which
-        never quotes the path."""
+    def file(self, path: Path, *, where: str) -> str:
+        """The text of the file at `path`; `where` names it in a message, which never quotes the
+        path."""
         ...
 
     def standard_input(self) -> str:

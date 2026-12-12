@@ -12,7 +12,6 @@ from treepos.adapters.memory_github.tables import writers
 from treepos.framework.built import Built
 from treepos.pipeline.live import Live, LiveGitHub, LiveSource
 from treepos.pipeline.memory_github import readers
-from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.services import Services
 from treepos.ports.secrets import Secrets
 from treepos.ports.source import Source
@@ -26,7 +25,6 @@ def signed_in_as(
     def opened(
         source: LiveSource,
         *,
-        folder: RunnerFolder,
         secrets: Secrets,
         runner: Built | None = None,
     ) -> Live:

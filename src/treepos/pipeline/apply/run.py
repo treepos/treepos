@@ -30,7 +30,7 @@ from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
 from treepos.pipeline.memory_github import from_live_state, readers, write_back
-from treepos.pipeline.runner_folder import RunnerFolder, runner_folder
+from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
@@ -65,7 +65,7 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
         case LiveStateFile(path=path):
             applied, plan_id, tree, account = _to_file(plan, path, compiled, top)
         case LiveGitHub(credential=credential.RUNNER):
-            applied, plan_id, tree, account = _to_github(plan, folder, compiled, top, services)
+            applied, plan_id, tree, account = _to_github(plan, compiled, top, services)
         case LiveGitHub():
             raise BootstrapError(
                 "apply signs in with the runner object's credential, never a token"
@@ -73,9 +73,7 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
     return ApplyRun(applied.findings, applied.value, (), (), plan_id, tree, account)
 
 
-def _to_github(
-    plan: Path, folder: RunnerFolder, compiled: RunnerTree, top: Built, services: Services
-) -> Applying:
+def _to_github(plan: Path, compiled: RunnerTree, top: Built, services: Services) -> Applying:
     runner = compiled.tree
     assert runner is not None  # its top was read, so it was
     if held.credential(runner) is None:
@@ -84,7 +82,7 @@ def _to_github(
             " declare; pass --live-state <file> to apply to the live-state file instead"
         )
     live = LiveGitHub(credential.RUNNER)
-    state = services.open_live(live, folder=folder, secrets=services.secrets, runner=runner)
+    state = services.open_live(live, secrets=services.secrets, runner=runner)
     tree, account = held.tree_id(runner), state.account
     applying = read_plan(
         plan,

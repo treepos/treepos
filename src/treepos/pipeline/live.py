@@ -32,7 +32,6 @@ from treepos.pipeline.credential import read_token
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.managed import managed_by
 from treepos.pipeline.preview import RAW_TOKEN
-from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.sign_in.runner_credential import signed_in
 from treepos.ports.github import Reader, Writer
 from treepos.ports.secrets import Secrets
@@ -75,15 +74,12 @@ class Opener(Protocol):
         self,
         source: LiveSource,
         *,
-        folder: RunnerFolder,
         secrets: Secrets,
         runner: Built | None = None,
     ) -> Live: ...
 
 
-def open_live(
-    source: LiveSource, *, folder: RunnerFolder, secrets: Secrets, runner: Built | None = None
-) -> Live:
+def open_live(source: LiveSource, *, secrets: Secrets, runner: Built | None = None) -> Live:
     """Readers of `source`'s live state; a `BootstrapError` if it can't be read at all. `runner`
     is the runner object, whose credential the form `runner` signs in with; what either signs in
     with is read from `secrets`. Live GitHub is read and written through clients that share the
@@ -109,9 +105,7 @@ def open_live(
                 source=GitHubSource(SourceClient(transport)),
             )
         case LiveGitHub(credential=form):
-            transport = Transport(
-                client(read_token(form, repo=folder.path, secrets=secrets), retrying=Retrying())
-            )
+            transport = Transport(client(read_token(form, secrets=secrets), retrying=Retrying()))
             try:
                 account = SessionClient(transport).identity()
             except ApiError as error:
