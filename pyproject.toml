@@ -308,6 +308,16 @@ A renderer is the one place config is parsed, so one file never reads two ways. 
 through the renderer port."""
 
 [[tool.importlinter.contracts]]
+name = "Only the command line parses arguments"
+type = "protected"
+protected_modules = ["argparse"]
+allowed_importers = ["treepos.cli"]
+broken_contract_guidance = """
+Flags and their words are the command line's. Take an option as an argument the command line
+passes down, and name what the user could do instead as an `Instead` (pipeline/errors.py), which
+cli/options.py words as a flag."""
+
+[[tool.importlinter.contracts]]
 name = "Only the host adapter runs a program"
 type = "protected"
 protected_modules = ["subprocess"]
