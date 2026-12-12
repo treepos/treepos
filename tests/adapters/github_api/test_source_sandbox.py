@@ -72,7 +72,7 @@ def test_a_committed_file_is_read_at_its_branch_and_its_commit() -> None:
         for revision in (Branch(branch), Commit(sha)):
             with pytest.raises(NoRepo, match=f"repo {org}/never-made doesn't exist"):
                 source.read(FileAt(f"{org}/never-made", revision, "teams/ops.yaml"))
-    finally:  # no repo is left to hold a custom property up (test_sandbox_repos's `_undefine`)
+    finally:  # no repo is left to hold a custom property up (`define_only`)
         clear_repos(transport, github, org)
 
 

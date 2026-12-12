@@ -22,10 +22,6 @@ class Lax(Spec):
     name: str
 
 
-class Cabinet(Spec):
-    by_name: dict[str, Held]
-
-
 class Empty(Spec):
     gadgets: Annotated[Many[Held], Holds()] = ()
 
@@ -53,7 +49,6 @@ def test_a_kind_compiles_to_its_spec_and_an_envelope_for_it() -> None:
     ("declared", "problem"),
     [
         (kind(Lax), "Lax loosens Spec's config"),
-        (kind(Cabinet), "keeps objects in a mapping"),
         (kind(Empty), "Empty.gadgets holds no kinds"),
         (kind(role=Role.ENTRY, node=True), "a node is named by its handle"),
         (kind(Value, "source/sub", Role.CONTRACT), "a contract's name has no /"),
@@ -62,11 +57,6 @@ def test_a_kind_compiles_to_its_spec_and_an_envelope_for_it() -> None:
 def test_a_kind_declared_wrongly_is_refused(declared: Kind[Any], problem: str) -> None:
     with pytest.raises(DefinitionError, match=problem):
         compile_kind(declared)
-
-
-def test_an_implementation_is_named_for_its_contract() -> None:
-    assert kind(Value, "source/list", Role.VALUE).implements == "source"
-    assert kind(Value, "value", Role.VALUE).implements is None
 
 
 def _nowhere(ref: Any, within: Any, org: Any) -> Any:

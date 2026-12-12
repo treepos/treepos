@@ -1,5 +1,5 @@
-"""A policy and the refs below it: a ref it refuses is never fetched, and its rules reach refs in
-the files a ref of its child brings in, at the depth of the node each is in."""
+"""A policy and the refs below it: a ref it refuses is never fetched, and each is at the depth of
+the node it's in, below the policy's child."""
 
 import json
 from functools import partial
@@ -85,18 +85,6 @@ def test_a_rules_checks_run_on_a_refs_own_fields_before_its_fetched() -> None:
     outside = policy("p", rules=[only_widgets], child=file_ref("docs", "docs.yaml"))
     findings = read({BASE: realm("acme", widgets=[outside])})  # nor is docs.yaml there to fetch
     assert refused(findings) == [(VIOLATION, BASE, "spec.widgets[0].spec.child.spec.file")]
-
-
-def test_a_rule_reaches_a_ref_in_a_file_the_refs_of_its_child_bring_in() -> None:
-    inner_only = DENY_REFS | {"match": {"kind": "ref/*", "handle": "inner"}}
-    wrapped = policy("p", rules=[inner_only], child=file_ref("sub", "sub.yaml"))
-    findings = read(
-        {
-            BASE: realm("acme", realms=[wrapped]),
-            SUB: realm("sub", widgets=[file_ref("inner", "widgets/docs.yaml")]),
-        }
-    )
-    assert refused(findings) == [(VIOLATION, SUB, "spec.widgets[0]")]
 
 
 def test_a_ref_written_in_the_node_a_policys_child_is_is_at_depth_0() -> None:

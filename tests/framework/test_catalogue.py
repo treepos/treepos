@@ -40,3 +40,18 @@ def test_a_catalogue_declared_wrongly_is_refused(kinds: list[Kind[Any]], problem
 def test_the_catalogue_knows_which_kinds_are_nodes() -> None:
     catalogue = Catalogue.build([gadget("realm", node=True), gadget()])
     assert (catalogue.is_node("realm"), catalogue.is_node("gadget")) == (True, False)
+
+
+SOURCE = Kind(name="source", role=Role.CONTRACT, spec=Gadget)
+LIST = Kind(name="source/list", role=Role.VALUE, spec=Gadget)
+
+
+def test_the_catalogue_knows_a_contract_and_its_implementations() -> None:
+    catalogue = Catalogue.build([SOURCE, LIST])
+    assert catalogue.role("source") is Role.CONTRACT
+    assert catalogue.implementations("source") == ("source/list",)
+    assert catalogue.implementations("source/list") == ()
+
+
+def test_a_contract_may_have_no_implementation_yet() -> None:
+    assert Catalogue.build([SOURCE]).implementations("source") == ()

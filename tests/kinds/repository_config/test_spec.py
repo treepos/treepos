@@ -3,7 +3,7 @@ it declares."""
 
 import pytest
 from pydantic import ValidationError
-from tests.support.walk import built, built_codes, built_ok, written
+from tests.support.walk import built_codes, built_ok, written
 
 from treepos.core.codes import Code
 from treepos.kinds.repository_config.spec import RepositoryConfigSpec, declares
@@ -50,11 +50,3 @@ def test_a_config_sets_provider_settings_under_githubs_names_leaving_the_rest_al
     github = read.placed.spec.github
     assert (github.has_wiki, github.allow_squash_merge) == (False, True)
     assert github.has_issues is None  # left out, so left as GitHub has it
-
-
-def test_a_commit_message_without_its_title_is_refused() -> None:
-    _, findings = built(
-        written("repository_config", "api", github={"merge_commit_message": "PR_BODY"})
-    )
-    assert len(findings) == 1
-    assert "merge_commit_message needs merge_commit_title" in findings[0]

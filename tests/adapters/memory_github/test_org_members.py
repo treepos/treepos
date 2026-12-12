@@ -6,8 +6,11 @@ from tests.contracts.org_members import ORG, OrgMembersContract
 
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.github.org_member.model import OrgMember
-from treepos.github.org_member.operations import Invite, OrgMemberOperation
+from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove
+from treepos.github.team.model import Team
+from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import Reader, Writer
 
 
@@ -25,3 +28,13 @@ def test_an_invitation_accepted_makes_a_member() -> None:
     OrgMembersWriter(github).run(ORG, Invite(7, "member"))
     github.accept(ORG, 7)
     assert OrgMembersReader(github).read(ORG) == {"7": OrgMember(account=7, role="member")}
+
+
+def test_someone_removed_from_the_org_is_out_of_its_teams_even_once_back() -> None:
+    github = MemoryGitHub(orgs=[ORG])
+    github.seed_teams(ORG, [Team(name="devs", privacy="secret")])
+    github.seed_members(ORG, [OrgMember(7, "member")])
+    github.seed_team_members(ORG, [TeamMember("devs", 7)])
+    OrgMembersWriter(github).run(ORG, Remove(7, expect={}))
+    OrgMembersWriter(github).run(ORG, Invite(7, "member"))
+    assert TeamMembersReader(github).read(ORG) == {}

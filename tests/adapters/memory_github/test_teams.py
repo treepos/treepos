@@ -10,7 +10,7 @@ from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.model import Team
-from treepos.github.team.operations import CreateTeam, TeamOperation, UpdateTeam
+from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import Reader, Writer, WriteRefused
 
@@ -93,3 +93,25 @@ def test_changing_or_deleting_a_team_there_is_none_of_says_which() -> None:
         TeamsWriter(MemoryGitHub(orgs=[ORG])).run(
             ORG, UpdateTeam("devs", changes={"privacy": "closed"}, expect={})
         )
+
+
+def with_alice_in_devs() -> MemoryGitHub:
+    """The org with alice in the team devs."""
+    github = MemoryGitHub(orgs=[ORG])
+    github.seed_teams(ORG, [Team(name="devs", privacy="secret")])
+    github.seed_members(ORG, [OrgMember(7, "member")])
+    github.seed_team_members(ORG, [TeamMember("devs", 7)])
+    return github
+
+
+def test_a_team_renamed_keeps_its_members() -> None:
+    github = with_alice_in_devs()
+    TeamsWriter(github).run(ORG, UpdateTeam("devs", changes={"name": "Developers"}, expect={}))
+    assert TeamMembersReader(github).read(ORG) == {"developers/7": TeamMember("developers", 7)}
+
+
+def test_a_team_deleted_takes_its_members_and_one_made_again_has_none() -> None:
+    github = with_alice_in_devs()
+    TeamsWriter(github).run(ORG, DeleteTeam("devs", expect={}))
+    TeamsWriter(github).run(ORG, CreateTeam(Team(name="devs", privacy="secret")))
+    assert TeamMembersReader(github).read(ORG) == {}

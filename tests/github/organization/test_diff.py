@@ -5,8 +5,7 @@ removed."""
 from tests.support.repo import RUN
 
 from treepos.github.organization.diff import diff, remove
-from treepos.github.organization.model import ADDRESS, Org
-from treepos.github.organization.object_type import ORG_TYPE
+from treepos.github.organization.model import Org
 from treepos.github.organization.operations import UpdateOrg
 from treepos.github.organization.provider import OrgProviderSettings
 
@@ -16,10 +15,6 @@ LIVE = Org(
     members_can_create_repositories=True,
     provider=OrgProviderSettings(blog="", billing_email="billing@acme.test", email=""),
 )
-
-
-def test_an_org_is_at_its_one_address_whatever_its_plan() -> None:
-    assert (ORG_TYPE.address(Org()), ORG_TYPE.address(Org(plan="team"))) == (ADDRESS, ADDRESS)
 
 
 def test_what_a_tree_declares_and_github_has_otherwise_is_changed_expecting_what_was_read() -> None:

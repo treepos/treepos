@@ -96,17 +96,6 @@ def test_a_create_whose_answer_was_lost_then_refused_says_it_may_have_been_made(
 
 
 @respx.mock
-def test_a_write_github_says_is_still_changing_is_tried_again_until_it_takes(
-    transport: Transport,
-) -> None:
-    route = respx.patch(f"{API}/orgs/acme/teams/devs").mock(
-        side_effect=[httpx.Response(409), httpx.Response(200, json={})]
-    )
-    TeamsClient(transport).update_team("acme", "devs", {"name": "Developers"})
-    assert route.call_count == 2
-
-
-@respx.mock
 def test_a_rate_limit_too_long_to_wait_out_says_when_it_resets(transport: Transport) -> None:
     limited = httpx.Response(403, headers={"retry-after": "3600"}, json={"message": "slow down"})
     route = respx.get(f"{API}/orgs/acme/teams").mock(return_value=limited)

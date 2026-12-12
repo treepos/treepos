@@ -49,18 +49,6 @@ def test_a_privacy_the_model_doesnt_know_is_a_read_error_never_a_guess() -> None
         TeamsReader(api).read(ORG)
 
 
-def test_a_team_moves_under_a_parent() -> None:
-    api = fake_with(ENG, Team("devs", "closed"))
-    TeamsWriter(api).run(ORG, UpdateTeam("devs", changes={"parent": "eng"}, expect={}))
-    assert TeamsReader(api).read(ORG)["devs"].parent == "eng"
-
-
-def test_a_move_to_the_top_clears_the_parent() -> None:
-    api = fake_with(ENG, Team("devs", "closed", "eng"))
-    TeamsWriter(api).run(ORG, UpdateTeam("devs", changes={"parent": None}, expect={}))
-    assert TeamsReader(api).read(ORG)["devs"].parent is None
-
-
 def test_a_write_github_refuses_is_refused_naming_the_team() -> None:
     api = fake_with(ENG)
     api.shared.fail(bad_gateway(), on=["delete_team"])

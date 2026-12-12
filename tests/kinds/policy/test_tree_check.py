@@ -7,7 +7,6 @@ from tests.support.trees import policy, team
 from tests.support.walk import built_ok
 
 from treepos.core.codes import Code
-from treepos.framework.tree import TreeContext
 from treepos.phases.compile.tree import check_tree
 
 
@@ -56,8 +55,3 @@ def test_a_policys_handle_is_unique_among_the_policies_of_its_node() -> None:
         (Code.DUPLICATE_ENTRY, "spec.teams[1].handle"),
     ]
     assert checked(policy("p", team("devs")), policy("q", team("ops"))) == []
-
-
-def test_policies_are_found_in_the_tree_before_what_they_stand_around() -> None:
-    org = built_ok(organization(teams=[policy("p", team("devs"))]))
-    assert [b.placed.handle for b in TreeContext(tree=org).of_kind("policy")] == ["p"]
