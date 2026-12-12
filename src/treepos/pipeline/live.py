@@ -1,11 +1,11 @@
 """Where a run reads live state: a live-state file, or live GitHub through a credential.
 
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
-read through the GitHub adapter, signed in with the runner object's credential, or with the token a
-raw token's form names, which makes the result a preview. Live GitHub is read as the account
-signed in as, which comes with it, and written, by apply only, through the same adapter, signed in
-with the runner object's credential, never a raw token. A snapshot of live GitHub comes with its
-digest, and other repos' files are read through the same credential.
+read through the GitHub adapter, signed in with the runner object's credential, or with a raw
+token, which makes the result a preview. Live GitHub is read as the account signed in as, which
+comes with it, and written, by apply only, through the same adapter, signed in with the runner
+object's credential, never a raw token. A snapshot of live GitHub comes with its digest, and other
+repos' files are read through the same credential.
 
 Repos are read for the tree the runner object names, its declared ID.
 """
@@ -18,8 +18,8 @@ from typing import Any, Protocol
 from treepos.adapters.github_api.opened import GitHub, with_token
 from treepos.framework.built import Built
 from treepos.framework.run import Run
-from treepos.pipeline import credential, memory_github
-from treepos.pipeline.credential import read_token
+from treepos.pipeline import memory_github
+from treepos.pipeline.credential import RawToken, read_token
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.managed import managed_by
 from treepos.pipeline.preview import RAW_TOKEN
@@ -37,7 +37,7 @@ class LiveStateFile:
 
 @dataclass(frozen=True)
 class LiveGitHub:
-    credential: str  # its form, such as env:GITHUB_TOKEN, or runner; never the token
+    raw_token: RawToken | None = None  # where a raw token is; none for the runner's credential
 
 
 type LiveSource = LiveStateFile | LiveGitHub
@@ -73,8 +73,8 @@ class Opener(Protocol):
 
 def open_live(source: LiveSource, *, secrets: Secrets, runner: Built | None = None) -> Live:
     """Readers of `source`'s live state; a `BootstrapError` if it can't be read at all. `runner`
-    is the runner object, whose credential the form `runner` signs in with; what either signs in
-    with is read from `secrets`. Live GitHub is opened through the GitHub adapter, which signs
+    is the runner object, whose credential signs in where there's no raw token; what either signs
+    in with is read from `secrets`. Live GitHub is opened through the GitHub adapter, which signs
     in."""
     match source:
         case LiveStateFile(path=path):
@@ -85,11 +85,13 @@ def open_live(source: LiveSource, *, secrets: Secrets, runner: Built | None = No
                 state.snapshot,
                 (),
             )
-        case LiveGitHub(credential=credential.RUNNER):
-            github = signed_in(runner, secrets)
-            return Live(_reads(github), None, (), github.identity, github.writers, github.source)
-        case LiveGitHub(credential=form):
-            token = read_token(form, secrets=secrets)
+        case LiveGitHub(raw_token=raw):
+            if raw is None:
+                github = signed_in(runner, secrets)
+                return Live(
+                    _reads(github), None, (), github.identity, github.writers, github.source
+                )
+            token = read_token(raw, secrets=secrets)
             try:
                 github = with_token(token.text, token.where)
             except SignInError as error:

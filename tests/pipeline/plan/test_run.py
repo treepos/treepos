@@ -18,7 +18,7 @@ from treepos.core.files import Branch
 from treepos.core.paths import NodePath
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.operations import CreateTeam
-from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun, run_plan
@@ -112,7 +112,7 @@ def test_a_runner_whose_credential_couldnt_be_built_has_its_findings_never_a_sig
     tmp_path: Path,
 ) -> None:
     broken = runner(ORG_REF, credential=written("credential/fine_grained_pat"))
-    run = run_plan(runner_repo(tmp_path, runner=broken).runner, live=LiveGitHub("runner"))
+    run = run_plan(runner_repo(tmp_path, runner=broken).runner, live=LiveGitHub())
     assert run.plan is None
     assert any(f.code is Code.SCHEMA_INVALID for f in run.findings)
     assert run.preview == ()
@@ -121,8 +121,9 @@ def test_a_runner_whose_credential_couldnt_be_built_has_its_findings_never_a_sig
 def test_a_runner_that_declares_no_credential_cant_sign_in_and_says_what_to_do(
     tmp_path: Path,
 ) -> None:
-    with pytest.raises(BootstrapError, match="declares no credential that could be read"):
-        run_plan(runner_repo(tmp_path).runner, live=LiveGitHub("runner"))
+    with pytest.raises(BootstrapError, match="declares no credential that could be read") as raised:
+        run_plan(runner_repo(tmp_path).runner, live=LiveGitHub())
+    assert raised.value.instead is Instead.RAW_TOKEN
 
 
 def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(
@@ -132,7 +133,7 @@ def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(99, "member")])
     services = signed_in_as(github, Account(99, "treepos-bot"))
     repo = runner_repo(tmp_path, org=acme(teams=TEAMS))
-    run = run_plan(repo.runner, live=LiveGitHub("runner"), services=services)
+    run = run_plan(repo.runner, live=LiveGitHub(), services=services)
     assert run.plan is not None
     left = [p.operation for p in run.plan.operations if p.type == "team_member"]
     assert {(op.team, op.account) for op in left} == {("devs", 99), ("engineering", 99)}
@@ -157,7 +158,7 @@ def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Pa
         org=acme(teams=[*TEAMS, ops]),
         runner=runner(ORG_REF, credential=pat("will", "KEY")),
     )
-    run = run_plan(repo.runner, live=LiveGitHub("runner"), services=services)
+    run = run_plan(repo.runner, live=LiveGitHub(), services=services)
     assert run.plan is not None
     made = {
         p.operation.team.name for p in run.plan.operations if isinstance(p.operation, CreateTeam)

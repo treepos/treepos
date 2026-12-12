@@ -10,8 +10,7 @@ from treepos.framework.built import Built
 from treepos.kinds.credential.sign_in import signs_in_as
 from treepos.kinds.organization.login import login
 from treepos.kinds.runner import held
-from treepos.pipeline import credential
-from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.sign_in.keys import keys
 from treepos.ports.secrets import Secrets
 from treepos.ports.sign_in import SignInError
@@ -23,8 +22,8 @@ def signed_in(runner: Built | None, secrets: Secrets) -> opened.GitHub:
     top = None if runner is None else held.top(runner)
     if declared is None:
         raise BootstrapError(
-            "the runner object declares no credential that could be read: declare one, or pass"
-            f" a raw token's form, {credential.FORMS}"
+            "the runner object declares no credential that could be read: declare one",
+            instead=Instead.RAW_TOKEN,
         )
     if top is None:
         raise BootstrapError(

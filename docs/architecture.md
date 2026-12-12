@@ -186,7 +186,6 @@ Where the code doesn't keep to this, the break is listed here until it's fixed:
   `owner/name` is built or split in a kind, the pipeline and an adapter, not in `github/values`.
 - **The pipeline reads and writes the live-state file**, in `pipeline/memory_github.py`, which is
   the in-memory GitHub's; and that adapter writes the strict YAML another reads.
-- **The pipeline's errors name command-line flags**, such as `--credential`.
 - **`organization` reads `people`'s own fields**, to find the accounts its break-glass handles name
   and whether the registry was built whole.
 - **A repository config knows a rule of GitHub's**: `internal` visibility is only for an

@@ -1,23 +1,48 @@
-"""A credential's token, read once at bootstrap from where its form says, never what it is.
+"""A raw token, read once at bootstrap from where it is, never what it is.
 
-A value on the command line would end up in shell history, process listings and CI logs, so a
-form only says where the token is: `env:<VAR>`, `file:<path>`, `stdin` or `gh`. Each is a raw
-token, which can only read, and makes a result a preview. `RUNNER` names the runner object's own
-credential, which signs in as its kind says.
+A token given as a value would end up in shell history, process listings and CI logs, so a raw
+token is only ever named by where it is: an environment variable, a file, standard input or gh's
+login. A raw token can only read, and makes a result a preview; without one, a run signs in with
+the runner object's own credential, as its kind says.
 
-Nothing here ever repeats what `--credential` was given, or what a token holds: either could be a
-token pasted in the wrong place. The GitHub adapter checks what's read is a token, before any HTTP
-library can quote it in an error.
+Nothing here ever repeats where a raw token is, or what it holds: either could be a token pasted in
+the wrong place. The GitHub adapter checks what's read is a token, before any HTTP library can
+quote it in an error.
 """
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
 from treepos.pipeline.errors import BootstrapError
 from treepos.ports.secrets import Secrets, SecretUnreadable
 
-FORMS = "env:<VAR>, file:<path>, stdin or gh"
-RUNNER = "runner"  # the form naming the runner object's own credential
+
+@dataclass(frozen=True)
+class TokenVariable:
+    """A raw token in the environment variable `name`."""
+
+    name: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class TokenFile:
+    """A raw token in the file at `path`."""
+
+    path: Path = field(repr=False)
+
+
+@dataclass(frozen=True)
+class TokenStdin:
+    """A raw token on standard input."""
+
+
+@dataclass(frozen=True)
+class TokenGh:
+    """The raw token `gh auth token` gives, from gh's login."""
+
+
+type RawToken = TokenVariable | TokenFile | TokenStdin | TokenGh
 
 
 class TokenText(NamedTuple):
@@ -27,26 +52,22 @@ class TokenText(NamedTuple):
     where: str
 
 
-def read_token(form: str, *, secrets: Secrets) -> TokenText:
-    """The text that holds the token `form` names, read from `secrets`."""
+def read_token(raw: RawToken, *, secrets: Secrets) -> TokenText:
+    """The text that holds the raw token `raw`, read from `secrets`."""
     try:
-        return _read(form, secrets)
+        return _read(raw, secrets)
     except SecretUnreadable as error:
         raise BootstrapError(str(error)) from None
 
 
-def _read(form: str, secrets: Secrets) -> TokenText:
-    if form.startswith("env:") and form != "env:":
-        return TokenText(
-            secrets.variable(form[4:]) or "", "the environment variable --credential names"
-        )
-    if form.startswith("file:") and form != "file:":
-        text = secrets.file(Path(form[5:]), where="the token file --credential names")
-        return TokenText(text, "the file --credential names")
-    if form == "stdin":
-        return TokenText(secrets.standard_input(), "standard input")
-    if form == "gh":
-        return TokenText(secrets.gh_token(), "gh auth token")
-    raise BootstrapError(
-        f"a credential is one of these forms, which say where its token is: {FORMS}"
-    )
+def _read(raw: RawToken, secrets: Secrets) -> TokenText:
+    match raw:
+        case TokenVariable(name=name):
+            return TokenText(secrets.variable(name) or "", "the raw token's environment variable")
+        case TokenFile(path=path):
+            where = "the raw token's file"
+            return TokenText(secrets.file(path, where=where), where)
+        case TokenStdin():
+            return TokenText(secrets.standard_input(), "standard input")
+        case TokenGh():
+            return TokenText(secrets.gh_token(), "gh auth token")

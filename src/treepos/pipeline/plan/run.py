@@ -25,7 +25,6 @@ from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
-from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.live import LiveGitHub, LiveSource
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
@@ -104,7 +103,7 @@ def run_plan(
 def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:
     """Whether the runner's own credential is to sign in, but it, the runner or its top org
     couldn't be built: their errors are the result, since there's nothing to sign in with."""
-    if live != LiveGitHub(RUNNER):
+    if live != LiveGitHub():
         return False
     declared = None if compiled.tree is None else held.credential(compiled.tree)
     unread = declared is None or compiled.top is None

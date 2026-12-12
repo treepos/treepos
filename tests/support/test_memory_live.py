@@ -26,7 +26,7 @@ def test_signing_in_makes_the_account_the_creator_of_what_the_github_makes() -> 
 
 def test_live_github_opens_as_the_account_with_no_snapshot_or_preview() -> None:
     services = signed_in_as(MemoryGitHub(orgs=["acme"]), BOT)
-    live = services.open_live(LiveGitHub("runner"), secrets=HostSecrets())
+    live = services.open_live(LiveGitHub(), secrets=HostSecrets())
     assert (live.account, live.snapshot, live.preview) == (BOT, None, ())
     assert {"team", "organization"} <= set(live.read(RUN))
 
@@ -40,12 +40,12 @@ def test_only_live_github_is_opened() -> None:
 def test_other_repos_are_read_from_the_source_given() -> None:
     elsewhere = MemorySource({"acme/platform": {Branch("main"): {"a.yaml": "kind: team\n"}}})
     services = signed_in_as(MemoryGitHub(orgs=["acme"]), BOT, elsewhere=elsewhere)
-    live = services.open_live(LiveGitHub("runner"), secrets=HostSecrets())
+    live = services.open_live(LiveGitHub(), secrets=HostSecrets())
     assert live.source is not None
     assert live.source.read(FileAt("acme/platform", Branch("main"), "a.yaml")) == "kind: team\n"
     assert (
         signed_in_as(MemoryGitHub(orgs=[]), BOT)
-        .open_live(LiveGitHub("runner"), secrets=HostSecrets())
+        .open_live(LiveGitHub(), secrets=HostSecrets())
         .source
         is None
     )

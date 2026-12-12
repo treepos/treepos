@@ -17,7 +17,8 @@ from treepos.core.codes import Code
 from treepos.github.org_member.model import OrgMember
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
-from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.credential import TokenVariable
+from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.live import LiveGitHub, LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
@@ -110,19 +111,20 @@ PAT = pat("bot", "KEY")
 
 
 @pytest.mark.parametrize(
-    ("live", "credential", "says"),
+    ("live", "credential", "says", "instead"),
     [
-        (LiveGitHub("env:KEY"), PAT, "never a token"),
-        (LiveGitHub("runner"), None, "credential, which it doesn't declare"),
+        (LiveGitHub(TokenVariable("KEY")), PAT, "never a token", None),
+        (LiveGitHub(), None, "credential, which it doesn't declare", Instead.LIVE_STATE_FILE),
     ],
     ids=["a raw token", "no credential"],
 )
 def test_applying_to_github_is_refused_before_signing_in_without_what_it_needs(
-    tmp_path: Path, live: LiveGitHub, credential: Any, says: str
+    tmp_path: Path, live: LiveGitHub, credential: Any, says: str, instead: Instead | None
 ) -> None:
     made = runner_repo(tmp_path, runner=runner(acme(), credential=credential))
-    with pytest.raises(BootstrapError, match=says):
+    with pytest.raises(BootstrapError, match=says) as raised:
         run_apply(made.plan, runner=made.runner, live=live)
+    assert raised.value.instead is instead
 
 
 BOT = Account(99, "treepos-bot")
@@ -142,7 +144,7 @@ def signing_in(tmp_path: Path) -> RunnerRepo:
 
 def plan_against(made: RunnerRepo, services: Services) -> Any:
     """Plan against GitHub, write the plan to where `apply` reads it, and return it."""
-    result = plan_result(run_plan(made.runner, live=LiveGitHub("runner"), services=services))
+    result = plan_result(run_plan(made.runner, live=LiveGitHub(), services=services))
     made.plan.write_text(json.dumps(result), encoding="utf-8")
     return result
 
@@ -153,7 +155,7 @@ def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
     made = signing_in(tmp_path)
     services = signed_in_as(github_with_bot(), BOT)
     assert plan_against(made, services)["operations"] != []
-    run = run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=services)
+    run = run_apply(made.plan, runner=made.runner, live=LiveGitHub(), services=services)
     assert (run.applied.complete, run.identity) == (True, BOT)
     assert plan_against(made, services)["operations"] == []
 
@@ -166,7 +168,7 @@ def test_a_plan_made_as_another_account_is_refused_before_anything_is_written(
     assert ("create", "team") in planned(plan_against(made, signed_in_as(github, BOT)))
     other = signed_in_as(github, Account(98, "someone-else"))
     with pytest.raises(BootstrapError, match="planned as account 99"):
-        run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=other)
+        run_apply(made.plan, runner=made.runner, live=LiveGitHub(), services=other)
     assert github.teams("acme") == {}  # the team the plan creates isn't there
 
 
@@ -178,6 +180,6 @@ def test_an_orgs_settings_planned_against_github_are_applied_as_the_runners_acco
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(BOT.id, "member")])
     services = signed_in_as(github, BOT)
     assert ("update", "organization") in planned(plan_against(made, services))
-    run = run_apply(made.plan, runner=made.runner, live=LiveGitHub("runner"), services=services)
+    run = run_apply(made.plan, runner=made.runner, live=LiveGitHub(), services=services)
     assert run.applied.complete is True
     assert github.settings("acme")["default_repository_permission"] == "none"

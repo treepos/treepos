@@ -52,7 +52,7 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
             services=services,
         )
     except BootstrapError as error:
-        print(f"treepos plan: {error}", file=sys.stderr)
+        print(f"treepos plan: {options.said(error)}", file=sys.stderr)
         return 2
     result = plan_result(planned)
     log(planned.findings)

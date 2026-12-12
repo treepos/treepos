@@ -102,10 +102,11 @@ def test_a_run_that_cant_start_exits_2_saying_why_and_writes_nothing(
 
 
 def test_without_a_live_state_file_the_runners_credential_isnt_read_yet_so_plan_exits_2(
-    tmp_path: Path,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = runner_repo(tmp_path)
     assert main(["plan", *repo.runner_option, *repo.plan_out_option]) == 2
+    assert "--credential" in capsys.readouterr().err  # it says how to read with a raw token
     assert not repo.plan.exists()
 
 

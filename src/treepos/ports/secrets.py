@@ -1,5 +1,5 @@
-"""Where a run reads what it signs in with: the job's secrets, and the places a raw token's form
-names. What's read is never quoted, in a message or anywhere else."""
+"""Where a run reads what it signs in with: the job's secrets, and the places a raw token may be.
+What's read is never quoted, in a message or anywhere else."""
 
 from pathlib import Path
 from typing import Protocol

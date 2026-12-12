@@ -15,6 +15,7 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.github.organization.model import ADDRESS
+from treepos.pipeline.credential import TokenVariable
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
 from treepos.ports.sign_in import Account
@@ -41,7 +42,7 @@ def test_live_github_is_read_through_the_api_with_a_raw_token_so_is_a_preview(
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 7, "login": "bot"}))
     teams = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
-    live = open_live(LiveGitHub("env:TREEPOS_TEST_TOKEN"), secrets=HostSecrets())
+    live = open_live(LiveGitHub(TokenVariable("TREEPOS_TEST_TOKEN")), secrets=HostSecrets())
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
     live.read(TREE)["team"].read("acme")
     assert teams.calls.last.request.headers["Authorization"].endswith("t0k")
@@ -58,7 +59,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
     )
     teams = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
     top = built_ok(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
-    live = open_live(LiveGitHub("runner"), secrets=HostSecrets(), runner=top)
+    live = open_live(LiveGitHub(), secrets=HostSecrets(), runner=top)
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
     live.read(TREE)["team"].read("acme")
     assert teams.calls.last.request.headers["Authorization"].endswith("k-secret")
@@ -74,7 +75,7 @@ def test_live_github_is_written_with_a_writer_for_each_type_signed_in_with_the_r
         return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
     )
     top = built_ok(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
-    live = open_live(LiveGitHub("runner"), secrets=HostSecrets(), runner=top)
+    live = open_live(LiveGitHub(), secrets=HostSecrets(), runner=top)
     assert set(live.write()) == set(OBJECT_TYPES)
 
 
@@ -84,7 +85,7 @@ def test_live_github_read_with_a_raw_token_is_never_written_to(
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 7, "login": "bot"}))
-    live = open_live(LiveGitHub("env:TREEPOS_TEST_TOKEN"), secrets=HostSecrets())
+    live = open_live(LiveGitHub(TokenVariable("TREEPOS_TEST_TOKEN")), secrets=HostSecrets())
     with pytest.raises(BootstrapError, match="never written to"):
         live.write()
 
@@ -92,8 +93,8 @@ def test_live_github_read_with_a_raw_token_is_never_written_to(
 @respx.mock  # with no route, so any request fails the test
 def test_a_raw_token_that_isnt_one_stops_the_run_before_any_request_never_echoing_it() -> None:
     secrets = HostSecrets(environ={"T": "ghp_abc extra"})
-    match = "the environment variable --credential names holds no token"
+    match = "the raw token's environment variable holds no token"
     with pytest.raises(BootstrapError, match=match) as raised:
-        open_live(LiveGitHub("env:T"), secrets=secrets)
+        open_live(LiveGitHub(TokenVariable("T")), secrets=secrets)
     said = (raised.value, raised.value.__cause__, raised.value.__context__)
     assert all("ghp_abc" not in repr(each) for each in said)
