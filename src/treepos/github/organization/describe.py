@@ -3,7 +3,7 @@
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.github.organization.operations import OrgOperation
-from treepos.github.organization.type_name import TYPE_NAME
+from treepos.github.type_names import ORGANIZATION as TYPE_NAME
 
 
 def describe(operation: OrgOperation, org: str) -> Described:

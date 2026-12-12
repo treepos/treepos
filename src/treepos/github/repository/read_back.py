@@ -31,7 +31,7 @@ from treepos.github.repository.operations import (
 )
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.github.repository.settings import SETTINGS
-from treepos.github.repository.type_name import TYPE_NAME
+from treepos.github.type_names import REPOSITORY as TYPE_NAME
 from treepos.github.values.marks import PROPERTIES
 
 _BY_ID = {"kind", "repo_id", "name"}

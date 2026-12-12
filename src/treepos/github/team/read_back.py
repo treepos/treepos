@@ -20,7 +20,7 @@ from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
 from treepos.github.team.provider import PROVIDER
 from treepos.github.team.settings import OWN, SETTINGS
-from treepos.github.team.type_name import TYPE_NAME
+from treepos.github.type_names import TEAM as TYPE_NAME
 
 _BY_ID = {"kind", "team_id", "slug"}
 

@@ -16,7 +16,7 @@ from treepos.framework.plan_error import PlanError
 from treepos.github.repository.address import at
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.owner import ORG, OrgOwner, PendingOwner, RepoOwner, made, value_of
-from treepos.github.repository.type_name import TYPE_NAME
+from treepos.github.type_names import REPOSITORY as TYPE_NAME
 from treepos.github.values.marks import OWNER
 
 

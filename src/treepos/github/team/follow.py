@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from treepos.framework.object_type import Renames
 from treepos.github.team.model import Team
-from treepos.github.team.type_name import TYPE_NAME
+from treepos.github.type_names import TEAM as TYPE_NAME
 
 
 def follow(live: Team, renames: Renames) -> Team:

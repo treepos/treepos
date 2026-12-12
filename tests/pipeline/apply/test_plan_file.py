@@ -7,13 +7,11 @@ from typing import Any
 import pytest
 
 from treepos.github.org_member.operations import Invite, Remove, SetRole
-from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam
-from treepos.github.team.type_name import TYPE_NAME
 from treepos.github.team_member.operations import Add, Demote
 from treepos.github.team_member.operations import Remove as LeaveTeam
-from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
+from treepos.github.type_names import ORG_MEMBER, TEAM, TEAM_MEMBER
 from treepos.phases.reconcile.plan import Plan, Planned
 from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError
@@ -25,12 +23,12 @@ ID = "0f8e2b7c-5d1a-4c3e-9b6f-2a7d4e8c1b90"
 SEEN = {"id": 2, "name": "old", "privacy": "secret", "parent": None}
 MEMBER = {"role": "member", "pending": False}
 OPERATIONS = (  # one of each type's operations, so each is read back through the plan file
-    Planned(TYPE_NAME, CreateTeam(Team(name="devs", privacy="closed")), None),
+    Planned(TEAM, CreateTeam(Team(name="devs", privacy="closed")), None),
     Planned(ORG_MEMBER, Invite(7, "member"), None),
     Planned(ORG_MEMBER, SetRole(8, "owner", expect=MEMBER), None),
     Planned(TEAM_MEMBER, Add("devs", 7), None, needs=(0, 1)),
     Planned(TEAM_MEMBER, Demote("ops", 8, expect={"role": "maintainer"}), None),
-    Planned(TYPE_NAME, DeleteTeam("old", expect=SEEN), None, needs=(0, 1, 2, 3, 4)),
+    Planned(TEAM, DeleteTeam("old", expect=SEEN), None, needs=(0, 1, 2, 3, 4)),
     Planned(ORG_MEMBER, Remove(9, expect=MEMBER), None, needs=(0, 1, 2, 3, 4)),
     Planned(
         TEAM_MEMBER, LeaveTeam("ops", 6, expect={"role": "member"}), None, needs=(0, 1, 2, 3, 4)
@@ -132,7 +130,7 @@ def test_an_operation_its_type_cant_read_back_is_refused(tmp_path: Path) -> None
 def test_operations_that_arent_a_plan_are_refused(
     tmp_path: Path, operations: list[dict[str, Any]], says: str
 ) -> None:
-    base: dict[str, Any] = {"op": "create", "target": {"kind": TYPE_NAME}, "needs": []}
+    base: dict[str, Any] = {"op": "create", "target": {"kind": TEAM}, "needs": []}
     shaped = [base | each for each in operations]
     with pytest.raises(BootstrapError, match=says):
         read_plan(written(tmp_path, operations=shaped), org="acme", snapshot=SNAPSHOT)

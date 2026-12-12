@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
-from treepos.github.team_member.type_name import TYPE_NAME
+from treepos.github.type_names import TEAM_MEMBER as TYPE_NAME
 
 
 def describe(operation: TeamMemberOperation, org: str) -> Described:

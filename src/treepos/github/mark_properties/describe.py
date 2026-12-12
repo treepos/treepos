@@ -2,7 +2,7 @@
 
 from treepos.framework.described import Described
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
-from treepos.github.mark_properties.type_name import TYPE_NAME
+from treepos.github.type_names import MARK_PROPERTIES as TYPE_NAME
 
 
 def describe(operation: MarkPropertiesOperation, org: str) -> Described:

@@ -8,10 +8,10 @@ import pytest
 from treepos.core.codes import Code
 from treepos.framework.object_type import Seen
 from treepos.github.organization.model import ADDRESS, Org
-from treepos.github.organization.type_name import TYPE_NAME as ORGANIZATION
 from treepos.github.repository.limits import limits
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
+from treepos.github.type_names import ORGANIZATION
 
 WANTED = ProviderSettings(has_wiki=True, allow_auto_merge=True, delete_branch_on_merge=True)
 PRIVATE = Repo("api", "private", provider=WANTED)

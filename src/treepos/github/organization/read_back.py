@@ -15,7 +15,7 @@ from treepos.github.organization.model import WRITTEN, Permission
 from treepos.github.organization.operations import OrgOperation, UpdateOrg
 from treepos.github.organization.provider import PROVIDER, OrgProviderSettings
 from treepos.github.organization.settings import SETTINGS
-from treepos.github.organization.type_name import TYPE_NAME
+from treepos.github.type_names import ORGANIZATION as TYPE_NAME
 
 
 def read_back(described: Described, org: str) -> OrgOperation:

@@ -11,7 +11,7 @@ from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.github.org_member.model import ROLES, Role
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
-from treepos.github.org_member.type_name import TYPE_NAME
+from treepos.github.type_names import ORG_MEMBER as TYPE_NAME
 
 
 def read_back(described: Described, org: str) -> OrgMemberOperation:

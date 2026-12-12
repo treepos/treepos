@@ -11,10 +11,10 @@ from collections.abc import Sequence
 from treepos.framework.object_type import Key
 from treepos.framework.run import Run
 from treepos.github.org_member.key import key as membership
-from treepos.github.team.type_name import TYPE_NAME as TEAM
 from treepos.github.team_member.diff import seen
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.operations import Add, Remove, TeamMemberOperation
+from treepos.github.type_names import TEAM
 
 
 def needs(operation: TeamMemberOperation) -> tuple[Key, ...]:

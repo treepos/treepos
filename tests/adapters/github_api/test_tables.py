@@ -12,7 +12,7 @@ from treepos.adapters.github_api.repos import AloneReads
 from treepos.adapters.github_api.tables import readers, writers
 from treepos.catalogue import OBJECT_TYPES
 from treepos.github.repository.model import Repo
-from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
+from treepos.github.type_names import REPOSITORY
 
 
 def managed(type_name: str, live: object) -> bool:

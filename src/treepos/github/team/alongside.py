@@ -11,11 +11,10 @@ account, so it's taken to make no one a maintainer (unverified).
 from collections.abc import Mapping
 
 from treepos.github.org_member.model import OrgMember
-from treepos.github.org_member.type_name import TYPE_NAME as ORG_MEMBER
 from treepos.github.team.operations import CreateTeam, TeamOperation
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.read_as import read_as
-from treepos.github.team_member.type_name import TYPE_NAME as TEAM_MEMBER
+from treepos.github.type_names import ORG_MEMBER, TEAM_MEMBER
 
 
 def alongside(

@@ -11,7 +11,7 @@ from treepos.github.org_member.order import provides, remove
 from treepos.github.org_member.precondition import unmet
 from treepos.github.org_member.read_back import read_back
 from treepos.github.org_member.spare import spare
-from treepos.github.org_member.type_name import TYPE_NAME
+from treepos.github.type_names import ORG_MEMBER as TYPE_NAME
 
 ORG_MEMBER_TYPE = ObjectType[OrgMember, OrgMemberOperation](
     name=TYPE_NAME,

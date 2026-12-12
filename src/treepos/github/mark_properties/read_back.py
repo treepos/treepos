@@ -4,7 +4,7 @@ it; anything else, or another org named, is a `PlanError`."""
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.github.mark_properties.operations import DefineMarkProperties
-from treepos.github.mark_properties.type_name import TYPE_NAME
+from treepos.github.type_names import MARK_PROPERTIES as TYPE_NAME
 
 
 def read_back(described: Described, org: str) -> DefineMarkProperties:

@@ -11,7 +11,7 @@ from treepos.adapters.memory_github.tables import readers, writers
 from treepos.catalogue import OBJECT_TYPES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
-from treepos.github.repository.type_name import TYPE_NAME as REPOSITORY
+from treepos.github.type_names import REPOSITORY
 from treepos.github.values.marks import PROPERTIES
 
 UNLISTED = ProviderSettings(delete_branch_on_merge=True)  # only the repo read alone holds it
