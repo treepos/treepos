@@ -29,10 +29,14 @@ def test_each_keyword_reads_as_written() -> None:
     assert (check(min=1, max=3.5).min, check(min=1, max=3.5).max) == (1, 3.5)
 
 
+def test_keywords_are_written_together_however_they_combine() -> None:
+    both = check(const="internal", **{"in": ["internal", "private"]})
+    assert (both.const, both.in_) == ("internal", ("internal", "private"))
+    assert (check(min=3, max=1).min, check(min=3, max=1).max) == (3, 1)
+
+
 REFUSED: list[tuple[dict[str, Any], str]] = [
     ({}, "has no keyword, one of const, in, glob, min, max, includes"),
-    ({"const": 1, "in": [1]}, "has const and in"),
-    ({"min": 3, "max": 1}, "has a min above its max"),
     ({"in": []}, "at least 1 item"),
     ({"glob": ["*-x"]}, "isn't a name pattern"),
     ({"min": True}, "is a number, not true or false"),
@@ -47,8 +51,6 @@ REFUSED: list[tuple[dict[str, Any], str]] = [
     REFUSED,
     ids=[
         "no keyword",
-        "const and in",
-        "min above max",
         "an empty in",
         "a glob",
         "a boolean as a number",

@@ -38,6 +38,10 @@ def check(path: str, **keywords: Any) -> Check:
         (check("missing", const=1), False),
         (check("visibility", min=1), False),
         (check("visibility", max=1), False),  # a bound holds only on a number
+        (check("visibility", const="internal", **{"in": ["internal", "private"]}), True),
+        (check("visibility", const="internal", **{"in": ["private"]}), False),
+        (check("approvals", min=1, max=0), False),  # 2 clears the min, but no value is both
+        (check("approvals", min=3, max=2), False),  # 2 clears the max, but no value is both
         (check("approvals", max=1), False),
         (check("visibility", includes=["internal"]), False),  # includes holds only on a list
     ],

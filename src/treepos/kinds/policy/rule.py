@@ -3,12 +3,12 @@ and `deny`. Every rule applies, and none changes anything.
 
 `writable` is default deny: `*` is every field, a field path that field and what's under it, and
 `!path` takes it out of what every rule of the policy makes writable on the kind. `deny` fails
-every match, so it's an error with `validate` or `required`.
+every match, whatever else the rule says.
 """
 
-from typing import Annotated, Self
+from typing import Annotated
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import AfterValidator, Field
 
 from treepos.framework.handle import Handle
 from treepos.framework.many import Many
@@ -42,11 +42,3 @@ class Rule(Spec):
     distinct: Distinct | None = None
     required: bool = False
     deny: bool = False
-
-    @model_validator(mode="after")
-    def _deny_alone(self) -> Self:
-        if self.deny and self.validate_:
-            raise ValueError(f"rule {self.handle} denies what it matches, so validates nothing")
-        if self.deny and self.required:
-            raise ValueError(f"rule {self.handle} denies what it matches, so can't require it")
-        return self

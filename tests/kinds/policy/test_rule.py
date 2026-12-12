@@ -46,8 +46,6 @@ def test_distinct_counts_at_most_its_max_of_values_at_a_path() -> None:
         rule(distinct={"path": "a", "max": -1})
 
 
-def test_a_rule_that_denies_what_it_matches_neither_validates_nor_requires_it() -> None:
-    with pytest.raises(ValidationError, match="denies what it matches, so validates nothing"):
-        rule(deny=True, validate=[{"path": "a", "const": 1}])
-    with pytest.raises(ValidationError, match="denies what it matches, so can't require it"):
-        rule(deny=True, required=True)
+def test_a_rule_that_denies_what_it_matches_may_validate_and_require_it_too() -> None:
+    written = rule(deny=True, validate=[{"path": "a", "const": 1}], required=True)
+    assert (written.deny, len(written.validate_), written.required) == (True, 1, True)
