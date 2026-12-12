@@ -1,5 +1,5 @@
-"""A repository config's rule that needs the tree: `internal` visibility, which only an
-enterprise's orgs have."""
+"""A repository config's rule that needs the tree: a visibility GitHub lets a repo of the tree's
+org have, the org being in no enterprise yet."""
 
 import pytest
 from tests.support.walk import built, written

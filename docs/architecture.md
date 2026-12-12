@@ -185,8 +185,6 @@ Where the code doesn't keep to this, the break is listed here until it's fixed:
   the in-memory GitHub's; and that adapter writes the strict YAML another reads.
 - **`organization` reads `people`'s own fields**, to find the accounts its break-glass handles name
   and whether the registry was built whole.
-- **A repository config knows a rule of GitHub's**: `internal` visibility is only for an
-  enterprise's orgs.
 - **`github/repository/own.py` knows which files declare repos**, as it walks the tree's nodes.
 
 A layer is a package even before it holds code, so where new code goes is never a question.
