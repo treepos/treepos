@@ -2,13 +2,13 @@
 
 from treepos.core.files import FileAt, PathError
 from treepos.framework.built import Built
-from treepos.framework.parts import Located, LocateError
+from treepos.framework.parts import InFull, Located, LocateError
 from treepos.kinds.ref.file.spec import RefFileSpec
 from treepos.kinds.ref.renderer import named_renderer
 
 
-def locate(ref: Built, within: FileAt, org: str | None) -> Located:
-    """Where `ref` points, from `within`; a file beside it is in its repo, whatever `org` is."""
+def locate(ref: Built, within: FileAt, in_full: InFull | None) -> Located:
+    """Where `ref` points, from `within`; a file beside it is in its repo, whatever `in_full` is."""
     spec: RefFileSpec = ref.placed.spec
     try:
         file = within.beside(spec.file)

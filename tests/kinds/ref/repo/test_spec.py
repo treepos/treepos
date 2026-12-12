@@ -19,7 +19,9 @@ def test_a_repo_is_its_name_or_owner_slash_name(repo: str) -> None:
     assert spec(repo=repo).repo == repo
 
 
-@pytest.mark.parametrize("repo", ["a b", ".", "..", "acme/..", "web.git", "a" * 101, "a/b/c"])
+@pytest.mark.parametrize(
+    "repo", ["a b", ".", "..", "acme/..", "web.git", "a" * 101, "a/b/c", "/web"]
+)
 def test_a_name_github_refuses_is_refused(repo: str) -> None:
     with pytest.raises(ValidationError, match="isn't a repo name"):
         spec(repo=repo)

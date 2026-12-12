@@ -81,7 +81,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
         locate = ref.placed.definition.kind.locate
         assert locate is not None  # every ref's kind locates, which the catalogue checks
         try:
-            located = locate(ref, file, reading.org)
+            located = locate(ref, file, reading.in_full)
         except LocateError as error:
             params = {"problem": f"the ref points nowhere: {error}"}
             where = at / FieldPath(("spec",))
@@ -133,11 +133,11 @@ def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:
 
 
 def _unreadable(error: SourceError, at: FileAt, node: NodePath, reading: Reading) -> Finding:
-    """Why `at` can't be read: its repo, in the tree's org, isn't there, which the tree may make;
-    it isn't a file, which a ref/file shares; or some other reason, which the source says."""
+    """Why `at` can't be read: its repo isn't there, and is one the tree may make; it isn't a file,
+    which a ref/file shares; or some other reason, which the source says."""
     params = {"file": str(at), "problem": str(error)}
     match error:
-        case NoRepo(repo=repo) if reading.in_tree_org(repo):
+        case NoRepo(repo=repo) if reading.may_make(repo):
             return Finding(Code.REF_REPO_MISSING, node, params | {"file_path": at.path}, file=at)
         case NotAFile():
             return Finding(Code.REF_NOT_A_FILE, node, params, file=at)

@@ -13,12 +13,18 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
+from treepos.framework.parts import InFull
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.phases.compile.walk import build
 
 ACME = NodePath(("acme",))  # the node a test org's file is
+
+
+def in_acme(name: str) -> str:
+    """The repo `name`, named on its own, in full: in acme, as a runner of acme's says."""
+    return f"acme/{name}"
 
 
 def built(document: object, catalogue: Catalogue = CATALOGUE) -> tuple[Built | None, list[str]]:
@@ -48,10 +54,10 @@ def read_files(
     *,
     catalogue: Catalogue = CATALOGUE,
     file_node: NodePath = ACME,
-    org: str | None = None,
+    in_full: InFull | None = None,
 ) -> Outcome[Built | None]:
     """`top` read as a node's file would be, its refs read from `files`, each the text at its
-    place, with the `none` renderer, for the tree's org `org`, if it's known."""
+    place, with the `none` renderer, a repo named on its own named in full as `in_full` says."""
     repos: dict[str, dict[Any, dict[str, str]]] = {}
     for at, text in files.items():
         repos.setdefault(at.repo, {}).setdefault(at.revision, {})[at.path] = text
@@ -60,7 +66,7 @@ def read_files(
         source=MemorySource(repos),
         renderers={"renderer/none": NoneRenderer()},
         default_renderer="renderer/none",
-        org=org,
+        in_full=in_full,
     )
     return read_file(top, reading, renderer="renderer/none", within=NodePath(), file_node=file_node)
 

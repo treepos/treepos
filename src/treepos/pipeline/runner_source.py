@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from treepos.adapters.local_source import LocalSource
 from treepos.core.files import FileAt
+from treepos.github.values.full_name import full_name, owner_and_name
 from treepos.github.values.login import same_login
 from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.ports.source import Source, SourceError
@@ -19,10 +20,14 @@ class OtherRepos:
     source: Source  # which names each repo `owner/name`
     org: str  # the login of the tree's org
 
-    def in_org(self, repo: str) -> bool:
-        """Whether `repo`, named `owner/name`, is in the tree's org."""
-        owner, _, _ = repo.rpartition("/")
-        return bool(owner) and same_login(owner, self.org)
+    def in_full(self, name: str) -> str:
+        """The repo `name`, named on its own, in full: it's in the tree's org."""
+        return full_name(self.org, name)
+
+    def may_make(self, repo: str) -> bool:
+        """Whether the tree may make `repo`, named `owner/name`: whether it's in the tree's org."""
+        owner, _ = owner_and_name(repo)
+        return owner is not None and owner != "" and same_login(owner, self.org)
 
 
 class RunnerSource:
