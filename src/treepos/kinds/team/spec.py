@@ -9,9 +9,8 @@ from typing import Annotated, Self
 
 from pydantic import model_validator
 
-from treepos.framework.former_names import check_former_names
 from treepos.framework.holds import Held, Holds
-from treepos.framework.many import Many
+from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.github.team.model import Privacy
 from treepos.github.team.name import TeamName
@@ -44,9 +43,4 @@ class TeamGitHub(TeamProviderSettings):
 
 class TeamSpec(Spec):
     github: TeamGitHub
-    previously: Many[TeamName] = ()  # former GitHub names, under which a live team is renamed
-
-    @model_validator(mode="after")
-    def _former_names(self) -> Self:
-        check_former_names(self.github.name, self.previously, slug)
-        return self
+    previously: Set[TeamName] = ()  # former GitHub names, under which a live team is renamed

@@ -7,7 +7,6 @@ from collections.abc import Iterator
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
-from treepos.framework.handles_once import handles_once
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.github.repository.visibility import refused
@@ -15,7 +14,6 @@ from treepos.kinds.repository_config.spec import RepositoryConfigSpec
 
 
 def tree_check(config: Built, ctx: TreeContext) -> Iterator[Problem]:
-    yield from handles_once(config, "repository")
     spec: RepositoryConfigSpec = config.placed.spec
     problem = refused(spec.github.visibility, in_enterprise=False)
     if problem is not None:

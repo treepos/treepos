@@ -9,7 +9,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from treepos.framework.many import OneOrMany
+from treepos.framework.sets import OneOrSet
 from treepos.framework.spec import Spec
 from treepos.kinds.policy.patterns.name import NamePatternText
 from treepos.kinds.policy.patterns.segments import KindPatternText
@@ -18,13 +18,13 @@ from treepos.kinds.policy.patterns.segments import KindPatternText
 class _Selecting(Spec):
     """The fields `match` and `exclude` share, but for `kind`, which only `match` requires."""
 
-    handle: OneOrMany[NamePatternText] | None = None
+    handle: OneOrSet[NamePatternText] | None = None
     depth: Annotated[int, Field(ge=0)] | None = None  # nodes below the child; none, any depth
 
 
 class Match(_Selecting):
-    kind: OneOrMany[KindPatternText]
+    kind: OneOrSet[KindPatternText]
 
 
 class Exclude(_Selecting):
-    kind: OneOrMany[KindPatternText] | None = None
+    kind: OneOrSet[KindPatternText] | None = None

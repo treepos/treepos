@@ -15,7 +15,6 @@ from collections.abc import Iterator
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
-from treepos.framework.handles_once import handles_once
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.kinds.organization.people import org_registry
@@ -25,7 +24,6 @@ from treepos.kinds.people.resolve import item_at, unresolved
 
 
 def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
-    yield from handles_once(org, "repository")
     spec: OrganizationSpec = org.placed.spec
     github = spec.github
     names = org_registry(org)

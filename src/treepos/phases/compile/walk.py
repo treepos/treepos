@@ -27,6 +27,7 @@ from treepos.framework.holds import Held, Holds, held_in
 from treepos.framework.kind import KindDef, Role
 from treepos.framework.pass_through import CHILD, Above, child_of, wrappings
 from treepos.framework.placed import Placed
+from treepos.framework.sets import READ_ONCE
 from treepos.phases.compile.entry import entry_node
 from treepos.phases.compile.validate import validate
 
@@ -280,7 +281,7 @@ def _is_node(definition: KindDef[Any], spec: object, entry: bool) -> bool:
 def _spec(definition: KindDef[Any], document: Held) -> object:
     """`document`'s spec, or none if it isn't one: the walk reports why."""
     try:
-        return definition.spec.model_validate(document.get("spec", {}))
+        return definition.spec.model_validate(document.get("spec", {}), context=READ_ONCE)
     except ValidationError:
         return None
 

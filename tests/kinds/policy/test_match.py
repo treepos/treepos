@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from treepos.framework.sets import READ_ONCE
 from treepos.kinds.policy.match import Exclude, Match
 
 
@@ -44,3 +45,10 @@ def test_neither_a_match_nor_an_exclude_takes_a_key_while_nothing_has_one() -> N
         Match.model_validate({"kind": "team", "key": "main"})
     with pytest.raises(ValidationError, match=r"key\n  Extra inputs are not permitted"):
         Exclude.model_validate({"key": "main"})
+
+
+def test_its_kinds_and_handles_are_each_held_once() -> None:
+    written = {"kind": ["team", "team"], "handle": ["o*", "o*"]}
+    read = Match.model_validate(written, context=READ_ONCE)
+    assert (read.kind, read.handle) == (("team",), ("o*",))
+    assert Exclude.model_validate({"kind": "team"}, context=READ_ONCE).kind == ("team",)

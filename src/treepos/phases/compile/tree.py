@@ -1,5 +1,6 @@
 """Compiling the tree: the top file read, then every tree check and every pass-through's bounds run
-once the tree is built."""
+once the tree is built. Every holder's objects have a handle of their own per kind, for every kind,
+which no kind has to ask for (`handles_once`)."""
 
 from collections.abc import Iterator
 
@@ -9,6 +10,7 @@ from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
+from treepos.framework.handles_once import handles_once
 from treepos.framework.tree import TreeContext
 from treepos.phases.compile.bounds import check_bounds
 from treepos.phases.compile.lines import line_of
@@ -37,7 +39,7 @@ def _checked(built: Built, ctx: TreeContext) -> Iterator[Finding]:
     for wrapper in built.wrapped_by:  # a pass-through's own rules, such as a policy's
         yield from _checked(wrapper, ctx)
     part = built.placed.definition.kind.tree_check
-    for problem in () if part is None else part(built, ctx):
+    for problem in (*handles_once(built), *(() if part is None else part(built, ctx))):
         at = built.at / problem.at
         line = line_of(at, built.lines)
         yield Finding(problem.code, built.file_node, problem.params, at, built.file, line)

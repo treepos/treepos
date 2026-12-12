@@ -13,6 +13,7 @@ from pydantic import Field, model_validator
 
 from treepos.framework.many import Many
 from treepos.framework.one_of import one_of
+from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.framework.written import NUMBER, TEXT, TRUE_OR_FALSE
 from treepos.kinds.policy.patterns.field_path import FieldPathText
@@ -37,11 +38,11 @@ class Condition(Spec):
 
     path: FieldPathText
     const: Scalar | None = None
-    in_: Annotated[Many[Scalar], Field(min_length=1)] | None = Field(default=None, alias="in")
-    glob: Annotated[Many[NamePatternText], Field(min_length=1)] | None = None
+    in_: Annotated[Set[Scalar], Field(min_length=1)] | None = Field(default=None, alias="in")
+    glob: Annotated[Set[NamePatternText], Field(min_length=1)] | None = None
     min: Number | None = None
     max: Number | None = None
-    includes: Annotated[Many[Scalar], Field(min_length=1)] | None = None
+    includes: Annotated[Set[Scalar], Field(min_length=1)] | None = None
 
     @model_validator(mode="after")
     def _keywords(self) -> Self:

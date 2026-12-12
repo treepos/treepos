@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from treepos.framework.sets import READ_ONCE
 from treepos.kinds.policy.check import Check
 
 
@@ -62,3 +63,16 @@ REFUSED: list[tuple[dict[str, Any], str]] = [
 def test_a_check_research_refuses_is_refused_saying_why(fields: dict[str, Any], says: str) -> None:
     with pytest.raises(ValidationError, match=says):
         check(**fields)
+
+
+def test_each_list_of_values_is_a_set_compared_by_type() -> None:
+    written = {"path": "a", "in": [1, True, 1], "glob": ["x*", "x*"], "includes": ["m", "m"]}
+    read = Check.model_validate(written, context=READ_ONCE)
+    assert (read.in_, read.glob, read.includes) == ((1, True), ("x*",), ("m",))
+
+
+def test_a_repeat_read_outside_config_is_a_problem_and_an_empty_list_still_refused() -> None:
+    with pytest.raises(ValidationError, match="'x' written again"):
+        check(**{"in": ["x", "x"]})
+    with pytest.raises(ValidationError, match="at least 1 item"):
+        check(**{"in": []})

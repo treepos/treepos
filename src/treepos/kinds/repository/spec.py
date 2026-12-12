@@ -7,15 +7,11 @@ repo starts, `origin`, comes with templates; until then it's refused as an unkno
 ignored.
 """
 
-from typing import Annotated, Self
+from typing import Annotated
 
-from pydantic import model_validator
-
-from treepos.framework.former_names import check_former_names
 from treepos.framework.holds import Held, Holds
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
-from treepos.github.repository.address import at
 from treepos.github.repository.repo_name import RepoName
 
 
@@ -27,8 +23,3 @@ class RepositorySpec(Spec):
     github: RepositoryGitHub
     previously: Set[RepoName] = ()  # former GitHub names, under which a marked repo is renamed
     config: Annotated[Held | None, Holds("repository_config")] = None
-
-    @model_validator(mode="after")
-    def _former_names(self) -> Self:
-        check_former_names(self.github.name, self.previously, at)
-        return self

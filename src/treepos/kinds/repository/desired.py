@@ -19,6 +19,7 @@ from typing import Any
 
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
+from treepos.framework.former_names import former
 from treepos.framework.tree import DesiredContext, Wanted
 from treepos.github.repository.address import at
 from treepos.github.repository.marks import Marks
@@ -47,7 +48,7 @@ def desired(repository: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
         REPOSITORY_TYPE,
         repo,
         repository.node,
-        former=tuple(at(name) for name in spec.previously),
+        former=former(spec.github.name, spec.previously, at),
         declares=None if config is None or config.node == repository.node else config.node,
         whole=config is not None or spec.config is None,
     )
