@@ -1,9 +1,9 @@
 """Validating one object against its kind, into its spec."""
 
-from typing import Any, Self
+from typing import Annotated, Any, Self
 
 import pytest
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath, NodePath
@@ -26,6 +26,7 @@ class Widget(Spec):
 class Label(Spec):
     text: str
     tags: Set[str] = ()
+    few: Annotated[Set[str], Field(max_length=2)] = ()  # at most two, each once
     names: Many[str] = ()  # each names one thing, so is written once, as a rule's handle is
 
     @model_validator(mode="after")
@@ -70,9 +71,17 @@ class TestValid:
         result = placed(document(description="for testing"))
         assert (result.handle, result.description) == ("w", "for testing")
 
-    def test_a_value_written_again_in_a_set_is_read_once(self) -> None:
+    def test_a_value_written_again_in_a_set_is_read_once_with_a_warning(self) -> None:
         label = {"kind": "label", "spec": {"text": "hi", "tags": ["a", "b", "a"]}}
-        assert placed(label).spec.tags == ("a", "b")
+        outcome = validate(label, catalogue=CATALOGUE, node=NODE)
+        assert outcome.value is not None
+        assert outcome.value.spec.tags == ("a", "b")
+        [warned] = outcome.findings
+        assert (warned.code, str(warned.at), warned.summary) == (
+            Code.VALUE_REPEATED,
+            "spec.tags",
+            "'a' written again in this list, so each is read once",
+        )
 
     def test_an_entry_needs_no_handle(self) -> None:
         label = {"kind": "label", "spec": {"text": "hi"}}
@@ -80,6 +89,29 @@ class TestValid:
 
 
 class TestInvalid:
+    def test_a_list_too_long_with_each_value_once_is_an_error_beside_its_repeat(self) -> None:
+        label = {"kind": "label", "spec": {"text": "hi", "few": ["a", "b", "c", "a"]}}
+        found = {(code, at) for code, at, _ in problems(label)}
+        assert found == {(Code.SCHEMA_INVALID, "spec.few"), (Code.VALUE_REPEATED, "spec.few")}
+
+    def test_a_list_long_only_with_its_repeat_is_read_once_with_a_warning(self) -> None:
+        label = {"kind": "label", "spec": {"text": "hi", "few": ["a", "b", "a"]}}
+        outcome = validate(label, catalogue=CATALOGUE, node=NODE)
+        assert outcome.value is not None
+        assert outcome.value.spec.few == ("a", "b")
+        assert [f.code for f in outcome.findings] == [Code.VALUE_REPEATED]
+
+    def test_a_repeat_in_each_of_two_lists_is_a_warning_at_each(self) -> None:
+        label = {"kind": "label", "spec": {"text": "hi", "tags": ["a", "a"], "few": ["b", "b"]}}
+        outcome = validate(label, catalogue=CATALOGUE, node=NODE)
+        assert outcome.value is not None
+        assert sorted(str(f.at) for f in outcome.findings) == ["spec.few", "spec.tags"]
+
+    def test_a_repeat_beside_an_error_is_still_only_a_warning(self) -> None:
+        label = {"kind": "label", "spec": {"text": 1, "tags": ["a", "a"]}}
+        found = {(code, at) for code, at, _ in problems(label)}
+        assert found == {(Code.SCHEMA_INVALID, "spec.text"), (Code.VALUE_REPEATED, "spec.tags")}
+
     def test_a_value_written_twice_where_it_names_one_thing_is_a_duplicate_entry(self) -> None:
         label = {"kind": "label", "spec": {"text": "hi", "names": ["a", "a"]}}
         [(code, at, summary)] = problems(label)

@@ -7,6 +7,7 @@ from tests.support.people import people
 from tests.support.trees import member_list, team
 from tests.support.walk import built_ok
 
+from treepos.framework.sets import READ_ONCE
 from treepos.framework.tree import TreeContext
 from treepos.kinds.member_source.list.spec import ListSpec
 from treepos.kinds.organization.people import tree_org
@@ -21,11 +22,9 @@ def test_members_are_read_by_handle() -> None:
     assert ListSpec.model_validate({"members": ["alice", "bob"]}).members == ("alice", "bob")
 
 
-def test_a_member_written_again_is_read_once() -> None:
-    assert ListSpec.model_validate({"members": ["alice", "bob", "alice"]}).members == (
-        "alice",
-        "bob",
-    )
+def test_a_member_written_again_is_read_once_as_config() -> None:
+    written = {"members": ["alice", "bob", "alice"]}
+    assert ListSpec.model_validate(written, context=READ_ONCE).members == ("alice", "bob")
 
 
 @pytest.mark.parametrize(
