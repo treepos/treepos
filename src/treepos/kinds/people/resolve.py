@@ -19,7 +19,6 @@ def unresolved(
     handles: Sequence[str],
     at: Callable[[int], FieldPath],
     *,
-    host: str,
     quiet: frozenset[str] = frozenset(),
 ) -> Iterator[Problem]:
     """A problem for each of `handles`, at `at(index)`, naming no live account; a retired one in
@@ -29,7 +28,7 @@ def unresolved(
             if handle not in quiet:
                 yield Problem(Code.RETIRED_HANDLE_USED, {"handle": handle}, at(index))
         elif names.account(handle) is None:
-            problem = f"{handle} names no account on {host}"
+            problem = f"{handle} names no account in the registry"
             yield Problem(Code.PEOPLE_BINDING_INVALID, {"problem": problem}, at(index))
 
 

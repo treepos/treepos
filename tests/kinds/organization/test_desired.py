@@ -62,7 +62,7 @@ def test_who_it_bars_is_barred_as_an_org_member() -> None:
 
 
 def test_who_it_bars_is_barred_though_its_registry_isnt_built_whole() -> None:
-    wrong = people([account("will", 1), account("alice", 2, host=7)])
+    wrong = people([account("will", 1), account("alice", 2, aliases=["Ally"])])
     tree, _ = built(organization(github={"members": ["will"]}, people=wrong, suspended=[3]))
     assert tree is not None
     told = list(desired(tree, DesiredContext(tree=tree, run=RUN)))

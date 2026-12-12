@@ -12,7 +12,6 @@ from collections.abc import Sequence
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.tree import TreeContext
-from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import suspended
 from treepos.kinds.people.registry import Registry, registry, whole
@@ -22,11 +21,11 @@ PEOPLE = FieldPath(("people",))
 
 
 def org_registry(org: Built) -> Registry | None:
-    """The org's registry on its host, if it was built whole."""
+    """The org's registry, if it was built whole."""
     people = org.child(PEOPLE)
     if people is None or not whole(people):
         return None
-    return registry(people, HOST)
+    return registry(people)
 
 
 def tree_org(ctx: TreeContext) -> tuple[Built, Registry] | None:

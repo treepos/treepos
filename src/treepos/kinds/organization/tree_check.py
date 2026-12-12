@@ -1,7 +1,7 @@
 """An organization's rules on the repos it declares, each with a handle of its own, and on the
 people it names, read through its people registry.
 
-Every handle it writes names an account on its host, or is retired: in a list, a retired handle
+Every handle it writes names an account in the registry, or is retired: in a list, a retired handle
 is dropped with a warning; as break-glass, it's an error, since a break-glass owner must be
 someone, and that error is all a retired break-glass owner is told. A suspended handle in a list
 is dropped with a warning; as break-glass, it's an error, since a break-glass owner is never
@@ -18,7 +18,6 @@ from treepos.framework.built import Built
 from treepos.framework.handles_once import handles_once
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
-from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.people import member_accounts, org_registry
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
@@ -36,20 +35,18 @@ def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
             yield _binding(problem, FieldPath(("spec", "people")))
         return
     break_glass = frozenset(spec.break_glass)
-    yield from unresolved(
-        names, github.owners, item_at("github.owners"), host=HOST, quiet=break_glass
-    )
-    yield from unresolved(names, github.members, item_at("github.members"), host=HOST)
-    yield from unresolved(
-        names, github.exclude_members, item_at("github.exclude_members"), host=HOST
-    )
+    yield from unresolved(names, github.owners, item_at("github.owners"), quiet=break_glass)
+    yield from unresolved(names, github.members, item_at("github.members"))
+    yield from unresolved(names, github.exclude_members, item_at("github.exclude_members"))
     for index, handle in enumerate(spec.break_glass):
         if names.retired(handle):
             yield _binding(
                 f"{handle} is retired, so can't be break-glass", item_at("break_glass")(index)
             )
         elif names.account(handle) is None:
-            yield _binding(f"{handle} names no account on {HOST}", item_at("break_glass")(index))
+            yield _binding(
+                f"{handle} names no account in the registry", item_at("break_glass")(index)
+            )
     out = suspended(org)
     glass = break_glass_accounts(org, names)
     for index, handle in enumerate(spec.break_glass):

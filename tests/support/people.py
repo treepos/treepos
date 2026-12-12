@@ -10,8 +10,8 @@ WILL = 1  # `will`'s account ID, the owner every test org has
 
 
 def account(handle: str, id: int, **spec: Any) -> dict[str, Any]:
-    """A written `account` on github.com, with `spec` over its host and the rest."""
-    return written("account", handle, **({"host": "github.com", "id": id} | spec))
+    """A written `account`, with `spec` over its ID and the rest."""
+    return written("account", handle, **({"id": id} | spec))
 
 
 def people(

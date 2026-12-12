@@ -8,7 +8,7 @@ from tests.support.walk import built
 
 from treepos.kinds.organization.barred import barred
 
-NOT_AN_ACCOUNT = account("carol", 4, host=7)
+NOT_AN_ACCOUNT = account("carol", 4, aliases=["Ally"])
 
 
 def barred_by(**spec: Any) -> frozenset[int]:
@@ -48,8 +48,3 @@ def test_every_account_a_break_glass_handle_could_mean_is_kept() -> None:
     assert barred_by(people=people(), **retired) == {3}
     by_alias = {"break_glass": ["ally"], "suspended": [2, 3]}
     assert barred_by(people=people(), **by_alias) == {3}
-
-
-def test_an_account_on_another_host_is_no_break_glass_owner_of_this_one() -> None:
-    elsewhere = people([account("will", 1, host="ghe.acme.com"), account("bob", 3)])
-    assert barred_by(people=elsewhere, suspended=[3]) == frozenset()

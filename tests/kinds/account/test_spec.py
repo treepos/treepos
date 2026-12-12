@@ -1,4 +1,4 @@
-"""`account`: a handle bound to one account, by GitHub's ID, on one host."""
+"""`account`: a handle bound to one GitHub account, by its ID."""
 
 from typing import Any
 
@@ -10,13 +10,12 @@ from treepos.kinds.account.spec import AccountSpec
 
 
 def spec(**fields: Any) -> AccountSpec:
-    return AccountSpec.model_validate({"host": "github.com", "id": 1000002} | fields)
+    return AccountSpec.model_validate({"id": 1000002} | fields)
 
 
-def test_an_account_is_its_host_and_id_with_a_name_to_display_and_earlier_handles() -> None:
+def test_an_account_is_its_id_with_a_name_to_display_and_earlier_handles() -> None:
     account = spec(display_name="Alice Wong", aliases=["ally"])
-    assert (account.host, account.id, account.display_name, account.aliases) == (
-        "github.com",
+    assert (account.id, account.display_name, account.aliases) == (
         1000002,
         "Alice Wong",
         ("ally",),
@@ -30,9 +29,7 @@ def test_what_it_leaves_out_defaults_to_nothing() -> None:
 @pytest.mark.parametrize(
     "fields",
     [
-        {"host": "GitHub.com"},
-        {"host": "https://github.com"},
-        {"host": "github"},
+        {"host": "github.com"},
         {"id": 0},
         {"id": "1000002"},
         {"aliases": ["Ally"]},
@@ -40,9 +37,7 @@ def test_what_it_leaves_out_defaults_to_nothing() -> None:
         {"login": "alice"},
     ],
     ids=[
-        "a host in capitals",
-        "a URL",
-        "one label",
+        "a host",
         "id 0",
         "id as text",
         "an alias",
@@ -56,5 +51,5 @@ def test_an_account_written_wrongly_is_refused(fields: dict[str, Any]) -> None:
 
 
 def test_an_account_is_an_object_with_a_handle() -> None:
-    account = built_ok(written("account", "alice", host="github.com", id=1000002))
+    account = built_ok(written("account", "alice", id=1000002))
     assert account.placed.handle == "alice"

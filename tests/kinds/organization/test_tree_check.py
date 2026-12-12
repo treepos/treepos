@@ -51,12 +51,12 @@ def test_a_handle_naming_no_account_is_an_error_at_each_use() -> None:
         (
             "people_binding_invalid",
             "spec.github.members[1]",
-            "carol names no account on github.com",
+            "carol names no account in the registry",
         ),
         (
             "people_binding_invalid",
             "spec.github.exclude_members[0]",
-            "dan names no account on github.com",
+            "dan names no account in the registry",
         ),
     ]
 
@@ -108,13 +108,13 @@ def test_a_retired_handle_excluded_is_dropped_with_a_warning_too() -> None:
 
 def test_an_unknown_break_glass_owner_is_an_error_where_each_names_them() -> None:
     assert problems(owners=["will", "zed"], break_glass=("will", "zed")) == [
-        ("people_binding_invalid", "spec.github.owners[1]", "zed names no account on github.com"),
-        ("people_binding_invalid", "spec.break_glass[1]", "zed names no account on github.com"),
+        ("people_binding_invalid", "spec.github.owners[1]", "zed names no account in the registry"),
+        ("people_binding_invalid", "spec.break_glass[1]", "zed names no account in the registry"),
     ]
 
 
 def test_a_registry_that_couldnt_be_built_holds_the_org_and_says_nothing_more() -> None:
-    broken = written("people", "acme-people", accounts=[written("account", "will", id=1)])
+    broken = written("people", "acme-people", accounts=[written("account", "will", id=0)])
     org, findings = built(organization(github={"members": ["will"]}, people=broken))
     assert findings != []
     assert org is not None

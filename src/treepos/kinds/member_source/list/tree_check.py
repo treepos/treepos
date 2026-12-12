@@ -14,7 +14,6 @@ from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
 from treepos.kinds.member_source.list.spec import ListSpec
-from treepos.kinds.organization.host import HOST
 from treepos.kinds.organization.people import member_accounts, tree_org
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
 from treepos.kinds.people.resolve import excluded, item_at, unresolved
@@ -27,8 +26,8 @@ def tree_check(source: Built, ctx: TreeContext) -> Iterator[Problem]:
         return
     org, names = found
     members, exclusions = item_at("members"), item_at("exclude")
-    yield from unresolved(names, spec.members, members, host=HOST)
-    yield from unresolved(names, spec.exclude, exclusions, host=HOST)
+    yield from unresolved(names, spec.members, members)
+    yield from unresolved(names, spec.exclude, exclusions)
     dropped = excluded(names, spec.exclude)
     listed = {names.account(handle) for handle in spec.members}
     for index, handle in enumerate(spec.members):

@@ -12,11 +12,11 @@ PEOPLE, _ = built(
         "people",
         "acme-people",
         accounts=[
-            written("account", "alice", host="github.com", id=1, aliases=["ally"]),
-            written("account", "bob", host="github.com", id=2),
-            written("account", "cy", host="github.com", id=3),
+            written("account", "alice", id=1, aliases=["ally"]),
+            written("account", "bob", id=2),
+            written("account", "cy", id=3),
         ],
-        retired=[written("account", "hank", host="github.com", id=9)],
+        retired=[written("account", "hank", id=9)],
     )
 )
 
@@ -27,14 +27,11 @@ def member_at(index: int) -> FieldPath:
 
 def names() -> Registry:
     assert PEOPLE is not None
-    return registry(PEOPLE, "github.com")
+    return registry(PEOPLE)
 
 
 def found(handles: list[str], quiet: frozenset[str] = frozenset()) -> list[tuple[str, str]]:
-    return [
-        (p.code.value, str(p.at))
-        for p in unresolved(names(), handles, member_at, host="github.com", quiet=quiet)
-    ]
+    return [(p.code.value, str(p.at)) for p in unresolved(names(), handles, member_at, quiet=quiet)]
 
 
 def test_a_handle_naming_an_account_is_resolved() -> None:
