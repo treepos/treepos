@@ -9,11 +9,10 @@ workflow sets it. Signing in as an App isn't run: the sandbox has no App install
 import pytest
 from tests.support.sandbox import MARKS, ORG, TOKEN, sandbox
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.github_api.githubkit_api.session import SessionClient
 from treepos.adapters.github_api.retrying import Retrying
 from treepos.adapters.github_api.sign_in.credential import sign_in
-from treepos.ports.sign_in import FineGrainedPat, Key, SignInError
+from treepos.ports.sign_in import Account, FineGrainedPat, Key, SignInError
 
 pytestmark = MARKS
 

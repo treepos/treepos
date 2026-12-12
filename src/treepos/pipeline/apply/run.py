@@ -14,7 +14,6 @@ for the tree the runner object declares.
 from dataclasses import dataclass
 from pathlib import Path
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.live_state import dump
 from treepos.adapters.memory_github.tables import writers
 from treepos.catalogue import OBJECT_TYPES
@@ -25,17 +24,17 @@ from treepos.framework.run import Run
 from treepos.kinds.organization.login import login
 from treepos.kinds.runner import held
 from treepos.phases.apply.runner import Applied, apply
-from treepos.pipeline import credential
 from treepos.pipeline.apply.plan_file import read_plan
-from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
 from treepos.pipeline.memory_github import from_live_state, readers, write_back
-from treepos.pipeline.runner_folder import RunnerFolder, runner_folder
+from treepos.pipeline.runner_folder import runner_folder
 from treepos.pipeline.runner_tree import (
     RunnerTree,
     compile_runner,
 )
 from treepos.pipeline.services import REAL, Services
+from treepos.ports.sign_in import Account
 
 
 @dataclass(frozen=True)
@@ -64,8 +63,8 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
     match live:
         case LiveStateFile(path=path):
             applied, plan_id, tree, account = _to_file(plan, path, compiled, top)
-        case LiveGitHub(credential=credential.RUNNER):
-            applied, plan_id, tree, account = _to_github(plan, folder, compiled, top, services)
+        case LiveGitHub(raw_token=None):
+            applied, plan_id, tree, account = _to_github(plan, compiled, top, services)
         case LiveGitHub():
             raise BootstrapError(
                 "apply signs in with the runner object's credential, never a token"
@@ -73,18 +72,17 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
     return ApplyRun(applied.findings, applied.value, (), (), plan_id, tree, account)
 
 
-def _to_github(
-    plan: Path, folder: RunnerFolder, compiled: RunnerTree, top: Built, services: Services
-) -> Applying:
+def _to_github(plan: Path, compiled: RunnerTree, top: Built, services: Services) -> Applying:
     runner = compiled.tree
     assert runner is not None  # its top was read, so it was
     if held.credential(runner) is None:
         raise BootstrapError(
             "applying to GitHub signs in with the runner object's credential, which it doesn't"
-            " declare; pass --live-state <file> to apply to the live-state file instead"
+            " declare: declare one",
+            instead=Instead.LIVE_STATE_FILE,
         )
-    live = LiveGitHub(credential.RUNNER)
-    state = services.open_live(live, folder=folder, secrets=services.secrets, runner=runner)
+    live = LiveGitHub()
+    state = services.open_live(live, secrets=services.secrets, runner=runner)
     tree, account = held.tree_id(runner), state.account
     applying = read_plan(
         plan,

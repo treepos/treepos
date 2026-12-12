@@ -6,15 +6,14 @@ account, as GitHub's do; signing in again as another account changes it, as anot
 Only live GitHub is opened this way, and other repos' files are read from `elsewhere`, if given.
 """
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.tables import writers
 from treepos.framework.built import Built
 from treepos.pipeline.live import Live, LiveGitHub, LiveSource
 from treepos.pipeline.memory_github import readers
-from treepos.pipeline.runner_folder import RunnerFolder
 from treepos.pipeline.services import Services
 from treepos.ports.secrets import Secrets
+from treepos.ports.sign_in import Account
 from treepos.ports.source import Source
 
 
@@ -26,7 +25,6 @@ def signed_in_as(
     def opened(
         source: LiveSource,
         *,
-        folder: RunnerFolder,
         secrets: Secrets,
         runner: Built | None = None,
     ) -> Live:

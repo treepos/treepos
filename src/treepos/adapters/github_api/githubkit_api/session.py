@@ -1,9 +1,9 @@
 """Signing in: the account a token signs in as, and an App's installation on an org."""
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.githubkit_api.answers import field, id_of
 from treepos.adapters.github_api.githubkit_api.transport import Transport
+from treepos.ports.sign_in import Account
 
 
 class SessionClient:

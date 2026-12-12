@@ -16,7 +16,6 @@ account live state is read as, which their types spare (`github/repository/spare
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.framework.run import Run
@@ -26,7 +25,6 @@ from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
-from treepos.pipeline.credential import RUNNER
 from treepos.pipeline.live import LiveGitHub, LiveSource
 from treepos.pipeline.preview import preview
 from treepos.pipeline.runner_folder import runner_folder
@@ -37,6 +35,7 @@ from treepos.pipeline.runner_tree import (
 )
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.stamp import Stamp, new
+from treepos.ports.sign_in import Account
 
 
 @dataclass(frozen=True)
@@ -68,7 +67,7 @@ def run_plan(
     top = compiled.top
     if _unsigned(live, compiled):
         return PlanRun(compiled.findings, None, (), stamp=stamped)
-    state = services.open_live(live, folder=folder, secrets=services.secrets, runner=compiled.tree)
+    state = services.open_live(live, secrets=services.secrets, runner=compiled.tree)
     if state.source is not None and top is not None:  # signed in: other repos can be read now
         compiled = compile_runner(folder, OtherRepos(state.source, login(top)))
         top = compiled.top
@@ -104,7 +103,7 @@ def run_plan(
 def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:
     """Whether the runner's own credential is to sign in, but it, the runner or its top org
     couldn't be built: their errors are the result, since there's nothing to sign in with."""
-    if live != LiveGitHub(RUNNER):
+    if live != LiveGitHub():
         return False
     declared = None if compiled.tree is None else held.credential(compiled.tree)
     unread = declared is None or compiled.top is None

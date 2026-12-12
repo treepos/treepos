@@ -10,9 +10,9 @@ from tests.support.github_answers import (
 )
 from tests.support.githubkit_client import quick_transport
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.githubkit_api.session import SessionClient
+from treepos.ports.sign_in import Account
 
 
 @pytest.fixture

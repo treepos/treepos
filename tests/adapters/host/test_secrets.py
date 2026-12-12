@@ -1,7 +1,6 @@
 """The host's secrets: the job's, its environment, standard input, files and gh's login, never
 quoting one."""
 
-import os
 import subprocess
 from pathlib import Path
 
@@ -26,23 +25,22 @@ def gh_missing(args: list[str], **_: object) -> subprocess.CompletedProcess[str]
     raise FileNotFoundError(2, "No such file or directory", "gh")
 
 
-def private(path: Path, text: str | bytes) -> Path:
+def written(path: Path, text: str | bytes) -> Path:
     if isinstance(text, bytes):
         path.write_bytes(text)
     else:
         path.write_text(text, encoding="utf-8")
-    path.chmod(0o600)
     return path
 
 
-def read(path: Path, tmp_path: Path) -> str:
-    return HostSecrets().file(path, repo=tmp_path / "repo", where=WHERE)
+def read(path: Path) -> str:
+    return HostSecrets().file(path, where=WHERE)
 
 
-def refused(path: Path, tmp_path: Path) -> str:
+def refused(path: Path) -> str:
     """What reading the file at `path` says, which never holds the token."""
     with pytest.raises(SecretUnreadable) as raised:
-        read(path, tmp_path)
+        read(path)
     message = str(raised.value)
     assert TOKEN not in message
     assert raised.value.__cause__ is None
@@ -83,45 +81,25 @@ def test_a_variable_is_the_environments() -> None:
 
 
 def test_a_file_holds_its_text(tmp_path: Path) -> None:
-    assert read(private(tmp_path / "token", TOKEN), tmp_path) == TOKEN
+    assert read(written(tmp_path / "token", TOKEN)) == TOKEN
 
 
 def test_a_file_is_found_from_the_working_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    private(tmp_path / "token", TOKEN)
+    written(tmp_path / "token", TOKEN)
     monkeypatch.chdir(tmp_path)
-    assert read(Path("token"), tmp_path) == TOKEN
+    assert read(Path("token")) == TOKEN
 
 
-def test_a_file_in_the_repos_working_copy_is_refused(tmp_path: Path) -> None:
-    (tmp_path / "repo").mkdir()
-    path = private(tmp_path / "repo" / "token", TOKEN)
-    assert "inside the repo" in refused(path, tmp_path)
-
-
-def test_a_link_in_the_repo_to_a_file_outside_it_is_the_file_it_reaches(tmp_path: Path) -> None:
-    (tmp_path / "repo").mkdir()
-    link = tmp_path / "repo" / "token"
-    try:
-        link.symlink_to(private(tmp_path / "token", TOKEN))
-    except OSError as error:  # Windows makes one only with developer mode or admin rights
-        pytest.skip(f"this system can't make a symlink: {error}")
-    assert read(link, tmp_path) == TOKEN
-
-
-@pytest.mark.skipif(os.name == "nt", reason="Windows files have no group or world bits to check")
-@pytest.mark.parametrize("mode", [0o644, 0o620], ids=["read", "write"])
-def test_a_file_others_may_read_or_write_is_refused(tmp_path: Path, mode: int) -> None:
-    path = tmp_path / "token"
-    path.write_text(TOKEN, encoding="utf-8")
-    path.chmod(mode)
-    assert "others may read or write" in refused(path, tmp_path)
+@pytest.mark.parametrize("name", ["absent", "."], ids=["missing", "a folder"])
+def test_a_file_that_cant_be_opened_cant_be_read(tmp_path: Path, name: str) -> None:
+    assert "can't be read" in refused(tmp_path / name)
 
 
 def test_a_file_that_isnt_utf8_cant_be_read(tmp_path: Path) -> None:
-    path = private(tmp_path / "token", b"\xff\xfe")
-    assert "isn't UTF-8" in refused(path, tmp_path)
+    path = written(tmp_path / "token", b"\xff\xfe")
+    assert "isn't UTF-8" in refused(path)
 
 
 @pytest.mark.parametrize(

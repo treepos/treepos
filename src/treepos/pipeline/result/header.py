@@ -13,11 +13,11 @@ what makes them.
 from collections.abc import Iterable, Sequence
 from importlib.metadata import version
 
-from treepos.adapters.github_api.api.account import Account
 from treepos.core.codes import Severity
 from treepos.core.files import Commit, FileAt
 from treepos.core.findings import Finding
 from treepos.core.json import JSON
+from treepos.ports.sign_in import Account
 
 RESULT = "0.2.0"  # the result format's version
 
