@@ -51,6 +51,25 @@ def test_a_required_rule_is_met_by_any_match_below_a_nested_one_too() -> None:
     ]
 
 
+def test_a_rule_requiring_and_denying_a_match_fails_with_or_without_one() -> None:
+    both = {"handle": "ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
+    both |= {"deny": True}
+    assert found(policy("p", team("devs"), TEAMS, both)) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.teams[0].spec.child",
+            "nothing below policy p, by acme, is what its rule ops requires",
+        )
+    ]
+    assert found(policy("p", team("ops"), TEAMS, both)) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.teams[0].spec.child",
+            "rule ops of policy p, by acme, denies team ops",
+        )
+    ]
+
+
 def test_neither_is_checked_where_a_node_below_is_held_even_by_this_same_pass() -> None:
     keep_ops = {"handle": "keep-ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
     held = frozenset({NodePath()})  # the node the walk puts these objects in

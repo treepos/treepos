@@ -90,6 +90,18 @@ def test_a_rule_that_denies_its_kind_fails_every_match() -> None:
     ) in verdict(policy("p", team("devs"), deny))
 
 
+def test_a_rule_that_denies_its_kind_and_checks_it_fails_every_match_and_each_check() -> None:
+    checked = TEAMS | {"deny": True, "validate": [{"path": "github.privacy", "const": "secret"}]}
+    found = verdict(policy("p", team("devs", privacy="closed"), checked | {"writable": ["*"]}))
+    assert found == [
+        ("spec.teams[0].spec.child", "rule teams of policy p, by acme, denies team devs"),
+        (
+            "spec.teams[0].spec.child.spec.github.privacy",
+            "team devs's github.privacy fails rule teams of policy p, by acme",
+        ),
+    ]
+
+
 def test_a_rules_handle_and_exclude_choose_what_it_applies_to() -> None:
     only_ops = {
         "handle": "ops",

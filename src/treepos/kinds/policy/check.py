@@ -1,9 +1,9 @@
 """One check of a rule's `validate`: a path into the matched object's `spec`, and the keywords its
 value must satisfy as it ends up, each of which must hold.
 
-A check has at least one keyword; `const` with `in` is an error, and so is a `min` above the
-`max`. `when` holds checks of the same object, without `when` of their own, that must hold for the
-check to apply.
+A check has at least one keyword, and every keyword it has must hold, so a `min` above its `max`
+holds for no value. `when` holds checks of the same object, without `when` of their own, that must
+hold for the check to apply.
 """
 
 from collections.abc import Mapping
@@ -48,10 +48,6 @@ class Condition(Spec):
         if all(getattr(self, field) is None for field in KEYWORDS):
             written = ", ".join(KEYWORDS.values())
             raise ValueError(f"a check on {self.path} has no keyword, one of {written}")
-        if self.const is not None and self.in_ is not None:
-            raise ValueError(f"a check on {self.path} has const and in: one value, or a list")
-        if self.min is not None and self.max is not None and self.min > self.max:
-            raise ValueError(f"a check on {self.path} has a min above its max")
         return self
 
 
