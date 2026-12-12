@@ -1,5 +1,5 @@
-"""The registry's rules, checked as it stands: on each host, an account ID appears once, live or
-retired, and each name, a handle, an alias or a retired handle, names one account.
+"""The registry's rules, checked as it stands: an account ID appears once, live or retired, and
+each name, a handle, an alias or a retired handle, names one account.
 
 Each place a rule is broken is reported, after the first that holds the ID or name; an account
 whose ID was taken still holds its names, so a later one taking them is reported too. An alias
@@ -18,22 +18,22 @@ from treepos.kinds.account.spec import AccountSpec
 
 
 def tree_check(people: Built, ctx: TreeContext) -> Iterator[Problem]:
-    ids: dict[tuple[str, int], str] = {}  # each host and ID, to the handle holding it
-    names: dict[tuple[str, str], tuple[str, int]] = {}  # each host and name, to its account
+    ids: dict[int, str] = {}  # each ID, to the handle holding it
+    names: dict[str, tuple[str, int]] = {}  # each name, to its account
     for child in people.children:  # the live accounts, then the retired, as written
         handle, spec = str(child.built.placed.handle), _spec(child.built)
         at = FieldPath(("spec",)) / child.at
-        if (spec.host, spec.id) in ids:
-            problem = f"account {spec.id} on {spec.host} is {ids[spec.host, spec.id]}'s already"
+        if spec.id in ids:
+            problem = f"account {spec.id} is {ids[spec.id]}'s already"
             yield _problem(problem, at / FieldPath(("spec", "id")))
         else:
-            ids[spec.host, spec.id] = handle
+            ids[spec.id] = handle
         named = [(handle, at / FieldPath(("handle",)))]
         named += [(alias, at / FieldPath(("spec", "aliases"))) for alias in spec.aliases]
         for name, where in named:
-            owner = names.setdefault((spec.host, name), (handle, spec.id))
+            owner = names.setdefault(name, (handle, spec.id))
             if owner != (handle, spec.id):
-                problem = f"{name} on {spec.host} names {owner[0]}'s account {owner[1]} already"
+                problem = f"{name} names {owner[0]}'s account {owner[1]} already"
                 yield _problem(problem, where)
 
 

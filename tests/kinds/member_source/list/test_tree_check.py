@@ -43,7 +43,7 @@ def test_members_who_are_org_members_pass() -> None:
 
 def test_a_member_naming_no_account_is_an_error() -> None:
     assert problems(["will", "zed"]) == [
-        ("people_binding_invalid", "spec.members[1]", "zed names no account on github.com")
+        ("people_binding_invalid", "spec.members[1]", "zed names no account in the registry")
     ]
 
 
@@ -67,7 +67,7 @@ def test_an_exclusion_matching_no_member_is_a_warning() -> None:
 
 def test_an_exclusion_naming_no_one_is_reported_once_as_such() -> None:
     assert problems(["will"], exclude=["zed", "hank"]) == [
-        ("people_binding_invalid", "spec.exclude[0]", "zed names no account on github.com"),
+        ("people_binding_invalid", "spec.exclude[0]", "zed names no account in the registry"),
         ("retired_handle_used", "spec.exclude[1]", "hank"),
     ]
 

@@ -1,4 +1,4 @@
-"""A GitHub login: an account's or an org's name on its host, letters, digits and hyphens.
+"""A GitHub login: an account's or an org's name on GitHub, letters, digits and hyphens.
 
 GitHub's exact rules aren't recorded, so this is unverified.
 """

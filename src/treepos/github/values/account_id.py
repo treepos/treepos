@@ -1,4 +1,4 @@
-"""An account ID: GitHub's numeric `id` for a user, unique on its host and never reused.
+"""An account ID: GitHub's numeric `id` for a user, unique on GitHub and never reused.
 
 Bindings are by ID, so a recycled username can't inherit anything.
 """

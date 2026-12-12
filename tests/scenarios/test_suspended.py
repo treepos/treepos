@@ -68,7 +68,7 @@ def test_a_broken_teams_file_keeps_nobody_in_the_org(tmp_path: Path) -> None:
     [
         pytest.param({"members": ("will", "bob", "nobody")}, id="a member nobody knows"),
         pytest.param(
-            {"people": people([account("will", 1), account("alice", 2, host=7)])},
+            {"people": people([account("will", 1), account("alice", 2, aliases=["Ally"])])},
             id="an account that's wrong, and the one suspended isn't in the registry",
         ),
         pytest.param({"repositories": [team("docs"), team("docs")]}, id="two repos with one name"),
