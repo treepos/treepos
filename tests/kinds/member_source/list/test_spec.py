@@ -21,10 +21,16 @@ def test_members_are_read_by_handle() -> None:
     assert ListSpec.model_validate({"members": ["alice", "bob"]}).members == ("alice", "bob")
 
 
+def test_a_member_written_again_is_read_once() -> None:
+    assert ListSpec.model_validate({"members": ["alice", "bob", "alice"]}).members == (
+        "alice",
+        "bob",
+    )
+
+
 @pytest.mark.parametrize(
     ("spec", "problem"),
     [
-        ({"members": ["alice", "alice"]}, "'alice' is written twice"),
         ({"exclude": ["Alice"]}, "isn't a handle"),
         ({"members": ["alice@example.com"]}, "isn't a handle"),
     ],

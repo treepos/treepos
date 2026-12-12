@@ -22,6 +22,10 @@ def test_an_account_is_its_id_with_a_name_to_display_and_earlier_handles() -> No
     )
 
 
+def test_an_alias_written_again_is_read_once() -> None:
+    assert spec(aliases=["ally", "al", "ally"]).aliases == ("ally", "al")
+
+
 def test_what_it_leaves_out_defaults_to_nothing() -> None:
     assert (spec().display_name, spec().aliases) == (None, ())
 
@@ -33,7 +37,6 @@ def test_what_it_leaves_out_defaults_to_nothing() -> None:
         {"id": 0},
         {"id": "1000002"},
         {"aliases": ["Ally"]},
-        {"aliases": ["ally", "ally"]},
         {"login": "alice"},
     ],
     ids=[
@@ -41,7 +44,6 @@ def test_what_it_leaves_out_defaults_to_nothing() -> None:
         "id 0",
         "id as text",
         "an alias",
-        "an alias twice",
         "a username",
     ],
 )

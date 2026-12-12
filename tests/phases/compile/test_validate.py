@@ -1,15 +1,17 @@
 """Validating one object against its kind, into its spec."""
 
-from typing import Any
+from typing import Any, Self
 
 import pytest
+from pydantic import model_validator
 
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.kind import Kind, Role
+from treepos.framework.many import Many
 from treepos.framework.placed import Placed
-from treepos.framework.sets import Set
+from treepos.framework.sets import Set, written_twice
 from treepos.framework.spec import Spec
 from treepos.phases.compile.validate import validate
 
@@ -24,6 +26,14 @@ class Widget(Spec):
 class Label(Spec):
     text: str
     tags: Set[str] = ()
+    names: Many[str] = ()  # each names one thing, so is written once, as a rule's handle is
+
+    @model_validator(mode="after")
+    def _once(self) -> Self:
+        for index, name in enumerate(self.names):
+            if name in self.names[:index]:
+                raise written_twice(name, "a name names one thing")
+        return self
 
 
 CATALOGUE = Catalogue.build(
@@ -60,17 +70,21 @@ class TestValid:
         result = placed(document(description="for testing"))
         assert (result.handle, result.description) == ("w", "for testing")
 
+    def test_a_value_written_again_in_a_set_is_read_once(self) -> None:
+        label = {"kind": "label", "spec": {"text": "hi", "tags": ["a", "b", "a"]}}
+        assert placed(label).spec.tags == ("a", "b")
+
     def test_an_entry_needs_no_handle(self) -> None:
         label = {"kind": "label", "spec": {"text": "hi"}}
         assert placed(label).handle is None
 
 
 class TestInvalid:
-    def test_a_value_written_twice_in_a_set_is_a_duplicate_entry(self) -> None:
-        label = {"kind": "label", "spec": {"text": "hi", "tags": ["a", "a"]}}
+    def test_a_value_written_twice_where_it_names_one_thing_is_a_duplicate_entry(self) -> None:
+        label = {"kind": "label", "spec": {"text": "hi", "names": ["a", "a"]}}
         [(code, at, summary)] = problems(label)
-        assert (code, at) == (Code.DUPLICATE_ENTRY, "spec.tags")
-        assert summary.startswith("'a' is written twice")
+        assert (code, at) == (Code.DUPLICATE_ENTRY, "spec")
+        assert summary == "'a' is written twice: a name names one thing"
 
     def test_a_field_the_kind_doesnt_have_is_unknown(self) -> None:
         [(code, at, summary)] = problems(document(spec={"name": "w", "width": 3}))

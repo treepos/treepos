@@ -34,6 +34,10 @@ def wanted(*, docs_yaml: dict[str, Any] | None = None, **spec: Any) -> Wanted[An
     return only
 
 
+def test_its_former_names_are_addresses_once_and_never_its_name_now() -> None:
+    assert wanted(previously=["Old", "old", "DOCS", "older"]).former == ("old", "older")
+
+
 def test_a_repo_with_no_config_written_is_whole() -> None:
     assert wanted().whole
 

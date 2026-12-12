@@ -63,7 +63,6 @@ class Code(StrEnum):
     RETIRED_HANDLE_USED = "retired_handle_used"
     NOT_A_MEMBER = "not_a_member"
     MEMBER_EXCLUDED = "member_excluded"
-    EXCLUSION_UNUSED = "exclusion_unused"
     MEMBER_SUSPENDED = "member_suspended"
     POLICY_VIOLATION = "policy_violation"
     BREAK_GLASS_SUSPENDED = "break_glass_suspended"
@@ -171,9 +170,6 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     ),
     Code.MEMBER_EXCLUDED: CodeInfo(
         "{handle} is excluded, so it's dropped from these members", Severity.WARNING, Effect.REPORT
-    ),
-    Code.EXCLUSION_UNUSED: CodeInfo(
-        "{handle} is excluded, but no member here is them", Severity.WARNING, Effect.REPORT
     ),
     Code.MEMBER_SUSPENDED: CodeInfo(
         "{handle} is suspended, so it's dropped from these members", Severity.WARNING, Effect.REPORT

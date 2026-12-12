@@ -70,6 +70,11 @@ def test_its_former_names_are_the_slugs_a_live_team_may_still_be_under() -> None
     assert only.former == ("devs", "dev-team")
 
 
+def test_a_former_name_is_one_slug_once_and_never_the_name_now() -> None:
+    [only] = wanted(team("Developers", previously=["Devs", "devs", "developers", "dev team"]))
+    assert only.former == ("devs", "dev-team")
+
+
 def test_a_teams_members_are_wanted_plain_in_its_node_by_its_slug() -> None:
     _, *members = wanted(team("Platform Devs", "bob", "alice"))
     assert members == [

@@ -2,9 +2,8 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field, create_model, field_validator
+from pydantic import BaseModel, Field, create_model
 from pydantic.config import JsonDict
-from pydantic.json_schema import SkipJsonSchema
 
 from treepos.framework.handle import Handle
 from treepos.framework.spec import STRICT, Spec
@@ -25,20 +24,12 @@ class Envelope(BaseModel):
     model_config = STRICT
 
     kind: str
-    handle: Handle | SkipJsonSchema[None] = _optional()
-    description: str | SkipJsonSchema[None] = _optional()
+    handle: Handle | None = _optional()  # null, as YAML writes nothing, is left out
+    description: str | None = _optional()
     spec: Spec
-
-    @field_validator("handle", "description", mode="before")
-    @classmethod
-    def _not_null(cls, value: object) -> object:
-        """An optional field is left out, never written as null, as `spec` never is."""
-        if value is None:
-            raise ValueError("leave it out rather than writing null")
-        return value
 
 
 def envelope_for(name: str, spec: type[Spec], *, needs_handle: bool) -> type[Envelope]:
     """The envelope of one kind: its spec, and whether its handle is required."""
-    handle: Any = (Handle, ...) if needs_handle else (Handle | SkipJsonSchema[None], _optional())
+    handle: Any = (Handle, ...) if needs_handle else (Handle | None, _optional())
     return create_model(name, __base__=Envelope, handle=handle, spec=(spec, ...))

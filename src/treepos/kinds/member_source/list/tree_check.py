@@ -1,7 +1,7 @@
 """A member list's rules, read through its org's people registry.
 
 Each handle names an account or is retired, as the org's do. An excluded handle is dropped from the
-members, compared by account, with a warning; an exclusion matching no member is a warning too. A
+members, compared by account, with a warning; an exclusion matching no member says nothing. A
 member the org suspends is dropped with a warning, but for a break-glass owner, whose suspension is
 an error on the org. Every other member is one of the org's members. A registry that couldn't be
 built says nothing here, as for the org.
@@ -29,14 +29,9 @@ def tree_check(source: Built, ctx: TreeContext) -> Iterator[Problem]:
     yield from unresolved(names, spec.members, members)
     yield from unresolved(names, spec.exclude, exclusions)
     dropped = excluded(names, spec.exclude)
-    listed = {names.account(handle) for handle in spec.members}
     for index, handle in enumerate(spec.members):
         if names.account(handle) in dropped:
             yield Problem(Code.MEMBER_EXCLUDED, {"handle": handle}, members(index))
-    for index, handle in enumerate(spec.exclude):
-        account = names.account(handle)
-        if account is not None and account not in listed:
-            yield Problem(Code.EXCLUSION_UNUSED, {"handle": handle}, exclusions(index))
     out = suspended(org)
     yield from suspended_in(
         names, spec.members, members, out, quiet=break_glass_accounts(org, names)

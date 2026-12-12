@@ -2,8 +2,6 @@
 
 from typing import Any
 
-import pytest
-from pydantic import ValidationError
 from tests.support.walk import built_codes, written
 
 from treepos.core.codes import Code
@@ -19,9 +17,12 @@ def test_a_repo_is_its_name_and_by_default_has_no_former_names_nor_config() -> N
     assert (repo.github.name, repo.previously, repo.config) == ("platform-api", (), None)
 
 
-def test_former_names_are_compared_as_github_compares_names() -> None:
-    with pytest.raises(ValidationError, match="written twice"):
-        spec(previously=["old", "OLD"])
+def test_former_names_are_read_as_written_whatever_they_repeat() -> None:
+    assert spec(previously=["old", "OLD", "platform-api"]).previously == (
+        "old",
+        "OLD",
+        "platform-api",
+    )
 
 
 def test_where_a_repo_starts_isnt_built_yet_so_is_refused_never_ignored() -> None:

@@ -23,10 +23,11 @@ def test_a_role_that_needs_a_handle_reads_it() -> None:
     assert envelope.model_validate(written(handle="t")).handle == "t"
 
 
-def test_a_role_that_needs_a_handle_refuses_one_left_out() -> None:
+@pytest.mark.parametrize("handle", [{}, {"handle": None}], ids=["left out", "null"])
+def test_a_role_that_needs_a_handle_refuses_one_left_out(handle: dict[str, None]) -> None:
     envelope = envelope_for("Thing", Thing, needs_handle=True)
     with pytest.raises(ValidationError, match="handle"):
-        envelope.model_validate(written())
+        envelope.model_validate(written(**handle))
 
 
 def test_any_other_role_may_leave_it_out() -> None:
@@ -35,13 +36,10 @@ def test_any_other_role_may_leave_it_out() -> None:
 
 
 @pytest.mark.parametrize("field", ["handle", "description"])
-def test_an_optional_field_is_left_out_never_null(field: str) -> None:
+def test_an_optional_field_written_as_null_is_left_out(field: str) -> None:
     envelope = envelope_for("Thing", Thing, needs_handle=False)
-    with pytest.raises(ValidationError, match="leave it out rather than writing null"):
-        envelope.model_validate(written(**{field: None}))
-    written_as = envelope.model_json_schema()["properties"][field]
-    assert "anyOf" not in written_as  # no null beside it
-    assert "default" not in written_as
+    assert getattr(envelope.model_validate(written(**{field: None})), field) is None
+    assert "default" not in envelope.model_json_schema()["properties"][field]
 
 
 def test_nothing_else_stands_beside_the_envelope() -> None:

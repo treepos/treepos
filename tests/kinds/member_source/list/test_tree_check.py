@@ -70,8 +70,8 @@ def test_a_member_its_exclusion_names_is_dropped_with_a_warning_and_needs_no_mem
     ]
 
 
-def test_an_exclusion_matching_no_member_is_a_warning() -> None:
-    assert problems(["will"], exclude=["ally"]) == [("exclusion_unused", "spec.exclude[0]", "ally")]
+def test_an_exclusion_matching_no_member_says_nothing() -> None:
+    assert problems(["will"], exclude=["ally"]) == []
 
 
 def test_an_exclusion_naming_no_one_is_reported_once_as_such() -> None:

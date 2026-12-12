@@ -14,6 +14,7 @@ from typing import Any
 
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
+from treepos.framework.former_names import former
 from treepos.framework.tree import DesiredContext, TreeContext, Wanted
 from treepos.github.team.model import Team
 from treepos.github.team.nesting import privacy as team_privacy
@@ -36,7 +37,7 @@ def desired(team: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
     privacy = team_privacy(github.privacy, parent=parent)
     provider = {name: getattr(github, name) for name in PROVIDER}
     model = Team(name=github.name, privacy=privacy, parent=parent, **provider)
-    yield Wanted(TEAM_TYPE, model, team.node, former=tuple(slug(name) for name in spec.previously))
+    yield Wanted(TEAM_TYPE, model, team.node, former=former(github.name, spec.previously, slug))
     yield from _members(team, model.slug, ctx)
 
 
