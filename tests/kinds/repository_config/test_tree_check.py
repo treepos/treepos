@@ -1,5 +1,4 @@
-"""A repository config's rule that needs the tree: a visibility GitHub lets a repo of the tree's
-org have, the org being in no enterprise yet."""
+"""A repository config's rule that treepos sets: `internal` visibility isn't supported yet."""
 
 import pytest
 from tests.support.walk import built, written
@@ -12,7 +11,7 @@ from treepos.kinds.repository_config.tree_check import tree_check
     ("visibility", "problems"),
     [("private", []), ("internal", ["spec.github.visibility"])],
 )
-def test_internal_visibility_is_refused_as_no_org_is_in_an_enterprise_yet(
+def test_internal_visibility_is_refused_as_not_supported_yet(
     visibility: str, problems: list[str]
 ) -> None:
     config, _ = built(written("repository_config", "api", github={"visibility": visibility}))

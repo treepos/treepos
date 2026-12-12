@@ -1,6 +1,5 @@
-"""A repository config's rules that need the tree: each repo it declares has a handle of its own,
-and its visibility is one GitHub lets a repo of the tree's org have. No level above an org is built
-yet, so the org is in no enterprise."""
+"""A repository config's rule that treepos sets: `internal` visibility isn't supported yet. GitHub
+gives it only to an enterprise's orgs, and treepos reads no enterprise, so it can't plan one."""
 
 from collections.abc import Iterator
 
@@ -9,13 +8,16 @@ from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
-from treepos.github.repository.visibility import refused
 from treepos.kinds.repository_config.spec import RepositoryConfigSpec
 
 
 def tree_check(config: Built, ctx: TreeContext) -> Iterator[Problem]:
     spec: RepositoryConfigSpec = config.placed.spec
-    problem = refused(spec.github.visibility, in_enterprise=False)
-    if problem is not None:
-        at = FieldPath(("spec", "github", "visibility"))
-        yield Problem(Code.SCHEMA_INVALID, {"problem": problem}, at)
+    if spec.github.visibility == "internal":
+        problem = (
+            "internal visibility isn't supported yet: GitHub gives it only to an enterprise's orgs,"
+            " and treepos reads no enterprise"
+        )
+        yield Problem(
+            Code.SCHEMA_INVALID, {"problem": problem}, FieldPath(("spec", "github", "visibility"))
+        )
