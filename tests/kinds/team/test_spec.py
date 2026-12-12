@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from tests.support.walk import built_codes, built_ok, written
 
 from treepos.core.codes import Code
+from treepos.framework.sets import READ_ONCE
 from treepos.kinds.team.spec import TeamSpec
 
 
@@ -70,3 +71,13 @@ def test_its_members_are_a_member_source_and_nothing_else() -> None:
     members = written("revision/branch", name="main")
     team = written("team", "devs", github={"name": "devs", "members": members})
     assert built_codes(team) == [("spec.github.members", Code.SCHEMA_INVALID)]
+
+
+def test_a_former_name_written_again_exactly_is_read_once() -> None:
+    written = {"github": {"name": "devs"}, "previously": ["Old", "Older", "Old"]}
+    assert TeamSpec.model_validate(written, context=READ_ONCE).previously == ("Old", "Older")
+
+
+def test_former_names_one_only_as_github_compares_them_are_kept_as_written() -> None:
+    written = {"github": {"name": "devs"}, "previously": ["Old", "old"]}
+    assert TeamSpec.model_validate(written).previously == ("Old", "old")

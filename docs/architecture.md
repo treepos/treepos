@@ -55,6 +55,18 @@ WIDGET = Kind(
 - **The rules every kind shares are written once**, in the framework: the envelope, the handle a
   role needs, strictness, and no field a spec doesn't define. A spec can't opt out: the catalogue
   refuses one that isn't strict, frozen and closed to unknown fields.
+- **A list in config is of named things, of plain values, or of neither, and a repeat means what
+  it can.** A list whose entries each have a handle is a mapping written as a list: a handle written
+  twice is a `duplicate_entry` error, as a key written twice is, since which entry it names would
+  be a guess. One written in place, such as a policy's rules, is a `Named[T]`, judged as its field
+  is read; one a holder holds, such as a node's teams, may be refs, so the compile phase judges
+  every holder's once its objects are built (`handles_once`), and no kind asks for it. A list of
+  plain values, such as members or topics, is a `Set[T]`, or a `OneOrSet[T]` where one value may
+  stand alone: a value written again means the same thing, so it's read once, with a
+  `value_repeated` warning. That compares only what's written, type and value, since nothing
+  earlier knows what a value means: values that are one only as their meaning makes them, such as
+  `Old` and `old` as GitHub names, or a handle and its alias, are read once without a word by the
+  code that knows. Any other list, such as a rule's checks, is a `Many[T]`, held as written.
 - **An object written inside another is held, not typed.** A spec marks each field with the kinds
   it holds, `Annotated[Many[Held], Holds("repository")]`. The holder checks only that a held
   object is a mapping; the walk then checks it against its own kind, and that it's a kind its
@@ -79,8 +91,9 @@ WIDGET = Kind(
   pass-throughs around it in `wrapped_by`, outermost first. The child's own `at` is where it's
   written, under the pass-through's `spec.child`. No field names a pass-through among the kinds
   it holds.
-- **Lists are tuples**, written `Many[T]`, so a model's own fields are immutable. A held object
-  stays a mapping in its holder's model until the walk reads it into a model of its own.
+- **Lists are tuples**, written `Many[T]`, `Set[T]`, `OneOrSet[T]` or `Named[T]` as the rule on
+  repeats above says, so a model's own fields are immutable. A held object stays a mapping in its
+  holder's model until the walk reads it into a model of its own.
 - **A union of plain types** is written `Annotated[str | int, one_of(TEXT, WHOLE_NUMBER)]`, so a
   value that's none of them is one problem in a config's words, not one per Python type.
 - **A node kind** (`node=True`) makes a node of the tree, named by its handle under its holder's

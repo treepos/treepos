@@ -12,6 +12,7 @@ from pydantic import AfterValidator, Field
 
 from treepos.framework.handle import Handle
 from treepos.framework.many import Many
+from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.kinds.policy.check import Check
 from treepos.kinds.policy.match import Exclude, Match
@@ -37,7 +38,7 @@ class Rule(Spec):
     handle: Handle  # its name in errors and plans: a label, written as a handle is
     match: Match
     exclude: Exclude | None = None
-    writable: Many[Writable] = ()
+    writable: Set[Writable] = ()
     validate_: Many[Check] = Field(default=(), alias="validate")
     distinct: Distinct | None = None
     required: bool = False

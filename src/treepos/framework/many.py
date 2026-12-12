@@ -1,9 +1,9 @@
-"""A list in config, held as a tuple so a model stays immutable, and a field taking one value or a
-list of them, held as a tuple either way."""
+"""A list in config, held as a tuple so a model stays immutable, and how a field taking one value
+or a list of them reads and describes itself."""
 
 from typing import Annotated, cast
 
-from pydantic import BeforeValidator, Field
+from pydantic import BeforeValidator
 from pydantic.config import JsonDict
 
 
@@ -21,16 +21,8 @@ def one_or_many(value: object) -> object:
     return as_tuple(cast(object, value)) if isinstance(value, list) else (value,)
 
 
-def _one_or_many_schema(schema: JsonDict) -> None:
+def one_or_many_schema(schema: JsonDict) -> None:
     """A list's schema as one item or a list of them, as `one_or_many` reads it."""
     many = dict(schema)
     schema.clear()
     schema["anyOf"] = [many["items"], many]
-
-
-type OneOrMany[T] = Annotated[
-    tuple[T, ...],
-    BeforeValidator(one_or_many),
-    Field(json_schema_extra=_one_or_many_schema),
-]
-"""A field taking one value or a list of them, held as a tuple either way."""

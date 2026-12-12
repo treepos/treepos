@@ -4,6 +4,9 @@ from collections.abc import Iterator
 from typing import Annotated, Any
 
 from tests.contracts.renderer import ENTRY
+from tests.support.org import organization
+from tests.support.trees import team
+from tests.support.walk import built_ok
 
 from treepos.adapters.memory_source import MemorySource
 from treepos.adapters.renderer_none.renderer import NoneRenderer
@@ -19,7 +22,7 @@ from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
 from treepos.framework.tree import TreeContext
 from treepos.phases.compile.reading import Reading
-from treepos.phases.compile.tree import compile_tree
+from treepos.phases.compile.tree import check_tree, compile_tree
 
 TOP = FileAt("org-tree", Branch("main"), ENTRY)
 
@@ -124,3 +127,9 @@ def test_a_pass_throughs_own_tree_check_runs_where_it_was_written() -> None:
     assert [(f.code, str(f.at), f.line) for f in findings] == [
         (Code.SCHEMA_INVALID, "spec.lamps[0].handle", 6)
     ]
+
+
+def test_every_holder_holds_each_handle_of_a_kind_once_without_its_kind_asking() -> None:
+    org = built_ok(organization(teams=[team("devs"), team("ops"), team("devs")]))
+    repeats = [(f.code, str(f.at)) for f in check_tree(org) if f.code is Code.DUPLICATE_ENTRY]
+    assert repeats == [(Code.DUPLICATE_ENTRY, "spec.teams[2].handle")]

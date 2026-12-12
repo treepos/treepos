@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from treepos.framework.sets import READ_ONCE
 from treepos.kinds.policy.rule import Rule
 
 
@@ -49,3 +50,8 @@ def test_distinct_counts_at_most_its_max_of_values_at_a_path() -> None:
 def test_a_rule_that_denies_what_it_matches_may_validate_and_require_it_too() -> None:
     written = rule(deny=True, validate=[{"path": "a", "const": 1}], required=True)
     assert (written.deny, len(written.validate_), written.required) == (True, 1, True)
+
+
+def test_its_writable_entries_are_each_held_once() -> None:
+    written = {"handle": "teams", "match": {"kind": "team"}, "writable": ["*", "!a", "*"]}
+    assert Rule.model_validate(written, context=READ_ONCE).writable == ("*", "!a")

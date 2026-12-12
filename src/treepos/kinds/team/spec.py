@@ -10,7 +10,7 @@ from typing import Annotated, Self
 from pydantic import model_validator
 
 from treepos.framework.holds import Held, Holds
-from treepos.framework.many import Many
+from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.github.team.model import Privacy
 from treepos.github.team.name import TeamName
@@ -43,4 +43,4 @@ class TeamGitHub(TeamProviderSettings):
 
 class TeamSpec(Spec):
     github: TeamGitHub
-    previously: Many[TeamName] = ()  # former GitHub names, under which a live team is renamed
+    previously: Set[TeamName] = ()  # former GitHub names, under which a live team is renamed

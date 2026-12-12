@@ -63,8 +63,8 @@ def test_a_policy_with_no_rules_passes_its_child_through_letting_nothing_be_writ
 
 def test_a_rules_handle_is_unique_in_its_policy() -> None:
     rule = {"handle": "teams", "match": {"kind": "team"}}
-    with pytest.raises(ValidationError, match="written twice"):
-        policy(rule, rule)
+    with pytest.raises(ValidationError, match="'teams' is written twice"):
+        policy(rule, rule | {"match": {"kind": "repository"}})
 
 
 def test_a_policy_passes_a_child_through_so_it_must_have_one() -> None:
