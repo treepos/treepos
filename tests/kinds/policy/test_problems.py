@@ -1,8 +1,7 @@
 """What a policy's checks share: how a finding names an object, and a violation of a policy."""
 
 from treepos.core.codes import Code
-from treepos.core.paths import FieldPath, NodePath
-from treepos.framework.built import Built
+from treepos.core.paths import FieldPath
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.kind import Kind, Role
 from treepos.framework.placed import Placed
@@ -13,8 +12,8 @@ from treepos.kinds.policy.problems import named, violation
 THING = Catalogue.build([Kind(name="thing", role=Role.OBJECT, spec=Spec)]).definition("thing")
 
 
-def thing(handle: str | None) -> Built:
-    return Built(Placed(THING, handle, None, Spec()), NodePath())
+def thing(handle: str | None) -> Placed[Spec]:
+    return Placed(THING, handle, None, Spec())
 
 
 def test_an_object_is_named_by_its_kind_and_its_handle() -> None:

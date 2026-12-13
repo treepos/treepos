@@ -1,8 +1,11 @@
 """What a policy's checks share: the policy's own spec, and a violation of it."""
 
+from typing import Any
+
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
+from treepos.framework.placed import Placed
 from treepos.framework.problem import Problem
 from treepos.kinds.policy.spec import PolicySpec
 
@@ -15,9 +18,9 @@ def spec_of(policy: Built) -> PolicySpec:
     return spec
 
 
-def named(built: Built) -> str:
+def named(placed: Placed[Any]) -> str:
     """An object as a finding names it: its kind, and its handle where it has one."""
-    kind, handle = built.placed.definition.name, built.placed.handle
+    kind, handle = placed.definition.name, placed.handle
     return kind if handle is None else f"{kind} {handle}"
 
 

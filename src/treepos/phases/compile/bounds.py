@@ -1,39 +1,17 @@
-"""Every pass-through's bounds on what's below it, run once the tree is built.
-
-Each object is checked against the chain of pass-throughs above it, outermost first: those around
-its ancestors and those around it, each with how many nodes the object is below its child. A
-pass-through is itself an object below those outside it. Each kind of pass-through checks every
-object below its own, through its `bounds` part; then each its own subtree once, through its
-`subtree_bounds`, knowing the nodes held already, those the first pass holds included. A problem
-found twice is reported once.
-"""
+"""Every pass-through's checks across its own subtree, through its `subtree_bounds`, knowing the
+nodes held already."""
 
 from collections.abc import Iterator
 
-from treepos.core.codes import Effect
 from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
-from treepos.framework.pass_through import Above, wrappings
-from treepos.framework.problem import Problem
 from treepos.phases.compile.lines import line_of
 
 
-def check_bounds(tree: Built, held: frozenset[NodePath] = frozenset()) -> tuple[Finding, ...]:
-    """Every pass-through's bounds; `held` are the nodes earlier findings hold."""
-    objects = _once(_objects(tree, ()))
-    held = held | {f.node for f in objects if f.effect is Effect.NODE}
-    return _once((*objects, *_subtrees(tree, held)))
-
-
-def _objects(built: Built, chain: Above) -> Iterator[Finding]:
-    here = chain
-    for wrapper in built.wrapped_by:
-        yield from _checked(wrapper, here)
-        here = (*here, (wrapper, len(built.node.handles)))
-    yield from _checked(built, here)
-    for child in built.children:
-        yield from _objects(child.built, here)
+def check_subtree_bounds(tree: Built, held: frozenset[NodePath]) -> tuple[Finding, ...]:
+    """Every pass-through's checks across its subtree; `held` are the nodes findings hold."""
+    return tuple(_subtrees(tree, held))
 
 
 def _subtrees(built: Built, held: frozenset[NodePath]) -> Iterator[Finding]:
@@ -41,29 +19,8 @@ def _subtrees(built: Built, held: frozenset[NodePath]) -> Iterator[Finding]:
         kind = wrapper.placed.definition.kind
         if kind.subtree_bounds is not None:
             for about, problem in kind.subtree_bounds(wrapper, built, held):
-                yield _placed(about, problem)
+                at = about.at / problem.at
+                line = line_of(at, about.lines)
+                yield Finding(problem.code, about.file_node, problem.params, at, about.file, line)
     for child in built.children:
         yield from _subtrees(child.built, held)
-
-
-def _checked(built: Built, chain: Above) -> Iterator[Finding]:
-    kinds = {w.placed.definition.kind.name: w.placed.definition.kind for w, _ in chain}
-    for kind in kinds.values():
-        if kind.bounds is not None:
-            for about, problem in kind.bounds(
-                wrappings(chain, kind, len(built.node.handles)), built
-            ):
-                yield _placed(about, problem)
-
-
-def _placed(about: Built, problem: Problem) -> Finding:
-    at = about.at / problem.at
-    line = line_of(at, about.lines)
-    return Finding(problem.code, about.file_node, problem.params, at, about.file, line)
-
-
-def _once(findings: Iterator[Finding] | tuple[Finding, ...]) -> tuple[Finding, ...]:
-    seen: dict[tuple[object, ...], Finding] = {}
-    for f in findings:
-        seen.setdefault((f.code, f.node, f.at, tuple(f.params.items())), f)
-    return tuple(seen.values())

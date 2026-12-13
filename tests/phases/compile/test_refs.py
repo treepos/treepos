@@ -21,6 +21,7 @@ from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.parts import InFull
 from treepos.framework.pass_through import Wrapping
+from treepos.framework.placed import Placed
 from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
 from treepos.kinds.ref import REF
@@ -57,21 +58,21 @@ class Widget(Spec):
 
 
 class Wrap(Spec):
-    """A pass-through that refuses the ref below it with the handle it's told to."""
+    """A pass-through that refuses the object below it with the handle it's told to."""
 
     refuses: str | None = None
     child: Held
 
 
-def refusing(chain: Sequence[Wrapping], ref: Built) -> Iterator[Problem]:
+def refusing(chain: Sequence[Wrapping], placed: Placed[Any]) -> Iterator[Problem]:
     for wrapping in chain:
-        if wrapping.wrapper.placed.spec.refuses == ref.placed.handle:
+        if wrapping.wrapper.placed.spec.refuses == placed.handle:
             yield Problem(Code.POLICY_VIOLATION, {"problem": "no refs here"})
 
 
 CATALOGUE = Catalogue.build(
     [
-        Kind(name="wrap", role=Role.PASS_THROUGH, spec=Wrap, admits=refusing),
+        Kind(name="wrap", role=Role.PASS_THROUGH, spec=Wrap, bounds=refusing),
         REF,
         REF_FILE,
         REF_REPO,

@@ -7,19 +7,29 @@ from tests.support.org import organization
 from tests.support.trees import DELEGATION, policy, team
 from tests.support.walk import built_ok
 
-from treepos.core.codes import Code
+from treepos.catalogue import CATALOGUE
+from treepos.core.codes import Code, Effect
 from treepos.core.paths import NodePath
-from treepos.phases.compile.bounds import check_bounds
+from treepos.phases.compile.bounds import check_subtree_bounds
+from treepos.phases.compile.walk import build
 
 TEAMS: dict[str, Any] = {"handle": "teams", "match": {"kind": "team"}, "writable": ["*"]}
 LISTS: dict[str, Any] = {"handle": "lists", "match": {"kind": "member_source/*"}, "writable": ["*"]}
 
 
-def found(
-    *teams: dict[str, Any], held: frozenset[NodePath] = frozenset()
-) -> list[tuple[Code, str, str]]:
-    org = built_ok(organization(teams=list(teams)))
-    return [(f.code, str(f.at), f.summary) for f in check_bounds(org, held)]
+def found(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
+    """Each finding an org of `teams` makes as compile checks it: as each object is read, then
+    across each subtree, knowing the nodes those hold."""
+    walked = build(
+        organization(teams=list(teams)),
+        catalogue=CATALOGUE,
+        within=NodePath(),
+        file_node=NodePath(),
+    )
+    assert walked.value is not None
+    held = frozenset(f.node for f in walked.findings if f.effect is Effect.NODE)
+    findings = (*walked.findings, *check_subtree_bounds(walked.value, held))
+    return [(f.code, str(f.at), f.summary) for f in findings]
 
 
 def codes(found_: list[tuple[Code, str, str]]) -> list[Code]:
@@ -70,10 +80,11 @@ def test_a_rule_requiring_and_denying_a_match_fails_with_or_without_one() -> Non
     ]
 
 
-def test_neither_is_checked_where_a_node_below_is_held_even_by_this_same_pass() -> None:
+def test_neither_is_checked_where_a_node_below_is_held_even_by_a_refused_write() -> None:
     keep_ops = {"handle": "keep-ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
     held = frozenset({NodePath()})  # the node the walk puts these objects in
-    assert found(policy("p", team("devs"), TEAMS, keep_ops), held=held) == []
+    org = built_ok(organization(teams=[policy("p", team("devs"), TEAMS, keep_ops)]))
+    assert check_subtree_bounds(org, held) == ()
     names_only = TEAMS | {"writable": ["github.name"]}
     refused = found(policy("p", team("devs", privacy="closed"), names_only, keep_ops))
     assert codes(refused) == [Code.POLICY_VIOLATION]  # the refused write, which holds acme

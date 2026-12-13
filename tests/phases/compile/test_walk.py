@@ -1,6 +1,7 @@
 """Walking a file's object and every object written inside it, a pass-through's child in its
 place."""
 
+from collections.abc import Iterator, Sequence
 from functools import partial
 from typing import Annotated, Any
 
@@ -14,6 +15,9 @@ from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
+from treepos.framework.pass_through import Wrapping
+from treepos.framework.placed import Placed
+from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
 from treepos.phases.compile.walk import build
 
@@ -37,10 +41,17 @@ class Widget(Spec):
 
 
 class Wrap(Spec):
-    """A pass-through, as a policy is."""
+    """A pass-through, as a policy is, that refuses what's below it with the handle it's told to."""
 
     note: str = ""
+    refuses: str | None = None
     child: Held
+
+
+def refusing(chain: Sequence[Wrapping], placed: Placed[Any]) -> Iterator[Problem]:
+    for wrapping in chain:
+        if wrapping.wrapper.placed.spec.refuses == placed.handle:
+            yield Problem(Code.POLICY_VIOLATION, {"problem": f"no {placed.handle} here"})
 
 
 CATALOGUE = Catalogue.build(
@@ -60,6 +71,7 @@ CATALOGUE = Catalogue.build(
             name="wrap",
             role=Role.PASS_THROUGH,
             spec=Wrap,
+            bounds=refusing,
         ),
     ]
 )
@@ -176,6 +188,20 @@ def test_a_child_is_held_as_the_position_takes_it_as_if_written_there() -> None:
     assert found(findings) == [(Code.SCHEMA_INVALID, "spec.widgets[0].spec.child")]
     assert top is not None
     assert top.children == ()
+
+
+def test_every_pass_through_above_an_object_bounds_it_as_its_read_and_its_still_built() -> None:
+    wrapped = wrap("outer", refuses="w", child=wrap("inner", child=widget("w")))
+    top, findings = walked(realm("acme", widgets=[wrapped]))
+    assert found(findings) == [(Code.POLICY_VIOLATION, "spec.widgets[0].spec.child.spec.child")]
+    assert top is not None
+    assert [c.built.placed.handle for c in top.children] == ["w"]
+
+
+def test_a_pass_through_is_an_object_below_those_outside_it() -> None:
+    wrapped = wrap("outer", refuses="inner", child=wrap("inner", child=widget("w")))
+    _, findings = walked(realm("acme", widgets=[wrapped]))
+    assert found(findings) == [(Code.POLICY_VIOLATION, "spec.widgets[0].spec.child")]
 
 
 def test_a_broken_wrapper_or_child_is_left_out_with_its_findings() -> None:
