@@ -2,15 +2,15 @@
 
 Live state is read from a live-state file, the in-memory GitHub's, whose snapshot the plan records
 so apply can tell it's applied to that file; or from live GitHub, signed in with the runner's
-credential or a raw token. A runner the runner file doesn't give (`runner_tree.py` says when), or
-a credential that couldn't be built, has its findings for the result, when it's to sign in:
-there's nothing to sign in with. The runner file, and every file a ref reads from its folder, is
-read from disk, the checkout the runner runs in, so reading it makes no preview. Once the run has
-signed in to GitHub, the tree is compiled again, reading every other repo a ref points into from
-GitHub, which makes no preview of its own: the runner object, its credential among them, is read
-from the folder alone, so the second compile reads it the same. The run is told the runner repo's
-ID, as `--runner-repo-id` gives it, and the account live state is read as, which their types spare
-(`github/repository/spare.py`, `github/org_member/spare.py`).
+credential or a raw token. A runner, or its credential, that couldn't be built has its findings
+for the result, when it's to sign in: there's nothing to sign in with. The runner file, and
+every file a ref reads from its folder, is read from disk, the checkout the runner runs in, so
+reading it makes no preview. Once the run has signed in to GitHub, the tree is compiled again,
+reading every other repo a ref points into from GitHub, which makes no preview of its own: the
+runner object, its credential among them, is read from the folder alone, so the second compile
+reads it the same. The run is told the runner repo's ID, as `--runner-repo-id` gives it, and the
+account live state is read as, which their types spare (`github/repository/spare.py`,
+`github/org_member/spare.py`).
 """
 
 from dataclasses import dataclass, field, replace
@@ -100,8 +100,8 @@ def run_plan(
 
 
 def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:
-    """Whether the runner's own credential is to sign in, but there's no runner, credential or top
-    org to use: their errors are the result, since there's nothing to sign in with."""
+    """Whether the runner's own credential is to sign in, but it, the runner or its top org
+    couldn't be built: their errors are the result, since there's nothing to sign in with."""
     if live != LiveGitHub():
         return False
     declared = None if compiled.tree is None else held.credential(compiled.tree)

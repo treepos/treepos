@@ -57,7 +57,7 @@ def run_apply(plan: Path, *, runner: Path, live: LiveSource, services: Services 
     top = compiled.top
     if top is None:
         why = "; ".join(finding.summary for finding in compiled.findings) or "it has no top"
-        raise BootstrapError(f"the runner object can't be used, so nor can its org: {why}")
+        raise BootstrapError(f"the runner object can't be read, so nor can its org: {why}")
     match live:
         case LiveStateFile(path=path):
             applied, plan_id, tree, account = _to_file(plan, path, compiled, top)
