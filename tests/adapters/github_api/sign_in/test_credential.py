@@ -35,6 +35,6 @@ def test_an_app_signs_in_on_the_runs_org_each_client_retrying_as_the_runs_policy
     respx.get(f"{API}/installation/repositories").mock(
         return_value=httpx.Response(200, json={"total_count": 0, "repositories": []})
     )
-    policy = quick()  # an installation of its own, whose token githubkit hasn't cached
+    policy = quick()
     sign_in(AppInstallation(123), "acme", [Key(1, private_key(), "key 1")], policy)
     assert policy.spent == pytest.approx(0.002)  # the App's client waited once, the installation's

@@ -105,8 +105,7 @@ def test_a_rate_limit_too_long_to_wait_out_says_when_it_resets(transport: Transp
 
 
 def as_installation(installation: int) -> Transport:
-    """An installation's client; each test's an installation of its own, since githubkit caches
-    an installation's token across clients."""
+    """An installation's client."""
     return Transport(app_client(123, private_key(), installation, retrying=quick()))
 
 

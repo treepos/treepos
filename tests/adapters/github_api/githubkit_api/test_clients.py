@@ -1,12 +1,14 @@
-"""The githubkit clients: no HTTP cache, the run's retries, a timeout, and an App's private key."""
+"""The githubkit clients: no HTTP cache, the run's retries, a timeout, an App's private key, and
+an App's JWTs and tokens kept to its own client."""
 
 from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from tests.support.private_key import private_key
 
-from treepos.adapters.github_api.githubkit_api.clients import TIMEOUT, client, signs
+from treepos.adapters.github_api.githubkit_api.clients import TIMEOUT, app_client, client, signs
 from treepos.adapters.github_api.retrying import Retrying
 
 
@@ -21,6 +23,11 @@ def test_the_client_retries_as_the_runs_policy_says_and_times_out() -> None:
     settings: Any = config  # githubkit's settings, its timeout untyped
     timeout: object = settings.timeout
     assert (config.auto_retry, timeout) == (policy, TIMEOUT)
+
+
+def test_each_apps_client_keeps_its_jwts_and_tokens_to_itself() -> None:
+    one, other = (app_client(123, private_key(), 456) for _ in range(2))
+    assert one.config.cache_strategy is not other.config.cache_strategy
 
 
 def pem(

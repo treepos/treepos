@@ -1,5 +1,7 @@
 """Signing in as a GitHub App's installation on the org, with the first of its keys that works."""
 
+from typing import Any
+
 import httpx
 import pytest
 import respx
@@ -51,6 +53,9 @@ def test_the_next_key_is_tried_once_github_says_one_doesnt_authenticate() -> Non
     route = installation(UNAUTHENTICATED, FOUND)
     sign_in(APP, "acme", KEYS)
     assert route.call_count == 2
+    calls: list[Any] = list(route.calls)
+    first, then = (call.request.headers["Authorization"] for call in calls)
+    assert first != then  # the next key's own JWT, never the first's again
 
 
 @respx.mock

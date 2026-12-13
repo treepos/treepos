@@ -2,7 +2,11 @@
 
 Each keeps no HTTP cache, since GitHub marks some answers cacheable for a minute, and apply's
 re-read before each write must see GitHub as it is; has a timeout, where githubkit has none; and
-retries as the run's `Retrying` says (`retrying.py`), which a run gives every client it builds.
+retries as the run's `Retrying` says (`retrying.py`), which a run gives every client it builds. An
+App's client keeps the JWTs and tokens it makes to itself, where githubkit would share them with
+every client of the App in the process, keyed by the App alone: a JWT one key signed was then
+sent for the next key too, so after a key that no longer signed in, the next never got to
+sign.
 """
 
 from typing import Any
@@ -12,6 +16,7 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from githubkit import AppAuthStrategy, AppInstallationAuthStrategy, GitHub
+from githubkit.cache import MemCacheStrategy
 
 from treepos.adapters.github_api.retrying import Retrying
 
@@ -49,7 +54,8 @@ def app_client(
         if installation_id is None
         else AppInstallationAuthStrategy(app_id, private_key, installation_id)
     )
-    return GitHub(auth, **_settings(retrying, settings))
+    own = {"cache_strategy": MemCacheStrategy()}  # its JWTs and tokens, never another's
+    return GitHub(auth, **_settings(retrying, own | settings))
 
 
 def _settings(retrying: Retrying | None, settings: dict[str, Any]) -> dict[str, Any]:
