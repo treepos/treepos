@@ -15,7 +15,7 @@ import httpx
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from githubkit import AppAuthStrategy, AppInstallationAuthStrategy, GitHub
+from githubkit import AppInstallationAuthStrategy, GitHub
 from githubkit.cache import MemCacheStrategy
 
 from treepos.adapters.github_api.retrying import Retrying
@@ -42,18 +42,14 @@ def signs(private_key: str) -> bool:
 def app_client(
     app_id: int,
     private_key: str,
-    installation_id: int | None = None,
+    installation_id: int,
     *,
     retrying: Retrying | None = None,
     **settings: Any,
 ) -> GitHub[Any]:
-    """githubkit's client for a GitHub App, signing its JWTs with `private_key`: as the App, or as
-    its installation `installation_id`, retrying as `client`'s does."""
-    auth = (
-        AppAuthStrategy(app_id, private_key)
-        if installation_id is None
-        else AppInstallationAuthStrategy(app_id, private_key, installation_id)
-    )
+    """githubkit's client for a GitHub App's installation `installation_id`, its token taken with
+    a JWT signed with `private_key`, retrying as `client`'s does."""
+    auth = AppInstallationAuthStrategy(app_id, private_key, installation_id)
     own = {"cache_strategy": MemCacheStrategy()}  # its JWTs and tokens, never another's
     return GitHub(auth, **_settings(retrying, own | settings))
 

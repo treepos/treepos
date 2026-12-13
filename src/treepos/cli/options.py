@@ -179,7 +179,7 @@ INSTALLATION_ID = Setting(
     "--installation-id",
     "TREEPOS_INSTALLATION_ID",
     _whole,
-    "the App's installation, which must be the one found for the org",
+    f"the installation an {APP_INSTALLATION} credential signs in as",
 )
 
 
@@ -236,10 +236,14 @@ def _credential(
         )
         if not isinstance(app_id, int):
             raise SettingError(f"{APP_INSTALLATION} needs its App: --app-id or TREEPOS_APP_ID")
+        if not isinstance(installation_id, int):
+            raise SettingError(
+                f"{APP_INSTALLATION} needs the App's installation: --installation-id or"
+                " TREEPOS_INSTALLATION_ID"
+            )
         if not arguments.app_key:
             raise SettingError(f"{APP_INSTALLATION} needs at least one --app-key {KEY_PLACE}")
-        installation = installation_id if isinstance(installation_id, int) else None
-        return app_installation(app_id, installation, arguments.app_key)
+        return app_installation(app_id, installation_id, arguments.app_key)
     return cast(RawToken | None, form)  # `_form` gives a type's name, or a raw token
 
 

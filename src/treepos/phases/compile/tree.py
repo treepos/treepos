@@ -18,8 +18,11 @@ from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
 
 
-def compile_tree(top: FileAt, reading: Reading, *, file_node: NodePath) -> Outcome[Built | None]:
-    """The tree whose top object `top` holds, built and checked."""
+def compile_tree(
+    top: FileAt, reading: Reading, *, file_node: NodePath | None = None
+) -> Outcome[Built | None]:
+    """The tree whose top object `top` holds, built and checked; `top` is the input of
+    `file_node`, or, by default, of the node its object is."""
     read = read_file(
         top, reading, renderer=reading.default_renderer, within=NodePath(), file_node=file_node
     )

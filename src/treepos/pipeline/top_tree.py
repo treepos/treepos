@@ -1,10 +1,10 @@
-"""The tree, read from the top file: its top org alone first, then the whole tree, once.
+"""The tree, read once, from the top file down, and the top file's org read alone, for apply.
 
-A run needs the top org before it reads the tree: an App signs in for it, a repo named on its own
-is named in full in it, and the top file is its node's input. So `top_org` reads the top file
-alone, following no ref, and a top file that doesn't hold an org that can be read stops the run
-there, its findings saying why. `compile_top` then reads the tree from the top file down, every
-other repo from GitHub once the run has signed in.
+The top file is the input of the top org's node, and the walk tells the top org's login to
+`TopOrg` as soon as it has validated it, before it reads any ref, so a repo named on its own is
+named in full in that org. Every repo but the top file's is read from GitHub, once the run has
+signed in; a run against a live-state file reads none, and names no repo in full. A top file that
+doesn't hold an org stops the run, its one finding saying so: nothing below it is the tree's.
 """
 
 from dataclasses import dataclass, replace
@@ -23,41 +23,47 @@ from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
 from treepos.pipeline.top_file import TopFile
-from treepos.pipeline.top_source import OtherRepos, TopSource
+from treepos.pipeline.top_source import TopOrg, TopSource
 from treepos.ports.source import Source, SourceError
 
 _NONE = RENDERER_NONE.name
 
 
+def compile_top(top: TopFile, github: Source | None = None) -> Outcome[Built | None]:
+    """The tree read from `top`, none if it holds no org; `github` reads every repo but the top
+    file's, once the run has signed in."""
+    reading = _reading(TopSource(top, github))
+    if github is not None:
+        org = TopOrg()
+        reading = replace(reading, in_full=org.in_full, may_make=org.may_make, told_top=org.told)
+    compiled = compile_tree(top.file, reading)
+    return _an_org(compiled, top)
+
+
 @dataclass(frozen=True)
-class TopOrg:
+class OrgRead:
     org: Built | None  # none when the top file doesn't hold an org that can be read
     findings: tuple[Finding, ...]  # why there's none
 
 
-def top_org(top: TopFile) -> TopOrg:
-    """The org the top file holds, read alone: none, with the findings that say why, where it
-    holds none that can be read."""
+def top_org(top: TopFile) -> OrgRead:
+    """The org the top file holds, read alone, following no ref, as apply reads it: none, with the
+    findings that say why, where it holds none that can be read."""
     reading = _reading(_OnlyTheTopFile(top))
-    read = read_file(top.file, reading, renderer=_NONE, within=NodePath(), file_node=NodePath())
+    read = read_file(top.file, reading, renderer=_NONE, within=NodePath(), file_node=None)
     if read.value is None:
-        return TopOrg(None, read.findings)  # the org's own: none of its refs is read
-    problem = top_problem(read.value)
+        return OrgRead(None, read.findings)  # the org's own: none of its refs is read
+    org = _an_org(read, top)
+    return OrgRead(org.value, () if org.value is not None else org.findings)
+
+
+def _an_org(read: Outcome[Built | None], top: TopFile) -> Outcome[Built | None]:
+    """`read`, or none, with `top_file_invalid` its one finding, if what it holds isn't an org."""
+    problem = None if read.value is None else top_problem(read.value)
     if problem is None:
-        return TopOrg(read.value, ())
+        return read
     invalid = Finding(Code.TOP_FILE_INVALID, NodePath(), {"problem": problem}, file=top.file)
-    return TopOrg(None, (invalid,))
-
-
-def compile_top(
-    top: TopFile, node: NodePath, github: OtherRepos | None = None
-) -> Outcome[Built | None]:
-    """The tree read from `top`, the input of `node`, the top org's; `github` reads every repo but
-    the top file's, once the run has signed in."""
-    reading = _reading(TopSource(top, github))
-    if github is not None:
-        reading = replace(reading, in_full=github.in_full, may_make=github.may_make)
-    return compile_tree(top.file, reading, file_node=node)
+    return Outcome(None, (invalid,))
 
 
 def _reading(source: Source) -> Reading:
@@ -73,5 +79,5 @@ class _OnlyTheTopFile:
 
     def read(self, at: FileAt) -> str:
         if at != self._top:
-            raise SourceError(f"{at} isn't read until the run has signed in")
+            raise SourceError(f"{at} isn't read: apply reads the top file alone")
         return self._source.read(at)

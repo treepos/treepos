@@ -16,11 +16,10 @@ class FineGrainedPat:
 
 @dataclass(frozen=True)
 class AppInstallation:
-    """A GitHub App's installation on the org: each key is one of the App's private keys. The
-    installation is looked up when it's left out."""
+    """A GitHub App's installation, by its ID: each key is one of the App's private keys."""
 
     app_id: int
-    installation_id: int | None = None
+    installation_id: int
 
 
 type Credential = FineGrainedPat | AppInstallation

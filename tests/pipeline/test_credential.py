@@ -98,9 +98,9 @@ def test_a_fine_grained_pats_account_is_a_login() -> None:
         fine_grained_pat("acme treepos", ["KEY"])
 
 
-def test_an_app_installation_is_its_app_its_installation_if_given_and_its_keys() -> None:
-    made = app_installation(123, None, ["APP_KEY"])
-    assert made == RunnerCredential(AppInstallation(123, None), ("APP_KEY",))
+def test_an_app_installation_is_its_app_its_installation_and_its_keys() -> None:
+    made = app_installation(123, 456, ["APP_KEY"])
+    assert made == RunnerCredential(AppInstallation(123, 456), ("APP_KEY",))
 
 
 def test_a_keys_place_names_the_variable_it_is_in() -> None:

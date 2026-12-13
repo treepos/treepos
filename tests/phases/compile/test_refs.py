@@ -10,6 +10,7 @@ from typing import Annotated, Any
 import pytest
 from tests.support.walk import in_acme, read_files, written
 
+from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt
 from treepos.core.findings import Finding
@@ -33,7 +34,8 @@ from treepos.kinds.renderer.spec import RendererSpec
 from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
-from treepos.phases.compile.read import MAX_HOPS
+from treepos.phases.compile.read import MAX_HOPS, read_file
+from treepos.phases.compile.reading import Reading
 
 MAIN = Branch("main")
 BASE = FileAt("org-tree", MAIN, ".treepos/base.yaml")
@@ -625,3 +627,42 @@ def test_a_pass_through_above_also_gates_a_ref_in_a_file_a_ref_below_it_brings_i
     assert [(f.code, f.file, f.at) for f in findings] == [
         (Code.POLICY_VIOLATION, sub, FieldPath(("spec", "widgets", 0)))
     ]
+
+
+class Recorded:
+    """A source over `files`, recording each read in `said`, where the top file's object is
+    recorded too, as it's told it."""
+
+    def __init__(self, files: dict[FileAt, str], said: list[str]) -> None:
+        self.files, self.said = files, said
+
+    def read(self, at: FileAt) -> str:
+        self.said.append(f"read {at.path}")
+        return self.files[at]
+
+
+def read_top(
+    files: dict[FileAt, dict[str, Any] | str],
+) -> tuple[Built | None, list[str], list[Finding]]:
+    """`BASE` read as the top file, the input of the node its object is: what it holds, each read
+    and what the top object was told as, in order, and the findings."""
+    said: list[str] = []
+    texts = {at: c if isinstance(c, str) else yaml(c) for at, c in files.items()}
+    reading = Reading(
+        catalogue=CATALOGUE,
+        source=Recorded(texts, said),
+        renderers={"renderer/none": NoneRenderer()},
+        default_renderer="renderer/none",
+        told_top=lambda top: said.append(f"told {top.handle}"),
+    )
+    outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=None)
+    return outcome.value, said, list(outcome.findings)
+
+
+def test_the_top_files_object_is_told_before_any_ref_in_it_is_read_and_no_other_is() -> None:
+    refs = [file_ref("docs", "widgets/docs.yaml")]
+    top, said, findings = read_top(
+        {BASE: wrap("around", child=realm("acme", widgets=refs)), DOCS: widget("docs")}
+    )
+    assert (top is not None, findings) == (True, [])
+    assert said == ["read .treepos/base.yaml", "told acme", "read .treepos/widgets/docs.yaml"]

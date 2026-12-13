@@ -2,7 +2,7 @@
 
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, signed in with the credential the run's settings give: the
-runner's, for the top org, or a raw token, which makes the result a preview. With none, it can't
+runner's, or a raw token, which makes the result a preview. With none, it can't
 be read. Live GitHub is read as the account signed in as, which comes with it, and written, by
 apply only, through the same adapter, signed in with the runner's credential, never a raw token.
 A snapshot of live GitHub comes with its digest, and other repos' files are read through the same
@@ -67,14 +67,13 @@ class Opener(Protocol):
         source: LiveSource,
         *,
         secrets: Secrets,
-        org: str | None = None,
     ) -> Live: ...
 
 
-def open_live(source: LiveSource, *, secrets: Secrets, org: str | None = None) -> Live:
-    """Readers of `source`'s live state; a `BootstrapError` if it can't be read at all. `org` is
-    the top org, which the runner's credential signs in for; what either credential signs in with
-    is read from `secrets`. Live GitHub is opened through the GitHub adapter, which signs in."""
+def open_live(source: LiveSource, *, secrets: Secrets) -> Live:
+    """Readers of `source`'s live state; a `BootstrapError` if it can't be read at all. What
+    either credential signs in with is read from `secrets`, as the run's settings say, and nothing
+    else: no file of the tree. Live GitHub is opened through the GitHub adapter, which signs in."""
     match source:
         case LiveStateFile(path=path):
             state = memory_github.from_live_state(path)
@@ -85,13 +84,11 @@ def open_live(source: LiveSource, *, secrets: Secrets, org: str | None = None) -
                 (),
             )
         case LiveGitHub(credential=credential):
-            return _github(credential, secrets, org)
+            return _github(credential, secrets)
 
 
-def _github(
-    credential: RunnerCredential | RawToken | None, secrets: Secrets, org: str | None
-) -> Live:
-    """Live GitHub, signed in with `credential`, the runner's for `org`, or a raw token."""
+def _github(credential: RunnerCredential | RawToken | None, secrets: Secrets) -> Live:
+    """Live GitHub, signed in with `credential`, the runner's or a raw token."""
     match credential:
         case None:
             raise BootstrapError(
@@ -99,9 +96,7 @@ def _github(
                 instead=Instead.CREDENTIAL,
             )
         case RunnerCredential():
-            if org is None:
-                raise ValueError("the runner's credential signs in for an org, and none was given")
-            github = signed_in(credential, org, secrets)
+            github = signed_in(credential, secrets)
             return Live(_reads(github), None, (), github.identity, github.writers, github.source)
         case _:
             token = read_token(credential, secrets=secrets)

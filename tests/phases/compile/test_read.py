@@ -1,5 +1,7 @@
 """Reading one file into the tree: fetched, rendered, then walked."""
 
+from typing import Annotated
+
 from treepos.adapters.memory_source import MemorySource
 from treepos.adapters.renderer_none.renderer import NoneRenderer
 from treepos.core.codes import Code
@@ -8,7 +10,9 @@ from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
+from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
+from treepos.framework.many import Many
 from treepos.framework.spec import Spec
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
@@ -133,3 +137,40 @@ def test_a_path_that_isnt_a_file_says_a_ref_file_shares_one() -> None:
     assert finding.summary.endswith(
         "it's a folder. A ref reads one file: share a file with a ref/file"
     )
+
+
+class Realm(Spec):
+    widgets: Annotated[Many[Held], Holds("widget")] = ()
+
+
+REALMS = Catalogue.build(
+    [
+        Kind(name="realm", role=Role.OBJECT, spec=Realm, node=True),
+        Kind(name="widget", role=Role.OBJECT, spec=Widget),
+    ]
+)
+
+
+def read_top(text: str) -> list[Finding]:
+    """`text` read as the top file, the input of the node its object is: its findings."""
+    reading = Reading(
+        catalogue=REALMS,
+        source=MemorySource({BASE.repo: {BASE.revision: {BASE.path: text}}}),
+        renderers={"renderer/none": NoneRenderer()},
+        default_renderer="renderer/none",
+    )
+    outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=None)
+    return list(outcome.findings)
+
+
+def test_the_top_file_is_the_input_of_the_node_its_object_is() -> None:
+    text = (
+        "kind: realm\nhandle: acme\nspec: {widgets: [{kind: widget, spec: {name: w, size: x}}]}\n"
+    )
+    assert {f.node for f in read_top(text)} == {NODE}
+
+
+def test_a_top_file_that_cant_be_rendered_is_the_roots_input() -> None:
+    assert [(f.code, f.node) for f in read_top("kind: realm\nspec: [")] == [
+        (Code.RENDER_ERROR, NodePath())
+    ]

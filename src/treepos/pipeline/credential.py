@@ -39,11 +39,8 @@ def fine_grained_pat(account: str, keys: Iterable[str]) -> RunnerCredential:
     return RunnerCredential(FineGrainedPat(login(account)), tuple(keys))
 
 
-def app_installation(
-    app_id: int, installation_id: int | None, keys: Iterable[str]
-) -> RunnerCredential:
-    """App `app_id`'s installation, `installation_id` or the one found for the org, its private
-    keys read from `keys`."""
+def app_installation(app_id: int, installation_id: int, keys: Iterable[str]) -> RunnerCredential:
+    """App `app_id`'s installation `installation_id`, its private keys read from `keys`."""
     return RunnerCredential(AppInstallation(app_id, installation_id), tuple(keys))
 
 

@@ -50,13 +50,15 @@ the workflows themselves.
 | The tree's ID, which every mark names: a fresh UUID, never changed while the tree's marks stand | `--tree-id` | `TREEPOS_TREE_ID` |
 | The credential: `fine_grained_pat` or `app_installation` | `--credential` | `TREEPOS_CREDENTIAL` |
 | The machine account a `fine_grained_pat`'s tokens belong to | `--account` | `TREEPOS_ACCOUNT` |
-| The App an `app_installation` signs in as, and optionally its installation, which must be the one found for the org | `--app-id`, `--installation-id` | `TREEPOS_APP_ID`, `TREEPOS_INSTALLATION_ID` |
+| The App an `app_installation` signs in as, and its installation, by their IDs | `--app-id`, `--installation-id` | `TREEPOS_APP_ID`, `TREEPOS_INSTALLATION_ID` |
 | Where each key is: `env:<VAR>`, the variable holding it, repeated and tried in order | `--token`, or `--app-key` for an App | None: `build.yml` names each in the step |
 
-The template signs in with `fine_grained_pat`. For an App, set `TREEPOS_CREDENTIAL:
-app_installation` and `TREEPOS_APP_ID` in its `env` in place of `TREEPOS_ACCOUNT`, and in each
-step that runs treepos give `--app-key env:TREEPOS_APP_KEY`, with
-`TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}` in the step's `env`, in place of the token's.
+A plan against live GitHub signs in with these alone, before it reads any file, then reads the
+tree once, from the top file down. The template signs in with `fine_grained_pat`. For an App, set
+`TREEPOS_CREDENTIAL: app_installation`, `TREEPOS_APP_ID` and `TREEPOS_INSTALLATION_ID` in its
+`env` in place of `TREEPOS_ACCOUNT`, and in each step that runs treepos give
+`--app-key env:TREEPOS_APP_KEY`, with `TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}` in the
+step's `env`, in place of the token's.
 
 To rotate a key, add the new one second, `--token env:TREEPOS_TOKEN_NEXT`, with its secret in the
 step's `env` beside the first: it's used only if the first stops signing in. Once a run has used

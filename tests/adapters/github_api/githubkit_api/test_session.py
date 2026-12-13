@@ -1,11 +1,10 @@
-"""Signing in: the signed-in account, and an App's installation on an org."""
+"""Signing in: the signed-in account."""
 
 import httpx
 import pytest
 import respx
 from tests.support.github_answers import (
     API,
-    installation,
     user,
 )
 from tests.support.githubkit_client import quick_transport
@@ -35,11 +34,3 @@ def test_an_answer_naming_no_account_id_is_an_api_error(api: SessionClient) -> N
     )
     with pytest.raises(ApiError, match="names no ID and login"):
         api.identity()
-
-
-@respx.mock
-def test_the_apps_installation_on_an_org_is_read_by_id(api: SessionClient) -> None:
-    respx.get(f"{API}/orgs/acme/installation").mock(
-        return_value=httpx.Response(200, json=installation(456))
-    )
-    assert api.org_installation("acme") == 456

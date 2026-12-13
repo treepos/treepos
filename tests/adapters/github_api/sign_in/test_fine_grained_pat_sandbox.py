@@ -7,7 +7,7 @@ workflow sets it. Signing in as an App isn't run: the sandbox has no App install
 """
 
 import pytest
-from tests.support.sandbox import MARKS, ORG, TOKEN, sandbox
+from tests.support.sandbox import MARKS, TOKEN, sandbox
 
 from treepos.adapters.github_api.githubkit_api.session import SessionClient
 from treepos.adapters.github_api.retrying import Retrying
@@ -28,11 +28,11 @@ def own_account() -> Account:
 
 def test_the_token_signs_in_as_its_own_account_named_in_any_case() -> None:
     own = own_account()
-    signed = sign_in(FineGrainedPat(own.login.upper()), ORG or "", keys(), Retrying())
+    signed = sign_in(FineGrainedPat(own.login.upper()), keys(), Retrying())
     assert signed.identity == own
 
 
 def test_it_signs_in_as_no_other_account() -> None:
     other = f"not-{own_account().login}"
     with pytest.raises(SignInError, match="not the credential's account"):
-        sign_in(FineGrainedPat(other), ORG or "", keys(), Retrying())
+        sign_in(FineGrainedPat(other), keys(), Retrying())

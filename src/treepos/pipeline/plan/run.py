@@ -1,15 +1,14 @@
 """Running `plan`: the tree read from the top file, then planned against live state.
 
 Live state is read from a live-state file, the in-memory GitHub's, whose snapshot the plan records
-so apply can tell it's applied to that file; or from live GitHub, signed in with the credential
-the run's settings give: the runner's, or a raw token. The top org is read first, from the top
-file alone, since signing in needs it; a top file that doesn't hold an org that can be read has
-its findings for the result, and nothing is signed in to. Then the tree is read once, from the top
-file down: the top file, and every file a ref reads from its folder, from disk, the checkout the
-runner runs in, so reading it makes no preview; every other repo a ref points into from GitHub,
-once the run has signed in. The run is told the tree's ID, as its settings give it, which every
-mark names; the runner repo's ID, as `--runner-repo-id` gives it; and the account live state is
-read as, which their types spare (`github/repository/spare.py`, `github/org_member/spare.py`).
+so apply can tell it's applied to that file; or from live GitHub, signed in first with the
+credential the run's settings give, the runner's or a raw token, which needs no file of the tree.
+Then the tree is read once, from the top file down: the top file, and every file a ref reads from
+its folder, from disk, the checkout the runner runs in, so reading it makes no preview; every other
+repo a ref points into from GitHub. A top file that doesn't hold an org has its findings for the
+result. The run is told the tree's ID, as its settings give it, which every mark names; the runner
+repo's ID, as `--runner-repo-id` gives it; and the account live state is read as, which their
+types spare (`github/repository/spare.py`, `github/org_member/spare.py`).
 """
 
 from dataclasses import dataclass, field, replace
@@ -23,13 +22,12 @@ from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
-from treepos.pipeline.live import LiveSource, LiveStateFile
+from treepos.pipeline.live import LiveSource
 from treepos.pipeline.preview import preview
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.stamp import Stamp, new
 from treepos.pipeline.top_file import top_file
-from treepos.pipeline.top_source import OtherRepos
-from treepos.pipeline.top_tree import compile_top, top_org
+from treepos.pipeline.top_tree import compile_top
 from treepos.ports.sign_in import Account
 
 
@@ -59,15 +57,8 @@ def run_plan(
     it opens live state and stamps the plan."""
     stamped = replace(services.stamp(), run_id=run_id)
     file = top_file(top)
-    from_file = services.open_live(live, secrets=services.secrets) if _is_file(live) else None
-    org = top_org(file)
-    if org.org is None:
-        snapshot = None if from_file is None else from_file.snapshot
-        return PlanRun(org.findings, None, (), snapshot=snapshot, tree_id=tree_id, stamp=stamped)
-    signed_for = login(org.org)
-    state = from_file or services.open_live(live, secrets=services.secrets, org=signed_for)
-    github = None if state.source is None else OtherRepos(state.source, signed_for)
-    compiled = compile_top(file, org.org.node, github)
+    state = services.open_live(live, secrets=services.secrets)
+    compiled = compile_top(file, state.source)
     tree, reasons = compiled.value, preview(state.preview)
     unplanned = PlanRun(
         compiled.findings,
@@ -96,7 +87,3 @@ def run_plan(
         run=run,
     )
     return replace(unplanned, findings=(*found, *reconciled.findings), plan=reconciled.value)
-
-
-def _is_file(live: LiveSource) -> bool:
-    return isinstance(live, LiveStateFile)

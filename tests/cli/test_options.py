@@ -105,9 +105,16 @@ def test_an_app_installation_is_its_app_its_installation_and_each_key() -> None:
         (["--credential", "fine_grained_pat", "--token", "env:T"], "needs its account"),
         (["--credential", "fine_grained_pat", "--account", "bot"], "at least one --token"),
         (["--credential", "app_installation", "--app-key", "env:K"], "needs its App"),
-        (["--credential", "app_installation", "--app-id", "1"], "at least one --app-key"),
+        (
+            ["--credential", "app_installation", "--app-id", "1", "--app-key", "env:K"],
+            "needs the App's installation: --installation-id or TREEPOS_INSTALLATION_ID",
+        ),
+        (
+            ["--credential", "app_installation", "--app-id", "1", "--installation-id", "2"],
+            "at least one --app-key",
+        ),
     ],
-    ids=["no account", "no token", "no App", "no App key"],
+    ids=["no account", "no token", "no App", "no installation", "no App key"],
 )
 def test_the_runners_credential_without_what_its_type_needs_is_a_setting_error(
     arguments: list[str], says: str

@@ -5,6 +5,7 @@ from collections.abc import Iterator, Sequence
 from functools import partial
 from typing import Annotated, Any
 
+import pytest
 from tests.support.walk import written
 
 from treepos.core.codes import Code
@@ -19,7 +20,7 @@ from treepos.framework.pass_through import Wrapping
 from treepos.framework.placed import Placed
 from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
-from treepos.phases.compile.walk import build
+from treepos.phases.compile.walk import build, object_node
 
 FILE = NodePath(("acme",))
 
@@ -221,6 +222,47 @@ class ListSource(Source):
 
 class GroupSource(Source):
     group: str
+
+
+def told(document: object) -> list[str]:
+    """Each object the walk tells it's told, by its handle, as it walks `document`."""
+    said: list[str] = []
+    build(
+        document,
+        catalogue=CATALOGUE,
+        within=NodePath(),
+        file_node=FILE,
+        told=lambda placed: said.append(str(placed.handle)),
+    )
+    return said
+
+
+def test_the_files_object_is_told_once_past_the_pass_throughs_around_it() -> None:
+    document = wrap("around", child=realm("acme", widgets=[widget("w")], realms=[realm("sub")]))
+    assert told(document) == ["acme"]
+
+
+def test_a_files_object_that_isnt_valid_is_never_told() -> None:
+    assert told(realm("acme", colour="red")) == []
+    assert told(wrap("around", child=realm("acme", colour="red"))) == []
+
+
+@pytest.mark.parametrize(
+    ("document", "node"),
+    [
+        (realm("acme"), FILE),
+        (wrap("around", child=wrap("inner", child=realm("acme"))), FILE),
+        (realm("acme", colour="red"), FILE),  # its own findings are its node's
+        (widget("w"), NodePath()),  # no node
+        ({"kind": "realm", "spec": {}}, NodePath()),  # no handle
+        ("not a mapping", NodePath()),
+    ],
+    ids=["a node", "wrapped", "not valid", "no node", "no handle", "no object"],
+)
+def test_a_files_object_is_the_node_its_handle_names_read_before_its_walked(
+    document: object, node: NodePath
+) -> None:
+    assert object_node(document, CATALOGUE, NodePath()) == node
 
 
 class Badge(Spec):

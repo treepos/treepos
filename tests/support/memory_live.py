@@ -25,7 +25,6 @@ def signed_in_as(
         source: LiveSource,
         *,
         secrets: Secrets,
-        org: str | None = None,
     ) -> Live:
         assert isinstance(source, LiveGitHub), f"only live GitHub is opened as {account.login}"
         return Live(

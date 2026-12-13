@@ -113,12 +113,13 @@ def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(
         planned_from_file(repo)
 
 
-def test_a_top_file_that_cant_be_read_has_its_findings_never_a_sign_in(tmp_path: Path) -> None:
+def test_the_run_signs_in_before_it_reads_any_file(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path, org=BROKEN)
-    run = run_plan(repo.top, tree_id=TREE_ID, live=LiveGitHub(PAT))  # signing in would fail
+    signed = signed_in_as(settled_github("acme"), Account(99, "treepos-bot"))
+    run = run_plan(repo.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=signed)
     assert run.plan is None
     assert [f.code for f in run.findings] == [Code.RENDER_ERROR]
-    assert run.preview == ()
+    assert run.identity == Account(99, "treepos-bot")
 
 
 def test_a_run_given_no_credential_cant_sign_in_and_says_what_to_do(tmp_path: Path) -> None:

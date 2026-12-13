@@ -56,7 +56,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
         return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
     )
     teams = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
-    live = open_live(LiveGitHub(PAT), secrets=HostSecrets(), org="acme")
+    live = open_live(LiveGitHub(PAT), secrets=HostSecrets())
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
     live.read(TREE)["team"].read("acme")
     assert teams.calls.last.request.headers["Authorization"].endswith("k-secret")
@@ -71,7 +71,7 @@ def test_live_github_is_written_with_a_writer_for_each_type_signed_in_with_the_r
     respx.get(f"{API}/user").mock(
         return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
     )
-    live = open_live(LiveGitHub(PAT), secrets=HostSecrets(), org="acme")
+    live = open_live(LiveGitHub(PAT), secrets=HostSecrets())
     assert set(live.write()) == set(OBJECT_TYPES)
 
 
