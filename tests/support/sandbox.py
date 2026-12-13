@@ -1,7 +1,8 @@
 """What every sandbox test shares: the org and token it runs with, the marks that skip it where
 they're unset, a client that refuses an org not named as a sandbox, waiting for GitHub to finish
-what a write set off, with a contract's `settled` for the sandbox (`SettlesInSandbox`), and
-giving the org no repos, only the custom properties a test wants, or a new org's settings.
+what a write set off, with a contract's `settled` for the sandbox (`SettlesInSandbox`), telling a
+write GitHub refused from one it took, and giving the org no repos, only the custom properties a
+test wants, or a new org's settings.
 
 A sandbox test deletes what it finds in the org, so it refuses an org without `sandbox` in its
 name, which a mistyped name of a real org won't have.
@@ -33,7 +34,7 @@ from treepos.github.organization.model import ADDRESS
 from treepos.github.organization.operations import OrgOperation
 from treepos.github.organization.provider import PRIVATE
 from treepos.github.organization.settings import org_as_read
-from treepos.ports.github import ReadError
+from treepos.ports.github import ReadError, WriteRefused
 
 ORG = os.environ.get("TREEPOS_SANDBOX_ORG")
 TOKEN = os.environ.get("TREEPOS_SANDBOX_TOKEN")
@@ -79,6 +80,24 @@ def once_settled(write: Callable[[], None], *, busy: tuple[int, ...] = BUSY) -> 
             if error.status not in busy or time.monotonic() > deadline:
                 raise
         pause = _waited(pause)
+
+
+INVALID = (400, 422)  # what GitHub answers a value it won't take
+
+
+def refused(write: Callable[[], None]) -> bool:
+    """Whether GitHub refused `write`, a writer's, as it refuses a value it won't take (`INVALID`);
+    false where it took it. Any other failure is raised: another status, such as a token that may
+    not write, an answer that never came, or a refusal of a write tried again, which GitHub may
+    have made the first time, shows nothing of what GitHub takes."""
+    try:
+        write()
+    except WriteRefused as error:
+        cause = error.__cause__
+        if not (isinstance(cause, ApiError) and cause.status in INVALID and not cause.retried):
+            raise
+        return True
+    return False
 
 
 def eventually[T](read: Callable[[], T], holds: Callable[[T], bool]) -> T:
