@@ -23,7 +23,8 @@ apply      the plan -> each operation re-checked, then written
   as holding its node.
 - **Compile is a walk.** Each object is validated, then checked, and a ref's rendered file is
   read next, as if it had been written where the ref stands, once every pass-through above the
-  ref admits it.
+  ref admits it. A file's object may be a ref too, so a file can pass its place on to another,
+  except the runner file, which holds the runner itself.
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.

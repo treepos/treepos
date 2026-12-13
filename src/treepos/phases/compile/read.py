@@ -6,7 +6,9 @@ files read from the top down, each with its renderer: a ref back to one already 
 cycle, and a line has at most `MAX_HOPS` files, the top one counting as the first. Each file is
 read inside the one that refs it, so the cap is treepos's own guard against a line deep enough to
 crash the read, not a rule on how a tree is laid out; a line that would crash short of it is
-refused at the ref that went too deep, the same way.
+refused at the ref that went too deep, the same way. A file is read knowing what the field it
+stands in holds, so a ref that is its object is resolved as one written in its place would be; the
+top file, which no field holds, holds its object itself.
 """
 
 from dataclasses import replace
@@ -43,9 +45,11 @@ def read_file(
     line: Line = (),
     above: Above = (),
     entry: bool = False,
+    holds: Holds | None = None,
 ) -> Outcome[Built | None]:
     """The object `at` holds, built, with every finding in it located; `above` are the
-    pass-throughs above it, in the files that bring it in."""
+    pass-throughs above it, in the files that bring it in, and `holds` what the field it stands in
+    holds, none for the top file."""
     line = (*line, (at, renderer))
     scope = Scope(entry=at.path, read=lambda path: reading.source.read(replace(at, path=path)))
     if renderer not in reading.renderers:
@@ -65,11 +69,13 @@ def read_file(
         resolve=_resolver(at, reading, file_node, line),
         above=above,
         entry=entry,
+        holds=holds,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
     if top is not None and top.placed.definition.kind.role is Role.REF:
-        problem = {"problem": "a file holds an object, never a ref to one"}
+        why = "the runner file, the tree's top, holds its object itself, never a ref to one"
+        problem = {"problem": why}
         stands = Finding(Code.SCHEMA_INVALID, file_node, problem, FieldPath(), at, 1)
         return Outcome(None, (*findings, stands))
     return Outcome(top, findings)
@@ -117,6 +123,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
                 line=line,
                 above=above,
                 entry=node == within.child(str(ref.placed.handle)),
+                holds=holds,
             )
         except RecursionError:  # the line nests too deeply to read, short of the cap; a runaway
             # recursion in what reads the file would be refused here too, as too deep

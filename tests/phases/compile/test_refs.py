@@ -316,15 +316,159 @@ def test_a_refs_file_is_held_to_what_the_field_holds_at_the_ref() -> None:
     assert top.children == ()
 
 
-def test_a_file_holds_an_object_never_a_ref_to_one() -> None:
+MORE = BASE.beside("widgets/more.yaml")
+
+
+def test_a_file_may_hold_just_a_ref_whose_file_is_read_in_its_place() -> None:
+    top, findings = read(
+        {
+            BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
+            DOCS: file_ref("docs", "more.yaml"),
+            MORE: widget("docs", size=2),
+        }
+    )
+    assert findings == []
+    assert top is not None
+    [held] = top.children
+    assert (held.at, held.built.placed.spec, held.built.file) == (
+        FieldPath(("widgets", 0)),
+        Widget(size=2),
+        MORE,
+    )
+
+
+def test_files_holding_just_refs_may_follow_one_another() -> None:
+    files: dict[FileAt, dict[str, Any] | str] = {
+        BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
+        DOCS: file_ref("docs", "a.yaml"),
+        BASE.beside("widgets/a.yaml"): file_ref("docs", "b.yaml"),
+        BASE.beside("widgets/b.yaml"): widget("docs", size=3),
+    }
+    top, findings = read(files)
+    assert findings == []
+    assert top is not None
+    assert top.children[0].built.placed.spec == Widget(size=3)
+
+
+def test_a_child_nodes_entry_file_holding_just_a_ref_makes_the_next_that_nodes_entry() -> None:
+    sub, after = realm_file("sub"), realm_file("after")
+    top, findings = read(
+        {
+            BASE: realm("acme", realms=[file_ref("sub", "realms/sub.yaml")]),
+            sub: file_ref("sub", "after.yaml"),
+            after: realm("sub", widgets=[widget("w", size="big")]),
+        }
+    )
+    assert [(f.node, f.file) for f in findings] == [(ACME.child("sub"), after)]
+    assert top is not None
+    assert top.children[0].built.node == ACME.child("sub")
+
+
+def test_a_file_holding_just_a_ref_brings_in_what_the_ref_above_it_names() -> None:
     _, findings = read(
         {
             BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
-            DOCS: file_ref("docs", "x.yaml"),
+            DOCS: file_ref("other", "more.yaml"),
+            MORE: widget("other"),
         }
     )
-    assert [(f.code, f.file) for f in findings] == [(Code.SCHEMA_INVALID, DOCS)]
-    assert "never a ref" in findings[0].summary
+    assert [(f.code, f.file, f.at) for f in findings] == [
+        (Code.SCHEMA_INVALID, BASE, FieldPath(("spec", "widgets", 0)))
+    ]
+    assert "holds other, not docs" in findings[0].summary
+
+
+def test_a_child_nodes_entry_file_forwarding_to_another_object_is_that_nodes_error() -> None:
+    sub, after = realm_file("sub"), realm_file("after")
+    _, findings = read(
+        {
+            BASE: realm("acme", realms=[file_ref("sub", "realms/sub.yaml")]),
+            sub: file_ref("other", "after.yaml"),
+            after: realm("other"),
+        }
+    )
+    assert [(f.code, f.node, f.file) for f in findings] == [
+        (Code.SCHEMA_INVALID, ACME.child("sub"), BASE)
+    ]
+    assert "holds other, not sub" in findings[0].summary
+
+
+def test_a_file_holding_just_a_ref_is_held_to_what_the_field_holds() -> None:
+    sub, after = realm_file("sub"), realm_file("after")
+    _, findings = read(
+        {
+            BASE: realm("acme", realms=[file_ref("sub", "realms/sub.yaml")]),
+            sub: file_ref("sub", "after.yaml"),
+            after: widget("sub"),
+        }
+    )
+    assert [(f.code, f.node) for f in findings] == [(Code.SCHEMA_INVALID, ACME.child("sub"))]
+
+
+def test_a_pass_through_atop_a_child_nodes_entry_file_may_wrap_a_ref() -> None:
+    sub, after = realm_file("sub"), realm_file("after")
+    top, findings = read(
+        {
+            BASE: realm("acme", realms=[file_ref("sub", "realms/sub.yaml")]),
+            sub: wrap("w", child=file_ref("sub", "after.yaml")),
+            after: realm("sub", widgets=[widget("x", size="big")]),
+        }
+    )
+    assert [(f.node, f.file) for f in findings] == [(ACME.child("sub"), after)]
+    assert top is not None
+    [held] = top.children
+    assert held.built.node == ACME.child("sub")
+    assert [w.placed.handle for w in held.built.wrapped_by] == ["w"]
+
+
+def test_a_file_holding_just_a_ref_to_itself_is_a_cycle() -> None:
+    _, findings = read(
+        {
+            BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
+            DOCS: file_ref("docs", "docs.yaml"),
+        }
+    )
+    assert [(f.code, f.file) for f in findings] == [(Code.REF_CYCLE, DOCS)]
+
+
+def test_a_pass_through_standing_as_a_files_object_may_wrap_a_ref() -> None:
+    top, findings = read(
+        {
+            BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
+            DOCS: wrap("docs-wrap", child=file_ref("docs", "more.yaml")),
+            MORE: widget("docs", size=2),
+        }
+    )
+    assert findings == []
+    assert top is not None
+    [held] = top.children
+    assert (held.built.placed.spec, held.built.file) == (Widget(size=2), MORE)
+    assert [(w.placed.handle, w.file) for w in held.built.wrapped_by] == [("docs-wrap", DOCS)]
+
+
+def test_a_ref_a_pass_through_standing_as_its_files_object_refuses_is_never_fetched() -> None:
+    top, findings = read(  # more.yaml isn't there
+        {
+            BASE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
+            DOCS: wrap("docs-wrap", refuses="docs", child=file_ref("docs", "more.yaml")),
+        }
+    )
+    assert [(f.code, f.file, f.at) for f in findings] == [
+        (Code.POLICY_VIOLATION, DOCS, FieldPath(("spec", "child")))
+    ]
+    assert top is not None
+    assert top.children == ()
+
+
+@pytest.mark.parametrize(
+    "top",
+    [file_ref("acme", "acme.yaml"), wrap("w", child=file_ref("acme", "acme.yaml"))],
+    ids=["a ref", "a pass-through around one"],
+)
+def test_the_top_file_holds_its_object_never_a_ref_to_one(top: dict[str, Any]) -> None:
+    _, findings = read({BASE: top})
+    assert [(f.code, f.file, f.line) for f in findings] == [(Code.SCHEMA_INVALID, BASE, 1)]
+    assert "holds its object itself, never a ref" in findings[0].summary
 
 
 def test_a_refs_own_fields_are_never_refs() -> None:
