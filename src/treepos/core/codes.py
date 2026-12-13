@@ -1,6 +1,6 @@
 """The catalogue of finding codes: what each reports, its default severity and its effect.
 
-A code's severity is a default the runner's `checks` may change later; its effect on the run is
+A code's severity is a default the run's `checks` may change later; its effect on the run is
 fixed.
 """
 
@@ -57,6 +57,7 @@ class Code(StrEnum):
     SETTING_UNREAD = "setting_unread"
     NODE_HELD = "node_held"
     RUNNER_OBJECT_INVALID = "runner_object_invalid"
+    TOP_FILE_INVALID = "top_file_invalid"
     PRECONDITION_FAILED = "precondition_failed"
     APPLY_ERROR = "apply_error"
     PEOPLE_BINDING_INVALID = "people_binding_invalid"
@@ -151,6 +152,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Effect.REPORT,
     ),
     Code.RUNNER_OBJECT_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
+    Code.TOP_FILE_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
     Code.SETTING_UNREAD: CodeInfo(
         "the {type}'s {settings} can't be read by the account reading it, so they aren't planned",
         Severity.ERROR,

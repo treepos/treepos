@@ -11,6 +11,7 @@ from tests.support.github_state import OWNER, live_state
 from tests.support.org import organization
 from tests.support.org_files import broken, team
 from tests.support.people import account, people
+from tests.support.repo import TREE_ID
 from tests.support.runner_repo import RunnerRepo, runner_repo
 from tests.support.walk import written
 
@@ -41,9 +42,9 @@ def removed(
     right = json.dumps(written("repository_config", "docs"))
     (repo.folder / "docs.yaml").write_text(docs or right, encoding="utf-8")
     before = members(repo)
-    result = plan_result(run_plan(repo.runner, live=LiveStateFile(repo.live)))
+    result = plan_result(run_plan(repo.top, tree_id=TREE_ID, live=LiveStateFile(repo.live)))
     repo.plan.write_text(json.dumps(result), encoding="utf-8")
-    applied = run_apply(repo.plan, runner=repo.runner, live=LiveStateFile(repo.live))
+    applied = run_apply(repo.plan, top=repo.top, tree_id=TREE_ID, live=LiveStateFile(repo.live))
     assert applied.applied.complete
     return before - members(repo)
 

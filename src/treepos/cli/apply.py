@@ -1,5 +1,7 @@
 """`treepos apply`: a plan applied, the result to `--out`: to the `--live-state` file it was made
-from, or else to live GitHub, signed in with the runner object's credential, never a raw token.
+from, or else to live GitHub, signed in with the runner's credential, which `--credential` and
+the options beside it give, never a raw token. The org is the one the top file holds, and the
+plan must be the tree's `--tree-id` names.
 A plan that can't be applied is refused, writing nothing: exit 2. Otherwise each operation's status
 is the result; a write GitHub refused exits 1, and one skipped because its precondition changed
 doesn't, since the next plan plans it again.
@@ -7,6 +9,7 @@ doesn't, since the next plan plans it again.
 
 import argparse
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +19,6 @@ from treepos.cli.out import OutError, write
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
 from treepos.pipeline.services import Services
 
 
@@ -27,19 +29,24 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.add_argument(
         "--plan", type=Path, default=Path(options.result_file("plan")), help="the plan to apply"
     )
-    options.runner(parser)
+    options.top(parser)
+    options.settings(parser, options.TREE_ID)
+    options.credential(parser)
     options.live_state(parser)
     options.out(parser, "apply")
     parser.set_defaults(run=run)
 
 
-def run(arguments: argparse.Namespace, services: Services) -> int:
-    live: LiveSource = (
-        LiveGitHub() if arguments.live_state is None else LiveStateFile(arguments.live_state)
-    )
+def run(arguments: argparse.Namespace, services: Services, environ: Mapping[str, str]) -> int:
     try:
-        applied = run_apply(arguments.plan, runner=arguments.runner, live=live, services=services)
-    except BootstrapError as error:
+        applied = run_apply(
+            arguments.plan,
+            top=arguments.top,
+            tree_id=arguments.tree_id,
+            live=options.live_source(arguments, environ),
+            services=services,
+        )
+    except (BootstrapError, options.SettingError) as error:
         print(f"treepos apply: {options.said(error)}", file=sys.stderr)
         return 2
     result = apply_result(applied)

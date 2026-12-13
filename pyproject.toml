@@ -291,7 +291,7 @@ protected_modules = [  # a new implementation is added here
 allowed_importers = ["treepos.catalogue"]
 ignore_imports = [
     # The pipeline gives each renderer kind its adapter.
-    "treepos.pipeline.runner_tree -> treepos.kinds.renderer.none",
+    "treepos.pipeline.top_tree -> treepos.kinds.renderer.none",
 ]
 broken_contract_guidance = """
 A field that holds a contract takes every implementation of it, so code that names one works with

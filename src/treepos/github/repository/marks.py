@@ -3,7 +3,7 @@ in it declares the repo, and whether it's managed or removed.
 
 Their names, format and statuses are named once, in `github/values/marks.py`, which the org's
 definitions share.
-`treepos_tree` is the tree's ID, as its runner object declares it; `treepos_owner` its owner, as
+`treepos_tree` is the tree's ID, as the run's settings give it; `treepos_owner` its owner, as
 `owner.py` reads and writes it; `treepos_handle` the object's handle; `treepos_status` `managed` or
 `removed`; and `treepos_marks` the format, `1`. A repo with none of them is marked by no tree; one
 with some, or values that don't parse at the format `treepos_marks` names, is unreadable, never

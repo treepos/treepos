@@ -6,21 +6,19 @@ import httpx
 import pytest
 import respx
 from tests.support.github_answers import API
-from tests.support.org import organization
-from tests.support.runner import pat, runner
-from tests.support.walk import built_ok
 
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.github.organization.model import ADDRESS
-from treepos.pipeline.credential import TokenVariable
-from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.credential import TokenVariable, fine_grained_pat
+from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
 from treepos.ports.sign_in import Account
 
 TREE = Run("1", NodePath(("acme",)))
+PAT = fine_grained_pat("acme-treepos", ["TREEPOS_KEY"])  # the runner's credential
 
 
 def test_a_live_state_file_is_read_by_the_in_memory_github_and_snapshotted(
@@ -58,8 +56,7 @@ def test_live_github_read_with_the_runners_credential_is_no_preview(
         return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
     )
     teams = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
-    top = built_ok(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
-    live = open_live(LiveGitHub(), secrets=HostSecrets(), runner=top)
+    live = open_live(LiveGitHub(PAT), secrets=HostSecrets(), org="acme")
     assert set(live.read(TREE)) == set(OBJECT_TYPES)
     live.read(TREE)["team"].read("acme")
     assert teams.calls.last.request.headers["Authorization"].endswith("k-secret")
@@ -74,8 +71,7 @@ def test_live_github_is_written_with_a_writer_for_each_type_signed_in_with_the_r
     respx.get(f"{API}/user").mock(
         return_value=httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
     )
-    top = built_ok(runner(organization(), credential=pat("acme-treepos", "TREEPOS_KEY")))
-    live = open_live(LiveGitHub(), secrets=HostSecrets(), runner=top)
+    live = open_live(LiveGitHub(PAT), secrets=HostSecrets(), org="acme")
     assert set(live.write()) == set(OBJECT_TYPES)
 
 
@@ -98,3 +94,9 @@ def test_a_raw_token_that_isnt_one_stops_the_run_before_any_request_never_echoin
         open_live(LiveGitHub(TokenVariable("T")), secrets=secrets)
     said = (raised.value, raised.value.__cause__, raised.value.__context__)
     assert all("ghp_abc" not in repr(each) for each in said)
+
+
+def test_live_github_with_no_credential_cant_be_read_and_says_what_to_do() -> None:
+    with pytest.raises(BootstrapError, match="the run is given none") as raised:
+        open_live(LiveGitHub(), secrets=HostSecrets(environ={}))
+    assert raised.value.instead is Instead.CREDENTIAL

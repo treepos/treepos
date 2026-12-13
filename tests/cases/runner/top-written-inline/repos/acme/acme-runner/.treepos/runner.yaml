@@ -1,8 +1,0 @@
-kind: runner
-handle: acme-runner
-spec:
-  tree: "812044"
-  top:
-    kind: organization
-    handle: acme
-    spec: {github: {login: acme, owners: [will], members: [will]}, break_glass: [will], people: {kind: people, handle: acme-people, spec: {accounts: [{kind: account, handle: will, spec: {id: 1}}]}}, teams: [{kind: team, handle: devs, spec: {github: {name: devs}}}]}

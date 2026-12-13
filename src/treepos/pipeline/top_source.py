@@ -1,4 +1,4 @@
-"""Where a run reads the tree's files from: the runner file's folder from disk, the checkout the
+"""Where a run reads the tree's files from: the top file's folder from disk, the checkout the
 runner runs in, and every other repo from GitHub, once the run has signed in to it, each named
 `owner/name`. A run that reads a live-state file signs in to nothing, so a ref into another repo is
 left unresolved, saying why."""
@@ -9,7 +9,7 @@ from treepos.adapters.local_source import LocalSource
 from treepos.core.files import FileAt
 from treepos.github.values.full_name import full_name, owner_and_name
 from treepos.github.values.login import same_login
-from treepos.pipeline.runner_folder import RunnerFolder
+from treepos.pipeline.top_file import TopFile
 from treepos.ports.source import Source, SourceError
 
 
@@ -30,10 +30,10 @@ class OtherRepos:
         return owner is not None and owner != "" and same_login(owner, self.org)
 
 
-class RunnerSource:
-    def __init__(self, folder: RunnerFolder, github: OtherRepos | None = None) -> None:
-        self._own = (folder.file.repo, folder.file.revision)
-        self._local = LocalSource({self._own: folder.path})
+class TopSource:
+    def __init__(self, top: TopFile, github: OtherRepos | None = None) -> None:
+        self._own = (top.file.repo, top.file.revision)
+        self._local = LocalSource({self._own: top.folder})
         self._github = github
 
     def read(self, at: FileAt) -> str:

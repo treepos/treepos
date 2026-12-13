@@ -1,12 +1,12 @@
 """The test cases in `tests/cases/`: each a command run from its folder, against golden files.
 
 A case is a folder holding `case.yaml`, the command line after `treepos` (`run:`) and the exit
-code it gives (`exit:`), with the files it reads beside it: the runner repo under `repos/` and a
-live state in `github.yaml`. The runner file most cases read alike is in `_shared/`, copied in
-first, so a case that writes its own keeps it. A case that runs after another, such as an apply
-after the plan it applies, names it in `after:`, and starts from that case's files and what its
-run writes. It runs in a copy of its folder over `_shared/`, so its command line is one anyone can
-run there by hand. Each file the command writes or changes, and its stderr as `stderr.txt`, must
+code it gives (`exit:`), with the files it reads beside it: the runner repo under `repos/`, its top
+file among them, and a live state in `github.yaml`. A case that runs after another, such as an
+apply after the plan it applies, names it in `after:`, and starts from that case's files and what
+its run writes. It runs in a copy of its folder, so its command line is one anyone can run there
+by hand, and given no environment, so a setting of the run a developer's shell holds changes
+nothing. Each file the command writes or changes, and its stderr as `stderr.txt`, must
 match the case's `expected/` byte for byte, and it deletes none; `pytest --update-golden` rewrites
 them instead, for the diff to be reviewed.
 
@@ -44,11 +44,16 @@ from treepos.pipeline.services import Services
 from treepos.pipeline.stamp import Stamp
 
 CASES = Path(__file__).parent / "cases"
-SHARED = CASES / "_shared"
 ALL = sorted(path.parent for path in CASES.rglob("case.yaml"))
 NOT_INPUTS = ("case.yaml", "expected")
 STAMP = Stamp("00000000-0000-4000-8000-000000000001", "2026-11-28T00:00:00Z")
 FIXED = Services(stamp=lambda: STAMP)
+NO_ENVIRONMENT: dict[str, str] = {}  # so no TREEPOS_* variable of the shell's is read
+
+
+def run(arguments: list[str]) -> int:
+    """`treepos` run with `arguments`, from the current folder, as a case runs it."""
+    return main(arguments, services=FIXED, environ=NO_ENVIRONMENT)
 
 
 def read_live_state(case: Path, folder: Path) -> bytes | None:
@@ -68,14 +73,12 @@ def spec(case: Path) -> dict[str, Any]:
 
 def inputs(case: Path, into: Path) -> None:
     """`case`'s files in `into`: its own, over those of the case it runs after and what that
-    case's run writes, run there, or over the shared ones."""
+    case's run writes, run there."""
     after = spec(case).get("after")
     if isinstance(after, str):
         inputs(CASES / after, into)
         with contextlib.chdir(into):
-            assert main(spec(CASES / after)["run"], services=FIXED) == spec(CASES / after)["exit"]
-    else:
-        shutil.copytree(SHARED, into, dirs_exist_ok=True)
+            assert run(spec(CASES / after)["run"]) == spec(CASES / after)["exit"]
     shutil.copytree(case, into, ignore=shutil.ignore_patterns(*NOT_INPUTS), dirs_exist_ok=True)
 
 
@@ -102,7 +105,7 @@ def test_a_case_gives_its_exit_code_and_writes_its_golden_files(
     about = scope(spec(case).get("about"))
     before, read = files(tmp_path), read_live_state(case, tmp_path)
     monkeypatch.chdir(tmp_path)
-    code = main(spec(case)["run"], services=FIXED)
+    code = run(spec(case)["run"])
     after = files(tmp_path)
     changed = {p: data for p, data in after.items() if before.get(p) != data}
     changed[STDERR] = capsys.readouterr().err.encode("utf-8")
@@ -136,13 +139,13 @@ def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(
 ) -> None:
     inputs(case, tmp_path)
     monkeypatch.chdir(tmp_path)
-    run = [*spec(case)["run"], "--out", "plan.json"]
-    assert main(run, services=FIXED) == spec(case)["exit"]
-    runner_and_live = [arg for pair in _options(run, "--runner", "--live-state") for arg in pair]
-    applying = ["apply", "--plan", "plan.json", *runner_and_live, "--out", "applied.json"]
-    assert main(applying, services=FIXED) == 0
+    planning = [*spec(case)["run"], "--out", "plan.json"]
+    assert run(planning) == spec(case)["exit"]
+    top_and_live = [arg for pair in _options(planning, "--tree-id", "--live-state") for arg in pair]
+    applying = ["apply", planning[1], "--plan", "plan.json", *top_and_live, "--out", "applied.json"]
+    assert run(applying) == 0
     Path("plan.json").unlink()
-    assert main(run, services=FIXED) == spec(case)["exit"]
+    assert run(planning) == spec(case)["exit"]
     assert json.loads(Path("plan.json").read_text(encoding="utf-8"))["operations"] == []
 
 

@@ -1,5 +1,6 @@
-"""Reading the text that holds a raw token, from where it is, never naming it. The GitHub adapter
-checks it's a token."""
+"""What a run signs in with: the runner's credential, as its settings give it, and the text that
+holds a raw token, read from where it is, never naming it. The GitHub adapter checks it's a
+token."""
 
 import io
 import subprocess
@@ -11,14 +12,19 @@ import pytest
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.pipeline.credential import (
     RawToken,
+    RunnerCredential,
     TokenFile,
     TokenGh,
     TokenStdin,
     TokenText,
     TokenVariable,
+    app_installation,
+    fine_grained_pat,
+    key_variable,
     read_token,
 )
 from treepos.pipeline.errors import BootstrapError
+from treepos.ports.sign_in import AppInstallation, FineGrainedPat
 
 TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoed
 
@@ -80,3 +86,35 @@ def test_ghs_login_holds_the_token() -> None:
 
 def test_what_keeps_the_host_from_giving_a_token_is_a_bootstrap_error() -> None:
     assert "gh auth token failed: not logged in" in refused(TokenGh(), run=gh_says("", code=1))
+
+
+def test_a_fine_grained_pat_is_its_accounts_keys_in_order() -> None:
+    made = fine_grained_pat("acme-treepos", ["FIRST", "NEXT"])
+    assert made == RunnerCredential(FineGrainedPat("acme-treepos"), ("FIRST", "NEXT"))
+
+
+def test_a_fine_grained_pats_account_is_a_login() -> None:
+    with pytest.raises(ValueError, match="isn't a GitHub login"):
+        fine_grained_pat("acme treepos", ["KEY"])
+
+
+def test_an_app_installation_is_its_app_its_installation_if_given_and_its_keys() -> None:
+    made = app_installation(123, None, ["APP_KEY"])
+    assert made == RunnerCredential(AppInstallation(123, None), ("APP_KEY",))
+
+
+def test_a_keys_place_names_the_variable_it_is_in() -> None:
+    assert key_variable("env:TREEPOS_TOKEN") == "TREEPOS_TOKEN"
+
+
+@pytest.mark.parametrize("place", [TOKEN, "env:", f"file:{TOKEN}", "TREEPOS_TOKEN"])
+def test_a_place_that_isnt_a_variable_is_refused_never_repeated(place: str) -> None:
+    with pytest.raises(ValueError, match="a key's place is env:<VAR>") as raised:
+        key_variable(place)
+    assert TOKEN not in str(raised.value)
+
+
+@pytest.mark.parametrize("place", ["env:GITHUB_TOKEN", "env:github_token"])
+def test_a_variable_only_github_sets_is_refused(place: str) -> None:
+    with pytest.raises(ValueError, match="starts with GITHUB_"):
+        key_variable(place)

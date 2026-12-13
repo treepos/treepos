@@ -1,4 +1,4 @@
-"""Where a run reads the tree's files: the runner's folder from disk, other repos from GitHub."""
+"""Where a run reads the tree's files: the top file's folder from disk, other repos from GitHub."""
 
 from pathlib import Path
 
@@ -7,8 +7,8 @@ from tests.support.runner_repo import runner_repo
 
 from treepos.adapters.memory_source import MemorySource
 from treepos.core.files import Branch, FileAt
-from treepos.pipeline.runner_folder import runner_folder
-from treepos.pipeline.runner_source import OtherRepos, RunnerSource
+from treepos.pipeline.top_file import top_file
+from treepos.pipeline.top_source import OtherRepos, TopSource
 from treepos.ports.source import SourceError
 
 ELSEWHERE = FileAt("acme/platform-config", Branch("main"), "teams/devs.yaml")
@@ -17,18 +17,19 @@ ON_GITHUB = MemorySource(
 )
 
 
-def test_the_runners_folder_is_read_from_disk_and_another_repo_from_github(tmp_path: Path) -> None:
+def test_the_top_files_folder_is_read_from_disk_and_another_repo_from_github(
+    tmp_path: Path,
+) -> None:
     repo = runner_repo(tmp_path)
-    runner = runner_folder(repo.runner)
-    source = RunnerSource(runner, OtherRepos(ON_GITHUB, "acme"))
-    on_disk = (repo.folder / "org.yaml").read_bytes().decode("utf-8")
-    assert source.read(runner.file.beside("org.yaml")) == on_disk
+    top = top_file(repo.top)
+    source = TopSource(top, OtherRepos(ON_GITHUB, "acme"))
+    assert source.read(top.file) == repo.top.read_bytes().decode("utf-8")
     assert source.read(ELSEWHERE) == "kind: team\n"
 
 
 def test_another_repo_with_no_github_signed_in_to_is_unresolved_saying_why(tmp_path: Path) -> None:
     with pytest.raises(SourceError, match="live-state file doesn't sign in"):
-        RunnerSource(runner_folder(runner_repo(tmp_path).runner)).read(ELSEWHERE)
+        TopSource(top_file(runner_repo(tmp_path).top)).read(ELSEWHERE)
 
 
 @pytest.mark.parametrize(

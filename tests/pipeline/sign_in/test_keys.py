@@ -1,5 +1,5 @@
-"""A credential's keys, each read from the environment secret it names, in order, or the run
-stops."""
+"""A credential's keys, each read from the environment variable its place names, in order, or the
+run stops."""
 
 import pytest
 
@@ -13,21 +13,19 @@ def host(environ: dict[str, str]) -> HostSecrets:
     return HostSecrets(environ=environ)
 
 
-def test_each_key_is_read_from_its_secret_in_order_and_where_never_names_its_text() -> None:
+def test_each_key_is_read_from_its_variable_in_order_and_where_never_names_its_text() -> None:
     read = list(keys(["FIRST", "SECOND"], host({"FIRST": "k-1", "SECOND": "k-2"})))
     assert read == [
-        Key(1, "k-1", "key 1's secret FIRST"),
-        Key(2, "k-2", "key 2's secret SECOND"),
+        Key(1, "k-1", "key 1's variable FIRST"),
+        Key(2, "k-2", "key 2's variable SECOND"),
     ]
 
 
-def test_a_secret_that_isnt_set_stops_the_run_never_skipping_the_key() -> None:
-    read = keys(["FIRST", "SECOND"], host({"FIRST": "k-1"}))
+@pytest.mark.parametrize("environ", [{}, {"SECOND": ""}], ids=["unset", "empty"])
+def test_a_variable_unset_or_empty_stops_the_run_never_skipping_the_key(
+    environ: dict[str, str],
+) -> None:
+    read = keys(["FIRST", "SECOND"], host({"FIRST": "k-1", **environ}))
     assert next(read).number == 1
-    with pytest.raises(BootstrapError, match="key 2's secret SECOND isn't set"):
+    with pytest.raises(BootstrapError, match="key 2's variable SECOND isn't set, or is empty"):
         next(read)
-
-
-def test_secrets_that_cant_be_read_stop_the_run() -> None:
-    with pytest.raises(BootstrapError, match="TREEPOS_SECRETS isn't JSON"):
-        next(keys(["FIRST"], host({"TREEPOS_SECRETS": "{not json", "FIRST": "k-1"})))

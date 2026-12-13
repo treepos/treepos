@@ -1,4 +1,5 @@
-"""What keeps a command from starting: the runner file, or live state, can't be read."""
+"""What keeps a command from starting: the top file, the run's settings, or live state, can't be
+read."""
 
 from enum import Enum
 
@@ -7,8 +8,8 @@ class Instead(Enum):
     """What a run that can't start could do instead, which the command line says how to ask
     for."""
 
-    RAW_TOKEN = "read with a raw token"
-    LIVE_STATE_FILE = "apply to the live-state file"
+    CREDENTIAL = "give a credential, or read a live-state file"
+    RUNNER_CREDENTIAL = "give the runner's credential, or apply to the live-state file"
 
 
 class BootstrapError(Exception):

@@ -22,7 +22,7 @@ nobody in the org, since a team can only list the org's members.
 
 Someone in `suspended` stays in the org when:
 
-- **The run can't plan**, as it can't read the org's own file or the runner file, such as when its YAML
+- **The run can't plan**, as it can't read the org's own file, the top file, such as when its YAML
   is wrong or it has a field treepos doesn't know, or it can't sign in to GitHub or read who the org's
   members are.
 - **They're a break-glass owner**, which is an error, `break_glass_suspended`, until `break_glass` or

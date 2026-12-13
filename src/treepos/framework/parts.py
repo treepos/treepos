@@ -30,7 +30,7 @@ class Located:
 
 
 type InFull = Callable[[str], str]
-"""How a repo named on its own is named in full, once the runner has said where such repos are."""
+"""How a repo named on its own is named in full, once the run knows the org such repos are in."""
 
 type Locate = Callable[[Built, FileAt, InFull | None], Located]
 """A ref's part: where it points, given the ref as built, the file it's written in, and how a repo

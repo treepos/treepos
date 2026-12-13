@@ -1,5 +1,5 @@
-"""The host's secrets: the job's, its environment, standard input, files and gh's login, never
-quoting one."""
+"""The host's secrets: its environment, standard input, files and gh's login, never quoting
+one."""
 
 import subprocess
 from pathlib import Path
@@ -48,31 +48,8 @@ def refused(path: Path) -> str:
 
 
 def test_the_hosts_repr_quotes_none_of_its_secrets() -> None:
-    environ = {"TREEPOS_SECRETS": f'{{"KEY": "{TOKEN}"}}', "OTHER": TOKEN}
+    environ = {"KEY": TOKEN}
     assert TOKEN not in repr(HostSecrets(environ=environ))
-
-
-def test_a_secret_is_the_jobs_variable_of_its_name() -> None:
-    assert HostSecrets(environ={"KEY": "k-1"}).secret("KEY") == "k-1"
-    assert HostSecrets(environ={}).secret("KEY") is None
-
-
-def test_in_actions_a_secret_is_read_from_the_jobs_treepos_secrets() -> None:
-    environ = {"TREEPOS_SECRETS": '{"KEY": "k-1", "github_token": "t"}', "KEY": "not this"}
-    assert HostSecrets(environ=environ).secret("KEY") == "k-1"
-
-
-def test_a_secret_not_in_treepos_secrets_is_read_from_its_own_variable() -> None:
-    assert HostSecrets(environ={"TREEPOS_SECRETS": "{}", "KEY": "k-1"}).secret("KEY") == "k-1"
-
-
-@pytest.mark.parametrize(
-    "secrets", ["{not json", '["k-1"]', '{"KEY": 7}'], ids=["not JSON", "a list", "a number"]
-)
-def test_treepos_secrets_that_isnt_an_object_of_strings_cant_be_read(secrets: str) -> None:
-    with pytest.raises(SecretUnreadable, match="TREEPOS_SECRETS") as raised:
-        HostSecrets(environ={"TREEPOS_SECRETS": secrets, "KEY": "k-1"}).secret("KEY")
-    assert raised.value.__cause__ is None
 
 
 def test_a_variable_is_the_environments() -> None:

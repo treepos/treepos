@@ -1,36 +1,16 @@
-"""The runner object's credential, signed in with as its kind says.
-
-A runner that declares none, or whose credential or top org couldn't be read, can't be signed in
-with: the run stops, saying so, since there's nothing else it may sign in as. An App signs in for
-the top org.
-"""
+"""The runner's credential, as the run's settings give it, signed in with for the top org."""
 
 from treepos.adapters.github_api import opened
-from treepos.framework.built import Built
-from treepos.kinds.credential.sign_in import signs_in_as
-from treepos.kinds.organization.login import login
-from treepos.kinds.runner import held
-from treepos.pipeline.errors import BootstrapError, Instead
+from treepos.pipeline.credential import RunnerCredential
+from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.sign_in.keys import keys
 from treepos.ports.secrets import Secrets
 from treepos.ports.sign_in import SignInError
 
 
-def signed_in(runner: Built | None, secrets: Secrets) -> opened.GitHub:
-    """GitHub signed in to with `runner`'s credential, its keys read from `secrets`."""
-    declared = None if runner is None else held.credential(runner)
-    top = None if runner is None else held.top(runner)
-    if declared is None:
-        raise BootstrapError(
-            "the runner object declares no credential that could be read: declare one",
-            instead=Instead.RAW_TOKEN,
-        )
-    if top is None:
-        raise BootstrapError(
-            "the runner's top org couldn't be read, so there's no org to sign in to"
-        )
+def signed_in(credential: RunnerCredential, org: str, secrets: Secrets) -> opened.GitHub:
+    """GitHub signed in to with `credential`, for `org`, its keys read from `secrets`."""
     try:
-        signs_in, names = signs_in_as(declared)
-        return opened.signed_in(signs_in, login(top), keys(names, secrets))
+        return opened.signed_in(credential.signs_in_as, org, keys(credential.keys, secrets))
     except SignInError as error:
         raise BootstrapError(str(error)) from error

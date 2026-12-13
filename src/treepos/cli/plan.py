@@ -1,8 +1,8 @@
-"""`treepos plan`: the tree from the runner file, planned against live state, written to `--out`.
+"""`treepos plan`: the tree read from the top file, planned against live state, written to `--out`.
 
-Live state is read from GitHub, signed in with what `--credential` names, the runner object's
-credential unless it names a raw token, or from the in-memory GitHub a `--live-state` file holds.
-The runner repo, named by `--runner-repo-id`, is never removed.
+Live state is read from GitHub, signed in with what `--credential` names, the runner's credential
+or a raw token, or from the in-memory GitHub a `--live-state` file holds. The tree is named by
+`--tree-id`, and the runner repo, named by `--runner-repo-id`, is never removed.
 Findings are logged, then the result is written, even with error findings, so they can be read,
 with `changes` in `--github-output`: whether there's an operation to apply. A run that can't start
 writes nothing, and says why.
@@ -10,6 +10,7 @@ writes nothing, and says why.
 
 import argparse
 import sys
+from collections.abc import Mapping
 from typing import Any
 
 from treepos.cli import options
@@ -17,7 +18,6 @@ from treepos.cli.github_output import flag, write_outputs
 from treepos.cli.log import log
 from treepos.cli.out import OutError, write
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
 from treepos.pipeline.plan.result import plan_result, stopped
 from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
@@ -27,7 +27,8 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser: argparse.ArgumentParser = commands.add_parser(
         "plan", help="plan the tree against live state, changing nothing"
     )
-    options.runner(parser)
+    options.top(parser)
+    options.settings(parser, options.TREE_ID)
     options.credential(parser)
     options.live_state(parser)
     options.runner_repo_id(parser)
@@ -37,21 +38,17 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.set_defaults(run=run)
 
 
-def run(arguments: argparse.Namespace, services: Services) -> int:
-    live: LiveSource = (
-        LiveGitHub(arguments.credential)
-        if arguments.live_state is None
-        else LiveStateFile(arguments.live_state)
-    )
+def run(arguments: argparse.Namespace, services: Services, environ: Mapping[str, str]) -> int:
     try:
         planned = run_plan(
-            arguments.runner,
-            live=live,
+            arguments.top,
+            tree_id=arguments.tree_id,
+            live=options.live_source(arguments, environ),
             runner_repo_id=arguments.runner_repo_id,
             run_id=arguments.run_id,
             services=services,
         )
-    except BootstrapError as error:
+    except (BootstrapError, options.SettingError) as error:
         print(f"treepos plan: {options.said(error)}", file=sys.stderr)
         return 2
     result = plan_result(planned)

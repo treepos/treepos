@@ -211,14 +211,12 @@ bounded, in size and depth, so a run stays quick.
 
 **A case is a folder, and its command line is one anyone can run there by hand.** It holds
 `case.yaml`, with the arguments after `treepos` (`run:`) and the exit code they give (`exit:`), and
-the files the command reads: the runner repo under `repos/<owner>/<name>/`, a live state in
-`github.yaml`. The runner file most cases read alike is in `tests/cases/_shared/`, at the path a
-case reads it from, and each case runs in a copy of that folder with its own files over it, so a
-case that writes its own runner file keeps it; to run one by hand, copy `_shared/` in first. Only a
-file nothing in a case is about is shared, and a case is never about it: its org and live state
-stay its own. A case that runs after another, such as an apply after the plan it applies, names it
-in `after:`, and starts from that case's files and what its run writes, run again, never its golden
-files. A sources file and a bounds document come with the options that read them.
+the files the command reads: the runner repo under `repos/<owner>/<name>/`, its top file among
+them, and a live state in `github.yaml`. Each case runs in a copy of its folder, with nothing
+shared between cases, and with no environment, so no setting of the run a shell holds is read. A
+case that runs after another, such as an apply after the plan it applies, names it in `after:`,
+and starts from that case's files and what its run writes, run again, never its golden files. A
+sources file and a bounds document come with the options that read them.
 
 - **A case says what it's about, and is compared on that alone.** `about:` is `all`, or the kinds
   of operation (or `all` of them) and the codes of finding the case shows:

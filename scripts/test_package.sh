@@ -10,9 +10,8 @@ python="$(cat .python-version)"
 for dist in dist/*.tar.gz dist/*.whl; do
   echo "Planning a case with $dist"
   case_dir="$(mktemp -d)"
-  cp -r tests/cases/_shared/. "$case_dir"
   cp -r tests/cases/orgs/settled-plans-nothing/. "$case_dir"
   (cd "$case_dir" && uv run --isolated --no-project --python "$python" --with "$root/$dist" -- \
-    treepos plan --runner repos/acme/acme-runner/.treepos/runner.yaml --live-state github.yaml \
-    --runner-repo-id 812044 --out -) > /dev/null
+    treepos plan repos/acme/acme-runner/.treepos/org.yaml --tree-id 812044 \
+    --live-state github.yaml --runner-repo-id 812044 --out -) > /dev/null
 done

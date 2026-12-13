@@ -21,10 +21,11 @@ apply      the plan -> each operation re-checked, then written
 - **Every phase returns an `Outcome`**: its value and the findings it made on the way. A finding
   never sets its own level; its code has a default severity and a fixed effect on the run, such
   as holding its node.
-- **Compile follows one rule.** The tree is read node by node from the runner file, which holds
-  the runner. Every policy above an object in its branch applies to it as it's read, so a ref they
-  refuse is never fetched. A ref's file is read in its place, as if written there. A policy's
-  rules about its whole subtree, `required` and `distinct`, apply once the tree is read.
+- **Compile follows one rule.** The tree is read node by node from the top file, which holds
+  the top object, once, after the run has signed in where it reads GitHub. Every policy above an
+  object in its branch applies to it as it's read, so a ref they refuse is never fetched. A ref's
+  file is read in its place, as if written there. A policy's rules about its whole subtree,
+  `required` and `distinct`, apply once the tree is read.
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.

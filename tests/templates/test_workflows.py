@@ -14,6 +14,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from treepos.cli.main import main
+from treepos.pipeline.top_file import TOP_FILE
 
 ROOT = Path(__file__).parents[2]
 TEMPLATES = ROOT / "src" / "treepos" / "templates"
@@ -120,11 +121,24 @@ def test_a_failed_plan_with_nothing_to_apply_says_nothing_of_the_rest(
     assert ran == (2, "")
 
 
-def test_only_the_step_running_treepos_has_the_secrets_and_it_installs_nothing() -> None:
+def test_only_the_step_running_treepos_has_a_secret_the_key_it_names_and_installs_nothing() -> None:
     for job in build_jobs():
-        (runs,) = steps_where(job, "TREEPOS_SECRETS")
+        (runs,) = steps_where(job, "secrets.")
         assert "uv " not in runs["run"]
         assert "treepos " in runs["run"]
+        assert all(f"env:{name}" in runs["run"] for name in runs["env"])
+
+
+@pytest.mark.parametrize("command", ["plan", "apply"])
+def test_build_runs_each_command_on_the_top_file_by_its_conventional_name(command: str) -> None:
+    scripts = " ".join(s.get("run", "") for job in build_jobs() for s in job["steps"])
+    assert f"treepos {command} {TOP_FILE} " in scripts
+
+
+def test_every_setting_build_gives_is_one_the_cli_reads(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["plan", "--help"]) == 0
+    read = set(re.findall(r"\$(TREEPOS_[A-Z_]+)", capsys.readouterr().out))
+    assert set(load(TEMPLATES / "build.yml")["env"]) <= read
 
 
 def test_the_pointer_passes_exactly_the_inputs_build_takes() -> None:
