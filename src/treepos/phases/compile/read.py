@@ -18,7 +18,6 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.holds import Holds
-from treepos.framework.kind import Role
 from treepos.framework.parts import LocateError
 from treepos.framework.pass_through import Above
 from treepos.phases.compile.entry import entry_node
@@ -43,9 +42,11 @@ def read_file(
     line: Line = (),
     above: Above = (),
     entry: bool = False,
+    holds: Holds | None = None,
 ) -> Outcome[Built | None]:
     """The object `at` holds, built, with every finding in it located; `above` are the
-    pass-throughs above it, in the files that bring it in."""
+    pass-throughs above it, in the files that bring it in, and `holds` what the field it stands in
+    holds, none for the top file."""
     line = (*line, (at, renderer))
     scope = Scope(entry=at.path, read=lambda path: reading.source.read(replace(at, path=path)))
     if renderer not in reading.renderers:
@@ -65,13 +66,10 @@ def read_file(
         resolve=_resolver(at, reading, file_node, line),
         above=above,
         entry=entry,
+        holds=holds,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
-    if top is not None and top.placed.definition.kind.role is Role.REF:
-        problem = {"problem": "a file holds an object, never a ref to one"}
-        stands = Finding(Code.SCHEMA_INVALID, file_node, problem, FieldPath(), at, 1)
-        return Outcome(None, (*findings, stands))
     return Outcome(top, findings)
 
 
@@ -117,6 +115,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
                 line=line,
                 above=above,
                 entry=node == within.child(str(ref.placed.handle)),
+                holds=holds,
             )
         except RecursionError:  # the line nests too deeply to read, short of the cap; a runaway
             # recursion in what reads the file would be refused here too, as too deep
