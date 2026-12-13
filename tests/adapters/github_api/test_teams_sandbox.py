@@ -8,13 +8,14 @@ checks; the nightly sandbox workflow sets it.
 It also shows GitHub holds the form treepos checks a team's name to (`github/team/name.py`), and
 gives a team the slug treepos derives from its name (`github/team/slug.py`): it makes a team under
 each name at the edge of what treepos takes, and each name treepos refuses GitHub refuses: one
-too long, or doesn't keep it as sent, and one with no slug, which treepos couldn't name the team
-by. Those tests delete every team again after, whether they pass or not.
+blank, and one too long, which GitHub refuses or doesn't keep as sent. Those tests delete every
+team again after, whether they pass or not.
 
 The org members contract isn't run here yet: it needs test accounts the sandbox may invite and
 remove, and that accept their invitations, which the sandbox doesn't have yet.
 """
 
+import re
 from collections.abc import Iterable, Iterator
 from functools import partial
 from typing import Any
@@ -154,13 +155,32 @@ def _listed(api: TeamsClient) -> list[TeamData]:
         pytest.param("_", marks=pytest.mark.unverified, id="only an underscore"),
         pytest.param("v1.2", marks=pytest.mark.unverified, id="a dot"),
         pytest.param("Søren", marks=pytest.mark.unverified, id="a letter with no accent to drop"),
+        pytest.param("Æsir Straße", marks=pytest.mark.unverified, id="more such letters"),
+        pytest.param("Łódź Œuvre Þór Đorđe", marks=pytest.mark.unverified, id="and more"),
+        pytest.param(
+            "aĸb aŉb aŋb aŧb aħb aŀb aĳb a\N{LATIN SMALL LETTER DOTLESS I}b",
+            marks=pytest.mark.unverified,
+            id="the rest",
+        ),
+        pytest.param("Việt", marks=pytest.mark.unverified, id="an accent outside the table"),
+        pytest.param(
+            "a\N{MULTIPLICATION SIGN}b", marks=pytest.mark.unverified, id="a multiplication sign"
+        ),
+        pytest.param("!!!", marks=pytest.mark.unverified, id="only punctuation"),
+        pytest.param("チーム", marks=pytest.mark.unverified, id="no latin letters"),
     ],
 )
 def test_github_gives_a_team_the_slug_treepos_derives_from_its_name(
     name: str, no_teams: TeamsClient
 ) -> None:
     _create(no_teams, name)
-    assert [team.slug for team in _listed(no_teams)] == [slug(name)]
+    listed = [team.slug for team in _listed(no_teams)]
+    assert len(listed) == 1, listed
+    # GitHub may number a slug a team it deleted lately still holds, as `team-1`: treepos reads the
+    # slug GitHub gave, so only the slug before the number is treepos's to derive.
+    assert re.fullmatch(rf"{re.escape(slug(name))}(-\d+)?", listed[0]), (
+        f"{listed[0]!r} vs {slug(name)!r}"
+    )
 
 
 @pytest.mark.unverified
@@ -183,11 +203,7 @@ def test_github_refuses_or_cuts_a_team_name_longer_than_treepos_takes(
 
 
 @pytest.mark.unverified
-@pytest.mark.parametrize(
-    "name",
-    ["", "   ", "!!!", "チーム"],
-    ids=["empty", "blank", "only punctuation", "no latin letters"],
-)
-def test_github_refuses_a_team_name_with_no_slug(name: str, no_teams: TeamsClient) -> None:
+@pytest.mark.parametrize("name", ["", "   "], ids=["empty", "blank"])
+def test_github_refuses_a_blank_team_name(name: str, no_teams: TeamsClient) -> None:
     taken = not refused(partial(_create, no_teams, name))
     assert not taken, f"GitHub took a team named {name!r}: {_listed(no_teams)}"

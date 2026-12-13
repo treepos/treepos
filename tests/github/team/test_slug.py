@@ -20,8 +20,8 @@ def test_a_slug_is_the_name_lowercased_with_spaces_and_special_characters_replac
     assert slug(name) == expected
 
 
-# GitHub documents only the rule and its example above. These follow our reading of it, and are
-# unverified until the sandbox org's tests confirm them against GitHub.
+# GitHub documents only the rule and its example above. These follow what the sandbox org's tests
+# show GitHub doing, or treepos's reading of it, and are marked so until GitHub documents them.
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
@@ -30,8 +30,18 @@ def test_a_slug_is_the_name_lowercased_with_spaces_and_special_characters_replac
         ("a\N{EN DASH}b", "a-b"),
         ("release_managers", "release_managers"),
         ("v1.2", "v1-2"),
-        ("Søren", "s-ren"),
-        ("チーム", ""),
+        ("Søren", "soren"),
+        ("Æsir Straße", "aesir-strasse"),
+        ("Łódź Œuvre Þór Đorđe", "lodz-oeuvre-thor-dorde"),
+        (
+            "aĸb aŉb aŋb aŧb aħb aŀb aĳb a\N{LATIN SMALL LETTER DOTLESS I}b",
+            "akb-a-nb-angb-atb-ahb-alb-aijb-aib",
+        ),
+        ("a ﬁ", "a"),
+        ("Việt", "viet"),
+        ("a\N{MULTIPLICATION SIGN}b", "axb"),
+        ("!!!", "team"),
+        ("チーム", "team"),
     ],
     ids=[
         "edges",
@@ -40,6 +50,13 @@ def test_a_slug_is_the_name_lowercased_with_spaces_and_special_characters_replac
         "an underscore",
         "a dot",
         "a letter with no accent to drop",
+        "more such letters",
+        "and more",
+        "the rest",
+        "a compatibility letter, a separator as in Rails",
+        "an accent outside the table",
+        "a multiplication sign",
+        "only punctuation",
         "no latin letters",
     ],
 )
