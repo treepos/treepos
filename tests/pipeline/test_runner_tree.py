@@ -18,6 +18,14 @@ def test_a_runner_file_holding_another_kind_is_an_invalid_runner_object(tmp_path
     assert compiled.tree is None
 
 
+def test_a_runner_file_holding_a_ref_is_refused_as_holding_no_runner(tmp_path: Path) -> None:
+    repo = runner_repo(tmp_path, runner=ORG_REF)
+    compiled = compile_runner(runner_folder(repo.runner))
+    assert compiled.tree is None
+    [invalid] = [f for f in compiled.findings if f.code is Code.RUNNER_OBJECT_INVALID]
+    assert invalid.params["problem"] == "the runner file holds ref/file, not runner"
+
+
 def test_a_runner_file_holding_a_policy_around_the_runner_is_refused(tmp_path: Path) -> None:
     wrapped = written("policy", "around", child=runner(ORG_REF))
     repo = runner_repo(tmp_path, runner=wrapped)

@@ -18,7 +18,6 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import FieldPath, NodePath
 from treepos.framework.built import Built
 from treepos.framework.holds import Holds
-from treepos.framework.kind import Role
 from treepos.framework.parts import LocateError
 from treepos.framework.pass_through import Above
 from treepos.phases.compile.entry import entry_node
@@ -71,12 +70,6 @@ def read_file(
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
-    if top is not None and top.placed.definition.kind.role is Role.REF:
-        # Only the top file, the runner's, has no field to resolve a ref by. It's read first, to
-        # learn the credential the run signs in with.
-        problem = {"problem": "the runner file holds the runner itself, never a ref to one"}
-        stands = Finding(Code.SCHEMA_INVALID, file_node, problem, FieldPath(), at, 1)
-        return Outcome(None, (*findings, stands))
     return Outcome(top, findings)
 
 

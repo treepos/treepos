@@ -460,17 +460,6 @@ def test_a_ref_a_pass_through_standing_as_its_files_object_refuses_is_never_fetc
     assert top.children == ()
 
 
-@pytest.mark.parametrize(
-    "top",
-    [file_ref("acme", "acme.yaml"), wrap("w", child=file_ref("acme", "acme.yaml"))],
-    ids=["a ref", "a pass-through around one"],
-)
-def test_the_top_file_holds_its_object_never_a_ref_to_one(top: dict[str, Any]) -> None:
-    _, findings = read({BASE: top})
-    assert [(f.code, f.file, f.line) for f in findings] == [(Code.SCHEMA_INVALID, BASE, 1)]
-    assert "never a ref to one" in findings[0].summary
-
-
 def test_a_refs_own_fields_are_never_refs() -> None:
     ref = written("ref/file", "docs", file="widgets/docs.yaml", renderer=file_ref("r", "r.yaml"))
     _, findings = read({BASE: realm("acme", widgets=[ref]), DOCS: widget("docs")})
