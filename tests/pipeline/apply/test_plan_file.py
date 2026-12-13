@@ -91,8 +91,8 @@ def test_a_preview_for_any_reason_is_refused(tmp_path: Path) -> None:
 
 
 def test_a_plan_an_error_stopped_is_refused(tmp_path: Path) -> None:
-    stopped = [{"code": "runner_object_invalid", "level": "error"}]
-    with pytest.raises(BootstrapError, match="runner_object_invalid"):
+    stopped = [{"code": "top_file_invalid", "level": "error"}]
+    with pytest.raises(BootstrapError, match="top_file_invalid"):
         read_plan(written(tmp_path, findings=stopped), org="acme", snapshot=SNAPSHOT)
 
 

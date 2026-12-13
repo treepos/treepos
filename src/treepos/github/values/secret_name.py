@@ -6,19 +6,12 @@ can be stored as a secret at all is GitHub's to say, when it's stored, since tre
 one.
 """
 
-from typing import Annotated
-
-from pydantic import AfterValidator
-
 
 def secret_name(name: str) -> str:
     """`name`, if a key may be read from it; a `ValueError` if not."""
     if name.upper().startswith("GITHUB_"):
         raise ValueError(
-            f"{name!r} starts with GITHUB_, as only the runner's own values do: name a secret you"
+            f"{name!r} starts with GITHUB_, as only GitHub's own values do: name a secret you"
             " stored"
         )
     return name
-
-
-type SecretName = Annotated[str, AfterValidator(secret_name)]

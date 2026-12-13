@@ -12,8 +12,8 @@ def test_an_error_does_more_than_report(code: Code) -> None:
     assert code.info.effect is not Effect.REPORT
 
 
-def test_a_broken_runner_object_stops_the_run() -> None:
-    info = Code.RUNNER_OBJECT_INVALID.info
+def test_a_top_file_holding_no_org_stops_the_run() -> None:
+    info = Code.TOP_FILE_INVALID.info
     assert (info.severity, info.effect) == (Severity.ERROR, Effect.RUN)
 
 

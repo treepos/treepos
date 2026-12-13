@@ -56,7 +56,6 @@ class Code(StrEnum):
     RUNNER_REPO_UNDECLARED = "runner_repo_undeclared"
     SETTING_UNREAD = "setting_unread"
     NODE_HELD = "node_held"
-    RUNNER_OBJECT_INVALID = "runner_object_invalid"
     TOP_FILE_INVALID = "top_file_invalid"
     PRECONDITION_FAILED = "precondition_failed"
     APPLY_ERROR = "apply_error"
@@ -151,7 +150,6 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Severity.WARNING,
         Effect.REPORT,
     ),
-    Code.RUNNER_OBJECT_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
     Code.TOP_FILE_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
     Code.SETTING_UNREAD: CodeInfo(
         "the {type}'s {settings} can't be read by the account reading it, so they aren't planned",

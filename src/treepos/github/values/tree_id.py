@@ -3,9 +3,6 @@ and single hyphens, such as a UUID, no longer than a custom property's value, so
 mark."""
 
 import re
-from typing import Annotated
-
-from pydantic import AfterValidator, WithJsonSchema
 
 from treepos.github.values.value_length import VALUE_MAX as MAX
 
@@ -19,10 +16,3 @@ def tree_id(text: str) -> str:
             f"{text!r} isn't a tree ID: lowercase letters, digits and single hyphens, at most {MAX}"
         )
     return text
-
-
-type TreeId = Annotated[
-    str,
-    AfterValidator(tree_id),
-    WithJsonSchema({"type": "string", "pattern": f"^{_TREE_ID.pattern}$", "maxLength": MAX}),
-]

@@ -72,7 +72,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 
 | Module | Gives |
 |---|---|
-| `org.py`, `people.py`, `trees.py`, `runner.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)`, `runner(...)` and its credentials |
+| `org.py`, `people.py`, `trees.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)` |
 | `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `built_codes(...)`, each finding as where and its code, `read_files(...)` and `compiled(...)` |
 | `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
 | `org_files.py` | An org as its files, each a list of `repo(...)` and `team(...)`, planned and applied for real, and what a plan does as short lines |

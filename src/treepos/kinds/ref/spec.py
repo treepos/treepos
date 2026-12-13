@@ -7,4 +7,4 @@ from treepos.framework.spec import Spec
 
 
 class RefSpec(Spec):
-    renderer: Annotated[Held | None, Holds("renderer")] = None  # the runner's default if left out
+    renderer: Annotated[Held | None, Holds("renderer")] = None  # the run's default if left out

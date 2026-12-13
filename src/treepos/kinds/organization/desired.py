@@ -4,7 +4,7 @@ first apply; and its members, each an owner or a plain member. Who it bars (`bar
 whatever else is wrong in its tree.
 
 Only its node can want an org member: no other kind declares one, and a team's lists name only the
-org's members, so no other file can be what lists one. Only the runner's `top` holds an org, so no
+org's members, so no other file can be what lists one. Only the top file holds an org, so no
 other node is one.
 
 Its members are its `github.owners`, as owners, and what `github.members` names less

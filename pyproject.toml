@@ -244,12 +244,11 @@ What a run's facts mean is the object types' and the pipeline's to say. Take the
 table's `managed`, passed in by the pipeline."""
 
 [[tool.importlinter.contracts]]
-name = "A kind reaches no port, but to say what a credential signs in as"
+name = "A kind reaches no port"
 type = "forbidden"
 source_modules = ["treepos.kinds"]
 forbidden_modules = ["treepos.ports"]
 allow_indirect_imports = true
-ignore_imports = ["treepos.kinds.credential.** -> treepos.ports.sign_in"]
 broken_contract_guidance = """
 A kind is pure: it reads config and says what it produces. Reading files and secrets, and GitHub,
 is the adapters', which the pipeline hands what the kind says."""
@@ -278,15 +277,12 @@ reconcile works out."""
 name = "Only the catalogue imports a contract's implementation"
 type = "protected"
 protected_modules = [  # a new implementation is added here
-    "treepos.kinds.credential.app_installation",
-    "treepos.kinds.credential.fine_grained_pat",
     "treepos.kinds.member_source.list",
     "treepos.kinds.ref.file",
     "treepos.kinds.ref.repo",
     "treepos.kinds.renderer.none",
     "treepos.kinds.revision.branch",
     "treepos.kinds.revision.commit",
-    "treepos.kinds.runner_secret.environment_secret",
 ]
 allowed_importers = ["treepos.catalogue"]
 ignore_imports = [

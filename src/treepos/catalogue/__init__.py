@@ -12,9 +12,6 @@ from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
 from treepos.kinds.account import ACCOUNT
-from treepos.kinds.credential import CREDENTIAL
-from treepos.kinds.credential.app_installation import CREDENTIAL_APP_INSTALLATION
-from treepos.kinds.credential.fine_grained_pat import CREDENTIAL_FINE_GRAINED_PAT
 from treepos.kinds.member_source import MEMBER_SOURCE
 from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
 from treepos.kinds.organization import ORGANIZATION
@@ -30,17 +27,11 @@ from treepos.kinds.repository_config import REPOSITORY_CONFIG
 from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
-from treepos.kinds.runner import RUNNER
-from treepos.kinds.runner_secret import RUNNER_SECRET
-from treepos.kinds.runner_secret.environment_secret import RUNNER_SECRET_ENVIRONMENT_SECRET
 from treepos.kinds.team import TEAM
 
 CATALOGUE = Catalogue.build(
     [
         ACCOUNT,
-        CREDENTIAL,
-        CREDENTIAL_APP_INSTALLATION,
-        CREDENTIAL_FINE_GRAINED_PAT,
         MEMBER_SOURCE,
         MEMBER_SOURCE_LIST,
         ORGANIZATION,
@@ -56,9 +47,6 @@ CATALOGUE = Catalogue.build(
         REVISION,
         REVISION_BRANCH,
         REVISION_COMMIT,
-        RUNNER,
-        RUNNER_SECRET,
-        RUNNER_SECRET_ENVIRONMENT_SECRET,
         TEAM,
     ]
 )

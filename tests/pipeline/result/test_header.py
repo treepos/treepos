@@ -89,6 +89,6 @@ def test_a_file_at_a_commit_names_the_whole_sha() -> None:
 
 def test_findings_are_ordered_by_node_file_and_line() -> None:
     later = Finding(Code.RENDER_ERROR, ACME, {"problem": "x"}, file=ORG, line=20)
-    root = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": "y"})
+    root = Finding(Code.TOP_FILE_INVALID, NodePath(), {"problem": "y"})
     nodes = [(f["node"], f["summary"]) for f in findings(later, WRONG, root) if isinstance(f, dict)]
     assert nodes == [("", "y"), ("acme", "isn't a field of team"), ("acme", "x")]
