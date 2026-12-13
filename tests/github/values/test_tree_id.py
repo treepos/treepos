@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.kinds.runner.tree_id import TreeId
+from treepos.github.values.tree_id import TreeId
 
 TREE_ID = TypeAdapter[str](TreeId)
 

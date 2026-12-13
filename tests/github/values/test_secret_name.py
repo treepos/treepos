@@ -3,8 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.kinds.runner_secret.environment_secret.spec import EnvironmentSecretSpec
-from treepos.kinds.runner_secret.secret_name import SecretName
+from treepos.github.values.secret_name import SecretName
 
 NAME = TypeAdapter[str](SecretName)
 
@@ -18,8 +17,3 @@ def test_a_name_is_taken_as_written(name: str) -> None:
 def test_a_name_starting_github_in_any_case_is_refused(name: str) -> None:
     with pytest.raises(ValidationError, match="starts with GITHUB_"):
         NAME.validate_python(name)
-
-
-def test_an_environment_secret_refuses_one() -> None:
-    with pytest.raises(ValidationError, match="starts with GITHUB_"):
-        EnvironmentSecretSpec.model_validate({"secret": "GITHUB_TOKEN"})

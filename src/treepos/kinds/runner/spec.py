@@ -13,7 +13,7 @@ from typing import Annotated
 
 from treepos.framework.holds import Held, Holds
 from treepos.framework.spec import Spec
-from treepos.kinds.runner.tree_id import TreeId
+from treepos.github.values.tree_id import TreeId
 
 
 class RunnerSpec(Spec):
