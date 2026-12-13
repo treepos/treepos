@@ -63,7 +63,8 @@ def test_a_policy_around_a_config_that_is_a_node_has_the_configs_node_as_its_chi
     ref = written("ref/file", "devs", file="devs.yaml")
     deny = {"handle": "here", "match": {"kind": "ref/*", "depth": 0}, "deny": True}
     config = written("repository_config", "platform", teams=[ref])
-    wrapped = written("policy", "p", rules=[deny], child=config)
+    open_ = {"handle": "open", "match": {"kind": "repository_config"}, "writable": ["*"]}
+    wrapped = written("policy", "p", rules=[deny, open_], child=config)
     platform = written("repository", "platform", github={"name": "platform"}, config=wrapped)
     _, findings = built(org(platform))
     assert findings == [

@@ -1,6 +1,6 @@
-"""Compiling the tree: the top file read, then every tree check and every pass-through's bounds run
-once the tree is built. Every holder's objects have a handle of their own per kind, for every kind,
-which no kind has to ask for (`handles_once`)."""
+"""Compiling the tree: the top file read, then every tree check and every pass-through's checks
+across its subtree run once the tree is built. Every holder's objects have a handle of their own per
+kind, for every kind, which no kind has to ask for (`handles_once`)."""
 
 from collections.abc import Iterator
 
@@ -12,7 +12,7 @@ from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.handles_once import handles_once
 from treepos.framework.tree import TreeContext
-from treepos.phases.compile.bounds import check_bounds
+from treepos.phases.compile.bounds import check_subtree_bounds
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
@@ -27,7 +27,7 @@ def compile_tree(top: FileAt, reading: Reading, *, file_node: NodePath) -> Outco
         return read
     checked = (*read.findings, *check_tree(read.value))
     held = frozenset(f.node for f in checked if f.effect is Effect.NODE)
-    return Outcome(read.value, (*checked, *check_bounds(read.value, held)))
+    return Outcome(read.value, (*checked, *check_subtree_bounds(read.value, held)))
 
 
 def check_tree(tree: Built) -> tuple[Finding, ...]:

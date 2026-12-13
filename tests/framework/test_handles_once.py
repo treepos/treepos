@@ -36,7 +36,9 @@ def test_another_kinds_handle_is_no_clash() -> None:
 
 
 def test_a_repeat_inside_a_pass_through_is_found_at_its_own_handle() -> None:
-    wrapped = policy("guard", team("a", "y"))
+    wrapped = policy(
+        "guard", team("a", "y"), {"handle": "teams", "match": {"kind": "team"}, "writable": ["*"]}
+    )
     config = built_ok(written("repository_config", "data", teams=[team("a", "x"), wrapped]))
     [found] = handles_once(config)
     assert str(found.at) == "spec.teams[1].spec.child.handle"

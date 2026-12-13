@@ -24,7 +24,8 @@ def child_of(pass_through: Placed[Any]) -> object:
 
 type Above = tuple[tuple[Built, int], ...]
 """The pass-throughs above a place in the tree, outermost first, each with its child's node depth:
-how many handles the node its child is in has."""
+how many handles the node its child is in has, its child being what every pass-through inside it
+passes through too."""
 
 
 @dataclass(frozen=True)

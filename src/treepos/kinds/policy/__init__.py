@@ -1,7 +1,6 @@
 """`policy`: a pass-through that stands in place of any child, and bounds what's written in it."""
 
 from treepos.framework.kind import Kind, Role
-from treepos.kinds.policy.admits import admits
 from treepos.kinds.policy.bounds import bounds
 from treepos.kinds.policy.spec import PolicySpec
 from treepos.kinds.policy.subtree import subtree_bounds
@@ -14,5 +13,4 @@ POLICY = Kind(
     bounds=bounds,
     tree_check=tree_check,
     subtree_bounds=subtree_bounds,
-    admits=admits,
 )
