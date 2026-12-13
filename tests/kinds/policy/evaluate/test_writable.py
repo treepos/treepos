@@ -15,7 +15,7 @@ CHILD: dict[str, Any] = {"kind": "team", "handle": "x", "spec": {}}
 def team(handle: str = "devs") -> Target:
     tree, _ = built(written("team", handle, github={"name": handle}))
     assert isinstance(tree, Built)
-    return Target(tree, 0)
+    return Target(tree.placed, 0)
 
 
 def policy(*rules: dict[str, Any]) -> PolicySpec:

@@ -4,7 +4,6 @@ from tests.support.org import organization
 from tests.support.people import people
 from tests.support.trees import DELEGATION, member_list, policy, team
 from tests.support.walk import built_ok
-from treepos.phases.compile.bounds import check_bounds
 
 
 def org(*teams: dict[str, object]) -> dict[str, object]:
@@ -46,4 +45,4 @@ def test_a_policy_wraps_its_child_with_its_rules() -> None:
 def test_the_delegation_rule_lets_one_policy_be_written_below_another() -> None:
     teams = {"handle": "teams", "match": {"kind": "team"}, "writable": ["*"]}
     outer = policy("outer", policy("inner", team("devs"), teams), teams, DELEGATION)
-    assert check_bounds(built_ok(org(outer))) == ()
+    built_ok(org(outer))  # which fails unless it builds with no findings

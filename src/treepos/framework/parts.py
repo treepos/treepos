@@ -16,6 +16,7 @@ if TYPE_CHECKING:  # the built tree names the kinds, so it's named here only for
     from treepos.core.paths import NodePath
     from treepos.framework.built import Built
     from treepos.framework.pass_through import Wrapping
+    from treepos.framework.placed import Placed
     from treepos.framework.problem import Problem
     from treepos.framework.tree import Barred, DesiredContext, OnlyHere, TreeContext, Wanted
 
@@ -52,15 +53,9 @@ type TreeCheck = Callable[[Built, TreeContext], Iterable[Problem]]
 """A kind's rules on one of its objects that need the whole tree, run once it's built."""
 
 
-type Bounds = Callable[[Sequence[Wrapping], Built], Iterable[tuple[Built, Problem]]]
-"""A pass-through's part: what's wrong with an object, given every pass-through above it of the
-part's kind, outermost first, and the object; each problem with the object it's about, which may
-be a pass-through in the chain."""
-
-
-type Admits = Callable[[Sequence[Wrapping], Built], Iterable[Problem]]
-"""A pass-through's part on a ref below it, before it's fetched: what's wrong with the ref, as
-built, given every pass-through of its kind above it, outermost first."""
+type Bounds = Callable[[Sequence[Wrapping], Placed[Any]], Iterable[Problem]]
+"""A pass-through's part: what's wrong with an object, a ref among them, given every pass-through
+above it of the part's kind, outermost first, and the object as validated."""
 
 
 type SubtreeBounds = Callable[[Built, Built, frozenset[NodePath]], Iterable[tuple[Built, Problem]]]
@@ -76,4 +71,3 @@ class Parts:
     desired: Desire | None = None
     bounds: Bounds | None = None
     subtree_bounds: SubtreeBounds | None = None
-    admits: Admits | None = None

@@ -6,8 +6,8 @@ holds the object, since that node's writers are the ones who can fix it. A ref i
 it stands, and what its file holds is checked as if it had been written there. A pass-through,
 such as a policy, is checked as itself, then its child as if written in its place, which keeps
 the position, wrapped; one standing as a file's object is unwrapped the same way, so whatever
-holds the file takes its child. A ref below a pass-through is put to it before it's fetched, and
-one it refuses brings nothing in.
+holds the file takes its child. Each object, a pass-through or a ref among them, is put to every
+pass-through above it once it's validated, and a ref one refuses brings nothing in.
 """
 
 from collections.abc import Callable, Generator, Iterator
@@ -89,6 +89,8 @@ class _Walk:
         # A node kind needs a handle, which the catalogue checks, so a node always has one.
         is_node = _is_node(placed.definition, placed.spec, entry)
         node = within.child(cast(str, placed.handle)) if is_node else within
+        if not self.in_ref:  # what's written in a ref is the ref's, put to them as one
+            self._bounded(placed, node, at)
         children: list[Child] = []
         for inner, field, holds, held in held_in(placed.spec):
             child = self.held(
@@ -124,7 +126,10 @@ class _Walk:
     ) -> Generator[None]:
         """Walking `wrapper`'s child, with `wrapper` above it and its child's node: the node it
         is, as `object` will decide, or for a ref in a field `holds` says, the node its file is
-        the entry of. A child that isn't valid is in `within`, as its findings will say."""
+        the entry of; for a pass-through, its own child's. A child that isn't valid is in
+        `within`, as its findings will say."""
+        while (passed := self._passed(child)) is not None:
+            child = passed
         definition, handle = self._declared(child), child.get("handle")
         node = within
         if definition is not None and isinstance(handle, str):
@@ -138,6 +143,14 @@ class _Walk:
             yield
         finally:
             self.above = outer
+
+    def _passed(self, document: Held) -> Held | None:
+        """What `document` passes through, if it's a pass-through with a child written as one."""
+        definition, spec = self._declared(document), document.get("spec")
+        if definition is None or definition.kind.role is not Role.PASS_THROUGH:
+            return None
+        child = cast(dict[str, object], spec).get(CHILD) if isinstance(spec, dict) else None
+        return cast(Held, child) if isinstance(child, dict) else None
 
     def _child(self, wrapper: Built, at: FieldPath) -> Held | None:
         """What a pass-through passes through, if it's an object written as a mapping."""
@@ -205,10 +218,10 @@ class _Walk:
             ref = self.object(document, within=within, at=at)
         finally:
             self.in_ref = False
+        if ref is not None:
+            self._bounded(ref.placed, ref.node, at)
         if ref is None or len(self.findings) > before:
-            return None  # a ref written wrongly points nowhere, as its findings say
-        if self._refused(ref, at):
-            return None  # a ref a pass-through above refuses is never fetched
+            return None  # a ref written wrongly, or refused, points nowhere, as its findings say
         if self.resolve is None:
             raise ValueError("a ref was met in a walk given no way to resolve one")
         outcome = self.resolve(ref, holds, within, at, self.above)
@@ -235,21 +248,18 @@ class _Walk:
             return False
         return self._takes(holds, target.placed.definition, at, node)
 
-    def _refused(self, ref: Built, at: FieldPath) -> bool:
-        """Whether a pass-through above refuses `ref`, each refusal a finding; a ref belongs to
-        the node whose file holds it."""
+    def _bounded(self, placed: Placed[Any], node: NodePath, at: FieldPath) -> None:
+        """`placed`, in `node` and written at `at`, put to every pass-through above it, each kind
+        with its own; each problem a finding."""
         kinds = {w.placed.definition.kind.name: w.placed.definition.kind for w, _ in self.above}
-        refused = False
         for kind in kinds.values():
-            if kind.admits is None:
+            if kind.bounds is None:
                 continue
-            own = wrappings(self.above, kind, len(self.file_node.handles))
-            for problem in kind.admits(own, ref):
-                refused = True
+            own = wrappings(self.above, kind, len(node.handles))
+            for problem in kind.bounds(own, placed):
                 self.findings.append(
                     Finding(problem.code, self.file_node, problem.params, at / problem.at)
                 )
-        return refused
 
     def _declared(self, document: Held) -> KindDef[Any] | None:
         """The definition `document` names, if it names one; validating it says why not."""

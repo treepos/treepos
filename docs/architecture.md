@@ -21,9 +21,10 @@ apply      the plan -> each operation re-checked, then written
 - **Every phase returns an `Outcome`**: its value and the findings it made on the way. A finding
   never sets its own level; its code has a default severity and a fixed effect on the run, such
   as holding its node.
-- **Compile is a walk.** Each object is validated, then checked, and a ref's rendered file is
-  read next, as if it had been written where the ref stands, once every pass-through above the
-  ref admits it.
+- **Compile follows one rule.** The tree is read node by node from the runner file, which holds
+  the runner. Every policy above an object in its branch applies to it as it's read, so a ref they
+  refuse is never fetched. A ref's file is read in its place, as if written there. A policy's
+  rules about its whole subtree, `required` and `distinct`, apply once the tree is read.
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.
@@ -74,10 +75,9 @@ WIDGET = Kind(
 - **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
   extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
   `locate`, the file it points at and the renderer it names; a pass-through's gives `bounds`, its
-  verdict on each object below it, given every pass-through of its kind above that object;
-  `subtree_bounds`, its verdict across its own subtree, given the nodes held already; and
-  `admits`, its verdict on a ref below it before it's fetched, so the phases that run them never
-  name a policy.
+  verdict on each object below it, given every pass-through of its kind above that object, and
+  `subtree_bounds`, its verdict across its own subtree, given the nodes held already, so the
+  phases that run them never name a policy.
 - **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
   holds the fields every implementation shares, and is never written itself. An implementation
   is named `<contract>/<name>` and extends the contract's spec. A field holding a contract takes
@@ -85,12 +85,11 @@ WIDGET = Kind(
   needs of any implementation, such as a member source's accounts, is a method the contract's
   spec declares and each implementation writes.
 - **A pass-through stands in place of its child** (`Role.PASS_THROUGH`), as a policy does: in a
-  field, and as the object of a file a ref brings in, though not yet as a list entry holding a
-  list, nor as the runner file's own object. It's checked as itself; its `child` is held as the
-  position takes it, as if written there, and keeps that position in the tree, with the
-  pass-throughs around it in `wrapped_by`, outermost first. The child's own `at` is where it's
-  written, under the pass-through's `spec.child`. No field names a pass-through among the kinds
-  it holds.
+  field, and as the object of a file, though not yet as a list entry holding a list. It's checked
+  as itself; its `child` is held as the position takes it, as if written there, and keeps that
+  position in the tree, with the pass-throughs around it in `wrapped_by`, outermost first. The
+  child's own `at` is where it's written, under the pass-through's `spec.child`. No field names a
+  pass-through among the kinds it holds.
 - **Lists are tuples**, written `Many[T]`, `Set[T]`, `OneOrSet[T]` or `Named[T]` as the rule on
   repeats above says, so a model's own fields are immutable. A held object stays a mapping in its
   holder's model until the walk reads it into a model of its own.

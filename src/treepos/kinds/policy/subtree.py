@@ -24,17 +24,14 @@ def subtree_bounds(
     policy: Built, child: Built, held: frozenset[NodePath]
 ) -> Iterator[tuple[Built, Problem]]:
     spec, inside = spec_of(policy), list(_subtree(policy, child))
-    known = not any(t.built.file_node in held for t in inside)
+    known = not any(built.file_node in held for built, _ in inside)
+    targets = [Target(built.placed, depth) for built, depth in inside]
     who = f"policy {policy.placed.handle}, by {policy.node}"
     for rule in spec.rules if known else ():
-        matched = [t for t in inside if matches(rule, t)]
+        matched = [t for t in targets if matches(rule, t)]
         if rule.distinct is not None:
             path = field_path(rule.distinct.path)
-            values = {
-                (type(v), repr(v))
-                for t in matched
-                for v in at(dumped(t.built.placed.spec), path) or ()
-            }
+            values = {(type(v), repr(v)) for t in matched for v in at(dumped(t.spec), path) or ()}
             if len(values) > rule.distinct.max:
                 problem = (
                     f"{_count(len(values))} at {rule.distinct.path} below {who}, whose rule"
@@ -45,19 +42,19 @@ def subtree_bounds(
             yield child, violation(f"nothing below {who}, is what its rule {rule.handle} requires")
 
 
-def _subtree(policy: Built, child: Built) -> Iterator[Target]:
+def _subtree(policy: Built, child: Built) -> Iterator[tuple[Built, int]]:
     """What `policy` passes through, each with its depth below the child."""
     after = child.wrapped_by[child.wrapped_by.index(policy) + 1 :]
     base = len(child.node.handles)
-    yield from (Target(w, 0) for w in after)
+    yield from ((w, 0) for w in after)
     yield from _all(child, base, wrapped=False)
 
 
-def _all(built: Built, base: int, *, wrapped: bool) -> Iterator[Target]:
+def _all(built: Built, base: int, *, wrapped: bool) -> Iterator[tuple[Built, int]]:
     depth = len(built.node.handles) - base
     if wrapped:
-        yield from (Target(w, depth) for w in built.wrapped_by)
-    yield Target(built, depth)
+        yield from ((w, depth) for w in built.wrapped_by)
+    yield built, depth
     for child in built.children:
         yield from _all(child.built, base, wrapped=True)
 

@@ -13,7 +13,7 @@ from treepos.kinds.policy.rule import Rule
 def team(handle: str = "devs") -> Target:
     tree, _ = built(written("team", handle, github={"name": handle}))
     assert isinstance(tree, Built)
-    return Target(tree, 0)
+    return Target(tree.placed, 0)
 
 
 def rule(**fields: Any) -> Rule:
@@ -28,4 +28,4 @@ def test_a_rule_matches_by_kind_handle_and_depth_less_its_exclude() -> None:
     assert not matches(rule(match={"kind": "team", "handle": "ops"}), devs)
     assert not matches(rule(exclude={"handle": "devs"}), devs)
     assert matches(rule(exclude={}), devs)  # an exclude that names nothing takes nothing out
-    assert not matches(rule(match={"kind": "team", "depth": 0}), Target(devs.built, 1))
+    assert not matches(rule(match={"kind": "team", "depth": 0}), Target(devs.placed, 1))
