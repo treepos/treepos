@@ -21,7 +21,7 @@ def test_a_slug_is_the_name_lowercased_with_spaces_and_special_characters_replac
 
 
 # GitHub documents only the rule and its example above. These follow our reading of it, and are
-# unverified until the sandbox org's contract tests confirm them against GitHub.
+# unverified until the sandbox org's tests confirm them against GitHub.
 @pytest.mark.parametrize(
     ("name", "expected"),
     [

@@ -7,11 +7,17 @@ property definition the test doesn't want, waiting until each is gone. It waits 
 makes to accept a change, and for GitHub to take, and then show, an archive or a restore of one it
 just made. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
 nightly sandbox workflow sets it.
+
+It also shows GitHub holds the form treepos checks a repo's name and topics to
+(`github/repository/repo_name.py`, `topic.py`, and the most topics, in `model.py`): it makes each
+value treepos takes at the edge of the form, and each it refuses GitHub refuses, or doesn't keep as
+sent. Those tests delete every repo again after, whether they pass or not.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from functools import partial
 
+import pytest
 from tests.contracts.repos import MARKS as MARKS_OF_API
 from tests.contracts.repos import ReposContract, tree_manages
 from tests.support.sandbox import (
@@ -19,9 +25,11 @@ from tests.support.sandbox import (
     ORG,
     OrgUpdatesSettling,
     SettlesInSandbox,
+    clear_repos,
     define_only,
     eventually,
     once_settled,
+    refused,
     sandbox,
     settings_as_new,
 )
@@ -33,7 +41,7 @@ from treepos.adapters.github_api.organization import OrgWriter
 from treepos.adapters.github_api.repos import ReposReader, ReposWriter
 from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.organization.operations import UpdateOrg
-from treepos.github.repository.model import Repo
+from treepos.github.repository.model import MOST_TOPICS, Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -165,3 +173,146 @@ def test_a_private_repo_is_made_forkable_where_its_org_lets_private_repos_be_for
             assert TestSandboxRepos().by_name(reader)["api"].provider.allow_forking is wanted
 
         TestSandboxRepos().settled(takes)
+
+
+@pytest.fixture
+def no_repos() -> Iterator[None]:
+    """The org with no repos, before the test and after it, whether it passed or not."""
+    transport, github = sandbox()
+    clear_repos(transport, github, ORG or "unset")
+    yield
+    clear_repos(transport, github, ORG or "unset")
+
+
+def _names(api: ReposClient) -> list[str]:
+    return [repo.name for repo in api.repos(ORG or "unset")]
+
+
+LONGEST_NAME = ("Az09.-_" * 15)[:100]
+
+
+@pytest.mark.unverified
+@pytest.mark.parametrize(
+    "name",
+    [LONGEST_NAME, "-", "_", ".a", "...", "api.github"],
+    ids=[
+        "the longest, of every character",
+        "a hyphen",
+        "an underscore",
+        "starting with a dot",
+        "three dots",
+        "with .git, but not at the end",
+    ],
+)
+@pytest.mark.usefixtures("no_repos")
+def test_github_makes_a_repo_under_each_name_treepos_takes(name: str) -> None:
+    api = ReposClient(sandbox()[0])
+    ReposWriter(api).run(ORG or "unset", CreateRepo(Repo(name)))
+    assert eventually(partial(_names, api), bool) == [name]
+
+
+@pytest.mark.unverified
+@pytest.mark.parametrize(
+    "name",
+    ["", "a" * 101, "a b", "café", "a*b", "a/b", ".", "..", "api.git", "API.Git"],
+    ids=[
+        "empty",
+        "one too long",
+        "a space",
+        "a letter that isn't ascii",
+        "an asterisk",
+        "a slash",
+        "a dot",
+        "two dots",
+        "ending .git",
+        "ending .git in another case",
+    ],
+)
+@pytest.mark.usefixtures("no_repos")
+def test_github_refuses_or_renames_a_repo_name_treepos_refuses(name: str) -> None:
+    api = ReposClient(sandbox()[0])
+    if refused(partial(ReposWriter(api).run, ORG or "unset", CreateRepo(Repo(name)))):
+        return
+    made = eventually(partial(_names, api), bool)
+    assert made, f"GitHub took repo {name!r} but never listed it"
+    assert name not in made
+
+
+def _topics_kept(sent: tuple[str, ...]) -> frozenset[str] | None:
+    """The topics GitHub holds once a repo with others is given `sent` and shows it; none where
+    GitHub refuses them."""
+    org, repos = ORG or "unset", TestSandboxRepos()
+    reader, writer = repos.make([Repo("api", topics=("before",))])
+    repos.settled(lambda: _assert_topics(repos.by_name(reader)["api"].topics, {"before"}))
+    if refused(partial(writer.run, org, UpdateRepo("api", changes={"topics": sent}, expect={}))):
+        return None
+    kept: list[frozenset[str]] = []
+
+    def shows() -> None:
+        """The repo's topics once its first is gone, so the write showed, whatever GitHub kept."""
+        topics = frozenset(repos.by_name(reader)["api"].topics)
+        assert "before" not in topics
+        kept.append(topics)
+
+    repos.settled(shows)
+    return kept[-1]
+
+
+def _assert_topics(topics: Iterable[str], wanted: set[str]) -> None:
+    assert set(topics) == wanted
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        ("0" + "-a1" * 16 + "b",),
+        ("a",),
+        ("7",),
+        pytest.param(("a-",), marks=pytest.mark.unverified),
+        pytest.param(("a--b",), marks=pytest.mark.unverified),
+        tuple(f"topic-{n}" for n in range(MOST_TOPICS)),
+    ],
+    ids=[
+        "the longest, starting with a digit",
+        "a letter",
+        "a digit",
+        "ending with a hyphen",
+        "two hyphens together",
+        "as many as a repo has",
+    ],
+)
+@pytest.mark.usefixtures("no_repos")
+def test_github_keeps_the_topics_treepos_takes(sent: tuple[str, ...]) -> None:
+    kept = _topics_kept(sent)
+    assert kept is not None, f"GitHub refused topics {sent}"
+    assert kept == frozenset(sent)
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        ("",),
+        ("a" * 51,),
+        ("Config",),
+        ("-config",),
+        ("a_b",),
+        ("a.b",),
+        ("a b",),
+        ("café",),
+        tuple(f"topic-{n}" for n in range(MOST_TOPICS + 1)),
+    ],
+    ids=[
+        "empty",
+        "one too long",
+        "a capital",
+        "starting with a hyphen",
+        "an underscore",
+        "a dot",
+        "a space",
+        "a letter that isn't ascii",
+        "one more than a repo has",
+    ],
+)
+@pytest.mark.usefixtures("no_repos")
+def test_github_refuses_or_doesnt_keep_the_topics_treepos_refuses(sent: tuple[str, ...]) -> None:
+    assert _topics_kept(sent) != frozenset(sent)

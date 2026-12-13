@@ -83,7 +83,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `githubkit_client.py` | A transport whose retries are quick, and what a request sent, for the githubkit clients' tests |
 | `retrying.py` | The run's retry policy with waits of a millisecond, for a test of what's tried again |
 | `fake_github_api/` | A fake of each kind's GitHub client, through the in-memory GitHub, and `FakeGitHubApi`, all of them at once for a test that spans kinds |
-| `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, and waiting for GitHub to settle; a key to sign with |
+| `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, waiting for GitHub to settle, and telling a write GitHub refused from one it took; a key to sign with |
 | `toy_type.py` | A toy object type, with inert hooks but those a test gives, and a run to give them |
 | `cases.py` | What a test case compares: `masked`, and `scoped` to what it's about |
 | `plans.py` | A plan's operations by what each is, never by where it is (`planned`, `operation`), an apply's `statuses`, and `edited_plan` to change a plan file |

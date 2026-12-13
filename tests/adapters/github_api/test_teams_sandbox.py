@@ -5,14 +5,21 @@ its teams. Each test starts by deleting every team in the org, children first, a
 GitHub lists none. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's
 checks; the nightly sandbox workflow sets it.
 
+It also shows GitHub holds the form treepos checks a team's name to (`github/team/name.py`), and
+gives a team the slug treepos derives from its name (`github/team/slug.py`): it makes a team under
+each name at the edge of what treepos takes, and each name treepos refuses GitHub refuses: one
+too long, or doesn't keep it as sent, and one with no slug, which treepos couldn't name the team
+by. Those tests delete every team again after, whether they pass or not.
+
 The org members contract isn't run here yet: it needs test accounts the sandbox may invite and
 remove, and that accept their invitations, which the sandbox doesn't have yet.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from functools import partial
 from typing import Any
 
+import pytest
 from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.contracts.teams import TeamsContract
@@ -23,6 +30,7 @@ from tests.support.sandbox import (
     SettlesInSandbox,
     eventually,
     refuse_unless_sandbox,
+    refused,
     sandbox,
 )
 
@@ -34,7 +42,9 @@ from treepos.adapters.github_api.githubkit_api.teams import TeamsClient
 from treepos.adapters.github_api.team_members import TeamMembersReader
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
 from treepos.github.team.model import Team
+from treepos.github.team.name import LONGEST
 from treepos.github.team.operations import CreateTeam, TeamOperation
+from treepos.github.team.slug import slug
 from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import Reader, Writer
 
@@ -109,3 +119,75 @@ def _role(github: GitHub[Any], team: str, login: str) -> str | None:
             return None
         raise
     return answer.parsed_data.role
+
+
+@pytest.fixture
+def no_teams() -> Iterator[TeamsClient]:
+    """The teams client, the org with no teams before the test and after it, whether it passed or
+    not."""
+    api = TeamsClient(sandbox()[0])
+    clear(api, ORG or "unset")
+    yield api
+    clear(api, ORG or "unset")
+
+
+def _create(api: TeamsClient, name: str) -> None:
+    TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name, "closed")))
+
+
+def _listed(api: TeamsClient) -> list[TeamData]:
+    """The org's teams, once GitHub lists one."""
+    return eventually(lambda: api.teams(ORG or "unset"), bool)
+
+
+# GitHub documents the rule and its example, the first three; the rest follow treepos's reading.
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("devs", id="already a slug"),
+        pytest.param("Platform Security", id="spaces and capitals"),
+        pytest.param("My TEam Näme", id="github's example"),
+        pytest.param("  ops  ", marks=pytest.mark.unverified, id="edges"),
+        pytest.param("a & b", marks=pytest.mark.unverified, id="an ampersand"),
+        pytest.param("a\N{EN DASH}b", marks=pytest.mark.unverified, id="an en dash"),
+        pytest.param("release_managers", marks=pytest.mark.unverified, id="an underscore"),
+        pytest.param("_", marks=pytest.mark.unverified, id="only an underscore"),
+        pytest.param("v1.2", marks=pytest.mark.unverified, id="a dot"),
+        pytest.param("Søren", marks=pytest.mark.unverified, id="a letter with no accent to drop"),
+    ],
+)
+def test_github_gives_a_team_the_slug_treepos_derives_from_its_name(
+    name: str, no_teams: TeamsClient
+) -> None:
+    _create(no_teams, name)
+    assert [team.slug for team in _listed(no_teams)] == [slug(name)]
+
+
+@pytest.mark.unverified
+def test_github_takes_a_team_name_as_long_as_treepos_does(no_teams: TeamsClient) -> None:
+    name = "x" * LONGEST
+    _create(no_teams, name)
+    assert [team.name for team in _listed(no_teams)] == [name]
+
+
+@pytest.mark.unverified
+def test_github_refuses_or_cuts_a_team_name_longer_than_treepos_takes(
+    no_teams: TeamsClient,
+) -> None:
+    name = "x" * (LONGEST + 1)
+    if refused(partial(_create, no_teams, name)):
+        return
+    made = _listed(no_teams)
+    assert made, f"GitHub took a team named {name!r} but never listed it"
+    assert name not in [team.name for team in made]
+
+
+@pytest.mark.unverified
+@pytest.mark.parametrize(
+    "name",
+    ["", "   ", "!!!", "チーム"],
+    ids=["empty", "blank", "only punctuation", "no latin letters"],
+)
+def test_github_refuses_a_team_name_with_no_slug(name: str, no_teams: TeamsClient) -> None:
+    taken = not refused(partial(_create, no_teams, name))
+    assert not taken, f"GitHub took a team named {name!r}: {_listed(no_teams)}"
