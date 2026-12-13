@@ -1,8 +1,9 @@
-"""What the runner file holds: a runner, never wrapped."""
+"""What the runner file holds: a runner."""
 
 from tests.support.org import organization
 from tests.support.runner import runner
-from tests.support.walk import built, built_ok, written
+from tests.support.trees import policy
+from tests.support.walk import built_ok
 
 from treepos.kinds.runner.file import file_problem
 
@@ -16,9 +17,6 @@ def test_a_kind_other_than_runner_isnt() -> None:
     assert problem == "the runner file holds organization, not runner"
 
 
-def test_a_runner_wrapped_in_a_policy_isnt_since_a_policy_wraps_its_top() -> None:
-    wrapped, _ = built(written("policy", "around", child=runner(organization())))
-    assert wrapped is not None
-    assert file_problem(wrapped) == (
-        "the runner file holds the runner, never a policy around it: wrap its top instead"
-    )
+def test_a_runner_wrapped_in_a_policy_is() -> None:
+    allows = {"handle": "all", "match": {"kind": "*"}, "writable": ["*"]}
+    assert file_problem(built_ok(policy("around", runner(organization()), allows))) is None
