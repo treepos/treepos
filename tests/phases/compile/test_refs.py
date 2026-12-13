@@ -468,7 +468,7 @@ def test_a_ref_a_pass_through_standing_as_its_files_object_refuses_is_never_fetc
 def test_the_top_file_holds_its_object_never_a_ref_to_one(top: dict[str, Any]) -> None:
     _, findings = read({BASE: top})
     assert [(f.code, f.file, f.line) for f in findings] == [(Code.SCHEMA_INVALID, BASE, 1)]
-    assert "holds its object itself, never a ref" in findings[0].summary
+    assert "never a ref to one" in findings[0].summary
 
 
 def test_a_refs_own_fields_are_never_refs() -> None:

@@ -7,9 +7,7 @@ it stands, and what its file holds is checked as if it had been written there. A
 such as a policy, is checked as itself, then its child as if written in its place, which keeps
 the position, wrapped; one standing as a file's object is unwrapped the same way, so whatever
 holds the file takes its child. A ref below a pass-through is put to it before it's fetched, and
-one it refuses brings nothing in. A file's object may be a ref too, resolved as the field the file
-stands in holds it, so a file can pass its place on to another; only the top file, which no field
-holds, can't.
+one it refuses brings nothing in.
 """
 
 from collections.abc import Callable, Generator, Iterator
@@ -104,8 +102,7 @@ class _Walk:
         self, document: object, *, within: NodePath, at: FieldPath, entry: bool = False
     ) -> Built | None:
         """A file's object, built, or the child it passes through if it's a pass-through, wrapped:
-        whoever holds the file takes the child as its position takes it. A ref brings in what its
-        own file holds, as the field the file stands in holds it."""
+        whoever holds the file takes the child as its position takes it."""
         declared = isinstance(document, dict)
         definition = self._declared(cast(Held, document)) if declared else None
         if definition is not None and definition.kind.role is Role.REF and self.holds is not None:

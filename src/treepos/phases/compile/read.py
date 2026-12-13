@@ -6,9 +6,7 @@ files read from the top down, each with its renderer: a ref back to one already 
 cycle, and a line has at most `MAX_HOPS` files, the top one counting as the first. Each file is
 read inside the one that refs it, so the cap is treepos's own guard against a line deep enough to
 crash the read, not a rule on how a tree is laid out; a line that would crash short of it is
-refused at the ref that went too deep, the same way. A file is read knowing what the field it
-stands in holds, so a ref that is its object is resolved as one written in its place would be; the
-top file, which no field holds, holds its object itself.
+refused at the ref that went too deep, the same way.
 """
 
 from dataclasses import replace
@@ -74,8 +72,9 @@ def read_file(
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
     if top is not None and top.placed.definition.kind.role is Role.REF:
-        why = "the runner file, the tree's top, holds its object itself, never a ref to one"
-        problem = {"problem": why}
+        # Only the top file, the runner's, has no field to resolve a ref by. It's read first, to
+        # learn the credential the run signs in with.
+        problem = {"problem": "the runner file holds the runner itself, never a ref to one"}
         stands = Finding(Code.SCHEMA_INVALID, file_node, problem, FieldPath(), at, 1)
         return Outcome(None, (*findings, stands))
     return Outcome(top, findings)
