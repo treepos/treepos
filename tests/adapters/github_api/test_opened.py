@@ -5,11 +5,10 @@ import pytest
 import respx
 from tests.support.github_answers import API, repository, user
 from tests.support.githubkit_client import ORG_REPOS
-from tests.support.private_key import private_key
 from tests.support.retrying import quick
 
 from treepos.adapters.github_api.opened import signed_in, with_token
-from treepos.ports.sign_in import Account, AppInstallation, FineGrainedPat, Key, SignInError
+from treepos.ports.sign_in import Account, FineGrainedPat, Key, SignInError
 
 TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoed
 
@@ -67,19 +66,10 @@ def test_a_credential_signs_in_as_its_account_with_a_reader_and_writer_of_each_t
 
 
 @respx.mock
-def test_every_client_an_app_signs_in_with_retries_as_one_policy() -> None:
-    respx.get(f"{API}/orgs/acme/installation").mock(
-        side_effect=[httpx.Response(503), httpx.Response(200, json={"id": 457})]
+def test_a_credential_signs_in_retrying_as_the_policy_its_given() -> None:
+    respx.get(f"{API}/user").mock(
+        side_effect=[httpx.Response(502), httpx.Response(200, json=user(42, "bot"))]
     )
-    respx.post(f"{API}/app/installations/457/access_tokens").mock(
-        side_effect=[
-            httpx.Response(502),
-            httpx.Response(201, json={"token": "t", "expires_at": "2099-01-01T00:00:00Z"}),
-        ]
-    )
-    respx.get(f"{API}/installation/repositories").mock(
-        return_value=httpx.Response(200, json={"total_count": 0, "repositories": []})
-    )
-    policy = quick()  # an installation of its own, whose token githubkit hasn't cached
-    signed_in(AppInstallation(123), "acme", [Key(1, private_key(), "key 1")], retrying=policy)
-    assert policy.spent == pytest.approx(0.002)  # the App's client waited once, the installation's
+    policy = quick()
+    signed_in(FineGrainedPat("bot"), "acme", [Key(1, TOKEN, "key 1")], retrying=policy)
+    assert policy.spent == pytest.approx(0.001)  # waited once, before trying again
