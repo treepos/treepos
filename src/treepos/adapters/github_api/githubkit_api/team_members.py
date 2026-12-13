@@ -59,13 +59,6 @@ class TeamMembersClient:
         )
         return [InvitationData(each.login, each.role) for each in listed]
 
-    def team_membership_state(self, org: str, slug: str, login: str) -> str | None:
-        teams = self._t.rest.teams
-        return self._shared.membership_state(
-            f"{login}'s membership of {org}'s team {slug}",
-            lambda: teams.get_membership_for_user_in_org(org, slug, login).json(),
-        )
-
     def set_team_membership(self, org: str, slug: str, login: str) -> None:
         teams = self._t.rest.teams
         self._t.call(

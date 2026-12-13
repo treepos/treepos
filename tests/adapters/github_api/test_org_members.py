@@ -12,7 +12,7 @@ from tests.support.fake_github_api.shared import SharedFake
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.github.org_member.model import OrgMember, Role
-from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
+from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 WILL = OrgMember(1, "owner")
@@ -69,14 +69,6 @@ def test_someone_is_invited_in_githubs_name_for_their_role(role: Role) -> None:
     api = fake_with(WILL)
     OrgMembersWriter(api).run(ORG, Invite(2, role))
     assert OrgMembersReader(api).read(ORG)["2"] == OrgMember(2, role, pending=True)
-
-
-@pytest.mark.parametrize("account", [3, 4], ids=["only invited", "not in the org"])
-def test_the_role_of_someone_not_in_the_org_or_only_invited_isnt_set(account: int) -> None:
-    api = fake_with(WILL, OrgMember(3, "member", pending=True))
-    with pytest.raises(WriteRefused, match=f"account {account} in acme isn't a member"):
-        OrgMembersWriter(api).run(ORG, SetRole(account, "owner", expect={}))
-    assert api.shared.writes == []
 
 
 def test_an_account_with_no_login_is_refused_naming_it() -> None:

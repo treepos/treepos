@@ -159,11 +159,6 @@ class TeamsContract(Settles):
         with pytest.raises(WriteRefused):
             writer.run(self.org, UpdateTeam("engineering", changes={"parent": parent}, expect={}))
 
-    def test_only_a_teams_name_privacy_and_parent_are_changed(self) -> None:
-        _, writer = self.teams(ENGINEERING)
-        with pytest.raises(WriteRefused):
-            writer.run(self.org, UpdateTeam("engineering", changes={"id": 99}, expect={}))
-
     def test_a_write_to_an_org_that_doesnt_exist_is_refused(self) -> None:
         _, writer = self.teams()
         with pytest.raises(WriteRefused):

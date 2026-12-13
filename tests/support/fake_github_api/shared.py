@@ -6,7 +6,7 @@ What it owns of how GitHub's REST API shows the in-memory GitHub's state:
 
 - A team's slug, as GitHub gave it (`reslug`), and its parent as its name.
 - A role as GitHub names it: an owner `admin` and a member `member` in the org's listing, and an
-  invitee `admin` or `direct_member`; a membership's state `active` or `pending`.
+  invitee `admin` or `direct_member`.
 - GitHub's answers to what it refuses: a write the in-memory GitHub refuses is a 422, and anything
   in an org or repo that isn't there a 404.
 - An account's login, which GitHub's API names by login and the in-memory GitHub by ID: a login is

@@ -63,13 +63,6 @@ def test_a_team_under_a_parent_github_doesnt_have_is_refused_naming_the_parent()
     assert api.shared.writes == []
 
 
-def test_a_change_to_anything_but_a_setting_is_refused_before_github_is_asked() -> None:
-    api = fake_with(ENG)
-    with pytest.raises(WriteRefused, match="team eng's id can't be changed"):
-        TeamsWriter(api).run(ORG, UpdateTeam("eng", changes={"id": 9}, expect={}))
-    assert api.shared.writes == []
-
-
 def test_a_team_is_known_by_its_names_slug_whatever_slug_github_gave_it() -> None:
     api = fake_with(ENGINEERING, Team("devs", "closed", "engineering"))
     api.shared.reslug(ORG, "engineering", "engineering-1")

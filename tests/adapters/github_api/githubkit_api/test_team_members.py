@@ -64,22 +64,6 @@ def test_a_team_membership_is_removed_by_login(api: TeamMembersClient) -> None:
 
 
 @respx.mock
-def test_a_team_membership_state_is_read(api: TeamMembersClient) -> None:
-    respx.get(f"{API}/orgs/acme/teams/devs/memberships/alice").mock(
-        return_value=httpx.Response(200, json=membership("active"))
-    )
-    assert api.team_membership_state("acme", "devs", "alice") == "active"
-
-
-@respx.mock
-def test_no_team_membership_state_is_read_where_github_has_none(api: TeamMembersClient) -> None:
-    respx.get(f"{API}/orgs/acme/teams/devs/memberships/bob").mock(
-        return_value=httpx.Response(404, json={"message": "Not Found"})
-    )
-    assert api.team_membership_state("acme", "devs", "bob") is None
-
-
-@respx.mock
 def test_the_orgs_teams_members_and_accounts_are_read_as_the_shared_client_reads_them(
     api: TeamMembersClient,
 ) -> None:

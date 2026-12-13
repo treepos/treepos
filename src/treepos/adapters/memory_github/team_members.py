@@ -2,7 +2,8 @@
 
 The rules are the team members contract's (tests/contracts/team_members.py): someone is added only
 to a team that's there, adding sets them a plain member whatever they were, and someone not in the
-org is invited to it (unverified). A membership is changed or removed only where it's there.
+org is invited to it (unverified). Making someone a plain member is the same call, so it adds
+someone not in the team, and removing someone not in it leaves it as it was (unverified).
 Someone only invited to the org is read in the team, as GitHub has them pending, so a plan
 doesn't add them again. Everyone's role is read as `read_as.py` says, as the GitHub adapter reads
 it.
@@ -50,26 +51,15 @@ class TeamMembersWriter:
         assert team_id is not None  # every team the store holds has one
         key = (team_id, operation.account)
         match operation:
-            case Add(account=account):
+            case Add(account=account) | Demote(account=account):
                 members = self._github.members(org)
                 if account not in members:  # GitHub invites them to the org
                     members[account] = OrgMember(account, "member", pending=True)
                 memberships[key] = "member"
-            case Demote():
-                _existing(memberships, key, operation)
-                memberships[key] = "member"
             case Remove():
-                _existing(memberships, key, operation)
-                del memberships[key]
+                memberships.pop(key, None)
             case _:
                 assert_never(operation)
-
-
-def _existing(
-    memberships: Mapping[tuple[int, int], object], key: tuple[int, int], operation: Demote | Remove
-) -> None:
-    if key not in memberships:
-        raise WriteRefused(f"account {operation.account} isn't in team {operation.team}")
 
 
 def _read_as(held: TeamMember, in_org: OrgMember | None) -> TeamRole:

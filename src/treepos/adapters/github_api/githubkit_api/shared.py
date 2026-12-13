@@ -1,12 +1,10 @@
 """What two kinds read, one client's: the org's teams, which teams and team members read; its
-members in a role, and an account's ID and login, which org members and team members read; a repo
-read by its name, which repos and the source read; and a membership's state, which both memberships
-read."""
+members in a role, and an account's ID and login, which org members and team members read; and a
+repo read by its name, which repos and the source read."""
 
-from collections.abc import Callable
 from typing import Literal
 
-from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
+from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.githubkit_api.answers import field, object_of
 from treepos.adapters.github_api.githubkit_api.transport import PER_PAGE, Transport
@@ -69,16 +67,3 @@ class SharedClient:
         """GitHub's answer for the repo `repo` of `owner`, read by its name."""
         answer = self._t.call(lambda: self._t.rest.repos.get(owner, repo).json())
         return object_of(answer, f"GitHub's answer for {owner}/{repo}")
-
-    def membership_state(self, what: str, read: Callable[[], object]) -> str | None:
-        """A membership's state, or none where GitHub answers there's no such membership."""
-        try:
-            answer = self._t.call(read)
-        except ApiError as error:
-            if error.status == NOT_FOUND:
-                return None
-            raise
-        state = field(answer, "state")
-        if not isinstance(state, str):
-            raise ApiError(f"GitHub's answer for {what} names no state")
-        return state

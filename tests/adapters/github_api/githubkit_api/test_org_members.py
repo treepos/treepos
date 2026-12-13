@@ -61,22 +61,6 @@ def test_a_membership_is_removed_by_login(api: OrgMembersClient) -> None:
 
 
 @respx.mock
-def test_a_membership_state_is_read(api: OrgMembersClient) -> None:
-    respx.get(f"{API}/orgs/acme/memberships/alice").mock(
-        return_value=httpx.Response(200, json=membership("pending"))
-    )
-    assert api.membership_state("acme", "alice") == "pending"
-
-
-@respx.mock
-def test_no_membership_state_is_read_where_github_has_no_membership(api: OrgMembersClient) -> None:
-    respx.get(f"{API}/orgs/acme/memberships/bob").mock(
-        return_value=httpx.Response(404, json={"message": "Not Found"})
-    )
-    assert api.membership_state("acme", "bob") is None
-
-
-@respx.mock
 def test_the_orgs_members_and_accounts_are_read_as_the_shared_client_reads_them(
     api: OrgMembersClient,
 ) -> None:

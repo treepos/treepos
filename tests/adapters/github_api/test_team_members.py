@@ -16,7 +16,7 @@ from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMemb
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import TeamMember
-from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
+from treepos.github.team_member.operations import Add, Remove, TeamMemberOperation
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ACCOUNTS = {2: "alice"}  # the one login a test names; any other account is `user-<id>`
@@ -79,20 +79,6 @@ def test_a_read_that_fails_is_a_read_error_never_teams_with_no_members() -> None
     api.shared.fail(bad_gateway())
     with pytest.raises(ReadError, match="acme's team members can't be read: GitHub answered 502"):
         TeamMembersReader(api).read(ORG)
-
-
-@pytest.mark.parametrize(
-    "operation",
-    [Demote("devs", 2, expect={}), Remove("devs", 2, expect={})],
-    ids=["demote", "remove"],
-)
-def test_someone_not_in_the_team_is_neither_made_plain_nor_removed(
-    operation: Demote | Remove,
-) -> None:
-    api = fake_with()
-    with pytest.raises(WriteRefused, match="account 2 isn't in acme's team devs"):
-        TeamMembersWriter(api).run(ORG, operation)
-    assert api.shared.writes == []
 
 
 def test_an_account_with_no_login_is_refused_naming_it() -> None:

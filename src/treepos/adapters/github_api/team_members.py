@@ -13,9 +13,9 @@ members.
 Each team is known by the slug treepos derives from its name, and named to GitHub by the slug
 GitHub gave it, which a write reads first. GitHub names a member by login, so the login is looked
 up from the ID first. Adding someone and making a maintainer a plain member are one call, which
-sets them a plain member, and adds anyone not in the team: so a maintainer is made plain, or a
-member removed, only where GitHub has them in the team, as the contract says. A write is made as
-`writing.py` says, a refusal naming the membership.
+sets them a plain member, and adds anyone not in the team: apply's precondition is what makes a
+maintainer plain only where they're in it. A write is made as `writing.py` says, a refusal naming
+the membership.
 """
 
 from collections.abc import Callable, Mapping
@@ -72,12 +72,6 @@ class TeamMembersWriter:
     def run(self, org: str, operation: TeamMemberOperation) -> None:
         login = self._login(org, operation)
         team = self._named(org, operation)
-        if not isinstance(operation, Add):
-            state = self._read(
-                org, operation, lambda: self._api.team_membership_state(org, team, login)
-            )
-            if state is None:
-                raise WriteRefused(f"account {operation.account} isn't in {org}'s team {team}")
         match operation:
             case Add() | Demote():
                 self._write(org, operation, lambda: self._api.set_team_membership(org, team, login))

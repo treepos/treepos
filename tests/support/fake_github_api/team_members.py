@@ -91,18 +91,6 @@ class FakeTeamMembersApi:
         ]
         return pending + self.shared.invitations_also(org, key)
 
-    def team_membership_state(self, org: str, slug: str, login: str) -> str | None:
-        self.shared.call("team_membership_state", org, slug, login)
-        key = self.shared.team(org, slug)
-        account = self.shared.account_id(login)
-        in_team = any(
-            m.team == key and m.account == account
-            for m in TeamMembersReader(self.shared.github).read(org).values()
-        )
-        if not in_team:
-            return None
-        return "pending" if self.shared.org_members(org)[account].pending else "active"
-
     def set_team_membership(self, org: str, slug: str, login: str) -> None:
         self.shared.call_writing("set_team_membership", org, slug, login)
         key, account = self.shared.team(org, slug), self.shared.account_id(login)
