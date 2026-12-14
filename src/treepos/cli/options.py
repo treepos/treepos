@@ -2,9 +2,10 @@
 
 A setting of the run is a flag with an environment variable beside it, read when the flag isn't
 given, through the same parser, so a flag wins over its variable and a bad value of either is a
-bad argument. Every setting is read before a command runs (`with_variables`); what a credential's
-type needs is checked where it signs in (`live_source`). No value given for the credential is ever
-repeated, nor a key's place: it could be a token pasted in the wrong place.
+bad argument. Every setting is read before a command runs (`with_variables`), and what live state
+needs is checked as it's read: `plan` a credential, and `apply` the runner's (`live_source`,
+`applied_to`), each with what its type needs. No value given for the credential is ever repeated,
+nor a key's place: it could be a token pasted in the wrong place.
 """
 
 import argparse
@@ -13,7 +14,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.sign_in.credential import (
     KEY_PLACE,
     RawToken,
@@ -195,12 +195,33 @@ def credential(parser: argparse.ArgumentParser) -> None:
 
 
 def live_source(arguments: argparse.Namespace) -> LiveSource:
-    """Where `arguments` say live state is read: the `--live-state` file, or live GitHub, signed
-    in with the credential the run's settings give, if they give one; a `SettingError` if it's
-    given without what its type needs."""
+    """Where `arguments` say `plan` reads live state: the `--live-state` file, or live GitHub,
+    signed in with the credential the run's settings give; a `SettingError` if they give none, or
+    one without what its type needs."""
     if arguments.live_state is not None:
         return LiveStateFile(arguments.live_state)
-    return LiveGitHub(_credential(arguments))
+    credential = _credential(arguments)
+    if credential is None:
+        raise SettingError(
+            f"reading GitHub needs a credential: --credential {RUNNER_FORMS}, or {FORMS};"
+            " or read a live-state file: --live-state <file>"
+        )
+    return LiveGitHub(credential)
+
+
+def applied_to(arguments: argparse.Namespace) -> LiveStateFile | RunnerCredential:
+    """What `arguments` say `apply` applies to: the `--live-state` file, or live GitHub, signed in
+    with the runner's credential; a `SettingError` if the run's settings give no credential, a
+    raw token, or one without what its type needs."""
+    if arguments.live_state is not None:
+        return LiveStateFile(arguments.live_state)
+    credential = _credential(arguments)
+    if not isinstance(credential, RunnerCredential):
+        raise SettingError(
+            f"applying to GitHub needs the runner's credential, never a raw token: --credential"
+            f" {RUNNER_FORMS}; or apply to the live-state file: --live-state <file>"
+        )
+    return credential
 
 
 def _needed(arguments: argparse.Namespace, setting: Setting) -> Any:
@@ -225,21 +246,6 @@ def _credential(arguments: argparse.Namespace) -> RunnerCredential | RawToken | 
             raise SettingError(f"{APP_INSTALLATION} needs at least one --app-key {KEY_PLACE}")
         return app_installation(app_id, installation_id, arguments.app_key)
     return cast(RawToken | None, form)  # `_form` gives a type's name, or a raw token
-
-
-_INSTEAD = {
-    Instead.CREDENTIAL: f"give one: --credential {RUNNER_FORMS}, or {FORMS}; or read a live-state"
-    " file: --live-state <file>",
-    Instead.RUNNER_CREDENTIAL: f"give one: --credential {RUNNER_FORMS}; or apply to the live-state"
-    " file: --live-state <file>",
-}
-
-
-def said(error: BootstrapError | SettingError) -> str:
-    """What `error` says, and the option that does what it says could be done instead."""
-    if isinstance(error, SettingError) or error.instead is None:
-        return str(error)
-    return f"{error}; {_INSTEAD[error.instead]}"
 
 
 def result_file(command: str) -> str:

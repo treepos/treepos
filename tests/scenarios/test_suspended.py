@@ -44,7 +44,7 @@ def removed(
     before = members(repo)
     result = plan_result(run_plan(repo.top, tree_id=TREE_ID, live=LiveStateFile(repo.live)))
     repo.plan.write_text(json.dumps(result), encoding="utf-8")
-    applied = run_apply(repo.plan, tree_id=TREE_ID, live=LiveStateFile(repo.live))
+    applied = run_apply(repo.plan, tree_id=TREE_ID, to=LiveStateFile(repo.live))
     assert applied.applied.complete
     return before - members(repo)
 

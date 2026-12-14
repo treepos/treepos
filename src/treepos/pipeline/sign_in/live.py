@@ -2,11 +2,9 @@
 
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, signed in with the credential the run's settings give: the
-runner's, or a raw token, which makes the result a preview. With none, it can't
-be read. Live GitHub is read as the account signed in as, which comes with it, and written through
-the same adapter, by apply only, which refuses a raw token before it opens anything.
-A snapshot of live GitHub comes with its digest, and other repos' files are read through the same
-credential.
+runner's, or a raw token, which makes the result a preview. It's read as the account signed in as,
+which comes with it, and written through the same adapter, by apply only, which opens it only with
+the runner's credential. Other repos' files are read through the same credential.
 
 Repos are read for the tree the run's settings name, by its ID.
 """
@@ -20,7 +18,7 @@ from treepos.adapters.github_api.opened import GitHub, with_token
 from treepos.adapters.memory_github.tables import writers
 from treepos.framework.run import Run
 from treepos.pipeline import memory_github
-from treepos.pipeline.errors import BootstrapError, Instead
+from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.managed import managed_by
 from treepos.pipeline.preview import RAW_TOKEN
 from treepos.pipeline.sign_in.credential import RawToken, RunnerCredential, read_token
@@ -38,7 +36,7 @@ class LiveStateFile:
 
 @dataclass(frozen=True)
 class LiveGitHub:
-    credential: RunnerCredential | RawToken | None = None  # what it signs in with, if given
+    credential: RunnerCredential | RawToken  # what it signs in with
 
 
 type LiveSource = LiveStateFile | LiveGitHub
@@ -85,14 +83,9 @@ def open_live(source: LiveSource, *, secrets: Secrets) -> Live:
             return _github(credential, secrets)
 
 
-def _github(credential: RunnerCredential | RawToken | None, secrets: Secrets) -> Live:
+def _github(credential: RunnerCredential | RawToken, secrets: Secrets) -> Live:
     """Live GitHub, signed in with `credential`, the runner's or a raw token."""
     match credential:
-        case None:
-            raise BootstrapError(
-                "reading GitHub signs in with a credential, and the run is given none",
-                instead=Instead.CREDENTIAL,
-            )
         case RunnerCredential():
             github = signed_in(credential, secrets)
             return Live(_reads(github), github.writers, None, (), github.identity, github.source)

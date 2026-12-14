@@ -22,11 +22,10 @@ from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.phases.apply.runner import Applied, apply
 from treepos.pipeline.apply.plan_file import read_plan
-from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.memory_github import from_live_state, readers, write_back, written
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.sign_in.credential import RunnerCredential
-from treepos.pipeline.sign_in.live import Live, LiveGitHub, LiveSource, LiveStateFile
+from treepos.pipeline.sign_in.live import Live, LiveGitHub, LiveStateFile
 from treepos.ports.sign_in import Account
 
 
@@ -43,20 +42,18 @@ class ApplyRun:
 type Applying = tuple[Outcome[Applied], str, Account | None]  # the plan applied, its ID, as whom
 
 
-def run_apply(plan: Path, *, tree_id: str, live: LiveSource, services: Services = REAL) -> ApplyRun:
-    """`plan` applied to the live state of the org it names, by the tree `tree_id` names; a
-    `BootstrapError` if it can't be. `services` are how it opens live GitHub."""
-    match live:
+def run_apply(
+    plan: Path, *, tree_id: str, to: LiveStateFile | RunnerCredential, services: Services = REAL
+) -> ApplyRun:
+    """`plan` applied to the live state of the org it names, by the tree `tree_id` names: `to` a
+    live-state file, or live GitHub signed in with the runner's credential; a `BootstrapError` if
+    it can't be. `services` are how it opens live GitHub."""
+    match to:
         case LiveStateFile(path=path):
             applied, plan_id, account = _to_file(plan, path, tree_id)
-        case LiveGitHub(credential=RunnerCredential()):
-            state = services.open_live(live, secrets=services.secrets)
+        case RunnerCredential():
+            state = services.open_live(LiveGitHub(to), secrets=services.secrets)
             applied, plan_id, account = _to_github(plan, state, tree_id)
-        case LiveGitHub():  # given none, or a raw token
-            raise BootstrapError(
-                "applying to GitHub needs the runner's credential, never a raw token",
-                instead=Instead.RUNNER_CREDENTIAL,
-            )
     return ApplyRun(applied.findings, applied.value, (), plan_id, tree_id, account)
 
 

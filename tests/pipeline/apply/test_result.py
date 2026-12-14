@@ -21,7 +21,7 @@ def test_the_result_says_each_operations_status_and_whether_all_applied(tmp_path
     live = LiveStateFile(made.live)
     plan: Any = plan_result(run_plan(made.top, tree_id=TREE_ID, live=live))
     made.plan.write_text(json.dumps(plan), encoding="utf-8")
-    result: Any = apply_result(run_apply(made.plan, tree_id=TREE_ID, live=live))
+    result: Any = apply_result(run_apply(made.plan, tree_id=TREE_ID, to=live))
     assert (result["command"], result["ok"], result["complete"]) == ("apply", True, True)
     assert result["plan_id"] == plan["plan_id"]
     assert len(plan["operations"]) == 2

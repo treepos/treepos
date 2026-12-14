@@ -18,7 +18,7 @@ from treepos.core.files import Branch
 from treepos.core.paths import NodePath
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.operations import CreateTeam
-from treepos.pipeline.errors import BootstrapError, Instead
+from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun, run_plan
 from treepos.pipeline.sign_in.credential import fine_grained_pat
@@ -120,12 +120,6 @@ def test_the_run_signs_in_before_it_reads_any_file(tmp_path: Path) -> None:
     assert run.plan is None
     assert [f.code for f in run.findings] == [Code.RENDER_ERROR]
     assert run.identity == Account(99, "treepos-bot")
-
-
-def test_a_run_given_no_credential_cant_sign_in_and_says_what_to_do(tmp_path: Path) -> None:
-    with pytest.raises(BootstrapError, match="the run is given none") as raised:
-        run_plan(runner_repo(tmp_path).top, tree_id=TREE_ID, live=LiveGitHub())
-    assert raised.value.instead is Instead.CREDENTIAL
 
 
 def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(

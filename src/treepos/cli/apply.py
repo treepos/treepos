@@ -40,11 +40,11 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
         applied = run_apply(
             arguments.plan,
             tree_id=arguments.tree_id,
-            live=options.live_source(arguments),
+            to=options.applied_to(arguments),
             services=services,
         )
     except (BootstrapError, options.SettingError) as error:
-        print(f"treepos apply: {options.said(error)}", file=sys.stderr)
+        print(f"treepos apply: {error}", file=sys.stderr)
         return 2
     result = apply_result(applied)
     log(applied.findings)

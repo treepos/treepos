@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from treepos.cli import options
-from treepos.pipeline.errors import BootstrapError, Instead
 from treepos.pipeline.sign_in.credential import (
     RawToken,
     TokenFile,
@@ -82,8 +81,32 @@ def test_a_raw_token_is_named_by_where_it_is(given: str, raw: RawToken) -> None:
     assert source(environ={"TREEPOS_CREDENTIAL": given}) == LiveGitHub(raw)
 
 
-def test_given_no_credential_github_is_read_with_none() -> None:
-    assert source() == LiveGitHub()
+def test_reading_github_with_no_credential_is_a_setting_error_saying_what_to_give() -> None:
+    with pytest.raises(options.SettingError, match="needs a credential: --credential") as raised:
+        source()
+    assert str(raised.value).endswith("or read a live-state file: --live-state <file>")
+
+
+def applied_to(*arguments: str) -> object:
+    """What `arguments` say `apply` applies to."""
+    return options.applied_to(parsed(*arguments))
+
+
+def test_apply_is_given_the_live_state_file_or_the_runners_credential() -> None:
+    assert applied_to("--live-state", "github.yaml") == LiveStateFile(Path("github.yaml"))
+    pat = ["--credential", "fine_grained_pat", "--account", "bot", "--token", "env:T"]
+    assert applied_to(*pat) == fine_grained_pat("bot", ["T"])
+
+
+@pytest.mark.parametrize(
+    "arguments", [[], ["--credential", "gh"]], ids=["no credential", "a raw token"]
+)
+def test_apply_without_the_runners_credential_is_a_setting_error_saying_what_to_give(
+    arguments: list[str],
+) -> None:
+    with pytest.raises(options.SettingError, match="credential, never a raw token") as raised:
+        applied_to(*arguments)
+    assert str(raised.value).endswith("or apply to the live-state file: --live-state <file>")
 
 
 def test_a_fine_grained_pat_is_its_account_and_each_token_in_order() -> None:
@@ -195,31 +218,3 @@ def test_an_id_is_a_whole_number_from_1_in_ascii_digits(text: str) -> None:
     environ = {"TREEPOS_CREDENTIAL": "app_installation", "TREEPOS_APP_ID": text}
     with pytest.raises(options.SettingError, match="an ID is a whole number from 1"):
         source("--app-key", "env:K", environ=environ)
-
-
-@pytest.mark.parametrize(
-    ("instead", "says"),
-    [
-        (None, "it can't"),
-        (
-            Instead.CREDENTIAL,
-            "it can't; give one: --credential fine_grained_pat or app_installation",
-        ),
-        (Instead.RUNNER_CREDENTIAL, "it can't; give one: --credential fine_grained_pat or"),
-    ],
-    ids=["nothing", "a credential", "the runner's credential"],
-)
-def test_a_run_that_cant_start_says_the_option_that_does_what_it_could_instead(
-    instead: Instead | None, says: str
-) -> None:
-    assert options.said(BootstrapError("it can't", instead=instead)).startswith(says)
-
-
-def test_applying_without_a_credential_says_the_live_state_file_could_be_applied_to() -> None:
-    said = options.said(BootstrapError("it can't", instead=Instead.RUNNER_CREDENTIAL))
-    assert said.endswith("or apply to the live-state file: --live-state <file>")
-
-
-def test_each_thing_a_run_could_do_instead_has_an_option_that_does_it() -> None:
-    for instead in Instead:  # one added without its option would raise here
-        options.said(BootstrapError("it can't", instead=instead))

@@ -66,7 +66,9 @@ def test_apply_refuses_a_raw_token_exiting_2(
     made = planned_repo(tmp_path)
     raw = ["--credential", "env:TREEPOS_TEST_TOKEN"]
     assert main(["apply", *made.tree_option, *made.plan_option, *raw], environ={}) == 2
-    assert "never a raw token" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert "never a raw token" in said
+    assert "TREEPOS_TEST_TOKEN" not in said  # where the token is is never repeated
 
 
 def test_a_write_github_refuses_exits_1_and_is_logged(
