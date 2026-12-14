@@ -13,7 +13,7 @@ from treepos.pipeline.sign_in.credential import app_installation, fine_grained_p
 from treepos.pipeline.sign_in.runner_credential import signed_in
 from treepos.ports.sign_in import Account
 
-PAT = fine_grained_pat("bot", ["KEY"])
+PAT = fine_grained_pat(["KEY"])
 
 
 @respx.mock
@@ -38,9 +38,8 @@ def test_an_app_signs_in_as_the_installation_its_settings_name() -> None:
 
 @respx.mock
 def test_a_key_that_cant_sign_in_stops_the_run_saying_why() -> None:
-    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(7, "someone")))
-    match = "key 1 signs in as someone, not the credential's account, bot"
-    with pytest.raises(BootstrapError, match=match):
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(401, json={"message": "Bad"}))
+    with pytest.raises(BootstrapError, match="no key of the credential signs in"):
         signed_in(PAT, HostSecrets(environ={"KEY": "k-secret"}))
 
 

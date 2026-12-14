@@ -9,9 +9,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class FineGrainedPat:
-    """A machine account's fine-grained PAT: each key is one of its tokens."""
-
-    account: str
+    """A machine account's fine-grained PAT: each key is one of its tokens, and the account is
+    the one the first that authenticates belongs to."""
 
 
 @dataclass(frozen=True)

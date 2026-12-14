@@ -110,7 +110,7 @@ def test_apply_reads_nothing_of_the_tree_only_the_plan_which_names_its_org(
     assert apply(made).findings == ()
 
 
-PAT = fine_grained_pat("treepos-bot", ["KEY"])
+PAT = fine_grained_pat(["KEY"])
 
 
 BOT = Account(99, "treepos-bot")

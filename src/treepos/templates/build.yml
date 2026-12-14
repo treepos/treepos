@@ -35,7 +35,6 @@ on:
 env:
   TREEPOS_TREE_ID: TREE_ID
   TREEPOS_CREDENTIAL: fine_grained_pat
-  TREEPOS_ACCOUNT: MACHINE_ACCOUNT
 
 concurrency:
   group: treepos

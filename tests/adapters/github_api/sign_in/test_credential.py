@@ -17,7 +17,7 @@ def test_a_fine_grained_pat_signs_in_with_a_client_retrying_as_the_runs_policy()
         side_effect=[httpx.Response(502), httpx.Response(200, json=user(42, "bot"))]
     )
     policy = quick()
-    sign_in(FineGrainedPat("bot"), [Key(1, "ghp_secret", "key 1")], policy)
+    sign_in(FineGrainedPat(), [Key(1, "ghp_secret", "key 1")], policy)
     assert policy.spent == pytest.approx(0.001)  # waited once, before trying again
 
 

@@ -1,4 +1,4 @@
-"""Signing in with a fine-grained PAT: the first key that authenticates, as the declared account."""
+"""Signing in with a fine-grained PAT: the first key that authenticates, as its own account."""
 
 from collections.abc import Mapping
 
@@ -14,7 +14,7 @@ KEYS = (
     Key(1, "k1-secret", "key 1's secret KEY_ONE"),
     Key(2, "k2-secret", "key 2's secret KEY_TWO"),
 )
-ME_AS = FineGrainedPat("acme-treepos")
+ME_AS = FineGrainedPat()
 
 
 def answers(by_key: Mapping[str, httpx.Response]) -> respx.Route:
@@ -53,23 +53,15 @@ def test_any_other_failure_stops_the_run_never_trying_the_next_key() -> None:
 
 
 @respx.mock
-def test_a_key_signing_in_as_anyone_else_stops_the_run_never_naming_the_key() -> None:
+def test_it_signs_in_as_whichever_account_its_first_working_key_belongs_to() -> None:
     answers({"k1-secret": httpx.Response(200, json=user(7, "someone"))})
-    with pytest.raises(SignInError, match="key 1 signs in as someone, not") as raised:
-        sign_in(ME_AS, KEYS)
-    assert "k1-secret" not in str(raised.value)
-
-
-@respx.mock
-def test_the_account_is_compared_as_github_compares_logins_ignoring_case() -> None:
-    answers({"k1-secret": ME})
-    assert sign_in(FineGrainedPat("Acme-Treepos"), KEYS).identity == Account(42, "acme-treepos")
+    assert sign_in(ME_AS, KEYS).identity == Account(7, "someone")
 
 
 @respx.mock
 def test_no_key_authenticating_stops_the_run() -> None:
     answers({"k1-secret": UNAUTHENTICATED, "k2-secret": UNAUTHENTICATED})
-    with pytest.raises(SignInError, match="no key of the credential signs in as acme-treepos"):
+    with pytest.raises(SignInError, match="no key of the credential signs in"):
         sign_in(ME_AS, KEYS)
 
 

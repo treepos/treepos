@@ -27,7 +27,7 @@ from treepos.ports.sign_in import Account
 
 ACME = NodePath(("acme",))
 BROKEN = "kind: organization\nspec: ["  # a top file that can't be rendered
-PAT = fine_grained_pat("treepos-bot", ["KEY"])  # the runner's credential
+PAT = fine_grained_pat(["KEY"])  # the runner's credential
 
 DEVS = written("team", "devs", github={"name": "devs", "parent": "Engineering"})
 ENG = written("team", "eng", github={"name": "Engineering", "privacy": "closed"})

@@ -18,7 +18,7 @@ from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile, open_live
 from treepos.ports.sign_in import Account
 
 TREE = Run("1", NodePath(("acme",)))
-PAT = fine_grained_pat("acme-treepos", ["TREEPOS_KEY"])  # the runner's credential
+PAT = fine_grained_pat(["TREEPOS_KEY"])  # the runner's credential
 
 
 def test_a_live_state_file_is_read_by_the_in_memory_github_and_snapshotted(
