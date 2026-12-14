@@ -84,6 +84,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `retrying.py` | The run's retry policy with waits of a millisecond, for a test of what's tried again |
 | `fake_github_api/` | A fake of each kind's GitHub client, through the in-memory GitHub, and `FakeGitHubApi`, all of them at once for a test that spans kinds |
 | `memory_live.py`, `sandbox.py`, `private_key.py` | Live state opened as signed-in GitHub over the in-memory one; the sandbox org's setup, waiting for GitHub to settle, and telling a write GitHub refused from one it took; a key to sign with |
+| `rate_limits.py` | The sandbox clients' retry policy, which stops the run at a rate limit, and `STOP`, which `tests/conftest.py` skips the rest of the run by |
 | `toy_type.py` | A toy object type, with inert hooks but those a test gives, and a run to give them |
 | `cases.py` | What a test case compares: `masked`, and `scoped` to what it's about |
 | `plans.py` | A plan's operations by what each is, never by where it is (`planned`, `operation`), an apply's `statuses`, and `edited_plan` to change a plan file |
@@ -168,14 +169,17 @@ it:
 - the test doubles of GitHub (`tests/support/fake_github_api/`, `github_answers.py`,
   `githubkit_client.py`, `api_errors.py`, `github_state.py`, `memory_live.py`, `retrying.py`),
   the contracts (`tests/contracts/`), and the sandbox tests and their support
-  (`tests/support/sandbox.py`);
+  (`tests/support/sandbox.py`, `rate_limits.py`);
 - githubkit, in `pyproject.toml` and `uv.lock`.
 
 A pull request that touches any of it has a passing sandbox run of its last commit before it's
 merged, and says so under *How it's tested*. The maintainer, who holds the CI org's token, makes
 the run with `pytest -m sandbox` against that org from a terminal, though not while the nightly run
 is running, as two runs undo each other's work. A failure GitHub's timing explains is run again,
-never merged past. The run signs in with its token as a fine-grained PAT
+never merged past. A rate limit stops the run, as
+[`rate_limits.py`](../../tests/support/rate_limits.py) says, since carrying on while limited may get
+the token banned: a stopped run isn't a passing one, so run it again once the limit resets. The run
+signs in with its token as a fine-grained PAT
 (`tests/adapters/github_api/sign_in/test_fine_grained_pat_sandbox.py`); signing in as an App isn't
 tested against GitHub yet, since no App is installed on the CI org.
 
@@ -277,6 +281,7 @@ sources file and a bounds document come with the options that read them.
   it's about, never the whole list, its order, or that there are none, so a warning another step
   adds breaks none of it; a run with nothing wrong shows it by being ok, or by its exit code.
 - **Nothing shared changes.** A test never changes a module-level value; it builds anything it
-  changes. No test depends on another's order.
+  changes. No test depends on another's order. The one exception is a sandbox run's stop at a
+  rate limit, which is meant to reach every later test (`tests/support/rate_limits.py`).
 - **No network, no clock, no real files.** A test that needs files uses a fake source, and one that
   must touch the disk uses `tmp_path`.

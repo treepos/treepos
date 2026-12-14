@@ -1,9 +1,13 @@
-"""Settings the whole suite shares."""
+"""Settings the whole suite shares, and a sandbox run's stop at a rate limit
+(`support/rate_limits.py`)."""
 
 import os
+from collections.abc import Generator
 
 import pytest
 from hypothesis import settings
+
+from tests.support.rate_limits import STOP
 
 # Property tests run the same examples every time, with no deadline, so a slow runner never fails
 # one that passes elsewhere. HYPOTHESIS_PROFILE=explore searches afresh, with more examples.
@@ -23,3 +27,21 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 @pytest.fixture
 def update_golden(request: pytest.FixtureRequest) -> bool:
     return bool(request.config.getoption("--update-golden"))
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    STOP.before(_sandbox(item))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    report = yield
+    STOP.after(report, _sandbox(item))
+    return report
+
+
+def _sandbox(item: pytest.Item) -> bool:
+    return item.get_closest_marker("sandbox") is not None
