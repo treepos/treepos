@@ -14,7 +14,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from treepos.cli.main import main
-from treepos.pipeline.top_file import TOP_FILE
+from treepos.pipeline.tree.top_file import TOP_FILE
 
 ROOT = Path(__file__).parents[2]
 TEMPLATES = ROOT / "src" / "treepos" / "templates"

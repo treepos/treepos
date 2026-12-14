@@ -16,7 +16,7 @@ from treepos.framework.placed import Placed
 from treepos.github.values.full_name import full_name, owner_and_name
 from treepos.github.values.login import same_login
 from treepos.kinds.organization.login import placed_login
-from treepos.pipeline.top_file import TopFile
+from treepos.pipeline.tree.top_file import TopFile
 from treepos.ports.source import Source, SourceError
 
 

@@ -12,9 +12,9 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.github.organization.model import ADDRESS
-from treepos.pipeline.credential import TokenVariable, fine_grained_pat
 from treepos.pipeline.errors import BootstrapError, Instead
-from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
+from treepos.pipeline.sign_in.credential import TokenVariable, fine_grained_pat
+from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile, open_live
 from treepos.ports.sign_in import Account
 
 TREE = Run("1", NodePath(("acme",)))

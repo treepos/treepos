@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from treepos.pipeline.credential import (
+from treepos.pipeline.errors import BootstrapError, Instead
+from treepos.pipeline.sign_in.credential import (
     KEY_PLACE,
     RawToken,
     RunnerCredential,
@@ -25,10 +26,9 @@ from treepos.pipeline.credential import (
     fine_grained_pat,
     key_variable,
 )
-from treepos.pipeline.errors import BootstrapError, Instead
-from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
-from treepos.pipeline.settings import login, tree_id
-from treepos.pipeline.top_file import TOP_FILE
+from treepos.pipeline.sign_in.live import LiveGitHub, LiveSource, LiveStateFile
+from treepos.pipeline.sign_in.settings import login, tree_id
+from treepos.pipeline.tree.top_file import TOP_FILE
 
 
 class SettingError(Exception):

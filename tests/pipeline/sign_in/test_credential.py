@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 
 from treepos.adapters.host.secrets import HostSecrets
-from treepos.pipeline.credential import (
+from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.sign_in.credential import (
     RawToken,
     RunnerCredential,
     TokenFile,
@@ -23,7 +24,6 @@ from treepos.pipeline.credential import (
     key_variable,
     read_token,
 )
-from treepos.pipeline.errors import BootstrapError
 from treepos.ports.sign_in import AppInstallation, FineGrainedPat
 
 TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoed

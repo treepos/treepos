@@ -18,9 +18,9 @@ from tests.support.walk import written
 from treepos.adapters.memory_github.live_state import load
 from treepos.adapters.renderer_none.parse import parse
 from treepos.pipeline.apply.run import run_apply
-from treepos.pipeline.live import LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
+from treepos.pipeline.sign_in.live import LiveStateFile
 
 ALICE, BOB = 2, 3
 

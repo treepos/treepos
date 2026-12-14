@@ -9,8 +9,8 @@ from tests.support.walk import built_ok, written
 
 from treepos.adapters.memory_source import MemorySource
 from treepos.core.files import Branch, FileAt
-from treepos.pipeline.top_file import top_file
-from treepos.pipeline.top_source import TopOrg, TopSource
+from treepos.pipeline.tree.source import TopOrg, TopSource
+from treepos.pipeline.tree.top_file import top_file
 from treepos.ports.source import SourceError
 
 ELSEWHERE = FileAt("acme/platform-config", Branch("main"), "teams/devs.yaml")

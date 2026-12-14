@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from treepos.cli import options
-from treepos.pipeline.credential import (
+from treepos.pipeline.errors import BootstrapError, Instead
+from treepos.pipeline.sign_in.credential import (
     RawToken,
     TokenFile,
     TokenGh,
@@ -17,8 +18,7 @@ from treepos.pipeline.credential import (
     app_installation,
     fine_grained_pat,
 )
-from treepos.pipeline.errors import BootstrapError, Instead
-from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
+from treepos.pipeline.sign_in.live import LiveGitHub, LiveSource, LiveStateFile
 
 TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoed
 

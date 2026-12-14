@@ -8,8 +8,8 @@ from tests.support.github_answers import API, user
 from tests.support.private_key import private_key
 
 from treepos.adapters.host.secrets import HostSecrets
-from treepos.pipeline.credential import app_installation, fine_grained_pat
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.sign_in.credential import app_installation, fine_grained_pat
 from treepos.pipeline.sign_in.runner_credential import signed_in
 from treepos.ports.sign_in import Account
 

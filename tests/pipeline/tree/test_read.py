@@ -11,8 +11,8 @@ from treepos.core.codes import Code
 from treepos.core.files import Branch
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
-from treepos.pipeline.top_file import top_file
-from treepos.pipeline.top_tree import compile_top
+from treepos.pipeline.tree.read import compile_top
+from treepos.pipeline.tree.top_file import top_file
 
 ACME = NodePath(("acme",))
 ELSEWHERE = written(

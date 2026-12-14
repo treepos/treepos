@@ -18,8 +18,8 @@ from treepos.kinds.organization.top import TOP, top_problem
 from treepos.kinds.renderer.none import RENDERER_NONE
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
-from treepos.pipeline.top_file import TopFile
-from treepos.pipeline.top_source import TopOrg, TopSource
+from treepos.pipeline.tree.source import TopOrg, TopSource
+from treepos.pipeline.tree.top_file import TopFile
 from treepos.ports.source import Source
 
 _NONE = RENDERER_NONE.name
