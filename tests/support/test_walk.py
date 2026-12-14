@@ -11,6 +11,7 @@ from tests.support.people import people
 from tests.support.walk import built, built_codes, built_ok, compiled, read_files, written
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt, Revision
+from treepos.kinds.organization.top import TOP as TOP_HOLDS
 
 ORG = organization(github={"members": ["will"]}, people=people())
 TOP = FileAt("tree", Branch("main"), "org.yaml")
@@ -58,6 +59,20 @@ def test_a_tree_is_compiled_from_the_files_it_is_given() -> None:
     }
     outcome = compiled(files, TOP)
     assert (outcome.findings, outcome.value is not None) == ((), True)
+
+
+def test_a_top_file_holding_a_ref_is_read_through_it_given_what_the_top_file_holds() -> None:
+    files: Mapping[str, Mapping[Revision, Mapping[str, str]]] = {
+        "tree": {
+            Branch("main"): {
+                TOP.path: json.dumps(written("ref/file", "acme", file="acme.yaml")),
+                "acme.yaml": json.dumps(ORG),
+            }
+        }
+    }
+    tree = compiled(files, TOP, holds=TOP_HOLDS).value
+    assert tree is not None
+    assert (tree.placed.definition.name, tree.placed.handle) == ("organization", "acme")
 
 
 def test_a_file_that_cant_be_read_is_a_finding_of_the_compile() -> None:
