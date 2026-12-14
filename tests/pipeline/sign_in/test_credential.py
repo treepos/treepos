@@ -88,14 +88,9 @@ def test_what_keeps_the_host_from_giving_a_token_is_a_bootstrap_error() -> None:
     assert "gh auth token failed: not logged in" in refused(TokenGh(), run=gh_says("", code=1))
 
 
-def test_a_fine_grained_pat_is_its_accounts_keys_in_order() -> None:
-    made = fine_grained_pat("acme-treepos", ["FIRST", "NEXT"])
-    assert made == RunnerCredential(FineGrainedPat("acme-treepos"), ("FIRST", "NEXT"))
-
-
-def test_a_fine_grained_pats_account_is_a_login() -> None:
-    with pytest.raises(ValueError, match="isn't a GitHub login"):
-        fine_grained_pat("acme treepos", ["KEY"])
+def test_a_fine_grained_pat_is_its_keys_in_order() -> None:
+    made = fine_grained_pat(["FIRST", "NEXT"])
+    assert made == RunnerCredential(FineGrainedPat(), ("FIRST", "NEXT"))
 
 
 def test_an_app_installation_is_its_app_its_installation_and_its_keys() -> None:

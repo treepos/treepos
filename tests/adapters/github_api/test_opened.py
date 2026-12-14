@@ -60,7 +60,7 @@ def test_each_repo_is_read_alone_once_for_all_that_reads_it() -> None:
 @respx.mock
 def test_a_credential_signs_in_as_its_account_with_a_reader_and_writer_of_each_type() -> None:
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(42, "bot")))
-    github = signed_in(FineGrainedPat("bot"), [Key(1, TOKEN, "key 1")])
+    github = signed_in(FineGrainedPat(), [Key(1, TOKEN, "key 1")])
     assert github.identity == Account(42, "bot")
     assert set(github.readers(none_managed)) == set(github.writers())
 
@@ -71,5 +71,5 @@ def test_a_credential_signs_in_retrying_as_the_policy_its_given() -> None:
         side_effect=[httpx.Response(502), httpx.Response(200, json=user(42, "bot"))]
     )
     policy = quick()
-    signed_in(FineGrainedPat("bot"), [Key(1, TOKEN, "key 1")], retrying=policy)
+    signed_in(FineGrainedPat(), [Key(1, TOKEN, "key 1")], retrying=policy)
     assert policy.spent == pytest.approx(0.001)  # waited once, before trying again

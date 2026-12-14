@@ -27,7 +27,7 @@ from treepos.pipeline.sign_in.credential import (
     key_variable,
 )
 from treepos.pipeline.sign_in.live import LiveGitHub, LiveSource, LiveStateFile
-from treepos.pipeline.sign_in.settings import login, tree_id
+from treepos.pipeline.sign_in.settings import tree_id
 from treepos.pipeline.tree.top_file import TOP_FILE
 
 
@@ -130,16 +130,6 @@ def _form(text: str) -> str | RawToken:
     )
 
 
-def _account(text: str) -> str:
-    """The machine account `text` names, never repeating it."""
-    try:
-        return login(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(
-            "an account is a GitHub login: letters, digits and hyphens"
-        ) from None
-
-
 def _whole(text: str) -> int:
     """The ID `text` is, never repeating it."""
     if not (text.isascii() and text.isdigit()) or int(text) < 1:
@@ -153,12 +143,6 @@ CREDENTIAL = Setting(
     _form,
     f"what GitHub is signed in to with: the runner's credential, {RUNNER_FORMS}, or where a raw"
     f" token is, {FORMS}",
-)
-ACCOUNT = Setting(
-    "--account",
-    "TREEPOS_ACCOUNT",
-    _account,
-    f"the machine account a {FINE_GRAINED_PAT} credential's tokens belong to",
 )
 APP_ID = Setting(
     "--app-id", "TREEPOS_APP_ID", _whole, f"the App an {APP_INSTALLATION} credential signs in as"
@@ -174,7 +158,7 @@ INSTALLATION_ID = Setting(
 def credential(parser: argparse.ArgumentParser) -> None:
     """The credential's settings, and where its keys are read, each key's flag repeated, tried in
     order."""
-    settings(parser, CREDENTIAL, ACCOUNT, APP_ID, INSTALLATION_ID)
+    settings(parser, CREDENTIAL, APP_ID, INSTALLATION_ID)
     place = _checked(key_variable)
     parser.add_argument(
         "--token",
@@ -236,10 +220,9 @@ def _needed(arguments: argparse.Namespace, setting: Setting) -> Any:
 def _credential(arguments: argparse.Namespace) -> RunnerCredential | RawToken | None:
     form = arguments.credential
     if form == FINE_GRAINED_PAT:
-        account = _needed(arguments, ACCOUNT)
         if not arguments.token:
             raise SettingError(f"{FINE_GRAINED_PAT} needs at least one --token {KEY_PLACE}")
-        return fine_grained_pat(account, arguments.token)
+        return fine_grained_pat(arguments.token)
     if form == APP_INSTALLATION:
         app_id, installation_id = (_needed(arguments, s) for s in (APP_ID, INSTALLATION_ID))
         if not arguments.app_key:

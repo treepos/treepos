@@ -4,8 +4,9 @@ each read once at bootstrap from where it is, never what it is.
 A key or a token given as a value would end up in shell history, process listings and CI logs, so
 each is only ever named by where it is. The runner's credential is what it signs in as, a machine
 account's fine-grained tokens or an App's installation, and the environment variable each of its
-keys is read from, tried in order. A raw token is in an environment variable, a file, standard input
-or gh's login; it can only read, and makes a result a preview.
+keys is read from, tried in order: holding a key is the authority to act as its account. A raw
+token is in an environment variable, a file, standard input or gh's login; it can only read, and
+makes a result a preview.
 
 Nothing here ever repeats where a raw token is, or what it holds: either could be a token pasted in
 the wrong place. The GitHub adapter checks what's read is a token, before any HTTP library can
@@ -17,7 +18,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
-from treepos.github.values.login import login
 from treepos.github.values.secret_name import secret_name
 from treepos.pipeline.errors import BootstrapError
 from treepos.ports.secrets import Secrets, SecretUnreadable
@@ -33,10 +33,9 @@ class RunnerCredential:
     keys: tuple[str, ...]
 
 
-def fine_grained_pat(account: str, keys: Iterable[str]) -> RunnerCredential:
-    """The machine account `account`'s fine-grained tokens, read from `keys`; a `ValueError` if
-    `account` isn't a login."""
-    return RunnerCredential(FineGrainedPat(login(account)), tuple(keys))
+def fine_grained_pat(keys: Iterable[str]) -> RunnerCredential:
+    """A machine account's fine-grained tokens, read from `keys`."""
+    return RunnerCredential(FineGrainedPat(), tuple(keys))
 
 
 def app_installation(app_id: int, installation_id: int, keys: Iterable[str]) -> RunnerCredential:

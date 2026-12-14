@@ -49,14 +49,13 @@ runner repo, changed by a pull request like the workflows themselves.
 |---|---|---|
 | The tree's ID, which every mark names: a fresh UUID, never changed while the tree's marks stand | `--tree-id` | `TREEPOS_TREE_ID` |
 | The credential: `fine_grained_pat` or `app_installation` | `--credential` | `TREEPOS_CREDENTIAL` |
-| The machine account a `fine_grained_pat`'s tokens belong to | `--account` | `TREEPOS_ACCOUNT` |
 | The App an `app_installation` signs in as, and its installation, by their IDs | `--app-id`, `--installation-id` | `TREEPOS_APP_ID`, `TREEPOS_INSTALLATION_ID` |
 | Where each key is: `env:<VAR>`, the variable holding it, repeated and tried in order | `--token`, or `--app-key` for an App | None: `build.yml` names each in the step |
 
 A plan against live GitHub signs in with these alone, before it reads any file, then reads the
 tree once, from the top file down. The template signs in with `fine_grained_pat`. For an App, set
 `TREEPOS_CREDENTIAL: app_installation`, `TREEPOS_APP_ID` and `TREEPOS_INSTALLATION_ID` in its
-`env` in place of `TREEPOS_ACCOUNT`, and in each step that runs treepos give
+`env`, and in each step that runs treepos give
 `--app-key env:TREEPOS_APP_KEY`, with `TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}` in the
 step's `env`, in place of the token's.
 
@@ -76,7 +75,9 @@ straight after one is uploaded may not find it; run it again.
 ## The credential
 
 The credential the run's settings give is what a run signs in as: a fine-grained personal access
-token (`fine_grained_pat`) or a GitHub App installation (`app_installation`).
+token (`fine_grained_pat`), as the account its first working token belongs to, or a GitHub App
+installation (`app_installation`). The plan names that account, and apply signs in as it or
+refuses the plan.
 Either needs access to **all the org's repositories**, so it can read and mark every one,
 including the runner repo and the repos treepos makes, and these permissions. A token's resource
 owner is the org, and its account an owner of the org, since a token can do no more than its

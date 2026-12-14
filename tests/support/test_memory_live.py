@@ -16,7 +16,7 @@ from treepos.ports.sign_in import Account
 
 BOT = Account(99, "treepos-bot")
 
-PAT = fine_grained_pat("treepos-bot", ["KEY"])  # never read: signing in is the test's
+PAT = fine_grained_pat(["KEY"])  # never read: signing in is the test's
 
 
 def test_signing_in_makes_the_account_the_creator_of_what_the_github_makes() -> None:

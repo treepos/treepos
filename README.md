@@ -52,8 +52,7 @@ the token itself: `--credential env:GITHUB_TOKEN`, `file:<path>`, `stdin` or `gh
 token`. A plan read with a raw token is a preview, so it's never applied.
 
 ```sh
-treepos plan .treepos/base.yaml --credential fine_grained_pat --account acme-treepos \
-  --token env:TREEPOS_TOKEN
+treepos plan .treepos/base.yaml --credential fine_grained_pat --token env:TREEPOS_TOKEN
 ```
 
 To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner's

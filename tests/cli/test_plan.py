@@ -126,13 +126,12 @@ def test_without_a_live_state_file_or_a_credential_plan_exits_2_saying_what_to_g
     assert not repo.plan.exists()
 
 
-def test_the_runners_credential_given_without_its_account_exits_2_saying_so(
+def test_the_runners_credential_given_without_a_key_exits_2_saying_so(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = runner_repo(tmp_path)
-    given = ["--credential", "fine_grained_pat", "--token", "env:TREEPOS_TEST_TOKEN"]
-    assert main(["plan", *repo.top_arguments, *given], environ={}) == 2
-    assert "--account or TREEPOS_ACCOUNT" in capsys.readouterr().err
+    assert main(["plan", *repo.top_arguments, "--credential", "fine_grained_pat"], environ={}) == 2
+    assert "at least one --token" in capsys.readouterr().err
 
 
 @respx.mock
@@ -144,7 +143,7 @@ def test_the_runners_credential_signs_in_from_its_settings_and_plans_no_preview(
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(bot, "treepos-bot")))
     github(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
     repo = runner_repo(tmp_path)
-    settings = {"TREEPOS_CREDENTIAL": "fine_grained_pat", "TREEPOS_ACCOUNT": "treepos-bot"}
+    settings = {"TREEPOS_CREDENTIAL": "fine_grained_pat"}
     given = ["--token", "env:TREEPOS_TEST_TOKEN", *repo.plan_out_option]
     assert main(["plan", *repo.top_arguments, *given], environ=settings) == 0
     made = plan_of(repo)

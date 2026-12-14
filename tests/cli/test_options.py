@@ -94,8 +94,8 @@ def applied_to(*arguments: str) -> object:
 
 def test_apply_is_given_the_live_state_file_or_the_runners_credential() -> None:
     assert applied_to("--live-state", "github.yaml") == LiveStateFile(Path("github.yaml"))
-    pat = ["--credential", "fine_grained_pat", "--account", "bot", "--token", "env:T"]
-    assert applied_to(*pat) == fine_grained_pat("bot", ["T"])
+    pat = ["--credential", "fine_grained_pat", "--token", "env:T"]
+    assert applied_to(*pat) == fine_grained_pat(["T"])
 
 
 @pytest.mark.parametrize(
@@ -109,11 +109,10 @@ def test_apply_without_the_runners_credential_is_a_setting_error_saying_what_to_
     assert str(raised.value).endswith("or apply to the live-state file: --live-state <file>")
 
 
-def test_a_fine_grained_pat_is_its_account_and_each_token_in_order() -> None:
+def test_a_fine_grained_pat_is_each_token_in_order() -> None:
     tokens = ["--token", "env:FIRST", "--token", "env:NEXT"]
-    environ = {"TREEPOS_ACCOUNT": "acme-treepos"}
-    made = source("--credential", "fine_grained_pat", *tokens, environ=environ)
-    assert made == LiveGitHub(fine_grained_pat("acme-treepos", ["FIRST", "NEXT"]))
+    made = source("--credential", "fine_grained_pat", *tokens)
+    assert made == LiveGitHub(fine_grained_pat(["FIRST", "NEXT"]))
 
 
 def test_an_app_installation_is_its_app_its_installation_and_each_key() -> None:
@@ -125,8 +124,7 @@ def test_an_app_installation_is_its_app_its_installation_and_each_key() -> None:
 @pytest.mark.parametrize(
     ("arguments", "says"),
     [
-        (["--credential", "fine_grained_pat", "--token", "env:T"], "--account or TREEPOS_ACCOUNT"),
-        (["--credential", "fine_grained_pat", "--account", "bot"], "at least one --token"),
+        (["--credential", "fine_grained_pat"], "at least one --token"),
         (["--credential", "app_installation", "--app-key", "env:K"], "--app-id or TREEPOS_APP_ID"),
         (
             ["--credential", "app_installation", "--app-id", "1", "--app-key", "env:K"],
@@ -138,7 +136,7 @@ def test_an_app_installation_is_its_app_its_installation_and_each_key() -> None:
             "at least one --app-key",
         ),
     ],
-    ids=["no account", "no token", "no App", "no installation", "no App key"],
+    ids=["no token", "no App", "no installation", "no App key"],
 )
 def test_the_runners_credential_without_what_its_type_needs_is_a_setting_error(
     arguments: list[str], says: str
@@ -152,8 +150,8 @@ def test_a_live_state_file_needs_no_credential() -> None:
 
 
 def test_every_setting_is_read_before_the_run_so_one_its_credential_doesnt_take_is_too() -> None:
-    with pytest.raises(options.SettingError, match="TREEPOS_ACCOUNT: an account is"):
-        source("--credential", "gh", environ={"TREEPOS_ACCOUNT": "not a login"})
+    with pytest.raises(options.SettingError, match="TREEPOS_APP_ID: an ID is"):
+        source("--credential", "gh", environ={"TREEPOS_APP_ID": "not an ID"})
 
 
 @pytest.mark.parametrize(
@@ -164,7 +162,6 @@ def test_every_setting_is_read_before_the_run_so_one_its_credential_doesnt_take_
         ["--credential", "file:"],
         ["--token", TOKEN],
         ["--app-key", TOKEN],
-        ["--account", TOKEN],
         ["--app-id", TOKEN],
         ["--installation-id", TOKEN],
     ],
@@ -174,7 +171,6 @@ def test_every_setting_is_read_before_the_run_so_one_its_credential_doesnt_take_
         "file:",
         "as a --token",
         "as an --app-key",
-        "as the account",
         "as the App's ID",
         "as its installation's",
     ],
@@ -193,15 +189,11 @@ def test_anything_else_is_a_usage_error_never_echoed(
     [
         ({"TREEPOS_CREDENTIAL": TOKEN}, "TREEPOS_CREDENTIAL: a credential is"),
         (
-            {"TREEPOS_CREDENTIAL": "fine_grained_pat", "TREEPOS_ACCOUNT": TOKEN},
-            "TREEPOS_ACCOUNT: an account is a GitHub login",
-        ),
-        (
             {"TREEPOS_CREDENTIAL": "app_installation", "TREEPOS_APP_ID": TOKEN},
             "TREEPOS_APP_ID: an ID is a whole number",
         ),
     ],
-    ids=["the credential", "the account", "the App's ID"],
+    ids=["the credential", "the App's ID"],
 )
 def test_a_credential_variable_read_wrong_is_a_setting_error_never_echoed(
     environ: dict[str, str], says: str
