@@ -5,11 +5,11 @@ package, [`src/treepos/templates`](../src/treepos/templates):
 
 - **The pointer**, `.github/workflows/treepos.yml`, from
   [`pointer.yml`](../src/treepos/templates/pointer.yml): when to run, such as on a merge to the
-  runner file's folder, on a schedule and by hand; which treepos version; which environment holds
+  top file's folder, on a schedule and by hand; which treepos version; which environment holds
   the credential's keys; and whether to apply.
 - **`build.yml`**, `.github/workflows/build.yml`, from
-  [`build.yml`](../src/treepos/templates/build.yml): the jobs, which install that treepos version
-  from PyPI, plan, and apply the plan when `apply` is on.
+  [`build.yml`](../src/treepos/templates/build.yml): the run's settings, and the jobs, which
+  install that treepos version from PyPI, plan, and apply the plan when `apply` is on.
 
 The pointer calls `build.yml` in the same repo with `secrets: inherit`, which hands each job its
 environment's secrets. They're copies in the runner repo, not a workflow called from this one,
@@ -32,9 +32,38 @@ because `secrets: inherit` passes nothing to a workflow in another organization.
    ```
 
 3. Make the [credential](#the-credential) and the [environment](#the-environment).
-4. Adjust the rest of the pointer: its triggers, the environment's name, and `apply`, which stays
-   `false` until plans are trusted. `build.yml` also takes `runner`, the runner file, which is
-   `.treepos/runner.yaml` unless you say otherwise.
+4. In `build.yml`, fill in [the run's settings](#the-runs-settings), and put the org in the top
+   file, `.treepos/base.yaml`, the file its steps name.
+5. Adjust the rest of the pointer: its triggers, the environment's name, and `apply`, which stays
+   `false` until plans are trusted.
+
+## The run's settings
+
+A run is given the top file, which holds the org, and its settings, as options of `treepos` or the
+environment variables beside them; a flag wins over its variable. `build.yml` sets the variables
+in its `env`, so every job reads the same ones, and names the top file and the key's place in each
+step that runs treepos. Each is reviewed config in the runner repo, changed by a pull request like
+the workflows themselves.
+
+| Setting | Flag | Variable |
+|---|---|---|
+| The tree's ID, which every mark names: a fresh UUID, never changed while the tree's marks stand | `--tree-id` | `TREEPOS_TREE_ID` |
+| The credential: `fine_grained_pat` or `app_installation` | `--credential` | `TREEPOS_CREDENTIAL` |
+| The machine account a `fine_grained_pat`'s tokens belong to | `--account` | `TREEPOS_ACCOUNT` |
+| The App an `app_installation` signs in as, and its installation, by their IDs | `--app-id`, `--installation-id` | `TREEPOS_APP_ID`, `TREEPOS_INSTALLATION_ID` |
+| Where each key is: `env:<VAR>`, the variable holding it, repeated and tried in order | `--token`, or `--app-key` for an App | None: `build.yml` names each in the step |
+
+A plan against live GitHub signs in with these alone, before it reads any file, then reads the
+tree once, from the top file down. The template signs in with `fine_grained_pat`. For an App, set
+`TREEPOS_CREDENTIAL: app_installation`, `TREEPOS_APP_ID` and `TREEPOS_INSTALLATION_ID` in its
+`env` in place of `TREEPOS_ACCOUNT`, and in each step that runs treepos give
+`--app-key env:TREEPOS_APP_KEY`, with `TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}` in the
+step's `env`, in place of the token's.
+
+To rotate a key, add the new one second, `--token env:TREEPOS_TOKEN_NEXT`, with its secret in the
+step's `env` beside the first: it's used only if the first stops signing in. Once a run has used
+it, move it first, then remove and revoke the old one. A key's variable that's unset or empty,
+as an environment secret that isn't there leaves it, stops the run rather than being skipped.
 
 ## Which treepos runs
 
@@ -46,8 +75,8 @@ straight after one is uploaded may not find it; run it again.
 
 ## The credential
 
-The runner file's `credential` is what a run signs in as: a fine-grained personal access token
-(`credential/fine_grained_pat`) or a GitHub App installation (`credential/app_installation`).
+The credential the run's settings give is what a run signs in as: a fine-grained personal access
+token (`fine_grained_pat`) or a GitHub App installation (`app_installation`).
 Either needs access to **all the org's repositories**, so it can read and mark every one,
 including the runner repo and the repos treepos makes, and these permissions. A token's resource
 owner is the org, and its account an owner of the org, since a token can do no more than its
@@ -73,14 +102,15 @@ write GitHub refuses is an `apply_error`.
 ## The environment
 
 Every job runs in the environment the pointer names, which holds the credential's keys as
-environment secrets, named as the runner file's `runner_secret/environment_secret`s name them, so
-each name has to be one GitHub stores: letters, digits and `_`, not starting with a digit. In
-the runner repo's **Settings → Environments**, make it, add each key as a secret, and limit it to
-the `main` branch, so only what's merged can reach the keys.
+environment secrets: `TREEPOS_TOKEN`, as `build.yml` names it, or each name you give it there,
+which has to be one GitHub stores: letters, digits and `_`, not starting with a digit or
+`GITHUB_`. In the runner repo's **Settings → Environments**, make it, add each key as a secret,
+and limit it to the `main` branch, so only what's merged can reach the keys. `build.yml` hands
+each key to the one step that runs treepos, in the variable of the same name.
 
 ## What a run does
 
-1. **Plan**, in the environment, signed in with the runner object's credential. The runner repo
+1. **Plan**, in the environment, signed in with the runner's credential. The runner repo
    is never removed, since `build.yml` passes its ID, and the plan records the workflow run. The
    plan is kept as the run's `treepos-plan` artifact, even when planning fails, so its findings can
    be read.
@@ -120,8 +150,8 @@ check them yet, and how you set the repo up is your call.
 `build.yml` only installs treepos and runs its commands, with the flags a runner needs; anything
 else you need around it, such as another trigger or a notification, is yours to add. In a workflow
 of your own, install treepos as [`build.yml`](../src/treepos/templates/build.yml)'s install step
-does, in a step with no secrets, and give the job's secrets, as `TREEPOS_SECRETS`, only to the step
-that runs it.
+does, in a step with no secrets, and give the credential's keys, each in the variable its
+`--token` or `--app-key` names, only to the step that runs it.
 
 If you write your own, keep what `build.yml` keeps: one run at a time, every job that signs in in
 the credential's environment, and apply only to the plan the same run made.

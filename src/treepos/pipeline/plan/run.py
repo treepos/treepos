@@ -1,16 +1,14 @@
-"""Running `plan`: compile the tree from the runner file, then plan it against live state.
+"""Running `plan`: the tree read from the top file, then planned against live state.
 
 Live state is read from a live-state file, the in-memory GitHub's, whose snapshot the plan records
-so apply can tell it's applied to that file; or from live GitHub, signed in with the runner's
-credential or a raw token. A runner, or its credential, that couldn't be built has its findings
-for the result, when it's to sign in: there's nothing to sign in with. The runner file, and
-every file a ref reads from its folder, is read from disk, the checkout the runner runs in, so
-reading it makes no preview. Once the run has signed in to GitHub, the tree is compiled again,
-reading every other repo a ref points into from GitHub, which makes no preview of its own: the
-runner object, its credential among them, is read from the folder alone, so the second compile
-reads it the same. The run is told the runner repo's ID, as `--runner-repo-id` gives it, and the
-account live state is read as, which their types spare (`github/repository/spare.py`,
-`github/org_member/spare.py`).
+so apply can tell it's applied to that file; or from live GitHub, signed in first with the
+credential the run's settings give, the runner's or a raw token, which needs no file of the tree.
+Then the tree is read once, from the top file down: the top file, and every file a ref reads from
+its folder, from disk, the checkout the runner runs in, so reading it makes no preview; every other
+repo a ref points into from GitHub. A top file that doesn't hold an org has its findings for the
+result. The run is told the tree's ID, as its settings give it, which every mark names; the runner
+repo's ID, as `--runner-repo-id` gives it; and the account live state is read as, which their
+types spare (`github/repository/spare.py`, `github/org_member/spare.py`).
 """
 
 from dataclasses import dataclass, field, replace
@@ -20,21 +18,16 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
 from treepos.framework.run import Run
 from treepos.kinds.organization.login import login
-from treepos.kinds.runner import held
 from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
-from treepos.pipeline.live import LiveGitHub, LiveSource
+from treepos.pipeline.live import LiveSource
 from treepos.pipeline.preview import preview
-from treepos.pipeline.runner_folder import runner_folder
-from treepos.pipeline.runner_source import OtherRepos
-from treepos.pipeline.runner_tree import (
-    RunnerTree,
-    compile_runner,
-)
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.stamp import Stamp, new
+from treepos.pipeline.top_file import top_file
+from treepos.pipeline.top_tree import compile_top
 from treepos.ports.sign_in import Account
 
 
@@ -44,40 +37,46 @@ class PlanRun:
     plan: Plan | None  # none when the tree couldn't be read as far as its org
     preview: tuple[str, ...]  # every reason it's a preview, as the result format names them
     snapshot: str | None = None  # the live state's digest, which the plan was made against
-    tree_id: str | None = None  # the tree's ID, which the runner object declares
+    tree_id: str | None = None  # the tree's ID, as the run's settings give it
     identity: Account | None = None  # the account it was read as, which it's applied as
     stamp: Stamp = field(default_factory=new)  # the plan's ID, and when it was planned
 
 
 def run_plan(
-    runner: Path,
+    top: Path,
     *,
+    tree_id: str,
     live: LiveSource,
     runner_repo_id: int | None = None,
     run_id: str | None = None,
     services: Services = REAL,
 ) -> PlanRun:
-    """The plan for the tree `runner` roots; a `BootstrapError` if the run can't start.
-    `runner_repo_id` is the runner repo's ID, which is never removed; `run_id` the workflow run
-    planning, which the plan records; `services` are how it opens live state and stamps the plan."""
+    """The plan for the tree `top`, the top file, holds, whose ID is `tree_id`; a
+    `BootstrapError` if the run can't start. `runner_repo_id` is the runner repo's ID, which is
+    never removed; `run_id` the workflow run planning, which the plan records; `services` are how
+    it opens live state and stamps the plan."""
     stamped = replace(services.stamp(), run_id=run_id)
-    folder = runner_folder(runner)
-    compiled = compile_runner(folder)
-    top = compiled.top
-    if _unsigned(live, compiled):
-        return PlanRun(compiled.findings, None, (), stamp=stamped)
-    state = services.open_live(live, secrets=services.secrets, runner=compiled.tree)
-    if state.source is not None and top is not None:  # signed in: other repos can be read now
-        compiled = compile_runner(folder, OtherRepos(state.source, login(top)))
-        top = compiled.top
-    reasons = preview(state.preview)
-    if compiled.tree is None or top is None:
-        return PlanRun(compiled.findings, None, reasons, snapshot=state.snapshot, stamp=stamped)
-    tree = held.tree_id(compiled.tree)
-    run = Run(tree, top.node, runner_repo_id, None if state.account is None else state.account.id)
-    observed = observe(login(top), state.read(run), run=run)
+    file = top_file(top)
+    state = services.open_live(live, secrets=services.secrets)
+    compiled = compile_top(file, state.source)
+    tree, reasons = compiled.value, preview(state.preview)
+    unplanned = PlanRun(
+        compiled.findings,
+        None,
+        reasons,
+        snapshot=state.snapshot,
+        tree_id=tree_id,
+        identity=state.account,
+        stamp=stamped,
+    )
+    if tree is None:
+        return unplanned
+    run = Run(
+        tree_id, tree.node, runner_repo_id, None if state.account is None else state.account.id
+    )
+    observed = observe(login(tree), state.read(run), run=run)
     found = (*compiled.findings, *observed.findings)
-    wanted = desired(compiled.tree, run)
+    wanted = desired(tree, run)
     reconciled = reconcile(
         wanted.wanted,
         observed.value,
@@ -87,23 +86,4 @@ def run_plan(
         wanted_alone=wanted.alone,
         run=run,
     )
-    findings = (*found, *reconciled.findings)
-    return PlanRun(
-        findings,
-        reconciled.value,
-        reasons,
-        snapshot=state.snapshot,
-        tree_id=tree,
-        identity=state.account,
-        stamp=stamped,
-    )
-
-
-def _unsigned(live: LiveSource, compiled: RunnerTree) -> bool:
-    """Whether the runner's own credential is to sign in, but it, the runner or its top org
-    couldn't be built: their errors are the result, since there's nothing to sign in with."""
-    if live != LiveGitHub():
-        return False
-    declared = None if compiled.tree is None else held.credential(compiled.tree)
-    unread = declared is None or compiled.top is None
-    return unread and any(finding.effect is not None for finding in compiled.findings)
+    return replace(unplanned, findings=(*found, *reconciled.findings), plan=reconciled.value)

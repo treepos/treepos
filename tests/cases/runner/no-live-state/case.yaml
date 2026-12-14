@@ -1,4 +1,4 @@
 # A live-state file that isn't there: the run can't start, so nothing is written.
-run: [plan, --runner, repos/acme/acme-runner/.treepos/runner.yaml, --live-state, missing.yaml]
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, missing.yaml]
 exit: 2
 about: all

@@ -146,11 +146,6 @@ def org(**fields: Any) -> dict[str, Any]:
     } | fields
 
 
-def installation(id: int) -> dict[str, Any]:
-    """The App's installation on an org, as its read gives it."""
-    return {"id": id}
-
-
 def membership(state: str, role: str = "member") -> dict[str, Any]:
     """Someone's membership of an org or a team, as its read gives it."""
     return {"state": state, "role": role}

@@ -56,8 +56,17 @@ def test_apply_without_a_live_state_file_signs_in_with_the_runners_credential_so
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     made = planned_repo(tmp_path)
-    assert main(["apply", *made.plan_option, *made.runner_option]) == 2
+    assert main(["apply", *made.top_arguments, *made.plan_option], environ={}) == 2
     assert "--live-state" in capsys.readouterr().err  # it says how to apply to a file instead
+
+
+def test_apply_refuses_a_raw_token_exiting_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made = planned_repo(tmp_path)
+    raw = ["--credential", "env:TREEPOS_TEST_TOKEN"]
+    assert main(["apply", *made.top_arguments, *made.plan_option, *raw], environ={}) == 2
+    assert "never a raw token" in capsys.readouterr().err
 
 
 def test_a_write_github_refuses_exits_1_and_is_logged(
@@ -79,8 +88,8 @@ def test_apply_reads_the_plan_plan_writes_by_default(
 ) -> None:
     made = repo(tmp_path)
     monkeypatch.chdir(tmp_path)
-    assert main(["plan", *made.runner_option, *made.live_option]) == 0
-    assert main(["apply", *made.runner_option, *made.live_option]) == 0
+    assert main(["plan", *made.top_arguments, *made.live_option]) == 0
+    assert main(["apply", *made.top_arguments, *made.live_option]) == 0
     assert read(tmp_path / "treepos-apply.json")["complete"] is True
 
 
@@ -107,5 +116,5 @@ def test_a_result_that_cant_be_written_exits_2_after_logging(
 ) -> None:
     made = planned_repo(tmp_path)
     out = ["--out", str(tmp_path / "missing" / "applied.json")]
-    assert main(["apply", *made.plan_option, *made.runner_option, *made.live_option, *out]) == 2
+    assert main(["apply", *made.top_arguments, *made.plan_option, *made.live_option, *out]) == 2
     assert "can't be written" in capsys.readouterr().err

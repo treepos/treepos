@@ -35,8 +35,8 @@ def nested(file: int, level: int, last: int) -> dict[str, Any]:
 
 def deepest() -> Files:
     """The org, then a line of files as long as the cap takes, each nesting repos as deep as it
-    can: the org file is the line's second file, after the runner's."""
-    last = MAX_HOPS - 2
+    can: the org file, the top file, is the line's first."""
+    last = MAX_HOPS - 1
     files: Files = {"org": [team("d1")]}
     return files | {f"d{f}": [nested(f, 1, last)] for f in range(1, last + 1)}
 

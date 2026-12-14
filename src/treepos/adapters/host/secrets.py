@@ -1,24 +1,14 @@
-"""The host's secrets: its environment, standard input, files and gh's login.
+"""The host's secrets: its environment, standard input, files and gh's login."""
 
-In Actions, the workflow passes the job's secrets as one JSON object, `TREEPOS_SECRETS`, since it
-can't know their names; a secret is read from it, or else from the environment variable of the
-same name, as on a laptop. A `TREEPOS_SECRETS` that isn't an object of strings can't be read, never
-read as no secrets: an unreadable input is never read as nothing. What's wrong with it is never
-quoted, since it holds secrets.
-"""
-
-import json
 import os
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, TextIO, cast
+from typing import Any, TextIO
 
 from treepos.ports.secrets import SecretUnreadable
-
-SECRETS = "TREEPOS_SECRETS"  # the job's secrets, as the workflow passes them
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -35,10 +25,6 @@ class HostSecrets:
     def __repr__(self) -> str:
         return "HostSecrets()"
 
-    def secret(self, name: str) -> str | None:
-        # TREEPOS_SECRETS is read again for each secret: a credential has few keys.
-        return _handed(self.environ).get(name, self.environ.get(name))
-
     def variable(self, name: str) -> str | None:
         return self.environ.get(name)
 
@@ -50,21 +36,6 @@ class HostSecrets:
 
     def gh_token(self) -> str:
         return _gh(self.run)
-
-
-def _handed(environ: Mapping[str, str]) -> Mapping[str, str]:
-    """The secrets the workflow handed the job in `TREEPOS_SECRETS`, if it did."""
-    if SECRETS not in environ:
-        return {}
-    try:
-        handed: object = json.loads(environ[SECRETS])
-    except json.JSONDecodeError:
-        raise SecretUnreadable(f"{SECRETS} isn't JSON") from None  # its text would quote secrets
-    if not isinstance(handed, dict) or not all(
-        isinstance(value, str) for value in cast(dict[object, object], handed).values()
-    ):
-        raise SecretUnreadable(f"{SECRETS} isn't an object of secrets, each a string")
-    return cast(dict[str, str], handed)
 
 
 def _file(path: Path, where: str) -> str:

@@ -39,11 +39,11 @@ class GitHub:
 
 
 def signed_in(
-    credential: Credential, org: str, keys: Iterable[Key], *, retrying: Retrying | None = None
+    credential: Credential, keys: Iterable[Key], *, retrying: Retrying | None = None
 ) -> GitHub:
-    """GitHub signed in to with `credential`, for `org`, with the first of `keys` that works; a
+    """GitHub signed in to with `credential`, with the first of `keys` that works; a
     `SignInError` if none can. A test passes a quicker `retrying`."""
-    signed = sign_in(credential, org, keys, retrying or Retrying())
+    signed = sign_in(credential, keys, retrying or Retrying())
     return _opened(signed.transport, signed.identity)
 
 

@@ -17,15 +17,12 @@ def test_a_fine_grained_pat_signs_in_with_a_client_retrying_as_the_runs_policy()
         side_effect=[httpx.Response(502), httpx.Response(200, json=user(42, "bot"))]
     )
     policy = quick()
-    sign_in(FineGrainedPat("bot"), "acme", [Key(1, "ghp_secret", "key 1")], policy)
+    sign_in(FineGrainedPat("bot"), [Key(1, "ghp_secret", "key 1")], policy)
     assert policy.spent == pytest.approx(0.001)  # waited once, before trying again
 
 
 @respx.mock
-def test_an_app_signs_in_on_the_runs_org_each_client_retrying_as_the_runs_policy() -> None:
-    respx.get(f"{API}/orgs/acme/installation").mock(
-        side_effect=[httpx.Response(503), httpx.Response(200, json={"id": 458})]
-    )
+def test_an_app_signs_in_as_its_installation_retrying_as_the_runs_policy() -> None:
     respx.post(f"{API}/app/installations/458/access_tokens").mock(
         side_effect=[
             httpx.Response(502),
@@ -35,6 +32,6 @@ def test_an_app_signs_in_on_the_runs_org_each_client_retrying_as_the_runs_policy
     respx.get(f"{API}/installation/repositories").mock(
         return_value=httpx.Response(200, json={"total_count": 0, "repositories": []})
     )
-    policy = quick()  # an installation of its own, whose token githubkit hasn't cached
-    sign_in(AppInstallation(123), "acme", [Key(1, private_key(), "key 1")], policy)
-    assert policy.spent == pytest.approx(0.002)  # the App's client waited once, the installation's
+    policy = quick()
+    sign_in(AppInstallation(123, 458), [Key(1, private_key(), "key 1")], policy)
+    assert policy.spent == pytest.approx(0.001)  # waited once, before taking the token again

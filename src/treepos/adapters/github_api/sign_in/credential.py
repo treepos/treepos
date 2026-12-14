@@ -1,5 +1,5 @@
 """Signing in with a credential, as its kind says. Every client it builds retries as the run's
-`Retrying` says, so one budget covers the run. An App signs in for the run's org."""
+`Retrying` says, so one budget covers the run."""
 
 from collections.abc import Iterable
 from functools import partial
@@ -11,7 +11,7 @@ from treepos.adapters.github_api.sign_in.signed_in import SignedIn
 from treepos.ports.sign_in import AppInstallation, Credential, FineGrainedPat, Key
 
 
-def sign_in(credential: Credential, org: str, keys: Iterable[Key], retrying: Retrying) -> SignedIn:
+def sign_in(credential: Credential, keys: Iterable[Key], retrying: Retrying) -> SignedIn:
     """`credential` signed in with the first of `keys` that works; a `SignInError` if none can."""
     match credential:
         case FineGrainedPat():
@@ -20,4 +20,4 @@ def sign_in(credential: Credential, org: str, keys: Iterable[Key], retrying: Ret
             )
         case AppInstallation():
             connect = partial(app_client, retrying=retrying)
-            return app_installation.sign_in(credential, org, keys, connect=connect)
+            return app_installation.sign_in(credential, keys, connect=connect)

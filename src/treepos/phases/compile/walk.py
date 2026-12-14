@@ -47,6 +47,7 @@ def build(
     above: Above = (),
     entry: bool = False,
     holds: Holds | None = None,
+    told: Callable[[Placed[Any]], None] | None = None,
 ) -> Outcome[Built | None]:
     """The object a file holds, built, with the findings of everything written in it.
 
@@ -54,9 +55,11 @@ def build(
     of: for a node kind, `within` and the object's handle. A ref is resolved through `resolve`.
     `above` are the pass-throughs above the file's object, in the files that bring it in; `entry`
     says the file is a child node's entry, so its object is that node whatever it holds; `holds`
-    is what the field the file stands in holds, none for the top file.
+    is what the field the file stands in holds, none for the top file. `told` is told the file's
+    object, past any pass-throughs around it, once it's validated, before anything in it is
+    resolved.
     """
-    walk = _Walk(catalogue, file_node, resolve, above, holds)
+    walk = _Walk(catalogue, file_node, resolve, above, holds, told)
     built = walk.unwrapped(document, within=within, at=FieldPath(), entry=entry)
     return Outcome(built, tuple(walk.findings))
 
@@ -69,12 +72,14 @@ class _Walk:
         resolve: Resolve | None,
         above: Above,
         holds: Holds | None,
+        told: Callable[[Placed[Any]], None] | None = None,
     ) -> None:
         self.catalogue = catalogue
         self.file_node = file_node
         self.resolve = resolve
         self.above = above  # the pass-throughs above where the walk is
         self.holds = holds  # what the field the file stands in holds, if one does
+        self.told = told  # told the file's object, the first that's no pass-through, if anyone is
         self.in_ref = False  # walking a ref's own fields, none of which may be a ref
         self.findings: list[Finding] = []
 
@@ -86,6 +91,9 @@ class _Walk:
         placed = outcome.value
         if placed is None:
             return None
+        if self.told is not None and placed.definition.kind.role is not Role.PASS_THROUGH:
+            told, self.told = self.told, None
+            told(placed)  # before anything in it is resolved
         # A node kind needs a handle, which the catalogue checks, so a node always has one.
         is_node = _is_node(placed.definition, placed.spec, entry)
         node = within.child(cast(str, placed.handle)) if is_node else within
@@ -106,7 +114,7 @@ class _Walk:
         """A file's object, built, or the child it passes through if it's a pass-through, wrapped:
         whoever holds the file takes the child as its position takes it."""
         declared = isinstance(document, dict)
-        definition = self._declared(cast(Held, document)) if declared else None
+        definition = _declared(self.catalogue, cast(Held, document)) if declared else None
         if definition is not None and definition.kind.role is Role.REF and self.holds is not None:
             return self.ref(cast(Held, document), self.holds, within=within, at=at)
         if definition is None or definition.kind.role is not Role.PASS_THROUGH:
@@ -128,29 +136,13 @@ class _Walk:
         is, as `object` will decide, or for a ref in a field `holds` says, the node its file is
         the entry of; for a pass-through, its own child's. A child that isn't valid is in
         `within`, as its findings will say."""
-        while (passed := self._passed(child)) is not None:
-            child = passed
-        definition, handle = self._declared(child), child.get("handle")
-        node = within
-        if definition is not None and isinstance(handle, str):
-            if definition.kind.role is Role.REF and holds is not None:
-                node = entry_node(self.catalogue, holds, handle, within=within, otherwise=within)
-            elif _is_node(definition, _spec(definition, child), entry):
-                node = within.child(handle)
+        node = _node_of(self.catalogue, child, within, holds, entry)
         outer = self.above
         self.above = (*outer, (wrapper, len(node.handles)))
         try:
             yield
         finally:
             self.above = outer
-
-    def _passed(self, document: Held) -> Held | None:
-        """What `document` passes through, if it's a pass-through with a child written as one."""
-        definition, spec = self._declared(document), document.get("spec")
-        if definition is None or definition.kind.role is not Role.PASS_THROUGH:
-            return None
-        child = cast(dict[str, object], spec).get(CHILD) if isinstance(spec, dict) else None
-        return cast(Held, child) if isinstance(child, dict) else None
 
     def _child(self, wrapper: Built, at: FieldPath) -> Held | None:
         """What a pass-through passes through, if it's an object written as a mapping."""
@@ -175,7 +167,7 @@ class _Walk:
         at: FieldPath,
     ) -> Built | None:
         """A held object, once it's a kind its holder takes in `field`."""
-        definition = self._declared(document)
+        definition = _declared(self.catalogue, document)
         if definition is not None and definition.kind.role is Role.REF:
             return self.ref(document, holds, within=within, at=at)
         if definition is not None and definition.kind.role is Role.PASS_THROUGH:
@@ -261,13 +253,6 @@ class _Walk:
                     Finding(problem.code, self.file_node, problem.params, at / problem.at)
                 )
 
-    def _declared(self, document: Held) -> KindDef[Any] | None:
-        """The definition `document` names, if it names one; validating it says why not."""
-        kind = document.get("kind")
-        if not isinstance(kind, str) or kind not in self.catalogue:
-            return None
-        return self.catalogue.definition(kind)
-
     def _takes(self, holds: Holds, definition: KindDef[Any], at: FieldPath, node: NodePath) -> bool:
         """Whether a field that `holds` says takes the kind; if not, it's an error of `node`'s."""
         if definition.kind.role is Role.CONTRACT:
@@ -279,6 +264,50 @@ class _Walk:
             self.findings.append(Finding(Code.SCHEMA_INVALID, node, {"problem": problem}, at))
             return False
         return True
+
+
+def object_node(document: object, catalogue: Catalogue, within: NodePath) -> NodePath:
+    """The node a file's object is, read from the file's document before it's walked, as the walk
+    will decide it: its handle's, under `within`, past any pass-throughs around it, if it's a
+    node; else `within`."""
+    if not isinstance(document, dict):
+        return within
+    return _node_of(catalogue, cast(Held, document), within, None, entry=False)
+
+
+def _node_of(
+    catalogue: Catalogue, document: Held, within: NodePath, holds: Holds | None, entry: bool
+) -> NodePath:
+    """The node `document` is, past any pass-throughs around it, before it's walked: the node it
+    is, as `_Walk.object` will decide, or for a ref in a field `holds` says, the node its file is
+    the entry of. One that isn't valid is in `within`, as its findings will say."""
+    while (passed := _passed(catalogue, document)) is not None:
+        document = passed
+    definition, handle = _declared(catalogue, document), document.get("handle")
+    if definition is None or not isinstance(handle, str):
+        return within
+    if definition.kind.role is Role.REF and holds is not None:
+        return entry_node(catalogue, holds, handle, within=within, otherwise=within)
+    return (
+        within.child(handle) if _is_node(definition, _spec(definition, document), entry) else within
+    )
+
+
+def _passed(catalogue: Catalogue, document: Held) -> Held | None:
+    """What `document` passes through, if it's a pass-through with a child written as one."""
+    definition, spec = _declared(catalogue, document), document.get("spec")
+    if definition is None or definition.kind.role is not Role.PASS_THROUGH:
+        return None
+    child = cast(dict[str, object], spec).get(CHILD) if isinstance(spec, dict) else None
+    return cast(Held, child) if isinstance(child, dict) else None
+
+
+def _declared(catalogue: Catalogue, document: Held) -> KindDef[Any] | None:
+    """The definition `document` names, if it names one; validating it says why not."""
+    kind = document.get("kind")
+    if not isinstance(kind, str) or kind not in catalogue:
+        return None
+    return catalogue.definition(kind)
 
 
 def _is_node(definition: KindDef[Any], spec: object, entry: bool) -> bool:

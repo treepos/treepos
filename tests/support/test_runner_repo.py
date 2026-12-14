@@ -4,8 +4,7 @@ import json
 from pathlib import Path
 
 from tests.support.github_state import live_state
-from tests.support.org import organization
-from tests.support.runner import runner
+from tests.support.repo import TREE_ID
 from tests.support.runner_repo import acme, runner_repo
 from tests.support.walk import built, written
 from treepos.cli.main import main
@@ -30,11 +29,6 @@ def test_what_a_test_gives_is_written_where_the_runner_reads_it(tmp_path: Path) 
     assert [(op["op"], op["target"]["name"]) for op in plan["operations"]] == [("create", "devs")]
 
 
-def test_a_runner_the_test_gives_is_written_instead_of_the_default_ref(tmp_path: Path) -> None:
-    repo = runner_repo(tmp_path, runner=runner(organization()))
-    assert "ref/file" not in repo.runner.read_text(encoding="utf-8")
-
-
 def test_text_is_written_as_it_is_so_a_test_can_break_a_file(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path, org="kind: organization\nspec: [", live="orgs: [")
     assert (repo.folder / "org.yaml").read_text(encoding="utf-8") == "kind: organization\nspec: ["
@@ -48,24 +42,17 @@ def test_the_live_state_a_test_gives_is_the_one_written(tmp_path: Path) -> None:
 
 def test_the_options_name_the_files_each_command_reads_and_writes(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path)
-    assert repo.plan_arguments == [
-        "plan",
-        "--runner",
-        str(repo.runner),
-        "--live-state",
-        str(repo.live),
-        "--out",
-        str(repo.plan),
-    ]
+    top = [str(repo.top), "--tree-id", TREE_ID]
+    live = ["--live-state", str(repo.live)]
+    assert repo.plan_arguments == ["plan", *top, *live, "--out", str(repo.plan)]
     assert repo.apply_arguments == [
         "apply",
+        *top,
         "--plan",
         str(repo.plan),
-        "--runner",
-        str(repo.runner),
-        "--live-state",
-        str(repo.live),
+        *live,
         "--out",
         str(repo.applied),
     ]
-    assert repo.folder == repo.runner.parent
+    assert repo.folder == repo.top.parent
+    assert repo.top.name == "org.yaml"

@@ -1,6 +1,6 @@
 """A finding: what a phase found, about which node, and where in the object.
 
-A phase never sets a finding's level: its code says the default, and the runner's `checks` may
+A phase never sets a finding's level: its code says the default, and the run's `checks` may
 change it later.
 """
 

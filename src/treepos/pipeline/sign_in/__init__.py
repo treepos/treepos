@@ -1,1 +1,1 @@
-"""Signing in with the runner object's credential, as its kind says."""
+"""Signing in with the runner's credential, as the run's settings give it."""

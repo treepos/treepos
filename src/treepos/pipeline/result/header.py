@@ -1,12 +1,12 @@
 """The result header: what every command's result starts with, in the result format's subset.
 
 Findings are ordered by node, file and line. Each keeps its code's default level until the
-runner's `checks` can change it, and says where it was written once a file was read: its repo,
+run's `checks` can change it, and says where it was written once a file was read: its repo,
 revision, file and line, with the field's path among its params. The tree is named by its
-`tree_id`, the ID its runner object declares, where the run read it, and the account it read or
-applied as is its `identity`, or none. The treepos that ran is its `engine`, named by its version,
-which names a release. The format's `sources`, `scope`, `overrides` and `not_checked`, and a
-finding's link, column, commit, `via`, `related` and `lowered_by`, come with what makes them.
+`tree_id`, as the run's settings give it, or none, and the account it read or applied as is its
+`identity`, or none. The treepos that ran is its `engine`, named by its version, which names a
+release. The format's `sources`, `scope` and `not_checked`, and a finding's link, column, commit,
+`via`, `related` and `lowered_by`, come with what makes them.
 """
 
 from collections.abc import Iterable, Sequence

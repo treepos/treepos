@@ -1,0 +1,3 @@
+kind: team
+handle: devs
+spec: {github: {name: devs}}

@@ -23,7 +23,7 @@ from treepos.framework.pass_through import Above
 from treepos.phases.compile.entry import entry_node
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.reading import Reading
-from treepos.phases.compile.walk import Resolve, build
+from treepos.phases.compile.walk import Resolve, build, object_node
 from treepos.ports.renderer import Failure, Rendered, RenderFailure, Scope
 from treepos.ports.source import NoRepo, NotAFile, SourceError
 
@@ -38,7 +38,7 @@ def read_file(
     *,
     renderer: str,
     within: NodePath,
-    file_node: NodePath,
+    file_node: NodePath | None,
     line: Line = (),
     above: Above = (),
     entry: bool = False,
@@ -46,8 +46,12 @@ def read_file(
 ) -> Outcome[Built | None]:
     """The object `at` holds, built, with every finding in it located; `above` are the
     pass-throughs above it, in the files that bring it in, and `holds` what the field it stands in
-    holds, none for the top file."""
+    holds, none for the top file. `file_node` is the node the file is the input of, or none for
+    the node its object is, as the top file is its top object's, the root's while it can't be
+    rendered. The top file's object is told to `reading.told_top` as soon as it's validated."""
+    is_top, own_node = not line, file_node is None
     line = (*line, (at, renderer))
+    file_node = NodePath() if file_node is None else file_node
     scope = Scope(entry=at.path, read=lambda path: reading.source.read(replace(at, path=path)))
     if renderer not in reading.renderers:
         params = {"renderer": renderer}
@@ -58,6 +62,8 @@ def read_file(
         return Outcome(None, (_unreadable(error, at, file_node, reading),))
     except RenderFailure as failure:
         return Outcome(None, (_render_finding(failure, at, file_node),))
+    if own_node:
+        file_node = object_node(rendered.value, reading.catalogue, within)
     walked = build(
         rendered.value,
         catalogue=reading.catalogue,
@@ -67,6 +73,7 @@ def read_file(
         above=above,
         entry=entry,
         holds=holds,
+        told=reading.told_top if is_top else None,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)

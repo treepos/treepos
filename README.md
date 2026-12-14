@@ -8,7 +8,7 @@ turn. A **runner** repo reads the tree from files in GitHub and makes GitHub mat
 > **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
 > org's settings, teams, members and team members, its repos, and the custom properties that mark
 > them, against live GitHub or a live-state file, and applies a plan to either. Its files are read
-> from the runner file's folder, and refs into other repos from GitHub, once a run signs in to it, a
+> from the top file's folder, and refs into other repos from GitHub, once a run signs in to it, a
 > pinned commit only where it's on a branch of its repo. Who can read and write what those refs
 > bring in isn't checked yet.
 
@@ -27,13 +27,14 @@ It needs Python 3.14 or later, which `uv` fetches if it's missing.
 
 ## Try it
 
-From a runner repo, whose runner file, `.treepos/runner.yaml` by convention, declares the tree's
-ID, `tree`, and holds the org or refs its file:
+From a runner repo, whose top file, `.treepos/base.yaml` by convention, holds the org, given the
+tree's ID, which every mark names, by `--tree-id` or `TREEPOS_TREE_ID`:
 
 ```sh
-treepos plan --runner .treepos/runner.yaml --live-state github.yaml
-treepos apply --runner .treepos/runner.yaml --live-state github.yaml
-treepos plan --runner .treepos/runner.yaml --live-state github.yaml --out -  # nothing left
+export TREEPOS_TREE_ID=4f1c2e9a-0b7d-4e7a-9c2e-1d3b5a6f8e21
+treepos plan .treepos/base.yaml --live-state github.yaml
+treepos apply .treepos/base.yaml --live-state github.yaml
+treepos plan .treepos/base.yaml --live-state github.yaml --out -  # nothing left
 ```
 
 `github.yaml` is the state of an in-memory GitHub, in the form
@@ -41,20 +42,24 @@ treepos plan --runner .treepos/runner.yaml --live-state github.yaml --out -  # n
 reads. `plan` writes the plan to `treepos-plan.json`, and `apply` applies it to the same file,
 rewriting it to the state it leaves; any comments in it are lost. Results go to `--out`, and
 findings to stderr. Without `--runner-repo-id`, a warning says no repo is spared, and a runner repo
-no node declares is kept with a warning to declare it. The marks name the tree by its declared
-`tree`.
+no node declares is kept with a warning to declare it.
 
-To plan against live GitHub instead, leave out `--live-state`: the run signs in with the runner
-object's `credential`, a `credential/fine_grained_pat` or a `credential/app_installation`, with
-the permissions [docs/actions.md](docs/actions.md#the-credential) lists, whose keys it reads from
-the secrets they name: in Actions from `TREEPOS_SECRETS`, the job's secrets as JSON, and
-otherwise from environment variables of those names. Or name where a raw token that
-can read the org is, never the token itself: `--credential env:GITHUB_TOKEN`, `file:<path>`,
-`stdin` or `gh`, for `gh auth token`. A plan read with a raw token is a preview, so it's never applied.
+To plan against live GitHub instead, leave out `--live-state` and give a credential: the
+runner's, `fine_grained_pat` or `app_installation`, given as
+[docs/actions.md](docs/actions.md#the-runs-settings) says, each key named by the environment
+variable it's in, never given itself. Or name where a raw token that can read the org is, never
+the token itself: `--credential env:GITHUB_TOKEN`, `file:<path>`, `stdin` or `gh`, for `gh auth
+token`. A plan read with a raw token is a preview, so it's never applied.
 
-To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner
-object's `credential`, never a raw token. It applies only a plan that isn't a preview: one planned
-with the runner's credential. The runner file and the files beside it are read from disk.
+```sh
+treepos plan .treepos/base.yaml --credential fine_grained_pat --account acme-treepos \
+  --token env:TREEPOS_TOKEN
+```
+
+To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner's
+credential, given the same way, never a raw token. It applies only a plan that isn't a preview: one
+planned with the runner's credential, by the tree `--tree-id` names. The top file and the files
+beside it are read from disk.
 
 Each command exits `0` when it ran with no error, as warnings don't count; `1` when it ran with
 errors, so what they held or refused isn't planned or applied and the rest is; and `2` when it

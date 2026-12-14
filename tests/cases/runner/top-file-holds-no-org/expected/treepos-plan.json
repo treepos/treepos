@@ -1,0 +1,40 @@
+{
+  "result": "[RESULT]",
+  "command": "plan",
+  "engine": {
+    "version": "[VERSION]"
+  },
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "tree_id": "812044",
+  "identity": null,
+  "preview": [],
+  "findings": [
+    {
+      "code": "top_file_invalid",
+      "level": "error",
+      "node": "",
+      "summary": "the top file holds team, not organization",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "org.yaml",
+        "line": null
+      },
+      "params": {
+        "problem": "the top file holds team, not organization"
+      }
+    }
+  ],
+  "plan_id": "00000000-0000-4000-8000-000000000001",
+  "planned_at": "2026-11-28T00:00:00Z",
+  "run_id": null,
+  "snapshot": "[SNAPSHOT]",
+  "applicable": false,
+  "held": [],
+  "operations": []
+}

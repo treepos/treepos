@@ -37,7 +37,7 @@ def plan_of(repo: RunnerRepo) -> Any:
 
 def plan_with_token(repo: RunnerRepo, *options: str) -> list[str]:
     """`plan`, reading GitHub with a raw token rather than a live-state file."""
-    return ["plan", *repo.runner_option, *TOKEN, *repo.plan_out_option, *options]
+    return ["plan", *repo.top_arguments, *TOKEN, *repo.plan_out_option, *options]
 
 
 def test_a_clean_plan_is_written_to_out_and_exits_0(tmp_path: Path) -> None:
@@ -48,30 +48,46 @@ def test_a_clean_plan_is_written_to_out_and_exits_0(tmp_path: Path) -> None:
     assert ("create", "team") in planned(made)
 
 
-def test_a_runner_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: Path) -> None:
-    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
+def test_a_top_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: Path) -> None:
+    repo = runner_repo(tmp_path, org=acme(teams=[written("ref/file", "devs", file="devs.yaml")]))
     work = tmp_path / "work"
     work.mkdir()
-    repo.runner.replace(work / "acme.yaml")
-    (repo.folder / "org.yaml").replace(work / "org.yaml")
-    arguments = ["plan", "--runner", str(work / "acme.yaml"), *repo.live_option]
+    repo.top.replace(work / "base.yaml")
+    (work / "devs.yaml").write_text(json.dumps(DEVS), encoding="utf-8")
+    arguments = ["plan", str(work / "base.yaml"), "--tree-id", TREE_ID, *repo.live_option]
     assert main([*arguments, *repo.plan_out_option]) == 0
     made = plan_of(repo)
     assert made["tree_id"] == TREE_ID
-    assert ("create", "team") in planned(made)  # the team org.yaml, beside it, declares
+    assert ("create", "team") in planned(made)  # the team devs.yaml, beside it, declares
 
 
-def test_the_runner_file_must_be_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_top_file_must_be_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repo = runner_repo(tmp_path)
-    assert main(["plan", *repo.live_option, *repo.plan_out_option]) == 2
-    assert "--runner" in capsys.readouterr().err
+    assert main(["plan", "--tree-id", TREE_ID, *repo.live_option, *repo.plan_out_option]) == 2
+    assert "<top file>" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("environ", "code"), [({}, 2), ({"TREEPOS_TREE_ID": TREE_ID}, 0)], ids=["none", "a variable"]
+)
+def test_the_trees_id_is_given_by_its_flag_or_else_its_variable(
+    tmp_path: Path, environ: dict[str, str], code: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = runner_repo(tmp_path)
+    arguments = ["plan", str(repo.top), *repo.live_option, *repo.plan_out_option]
+    assert main(arguments, environ=environ) == code
+    if code == 2:
+        assert "--tree-id or TREEPOS_TREE_ID" in capsys.readouterr().err
+        assert not repo.plan.exists()
+    else:
+        assert plan_of(repo)["tree_id"] == TREE_ID
 
 
 def test_out_dash_writes_the_result_to_stdout(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = runner_repo(tmp_path)
-    assert main(["plan", *repo.runner_option, *repo.live_option, "--out", "-"]) == 0
+    assert main(["plan", *repo.top_arguments, *repo.live_option, "--out", "-"]) == 0
     assert json.loads(capsys.readouterr().out)["command"] == "plan"
 
 
@@ -87,7 +103,7 @@ def test_error_findings_are_logged_written_and_exit_1(
 
 
 def test_an_error_that_stops_the_run_exits_2_and_is_still_written(tmp_path: Path) -> None:
-    repo = runner_repo(tmp_path, runner=acme())  # a runner file holding another kind
+    repo = runner_repo(tmp_path, org=DEVS)  # a top file holding another kind
     assert main(repo.plan_arguments) == 2
     assert plan_of(repo)["applicable"] is False
 
@@ -101,13 +117,39 @@ def test_a_run_that_cant_start_exits_2_saying_why_and_writes_nothing(
     assert not repo.plan.exists()
 
 
-def test_without_a_live_state_file_the_runners_credential_isnt_read_yet_so_plan_exits_2(
+def test_without_a_live_state_file_or_a_credential_plan_exits_2_saying_what_to_give(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = runner_repo(tmp_path)
-    assert main(["plan", *repo.runner_option, *repo.plan_out_option]) == 2
-    assert "--credential" in capsys.readouterr().err  # it says how to read with a raw token
+    assert main(["plan", *repo.top_arguments, *repo.plan_out_option], environ={}) == 2
+    assert "--credential" in capsys.readouterr().err  # it says how to give one
     assert not repo.plan.exists()
+
+
+def test_the_runners_credential_given_without_its_account_exits_2_saying_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = runner_repo(tmp_path)
+    given = ["--credential", "fine_grained_pat", "--token", "env:TREEPOS_TEST_TOKEN"]
+    assert main(["plan", *repo.top_arguments, *given], environ={}) == 2
+    assert "--account or TREEPOS_ACCOUNT" in capsys.readouterr().err
+
+
+@respx.mock
+def test_the_runners_credential_signs_in_from_its_settings_and_plans_no_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
+    bot = 99  # the machine account, a member nobody declares
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(bot, "treepos-bot")))
+    github(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
+    repo = runner_repo(tmp_path)
+    settings = {"TREEPOS_CREDENTIAL": "fine_grained_pat", "TREEPOS_ACCOUNT": "treepos-bot"}
+    given = ["--token", "env:TREEPOS_TEST_TOKEN", *repo.plan_out_option]
+    assert main(["plan", *repo.top_arguments, *given], environ=settings) == 0
+    made = plan_of(repo)
+    assert (made["preview"], made["identity"]["login"]) == ([], "treepos-bot")
+    assert "t0k-secret" not in capsys.readouterr().err
 
 
 def github(
@@ -192,7 +234,7 @@ def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
 ) -> None:
     repo = runner_repo(tmp_path, org=acme(teams=[BROKEN]))
     out = ["--out", str(tmp_path / "missing" / "plan.json")]
-    assert main(["plan", *repo.runner_option, *repo.live_option, *out]) == 2
+    assert main(["plan", *repo.top_arguments, *repo.live_option, *out]) == 2
     log = capsys.readouterr().err
     assert "unknown_field" in log
     assert "can't be written" in log

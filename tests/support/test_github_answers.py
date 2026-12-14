@@ -5,7 +5,6 @@ from tests.support.github_answers import (
     branch,
     comparison,
     contents,
-    installation,
     invitation,
     membership,
     org,
@@ -40,8 +39,7 @@ def test_an_org_is_acme_and_holds_what_it_is_given() -> None:
     assert "plan" not in org()
 
 
-def test_an_installation_membership_and_comparison_say_what_they_are_given() -> None:
-    assert installation(456)["id"] == 456
+def test_a_membership_and_a_comparison_say_what_they_are_given() -> None:
     assert membership("pending")["state"] == "pending"
     assert comparison("behind")["status"] == "behind"
 

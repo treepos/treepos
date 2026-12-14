@@ -8,7 +8,6 @@ Only live GitHub is opened this way, and other repos' files are read from `elsew
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.tables import writers
-from treepos.framework.built import Built
 from treepos.pipeline.live import Live, LiveGitHub, LiveSource
 from treepos.pipeline.memory_github import readers
 from treepos.pipeline.services import Services
@@ -26,7 +25,6 @@ def signed_in_as(
         source: LiveSource,
         *,
         secrets: Secrets,
-        runner: Built | None = None,
     ) -> Live:
         assert isinstance(source, LiveGitHub), f"only live GitHub is opened as {account.login}"
         return Live(

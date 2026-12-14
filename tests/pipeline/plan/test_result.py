@@ -40,7 +40,7 @@ def test_a_plan_is_applicable_with_nodes_held() -> None:
 
 
 def test_a_plan_is_not_applicable_once_an_error_stops_the_run() -> None:
-    stops = Finding(Code.RUNNER_OBJECT_INVALID, NodePath(), {"problem": "x"})
+    stops = Finding(Code.TOP_FILE_INVALID, NodePath(), {"problem": "x"})
     assert plan_result(PlanRun((stops,), Plan("acme", ()), ()))["applicable"] is False
 
 
