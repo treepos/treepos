@@ -104,8 +104,10 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 file, rendering it, reading secrets, and a reader and a writer for each GitHub object type
 ([architecture](../architecture.md#how-a-github-object-is-written)). A GitHub object type's
 contract suite is GitHub's rules for it; a test marked `unverified` states one research doesn't
-record from GitHub's docs, for a sandbox org run to confirm (`pytest -m unverified`). The rest is pure ([architecture](../architecture.md#the-phases)),
-so a test passes it plain values and checks what comes back.
+record from GitHub's docs, for each sandbox org run to confirm (`pytest -m unverified`), so it
+keeps the mark once confirmed. The rest is pure
+([architecture](../architecture.md#the-phases)), so a test passes it plain values and checks what
+comes back.
 
 **A test replaces a port with a fake: a real, simple implementation**, such as the in-memory source
 in `src/treepos/adapters/memory_source/`. Fakes live with the adapters, not in the tests, since
