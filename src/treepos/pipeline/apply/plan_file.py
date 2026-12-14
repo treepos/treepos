@@ -5,9 +5,9 @@ live-state file only to the one whose snapshot it names, which is how a test cas
 and plans again, and live GitHub only if it was planned against live GitHub, which a snapshot
 doesn't name. Either way it names the tree applying it, and the account it's applied as, as the
 plan format's rules say: none, for a GitHub App, which signs in as no account. It's read back
-with its ID, which apply's result names it by. One an error stopped never applies. Each
-operation is read back by its object type, and needs only ones before it. Whatever isn't in the
-plan format's shape is refused, saying why, never applied in part.
+with its ID, which apply's result names it by, and its org, which it's applied to. Each operation
+is read back by its object type, and needs only ones before it. Whatever isn't in the plan
+format's shape is refused, saying why, never applied in part.
 """
 
 import json
@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import cast
 
 from treepos.catalogue import OBJECT_TYPES
-from treepos.core.codes import Code, Effect, Severity
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
@@ -28,21 +27,23 @@ from treepos.pipeline.result.header import RESULT
 @dataclass(frozen=True)
 class PlanFile:
     plan_id: str
-    plan: Plan
+    plan: Plan  # to apply to the org it names
 
 
 def read_plan(
     path: Path,
     *,
-    org: str,
     snapshot: str | None,
     tree_id: str | None = None,
     identity: int | None = None,
 ) -> PlanFile:
-    """The plan at `path`, to apply to `org` whose live state has `snapshot`: a live-state file's
+    """The plan at `path`, to apply to live state that has `snapshot`: a live-state file's
     digest, or none for live GitHub; by the tree `tree_id` names, as the account `identity`."""
     result = _object(_json(path), "the plan", path)
     _check(result, path, snapshot)
+    org = result.get("org")
+    if not isinstance(org, str) or not org:
+        raise BootstrapError(f"{path} doesn't name its org, by its login: {org!r}")
     if result.get("tree_id") != tree_id:
         raise BootstrapError(
             f"{path} was planned for tree {result.get('tree_id')}, not this one, {tree_id}"
@@ -90,10 +91,6 @@ def _check(result: dict[str, JSON], path: Path, snapshot: str | None) -> None:
             f"{path} is a plan in result format {result.get('result')}, not {RESULT}: "
             "plan again with this treepos"
         )
-    findings = [_object(each, "a finding", path) for each in _list(result, "findings", path)]
-    stopping = [f.get("code") for f in findings if _stops(f)]
-    if stopping:
-        raise BootstrapError(f"{path} can't be applied: an error stopped its run: {stopping[0]}")
     preview = result.get("preview")
     if preview != []:
         reasons = (
@@ -110,14 +107,6 @@ def _check(result: dict[str, JSON], path: Path, snapshot: str | None) -> None:
 
 def _account(account: object) -> str:
     return "no account" if account is None else f"account {account}"
-
-
-def _stops(finding: dict[str, JSON]) -> bool:
-    try:
-        code, level = Code(finding.get("code")), Severity(finding.get("level"))
-    except ValueError:
-        return False  # a code or level this engine doesn't know stops nothing it applies
-    return code.effect_at(level) is Effect.RUN
 
 
 def _planned(operation: dict[str, JSON], position: int, org: str) -> Planned:
@@ -139,7 +128,7 @@ def _planned(operation: dict[str, JSON], position: int, org: str) -> Planned:
         read = OBJECT_TYPES[kind].read_back(described, org)
     except PlanError as error:
         raise BootstrapError(f"{where}: {error}") from error
-    return Planned(kind, read, None, needs=tuple(cast(int, n) - 1 for n in needs))
+    return Planned(kind, read, needs=tuple(cast(int, n) - 1 for n in needs))
 
 
 def _earlier(need: JSON, position: int) -> bool:

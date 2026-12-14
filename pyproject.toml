@@ -220,6 +220,28 @@ How GitHub is signed in to, and the client, its retries and its tables, are the 
 what's needed from what adapters/github_api/opened.py opens, and add it there if it's missing."""
 
 [[tool.importlinter.contracts]]
+name = "Sign-in and reading the tree never import each other"
+type = "independence"
+modules = ["treepos.pipeline.sign_in", "treepos.pipeline.tree"]
+broken_contract_guidance = """
+A run signs in from its settings alone, before it reads any file of the tree, which it reads only
+through the source it's given (docs/architecture.md, "The layers"). Pass what one needs from
+the other in from the command's run, in pipeline/plan or pipeline/apply."""
+
+[[tool.importlinter.contracts]]
+name = "Only sign-in asks for a secret"
+type = "protected"
+protected_modules = ["treepos.ports.secrets"]
+allowed_importers = [
+    "treepos.pipeline.sign_in",
+    "treepos.pipeline.services",  # which holds the real secrets, for a test to replace
+    "treepos.adapters.host",  # which reads them
+]
+broken_contract_guidance = """
+A key or a token is asked for once, where the run signs in, from where its settings name it, so
+nothing else in the run ever holds one. Take what's needed from what sign-in opens."""
+
+[[tool.importlinter.contracts]]
 name = "The pipeline never imports an object type"
 type = "forbidden"
 source_modules = ["treepos.pipeline"]
@@ -287,7 +309,7 @@ protected_modules = [  # a new implementation is added here
 allowed_importers = ["treepos.catalogue"]
 ignore_imports = [
     # The pipeline gives each renderer kind its adapter.
-    "treepos.pipeline.top_tree -> treepos.kinds.renderer.none",
+    "treepos.pipeline.tree.read -> treepos.kinds.renderer.none",
 ]
 broken_contract_guidance = """
 A field that holds a contract takes every implementation of it, so code that names one works with
@@ -310,8 +332,8 @@ protected_modules = ["argparse"]
 allowed_importers = ["treepos.cli"]
 broken_contract_guidance = """
 Flags and their words are the command line's. Take an option as an argument the command line
-passes down, and name what the user could do instead as an `Instead` (pipeline/errors.py), which
-cli/options.py words as a flag."""
+passes down, already checked: what a setting needs, and what it may be, is checked as it's read
+(cli/options.py), so an error can name the flag that fixes it."""
 
 [[tool.importlinter.contracts]]
 name = "Only the host adapter runs a program"

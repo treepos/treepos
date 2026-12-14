@@ -18,11 +18,11 @@ from treepos.core.files import Branch
 from treepos.core.paths import NodePath
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.operations import CreateTeam
-from treepos.pipeline.credential import fine_grained_pat
-from treepos.pipeline.errors import BootstrapError, Instead
-from treepos.pipeline.live import LiveGitHub, LiveStateFile
+from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun, run_plan
+from treepos.pipeline.sign_in.credential import fine_grained_pat
+from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile
 from treepos.ports.sign_in import Account
 
 ACME = NodePath(("acme",))
@@ -72,7 +72,7 @@ def test_a_broken_top_file_plans_nothing_its_finding_the_roots(tmp_path: Path) -
 def test_a_top_file_holding_no_org_plans_nothing_naming_the_tree(tmp_path: Path) -> None:
     team = written("team", "devs", github={"name": "devs"})
     run = planned_from_file(runner_repo(tmp_path, org=team))
-    assert Code.TOP_FILE_INVALID in {f.code for f in run.findings}
+    assert Code.SCHEMA_INVALID in {f.code for f in run.findings}
     assert (run.plan, run.tree_id) == (None, TREE_ID)
     assert run.snapshot is not None  # the live-state file was read
 
@@ -122,12 +122,6 @@ def test_the_run_signs_in_before_it_reads_any_file(tmp_path: Path) -> None:
     assert run.identity == Account(99, "treepos-bot")
 
 
-def test_a_run_given_no_credential_cant_sign_in_and_says_what_to_do(tmp_path: Path) -> None:
-    with pytest.raises(BootstrapError, match="the run is given none") as raised:
-        run_plan(runner_repo(tmp_path).top, tree_id=TREE_ID, live=LiveGitHub())
-    assert raised.value.instead is Instead.CREDENTIAL
-
-
 def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(
     tmp_path: Path,
 ) -> None:
@@ -146,7 +140,7 @@ def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Pa
     ops = written(
         "ref/repo",
         "ops",
-        repo="platform-config",
+        repo="acme/platform-config",
         path="teams/ops.yaml",
         at=written("revision/branch", name="main"),
     )

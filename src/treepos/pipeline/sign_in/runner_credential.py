@@ -1,8 +1,8 @@
 """The runner's credential, as the run's settings give it, signed in with."""
 
 from treepos.adapters.github_api import opened
-from treepos.pipeline.credential import RunnerCredential
 from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.sign_in.credential import RunnerCredential
 from treepos.pipeline.sign_in.keys import keys
 from treepos.ports.secrets import Secrets
 from treepos.ports.sign_in import SignInError

@@ -39,8 +39,13 @@ class RunnerRepo:
 
     @property
     def top_arguments(self) -> list[str]:
-        """The top file, and the tree's ID, which every run is given."""
-        return [str(self.top), "--tree-id", TREE_ID]
+        """The top file, which `plan` reads, and the tree's ID."""
+        return [str(self.top), *self.tree_option]
+
+    @property
+    def tree_option(self) -> list[str]:
+        """The tree's ID, which every run is given."""
+        return ["--tree-id", TREE_ID]
 
     @property
     def live_option(self) -> list[str]:
@@ -69,7 +74,7 @@ class RunnerRepo:
     def apply_arguments(self) -> list[str]:
         return [
             "apply",
-            *self.top_arguments,
+            *self.tree_option,
             *self.plan_option,
             *self.live_option,
             *self.applied_out_option,

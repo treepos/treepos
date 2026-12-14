@@ -29,12 +29,8 @@ class Located:
     renderer: str | None
 
 
-type InFull = Callable[[str], str]
-"""How a repo named on its own is named in full, once the run knows the org such repos are in."""
-
-type Locate = Callable[[Built, FileAt, InFull | None], Located]
-"""A ref's part: where it points, given the ref as built, the file it's written in, and how a repo
-named on its own is named in full, once that's known.
+type Locate = Callable[[Built, FileAt], Located]
+"""A ref's part: where it points, given the ref as built and the file it's written in.
 
 A ref that points nowhere it may, such as `..` out of its repo, raises `LocateError`.
 """

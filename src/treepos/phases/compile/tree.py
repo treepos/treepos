@@ -4,30 +4,51 @@ kind, for every kind, which no kind has to ask for (`handles_once`)."""
 
 from collections.abc import Iterator
 
-from treepos.core.codes import Effect
+from treepos.core.codes import Code, Effect
 from treepos.core.files import FileAt
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.handles_once import handles_once
+from treepos.framework.holds import Holds
 from treepos.framework.tree import TreeContext
 from treepos.phases.compile.bounds import check_subtree_bounds
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
+from treepos.phases.compile.walk import not_held
 
 
 def compile_tree(
-    top: FileAt, reading: Reading, *, file_node: NodePath | None = None
+    top: FileAt,
+    reading: Reading,
+    *,
+    file_node: NodePath | None = None,
+    holds: Holds | None = None,
 ) -> Outcome[Built | None]:
-    """The tree whose top object `top` holds, built and checked; `top` is the input of
-    `file_node`, or, by default, of the node its object is."""
+    """The tree whose top object `top` holds, written in it or brought in by a ref, which takes
+    what `holds` says, built and checked; `top` is the input of `file_node`, or, by default, of the
+    node its object is. One of a kind `holds` doesn't take is no tree, its one finding the
+    mismatch any field gives."""
     read = read_file(
-        top, reading, renderer=reading.default_renderer, within=NodePath(), file_node=file_node
+        top,
+        reading,
+        renderer=reading.default_renderer,
+        within=NodePath(),
+        file_node=file_node,
+        holds=holds,
     )
     if read.value is None:
         return read
+    if holds is not None and (problem := not_held(holds, read.value.placed.definition)):
+        top_object = read.value
+        line = line_of(top_object.at, top_object.lines)
+        params = {"problem": problem}
+        mismatch = Finding(
+            Code.SCHEMA_INVALID, top_object.file_node, params, file=top_object.file, line=line
+        )
+        return Outcome(None, (mismatch,))
     checked = (*read.findings, *check_tree(read.value))
     held = frozenset(f.node for f in checked if f.effect is Effect.NODE)
     return Outcome(read.value, (*checked, *check_subtree_bounds(read.value, held)))

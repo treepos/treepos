@@ -46,10 +46,9 @@ def read_file(
 ) -> Outcome[Built | None]:
     """The object `at` holds, built, with every finding in it located; `above` are the
     pass-throughs above it, in the files that bring it in, and `holds` what the field it stands in
-    holds, none for the top file. `file_node` is the node the file is the input of, or none for
-    the node its object is, as the top file is its top object's, the root's while it can't be
-    rendered. The top file's object is told to `reading.told_top` as soon as it's validated."""
-    is_top, own_node = not line, file_node is None
+    holds. `file_node` is the node the file is the input of, or none for the node its object is,
+    as the top file is its top object's, the root's while it can't be rendered."""
+    own_node = file_node is None
     line = (*line, (at, renderer))
     file_node = NodePath() if file_node is None else file_node
     scope = Scope(entry=at.path, read=lambda path: reading.source.read(replace(at, path=path)))
@@ -59,7 +58,7 @@ def read_file(
     try:
         rendered = reading.renderers[renderer].render(scope)
     except SourceError as error:
-        return Outcome(None, (_unreadable(error, at, file_node, reading),))
+        return Outcome(None, (_unreadable(error, at, file_node),))
     except RenderFailure as failure:
         return Outcome(None, (_render_finding(failure, at, file_node),))
     if own_node:
@@ -73,7 +72,6 @@ def read_file(
         above=above,
         entry=entry,
         holds=holds,
-        told=reading.told_top if is_top else None,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
@@ -89,7 +87,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
         locate = ref.placed.definition.kind.locate
         assert locate is not None  # every ref's kind locates, which the catalogue checks
         try:
-            located = locate(ref, file, reading.in_full)
+            located = locate(ref, file)
         except LocateError as error:
             params = {"problem": f"the ref points nowhere: {error}"}
             where = at / FieldPath(("spec",))
@@ -149,12 +147,12 @@ def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:
     return replace(built, children=children, file=at, lines=rendered.lines, wrapped_by=wrapped)
 
 
-def _unreadable(error: SourceError, at: FileAt, node: NodePath, reading: Reading) -> Finding:
-    """Why `at` can't be read: its repo isn't there, and is one the tree may make; it isn't a file,
-    which a ref/file shares; or some other reason, which the source says."""
+def _unreadable(error: SourceError, at: FileAt, node: NodePath) -> Finding:
+    """Why `at` can't be read: its repo isn't there, which may be one the tree is to make; it isn't
+    a file, which a ref/file shares; or some other reason, which the source says."""
     params = {"file": str(at), "problem": str(error)}
     match error:
-        case NoRepo(repo=repo) if reading.may_make(repo):
+        case NoRepo():
             return Finding(Code.REF_REPO_MISSING, node, params | {"file_path": at.path}, file=at)
         case NotAFile():
             return Finding(Code.REF_NOT_A_FILE, node, params, file=at)

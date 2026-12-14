@@ -10,7 +10,6 @@ writes nothing, and says why.
 
 import argparse
 import sys
-from collections.abc import Mapping
 from typing import Any
 
 from treepos.cli import options
@@ -18,7 +17,7 @@ from treepos.cli.github_output import flag, write_outputs
 from treepos.cli.log import log
 from treepos.cli.out import OutError, write
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.plan.result import plan_result, stopped
+from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
 
@@ -38,18 +37,18 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.set_defaults(run=run)
 
 
-def run(arguments: argparse.Namespace, services: Services, environ: Mapping[str, str]) -> int:
+def run(arguments: argparse.Namespace, services: Services) -> int:
     try:
         planned = run_plan(
             arguments.top,
             tree_id=arguments.tree_id,
-            live=options.live_source(arguments, environ),
+            live=options.live_source(arguments),
             runner_repo_id=arguments.runner_repo_id,
             run_id=arguments.run_id,
             services=services,
         )
     except (BootstrapError, options.SettingError) as error:
-        print(f"treepos plan: {options.said(error)}", file=sys.stderr)
+        print(f"treepos plan: {error}", file=sys.stderr)
         return 2
     result = plan_result(planned)
     log(planned.findings)
@@ -58,8 +57,6 @@ def run(arguments: argparse.Namespace, services: Services, environ: Mapping[str,
         write_outputs(arguments.github_output, {"changes": flag(changes(result))})
     except OutError as error:
         print(f"treepos plan: {error}", file=sys.stderr)
-        return 2
-    if stopped(planned):
         return 2
     return 0 if result["ok"] else 1
 

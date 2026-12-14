@@ -11,7 +11,7 @@ def test_a_summary_is_its_codes_template_filled_from_its_params() -> None:
 
 
 def test_an_error_has_its_codes_effect_on_the_run() -> None:
-    assert Finding(Code.TOP_FILE_INVALID, NodePath()).effect is Effect.RUN
+    assert Finding(Code.SCHEMA_INVALID, NodePath()).effect is Effect.NODE
 
 
 def test_a_warning_has_no_effect_on_the_run() -> None:

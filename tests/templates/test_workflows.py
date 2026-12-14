@@ -14,7 +14,7 @@ import pytest
 from ruamel.yaml import YAML
 
 from treepos.cli.main import main
-from treepos.pipeline.top_file import TOP_FILE
+from treepos.pipeline.tree.top_file import TOP_FILE
 
 ROOT = Path(__file__).parents[2]
 TEMPLATES = ROOT / "src" / "treepos" / "templates"
@@ -129,10 +129,14 @@ def test_only_the_step_running_treepos_has_a_secret_the_key_it_names_and_install
         assert all(f"env:{name}" in runs["run"] for name in runs["env"])
 
 
-@pytest.mark.parametrize("command", ["plan", "apply"])
-def test_build_runs_each_command_on_the_top_file_by_its_conventional_name(command: str) -> None:
+def test_build_plans_the_top_file_by_its_conventional_name() -> None:
     scripts = " ".join(s.get("run", "") for job in build_jobs() for s in job["steps"])
-    assert f"treepos {command} {TOP_FILE} " in scripts
+    assert f"treepos plan {TOP_FILE} " in scripts
+
+
+def test_the_apply_job_checks_nothing_out_as_the_plan_names_its_org() -> None:
+    apply = load(TEMPLATES / "build.yml")["jobs"]["apply"]
+    assert not any("checkout" in step.get("uses", "") for step in apply["steps"])
 
 
 def test_every_setting_build_gives_is_one_the_cli_reads(capsys: pytest.CaptureFixture[str]) -> None:

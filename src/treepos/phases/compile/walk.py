@@ -47,7 +47,6 @@ def build(
     above: Above = (),
     entry: bool = False,
     holds: Holds | None = None,
-    told: Callable[[Placed[Any]], None] | None = None,
 ) -> Outcome[Built | None]:
     """The object a file holds, built, with the findings of everything written in it.
 
@@ -55,11 +54,9 @@ def build(
     of: for a node kind, `within` and the object's handle. A ref is resolved through `resolve`.
     `above` are the pass-throughs above the file's object, in the files that bring it in; `entry`
     says the file is a child node's entry, so its object is that node whatever it holds; `holds`
-    is what the field the file stands in holds, none for the top file. `told` is told the file's
-    object, past any pass-throughs around it, once it's validated, before anything in it is
-    resolved.
+    is what the field the file stands in holds, if one does.
     """
-    walk = _Walk(catalogue, file_node, resolve, above, holds, told)
+    walk = _Walk(catalogue, file_node, resolve, above, holds)
     built = walk.unwrapped(document, within=within, at=FieldPath(), entry=entry)
     return Outcome(built, tuple(walk.findings))
 
@@ -72,14 +69,12 @@ class _Walk:
         resolve: Resolve | None,
         above: Above,
         holds: Holds | None,
-        told: Callable[[Placed[Any]], None] | None = None,
     ) -> None:
         self.catalogue = catalogue
         self.file_node = file_node
         self.resolve = resolve
         self.above = above  # the pass-throughs above where the walk is
         self.holds = holds  # what the field the file stands in holds, if one does
-        self.told = told  # told the file's object, the first that's no pass-through, if anyone is
         self.in_ref = False  # walking a ref's own fields, none of which may be a ref
         self.findings: list[Finding] = []
 
@@ -91,9 +86,6 @@ class _Walk:
         placed = outcome.value
         if placed is None:
             return None
-        if self.told is not None and placed.definition.kind.role is not Role.PASS_THROUGH:
-            told, self.told = self.told, None
-            told(placed)  # before anything in it is resolved
         # A node kind needs a handle, which the catalogue checks, so a node always has one.
         is_node = _is_node(placed.definition, placed.spec, entry)
         node = within.child(cast(str, placed.handle)) if is_node else within
@@ -255,15 +247,21 @@ class _Walk:
 
     def _takes(self, holds: Holds, definition: KindDef[Any], at: FieldPath, node: NodePath) -> bool:
         """Whether a field that `holds` says takes the kind; if not, it's an error of `node`'s."""
-        if definition.kind.role is Role.CONTRACT:
-            return True  # never written as an object, which validating it reports
-        contract = definition.kind.implements
-        held_as = contract if contract in holds.kinds else definition.name  # held by its contract
-        if held_as not in holds.kinds:
-            problem = f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
+        problem = not_held(holds, definition)
+        if problem is not None:
             self.findings.append(Finding(Code.SCHEMA_INVALID, node, {"problem": problem}, at))
-            return False
-        return True
+        return problem is None
+
+
+def not_held(holds: Holds, definition: KindDef[Any]) -> str | None:
+    """Why a field that `holds` says doesn't take the kind, if it doesn't."""
+    if definition.kind.role is Role.CONTRACT:
+        return None  # never written as an object, which validating it reports
+    contract = definition.kind.implements
+    held_as = contract if contract in holds.kinds else definition.name  # held by its contract
+    if held_as not in holds.kinds:
+        return f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
+    return None
 
 
 def object_node(document: object, catalogue: Catalogue, within: NodePath) -> NodePath:

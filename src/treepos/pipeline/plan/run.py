@@ -22,12 +22,12 @@ from treepos.phases.desired.runner import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
-from treepos.pipeline.live import LiveSource
 from treepos.pipeline.preview import preview
 from treepos.pipeline.services import REAL, Services
+from treepos.pipeline.sign_in.live import LiveSource
 from treepos.pipeline.stamp import Stamp, new
-from treepos.pipeline.top_file import top_file
-from treepos.pipeline.top_tree import compile_top
+from treepos.pipeline.tree.read import compile_top
+from treepos.pipeline.tree.top_file import top_file
 from treepos.ports.sign_in import Account
 
 

@@ -18,9 +18,9 @@ from tests.support.walk import written
 from treepos.adapters.memory_github.live_state import load
 from treepos.adapters.renderer_none.parse import parse
 from treepos.pipeline.apply.run import run_apply
-from treepos.pipeline.live import LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
+from treepos.pipeline.sign_in.live import LiveStateFile
 
 ALICE, BOB = 2, 3
 
@@ -44,7 +44,7 @@ def removed(
     before = members(repo)
     result = plan_result(run_plan(repo.top, tree_id=TREE_ID, live=LiveStateFile(repo.live)))
     repo.plan.write_text(json.dumps(result), encoding="utf-8")
-    applied = run_apply(repo.plan, top=repo.top, tree_id=TREE_ID, live=LiveStateFile(repo.live))
+    applied = run_apply(repo.plan, tree_id=TREE_ID, to=LiveStateFile(repo.live))
     assert applied.applied.complete
     return before - members(repo)
 

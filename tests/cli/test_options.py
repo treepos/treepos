@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from treepos.cli import options
-from treepos.pipeline.credential import (
+from treepos.pipeline.sign_in.credential import (
     RawToken,
     TokenFile,
     TokenGh,
@@ -17,8 +17,7 @@ from treepos.pipeline.credential import (
     app_installation,
     fine_grained_pat,
 )
-from treepos.pipeline.errors import BootstrapError, Instead
-from treepos.pipeline.live import LiveGitHub, LiveSource, LiveStateFile
+from treepos.pipeline.sign_in.live import LiveGitHub, LiveSource, LiveStateFile
 
 TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoed
 
@@ -41,7 +40,7 @@ def parsed(*arguments: str, environ: dict[str, str] | None = None) -> argparse.N
 
 def source(*arguments: str, environ: dict[str, str] | None = None) -> LiveSource:
     """Where `arguments`, with `environ`, say live state is read."""
-    return options.live_source(parsed(*arguments, environ=environ), environ or {})
+    return options.live_source(parsed(*arguments, environ=environ))
 
 
 def test_a_setting_is_its_flag_or_else_its_variable_and_the_flag_wins() -> None:
@@ -82,8 +81,32 @@ def test_a_raw_token_is_named_by_where_it_is(given: str, raw: RawToken) -> None:
     assert source(environ={"TREEPOS_CREDENTIAL": given}) == LiveGitHub(raw)
 
 
-def test_given_no_credential_github_is_read_with_none() -> None:
-    assert source() == LiveGitHub()
+def test_reading_github_with_no_credential_is_a_setting_error_saying_what_to_give() -> None:
+    with pytest.raises(options.SettingError, match="needs a credential: --credential") as raised:
+        source()
+    assert str(raised.value).endswith("or read a live-state file: --live-state <file>")
+
+
+def applied_to(*arguments: str) -> object:
+    """What `arguments` say `apply` applies to."""
+    return options.applied_to(parsed(*arguments))
+
+
+def test_apply_is_given_the_live_state_file_or_the_runners_credential() -> None:
+    assert applied_to("--live-state", "github.yaml") == LiveStateFile(Path("github.yaml"))
+    pat = ["--credential", "fine_grained_pat", "--account", "bot", "--token", "env:T"]
+    assert applied_to(*pat) == fine_grained_pat("bot", ["T"])
+
+
+@pytest.mark.parametrize(
+    "arguments", [[], ["--credential", "gh"]], ids=["no credential", "a raw token"]
+)
+def test_apply_without_the_runners_credential_is_a_setting_error_saying_what_to_give(
+    arguments: list[str],
+) -> None:
+    with pytest.raises(options.SettingError, match="credential, never a raw token") as raised:
+        applied_to(*arguments)
+    assert str(raised.value).endswith("or apply to the live-state file: --live-state <file>")
 
 
 def test_a_fine_grained_pat_is_its_account_and_each_token_in_order() -> None:
@@ -102,12 +125,13 @@ def test_an_app_installation_is_its_app_its_installation_and_each_key() -> None:
 @pytest.mark.parametrize(
     ("arguments", "says"),
     [
-        (["--credential", "fine_grained_pat", "--token", "env:T"], "needs its account"),
+        (["--credential", "fine_grained_pat", "--token", "env:T"], "--account or TREEPOS_ACCOUNT"),
         (["--credential", "fine_grained_pat", "--account", "bot"], "at least one --token"),
-        (["--credential", "app_installation", "--app-key", "env:K"], "needs its App"),
+        (["--credential", "app_installation", "--app-key", "env:K"], "--app-id or TREEPOS_APP_ID"),
         (
             ["--credential", "app_installation", "--app-id", "1", "--app-key", "env:K"],
-            "needs the App's installation: --installation-id or TREEPOS_INSTALLATION_ID",
+            "installation an app_installation credential signs in as is needed:"
+            " --installation-id or TREEPOS_INSTALLATION_ID",
         ),
         (
             ["--credential", "app_installation", "--app-id", "1", "--installation-id", "2"],
@@ -123,15 +147,13 @@ def test_the_runners_credential_without_what_its_type_needs_is_a_setting_error(
         source(*arguments)
 
 
-def test_a_live_state_file_reads_no_credential_so_needs_none_and_refuses_none() -> None:
-    environ = {"TREEPOS_CREDENTIAL": TOKEN, "TREEPOS_ACCOUNT": "not a login"}
-    made = source("--live-state", "github.yaml", environ=environ)
-    assert made == LiveStateFile(Path("github.yaml"))
+def test_a_live_state_file_needs_no_credential() -> None:
+    assert source("--live-state", "github.yaml") == LiveStateFile(Path("github.yaml"))
 
 
-def test_a_setting_its_credential_doesnt_take_is_never_read() -> None:
-    environ = {"TREEPOS_ACCOUNT": "not a login", "TREEPOS_APP_ID": ""}
-    assert source("--credential", "gh", environ=environ) == LiveGitHub(TokenGh())
+def test_every_setting_is_read_before_the_run_so_one_its_credential_doesnt_take_is_too() -> None:
+    with pytest.raises(options.SettingError, match="TREEPOS_ACCOUNT: an account is"):
+        source("--credential", "gh", environ={"TREEPOS_ACCOUNT": "not a login"})
 
 
 @pytest.mark.parametrize(
@@ -196,31 +218,3 @@ def test_an_id_is_a_whole_number_from_1_in_ascii_digits(text: str) -> None:
     environ = {"TREEPOS_CREDENTIAL": "app_installation", "TREEPOS_APP_ID": text}
     with pytest.raises(options.SettingError, match="an ID is a whole number from 1"):
         source("--app-key", "env:K", environ=environ)
-
-
-@pytest.mark.parametrize(
-    ("instead", "says"),
-    [
-        (None, "it can't"),
-        (
-            Instead.CREDENTIAL,
-            "it can't; give one: --credential fine_grained_pat or app_installation",
-        ),
-        (Instead.RUNNER_CREDENTIAL, "it can't; give one: --credential fine_grained_pat or"),
-    ],
-    ids=["nothing", "a credential", "the runner's credential"],
-)
-def test_a_run_that_cant_start_says_the_option_that_does_what_it_could_instead(
-    instead: Instead | None, says: str
-) -> None:
-    assert options.said(BootstrapError("it can't", instead=instead)).startswith(says)
-
-
-def test_applying_without_a_credential_says_the_live_state_file_could_be_applied_to() -> None:
-    said = options.said(BootstrapError("it can't", instead=Instead.RUNNER_CREDENTIAL))
-    assert said.endswith("or apply to the live-state file: --live-state <file>")
-
-
-def test_each_thing_a_run_could_do_instead_has_an_option_that_does_it() -> None:
-    for instead in Instead:  # one added without its option would raise here
-        options.said(BootstrapError("it can't", instead=instead))

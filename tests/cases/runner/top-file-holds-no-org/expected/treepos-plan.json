@@ -15,26 +15,34 @@
   "preview": [],
   "findings": [
     {
-      "code": "top_file_invalid",
+      "code": "schema_invalid",
       "level": "error",
       "node": "",
-      "summary": "the top file holds team, not organization",
+      "summary": "this field holds organization, not team",
       "location": {
         "repo": ".treepos",
         "revision": "local",
         "file": "org.yaml",
-        "line": null
+        "line": 1
       },
       "params": {
-        "problem": "the top file holds team, not organization"
+        "problem": "this field holds organization, not team"
       }
     }
   ],
   "plan_id": "00000000-0000-4000-8000-000000000001",
+  "org": null,
   "planned_at": "2026-11-28T00:00:00Z",
   "run_id": null,
   "snapshot": "[SNAPSHOT]",
   "applicable": false,
-  "held": [],
+  "held": [
+    {
+      "node": "",
+      "codes": [
+        "schema_invalid"
+      ]
+    }
+  ],
   "operations": []
 }

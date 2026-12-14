@@ -7,7 +7,7 @@ from tests.support.runner_repo import runner_repo
 
 from treepos.core.files import Checkout, FileAt
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.top_file import top_file
+from treepos.pipeline.tree.top_file import top_file
 
 
 def test_the_runners_folder_is_the_one_holding_the_top_file_and_is_named_after_it(

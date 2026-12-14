@@ -1,4 +1,5 @@
 """The plan's result: the result header, then the plan, in the plan format's subset built so far.
+It names its org, by login, which apply applies it to.
 
 Each operation is described by its object type, of `types` (the catalogue's unless given), its
 target's kind the type's name, with an id, its place in the order applied, and the ids it needs. The
@@ -12,7 +13,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from treepos.catalogue import OBJECT_TYPES
-from treepos.core.codes import Code, Effect
+from treepos.core.codes import Code
 from treepos.core.json import JSON
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import ObjectType
@@ -34,18 +35,14 @@ def plan_result(
         identity=run.identity,
     )
     result["plan_id"] = run.stamp.plan_id
+    result["org"] = None if plan is None else plan.org
     result["planned_at"] = run.stamp.planned_at
     result["run_id"] = run.stamp.run_id
     result["snapshot"] = run.snapshot
-    result["applicable"] = plan is not None and not run.preview and not stopped(run)
+    result["applicable"] = plan is not None and not run.preview
     result["held"] = _held(held(run.findings) if plan is None else plan.held)
     result["operations"] = [] if plan is None else _operations(plan, types)
     return result
-
-
-def stopped(run: PlanRun) -> bool:
-    """Whether an error stopped the run, so its plan can't be applied."""
-    return any(finding.effect is Effect.RUN for finding in run.findings)
 
 
 def _operations(plan: Plan, types: Mapping[str, ObjectType[Any, Any]]) -> list[JSON]:

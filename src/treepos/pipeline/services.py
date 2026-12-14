@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from treepos.adapters.host.secrets import HostSecrets
-from treepos.pipeline.live import Opener, open_live
+from treepos.pipeline.sign_in.live import Opener, open_live
 from treepos.pipeline.stamp import Stamp, new
 from treepos.ports.secrets import Secrets
 

@@ -36,7 +36,7 @@ def remove_barred(
     for name, found in live.items():
         barred = [each for address, each in found.items() if (name, address) in out]
         if barred:
-            yield from (Planned(name, op, None) for op in types[name].remove(barred, run))
+            yield from (Planned(name, op) for op in types[name].remove(barred, run))
 
 
 def remove_unwanted(
@@ -65,5 +65,5 @@ def remove_unwanted(
             and not any(key in gone for key in type.within(each))
         ]
         if alone:
-            removals += (Planned(name, op, None) for op in type.remove(alone, run))
+            removals += (Planned(name, op) for op in type.remove(alone, run))
     return tuple(removals)

@@ -33,7 +33,7 @@ def findings(*found: Finding) -> list[JSON]:
 def test_the_header_names_the_format_the_command_and_the_engine_by_its_version() -> None:
     result = header("plan", (), preview=())
     assert (result["result"], result["command"], result["engine"]) == (
-        "0.3.0",
+        "0.4.0",
         "plan",
         {"version": version("treepos")},
     )
@@ -89,6 +89,6 @@ def test_a_file_at_a_commit_names_the_whole_sha() -> None:
 
 def test_findings_are_ordered_by_node_file_and_line() -> None:
     later = Finding(Code.RENDER_ERROR, ACME, {"problem": "x"}, file=ORG, line=20)
-    root = Finding(Code.TOP_FILE_INVALID, NodePath(), {"problem": "y"})
+    root = Finding(Code.SCHEMA_INVALID, NodePath(), {"problem": "y"})
     nodes = [(f["node"], f["summary"]) for f in findings(later, WRONG, root) if isinstance(f, dict)]
     assert nodes == [("", "y"), ("acme", "isn't a field of team"), ("acme", "x")]

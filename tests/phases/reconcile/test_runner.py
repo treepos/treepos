@@ -387,7 +387,12 @@ def removals(
         wanted_alone={"file": ACME},
         run=RUN,
     )
-    return [(p.operation, p.needs) for p in outcome.value.operations if p.node is None]
+    removing = (Drop, Unlink)
+    return [
+        (p.operation, p.needs)
+        for p in outcome.value.operations
+        if isinstance(p.operation, removing)
+    ]
 
 
 def test_what_one_node_alone_wants_is_removed_while_only_another_node_is_held() -> None:

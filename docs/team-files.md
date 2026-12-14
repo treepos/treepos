@@ -39,7 +39,7 @@ new one takes three steps:
            kind: ref/repo
            handle: data
            spec:
-             repo: data
+             repo: acme/data  # owner/name, as GitHub names it: treepos adds no owner
              path: .treepos/base.yaml
              at: {kind: revision/branch, handle: main, spec: {name: main}}
    ```

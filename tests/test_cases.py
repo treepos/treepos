@@ -23,7 +23,7 @@ hand, each plan draws its own. The engine's version, the result format's version
 of the live state the case read are masked, as docs/contributing/testing.md says.
 
 Every plan case whose run writes a plan is held to an invariant too: the plan, applied to the live
-state it was made from, leaves nothing to plan.
+state it was made from, leaves nothing to plan; one that read no tree names no org, and is refused.
 """
 
 import contextlib
@@ -141,8 +141,11 @@ def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(
     monkeypatch.chdir(tmp_path)
     planning = [*spec(case)["run"], "--out", "plan.json"]
     assert run(planning) == spec(case)["exit"]
-    top_and_live = [arg for pair in _options(planning, "--tree-id", "--live-state") for arg in pair]
-    applying = ["apply", planning[1], "--plan", "plan.json", *top_and_live, "--out", "applied.json"]
+    given = [arg for pair in _options(planning, "--tree-id", "--live-state") for arg in pair]
+    applying = ["apply", "--plan", "plan.json", *given, "--out", "applied.json"]
+    if json.loads(Path("plan.json").read_text(encoding="utf-8"))["org"] is None:
+        assert run(applying) == 2  # it read no tree, so names no org to apply it to
+        return
     assert run(applying) == 0
     Path("plan.json").unlink()
     assert run(planning) == spec(case)["exit"]

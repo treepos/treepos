@@ -3,10 +3,10 @@
 # has a change. One run at a time; every job in the credential's environment, which holds its keys,
 # with read-only contents. The run's settings are the `env` below, which every treepos command
 # reads. Each job installs the pointer's treepos version from PyPI, with its dependencies as they
-# stood at that release, in a step that has no secrets, then runs the CLI on the top file in a step
-# that alone has the credential's key, from the environment's secret of the same name. The plan
-# reaches the apply job as an artifact, so apply applies exactly what was planned. The `check` job
-# and the change cache come with change detection.
+# stood at that release, in a step that has no secrets, then runs the CLI in a step that alone has
+# the credential's key, from the environment's secret of the same name. The plan reaches the apply
+# job as an artifact naming its org, so apply applies exactly what was planned, checking nothing
+# out. The `check` job and the change cache come with change detection.
 name: treepos
 
 on:
@@ -101,9 +101,6 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: treepos-plan
@@ -124,4 +121,4 @@ jobs:
       - name: apply
         env:
           TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }} # the credential's key, to this step alone
-        run: treepos apply .treepos/base.yaml --token env:TREEPOS_TOKEN --plan treepos-plan.json
+        run: treepos apply --token env:TREEPOS_TOKEN --plan treepos-plan.json

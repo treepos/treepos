@@ -12,9 +12,9 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.github.organization.model import ADDRESS
-from treepos.pipeline.credential import TokenVariable, fine_grained_pat
-from treepos.pipeline.errors import BootstrapError, Instead
-from treepos.pipeline.live import LiveGitHub, LiveStateFile, open_live
+from treepos.pipeline.errors import BootstrapError
+from treepos.pipeline.sign_in.credential import TokenVariable, fine_grained_pat
+from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile, open_live
 from treepos.ports.sign_in import Account
 
 TREE = Run("1", NodePath(("acme",)))
@@ -75,17 +75,6 @@ def test_live_github_is_written_with_a_writer_for_each_type_signed_in_with_the_r
     assert set(live.write()) == set(OBJECT_TYPES)
 
 
-@respx.mock
-def test_live_github_read_with_a_raw_token_is_never_written_to(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
-    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 7, "login": "bot"}))
-    live = open_live(LiveGitHub(TokenVariable("TREEPOS_TEST_TOKEN")), secrets=HostSecrets())
-    with pytest.raises(BootstrapError, match="never written to"):
-        live.write()
-
-
 @respx.mock  # with no route, so any request fails the test
 def test_a_raw_token_that_isnt_one_stops_the_run_before_any_request_never_echoing_it() -> None:
     secrets = HostSecrets(environ={"T": "ghp_abc extra"})
@@ -94,9 +83,3 @@ def test_a_raw_token_that_isnt_one_stops_the_run_before_any_request_never_echoin
         open_live(LiveGitHub(TokenVariable("T")), secrets=secrets)
     said = (raised.value, raised.value.__cause__, raised.value.__context__)
     assert all("ghp_abc" not in repr(each) for each in said)
-
-
-def test_live_github_with_no_credential_cant_be_read_and_says_what_to_do() -> None:
-    with pytest.raises(BootstrapError, match="the run is given none") as raised:
-        open_live(LiveGitHub(), secrets=HostSecrets(environ={}))
-    assert raised.value.instead is Instead.CREDENTIAL

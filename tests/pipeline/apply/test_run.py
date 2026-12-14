@@ -14,15 +14,16 @@ from tests.support.walk import written
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.core.codes import Code
+from treepos.core.paths import NodePath
 from treepos.github.org_member.model import OrgMember
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
-from treepos.pipeline.credential import TokenVariable, fine_grained_pat
-from treepos.pipeline.errors import BootstrapError, Instead
-from treepos.pipeline.live import LiveGitHub, LiveStateFile
+from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
+from treepos.pipeline.sign_in.credential import fine_grained_pat
+from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile
 from treepos.ports.sign_in import Account
 
 TEAMS = [
@@ -51,7 +52,7 @@ def plan(made: RunnerRepo) -> Any:
 
 
 def apply(made: RunnerRepo) -> Any:
-    return run_apply(made.plan, top=made.top, tree_id=TREE_ID, live=LiveStateFile(made.live))
+    return run_apply(made.plan, tree_id=TREE_ID, to=LiveStateFile(made.live))
 
 
 def test_a_plan_applied_twice_is_refused_the_second_time_as_its_state_has_moved_on(
@@ -77,7 +78,8 @@ def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path)
     run = apply(made)
     done = statuses(apply_result(run))
     assert (done.pop(legacy["id"]), set(done.values())) == ("skipped", {"applied"})
-    assert Code.PRECONDITION_FAILED in {f.code for f in run.findings}
+    [failed] = [f for f in run.findings if f.code is Code.PRECONDITION_FAILED]
+    assert failed.node == NodePath()  # the root's: a plan names no node
 
 
 def test_a_refused_plan_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
@@ -99,32 +101,16 @@ def test_a_plan_that_changes_nothing_leaves_the_live_state_as_it_was(tmp_path: P
     assert made.live.read_bytes() == before
 
 
-def test_a_top_file_with_no_org_is_a_bootstrap_error_saying_why(tmp_path: Path) -> None:
+def test_apply_reads_nothing_of_the_tree_only_the_plan_which_names_its_org(
+    tmp_path: Path,
+) -> None:
     made = repo(tmp_path)
     plan(made)
-    made.top.write_text("kind: organization\nspec: [", encoding="utf-8")
-    with pytest.raises(BootstrapError, match="doesn't hold an org that can be read"):
-        apply(made)
+    made.top.unlink()
+    assert apply(made).findings == ()
 
 
 PAT = fine_grained_pat("treepos-bot", ["KEY"])
-
-
-@pytest.mark.parametrize(
-    ("live", "says", "instead"),
-    [
-        (LiveGitHub(TokenVariable("KEY")), "never a raw token", None),
-        (LiveGitHub(), "the run is given none", Instead.RUNNER_CREDENTIAL),
-    ],
-    ids=["a raw token", "no credential"],
-)
-def test_applying_to_github_is_refused_before_signing_in_without_what_it_needs(
-    tmp_path: Path, live: LiveGitHub, says: str, instead: Instead | None
-) -> None:
-    made = runner_repo(tmp_path)
-    with pytest.raises(BootstrapError, match=says) as raised:
-        run_apply(made.plan, top=made.top, tree_id=TREE_ID, live=live)
-    assert raised.value.instead is instead
 
 
 BOT = Account(99, "treepos-bot")
@@ -158,9 +144,7 @@ def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
     made = signing_in(tmp_path)
     services = signed_in_as(github_with_bot(), BOT)
     assert plan_against(made, services)["operations"] != []
-    run = run_apply(
-        made.plan, top=made.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=services
-    )
+    run = run_apply(made.plan, tree_id=TREE_ID, to=PAT, services=services)
     assert (run.applied.complete, run.identity) == (True, BOT)
     assert plan_against(made, services)["operations"] == []
 
@@ -173,7 +157,7 @@ def test_a_plan_made_as_another_account_is_refused_before_anything_is_written(
     assert ("create", "team") in planned(plan_against(made, signed_in_as(github, BOT)))
     other = signed_in_as(github, Account(98, "someone-else"))
     with pytest.raises(BootstrapError, match="planned as account 99"):
-        run_apply(made.plan, top=made.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=other)
+        run_apply(made.plan, tree_id=TREE_ID, to=PAT, services=other)
     assert github.teams("acme") == {}  # the team the plan creates isn't there
 
 
@@ -185,8 +169,6 @@ def test_an_orgs_settings_planned_against_github_are_applied_as_the_runners_acco
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(BOT.id, "member")])
     services = signed_in_as(github, BOT)
     assert ("update", "organization") in planned(plan_against(made, services))
-    run = run_apply(
-        made.plan, top=made.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=services
-    )
+    run = run_apply(made.plan, tree_id=TREE_ID, to=PAT, services=services)
     assert run.applied.complete is True
     assert github.settings("acme")["default_repository_permission"] == "none"

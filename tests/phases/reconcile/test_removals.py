@@ -44,12 +44,12 @@ LIVE = {"dir": {"a": Dir("a"), "b": Dir("b", parent="a"), "c": Dir("c")}}
 
 def test_each_barred_one_is_removed() -> None:
     removed = list(remove_barred(LIVE, {("dir", "c")}, {"dir": DIRS}, RUN))
-    assert removed == [Planned("dir", Drop(("c",)), None)]
+    assert removed == [Planned("dir", Drop(("c",)))]
 
 
 def test_what_isnt_kept_is_removed_but_what_goes_with_what_its_within() -> None:
     removed = remove_unwanted(LIVE, {("dir", "c")}, set(), {"dir": DIRS}, RUN)
-    assert removed == (Planned("dir", Drop(("a",)), None),)  # b goes with a, so isn't removed
+    assert removed == (Planned("dir", Drop(("a",))),)  # b goes with a, so isn't removed
 
 
 def test_what_is_out_already_isnt_removed_again() -> None:

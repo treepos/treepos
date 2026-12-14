@@ -22,9 +22,9 @@ from treepos.adapters.renderer_none.parse import parse
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation, UpdateRepo
 from treepos.pipeline.apply.run import run_apply
-from treepos.pipeline.live import LiveStateFile
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
+from treepos.pipeline.sign_in.live import LiveStateFile
 
 type Files = Mapping[str, Sequence[dict[str, Any]] | str]
 
@@ -70,7 +70,7 @@ class OrgFiles:
 
     def apply(self) -> None:
         live = LiveStateFile(self.on_disk.live)
-        applied = run_apply(self.on_disk.plan, top=self.on_disk.top, tree_id=TREE_ID, live=live)
+        applied = run_apply(self.on_disk.plan, tree_id=TREE_ID, to=live)
         assert applied.applied.complete
 
     def run(self, files: Files) -> list[str]:

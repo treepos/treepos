@@ -47,7 +47,8 @@ def test_the_options_name_the_files_each_command_reads_and_writes(tmp_path: Path
     assert repo.plan_arguments == ["plan", *top, *live, "--out", str(repo.plan)]
     assert repo.apply_arguments == [
         "apply",
-        *top,
+        "--tree-id",
+        TREE_ID,
         "--plan",
         str(repo.plan),
         *live,

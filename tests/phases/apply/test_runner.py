@@ -68,7 +68,7 @@ class Boxes:
 
 def plan_for(*operations: BoxOperation, needs: Mapping[int, tuple[int, ...]] | None = None) -> Plan:
     steps = tuple(
-        Planned(BOX, op, ACME, needs=(needs or {}).get(i, ())) for i, op in enumerate(operations)
+        Planned(BOX, op, needs=(needs or {}).get(i, ())) for i, op in enumerate(operations)
     )
     return Plan("acme", steps)
 
@@ -150,9 +150,9 @@ def test_skipping_carries_down_a_chain_and_leaves_what_doesnt_depend_on_it() -> 
     assert outcome.value.steps[3].reason == "operation 2, which it needs, wasn't applied"
 
 
-def test_a_removals_finding_is_about_the_node_apply_was_given() -> None:
+def test_an_apply_finding_is_about_the_runs_root() -> None:
     boxes = Boxes(a="1")
-    removal = Plan("acme", (Planned(BOX, Drop("a", expect="0"), None),))
+    removal = Plan("acme", (Planned(BOX, Drop("a", expect="0")),))
     outcome = run(boxes, removal)
     assert [(f.code, f.node) for f in outcome.findings] == [(Code.PRECONDITION_FAILED, ACME)]
 

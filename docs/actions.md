@@ -39,11 +39,11 @@ because `secrets: inherit` passes nothing to a workflow in another organization.
 
 ## The run's settings
 
-A run is given the top file, which holds the org, and its settings, as options of `treepos` or the
-environment variables beside them; a flag wins over its variable. `build.yml` sets the variables
-in its `env`, so every job reads the same ones, and names the top file and the key's place in each
-step that runs treepos. Each is reviewed config in the runner repo, changed by a pull request like
-the workflows themselves.
+A run is given its settings, as options of `treepos` or the environment variables beside them; a
+flag wins over its variable, and `plan` is given the top file too, which holds the org. `build.yml`
+sets the variables in its `env`, so every job reads the same ones, and names the top file in the
+step that plans and the key's place in each step that runs treepos. Each is reviewed config in the
+runner repo, changed by a pull request like the workflows themselves.
 
 | Setting | Flag | Variable |
 |---|---|---|
@@ -96,8 +96,8 @@ same names, though no run has tried one yet.
 A permission left out never makes a blind write: what the credential can't read is a finding, and
 nothing that needs it is planned. An org setting it can't read is `setting_unread`; a whole kind of
 object it can't read, such as the repos or the members, is `live_unreadable`, which holds the tree;
-a ref's file is `ref_unreadable`, or `ref_repo_missing` if its repo is in the tree's org; and a
-write GitHub refuses is an `apply_error`.
+a ref's file is `ref_unreadable`, or `ref_repo_missing` if its repo can't be seen; and a write
+GitHub refuses is an `apply_error`.
 
 ## The environment
 

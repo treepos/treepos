@@ -13,7 +13,7 @@ class MemorySource:
 
     def read(self, at: FileAt) -> str:
         if at.repo not in self._repos:
-            raise NoRepo(f"there's no repo {at.repo}", repo=at.repo)
+            raise NoRepo(f"there's no repo {at.repo}")
         revisions = self._repos[at.repo]
         if at.revision not in revisions:
             raise SourceError(f"{at.repo} has no {at.revision}")

@@ -162,7 +162,7 @@ it:
 
 - the GitHub adapter (`src/treepos/adapters/github_api/`), its ports
   (`src/treepos/ports/github.py`, `src/treepos/ports/sign_in.py`), and what picks the credential
-  and opens the adapter with it (`src/treepos/pipeline/live.py`, `src/treepos/pipeline/sign_in/`);
+  and opens the adapter with it (`src/treepos/pipeline/sign_in/`);
 - the in-memory GitHub (`src/treepos/adapters/memory_github/`,
   `src/treepos/pipeline/memory_github.py`);
 - the test doubles of GitHub (`tests/support/fake_github_api/`, `github_answers.py`,
@@ -250,8 +250,8 @@ sources file and a bounds document come with the options that read them.
 - **Golden files are rewritten only by `pytest --update-golden`**, and the rewrite is reviewed in
   the diff like code: a golden file is a claim about what the command does.
 - **Every plan case is held to the invariant** that its plan, applied to the live state it was made
-  from, leaves nothing to plan, and every case to its exit code and to deleting none of its files,
-  whatever it's about.
+  from, leaves nothing to plan, or, where it read no tree and so names no org, is refused; and every
+  case to its exit code and to deleting none of its files, whatever it's about.
 - **A case shows one behaviour**, with nothing else in its files changing the result, and says
   which in a comment at the top of its `case.yaml`. Its live state defines treepos's mark
   properties unless defining them is the behaviour.
