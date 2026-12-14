@@ -70,7 +70,7 @@ class OrgFiles:
 
     def apply(self) -> None:
         live = LiveStateFile(self.on_disk.live)
-        applied = run_apply(self.on_disk.plan, top=self.on_disk.top, tree_id=TREE_ID, live=live)
+        applied = run_apply(self.on_disk.plan, tree_id=TREE_ID, live=live)
         assert applied.applied.complete
 
     def run(self, files: Files) -> list[str]:

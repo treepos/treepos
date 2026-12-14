@@ -1,5 +1,5 @@
 # The settings plan, applied: docs's settings set, and api made with its own.
 after: repos/settings
-run: [apply, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml]
+run: [apply, --tree-id, '812044', --live-state, github.yaml]
 exit: 0
 about: all

@@ -1,4 +1,5 @@
 """The plan's result: the result header, then the plan, in the plan format's subset built so far.
+It names its org, by login, which apply applies it to.
 
 Each operation is described by its object type, of `types` (the catalogue's unless given), its
 target's kind the type's name, with an id, its place in the order applied, and the ids it needs. The
@@ -34,6 +35,7 @@ def plan_result(
         identity=run.identity,
     )
     result["plan_id"] = run.stamp.plan_id
+    result["org"] = None if plan is None else plan.org
     result["planned_at"] = run.stamp.planned_at
     result["run_id"] = run.stamp.run_id
     result["snapshot"] = run.snapshot

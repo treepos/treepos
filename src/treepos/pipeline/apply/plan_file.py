@@ -5,9 +5,9 @@ live-state file only to the one whose snapshot it names, which is how a test cas
 and plans again, and live GitHub only if it was planned against live GitHub, which a snapshot
 doesn't name. Either way it names the tree applying it, and the account it's applied as, as the
 plan format's rules say: none, for a GitHub App, which signs in as no account. It's read back
-with its ID, which apply's result names it by. One an error stopped never applies. Each
-operation is read back by its object type, and needs only ones before it. Whatever isn't in the
-plan format's shape is refused, saying why, never applied in part.
+with its ID, which apply's result names it by, and its org, which it's applied to. One an error
+stopped never applies. Each operation is read back by its object type, and needs only ones before
+it. Whatever isn't in the plan format's shape is refused, saying why, never applied in part.
 """
 
 import json
@@ -28,21 +28,23 @@ from treepos.pipeline.result.header import RESULT
 @dataclass(frozen=True)
 class PlanFile:
     plan_id: str
-    plan: Plan
+    plan: Plan  # to apply to the org it names
 
 
 def read_plan(
     path: Path,
     *,
-    org: str,
     snapshot: str | None,
     tree_id: str | None = None,
     identity: int | None = None,
 ) -> PlanFile:
-    """The plan at `path`, to apply to `org` whose live state has `snapshot`: a live-state file's
+    """The plan at `path`, to apply to live state that has `snapshot`: a live-state file's
     digest, or none for live GitHub; by the tree `tree_id` names, as the account `identity`."""
     result = _object(_json(path), "the plan", path)
     _check(result, path, snapshot)
+    org = result.get("org")
+    if not isinstance(org, str) or not org:
+        raise BootstrapError(f"{path} doesn't name its org, by its login: {org!r}")
     if result.get("tree_id") != tree_id:
         raise BootstrapError(
             f"{path} was planned for tree {result.get('tree_id')}, not this one, {tree_id}"

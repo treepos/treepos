@@ -33,16 +33,16 @@ tree's ID, which every mark names, by `--tree-id` or `TREEPOS_TREE_ID`:
 ```sh
 export TREEPOS_TREE_ID=4f1c2e9a-0b7d-4e7a-9c2e-1d3b5a6f8e21
 treepos plan .treepos/base.yaml --live-state github.yaml
-treepos apply .treepos/base.yaml --live-state github.yaml
+treepos apply --live-state github.yaml
 treepos plan .treepos/base.yaml --live-state github.yaml --out -  # nothing left
 ```
 
 `github.yaml` is the state of an in-memory GitHub, in the form
 [live_state.py](https://github.com/treepos/treepos/blob/main/src/treepos/adapters/memory_github/live_state.py)
-reads. `plan` writes the plan to `treepos-plan.json`, and `apply` applies it to the same file,
-rewriting it to the state it leaves; any comments in it are lost. Results go to `--out`, and
-findings to stderr. Without `--runner-repo-id`, a warning says no repo is spared, and a runner repo
-no node declares is kept with a warning to declare it.
+reads. `plan` writes the plan to `treepos-plan.json`, and `apply` applies it to the org it names in
+the same file, rewriting it to the state it leaves; any comments in it are lost. Results go to
+`--out`, and findings to stderr. Without `--runner-repo-id`, a warning says no repo is spared, and a
+runner repo no node declares is kept with a warning to declare it.
 
 To plan against live GitHub instead, leave out `--live-state` and give a credential: the
 runner's, `fine_grained_pat` or `app_installation`, given as
@@ -58,8 +58,8 @@ treepos plan .treepos/base.yaml --credential fine_grained_pat --account acme-tre
 
 To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner's
 credential, given the same way, never a raw token. It applies only a plan that isn't a preview: one
-planned with the runner's credential, by the tree `--tree-id` names. The top file and the files
-beside it are read from disk.
+planned with the runner's credential, by the tree `--tree-id` names, to the org it names, reading
+nothing of the tree. `plan` reads the top file and the files beside it from disk.
 
 Each command exits `0` when it ran with no error, as warnings don't count; `1` when it ran with
 errors, so what they held or refused isn't planned or applied and the rest is; and `2` when it

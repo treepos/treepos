@@ -18,7 +18,7 @@ from treepos.core.findings import Finding
 from treepos.core.json import JSON
 from treepos.ports.sign_in import Account
 
-RESULT = "0.3.0"  # the result format's version
+RESULT = "0.4.0"  # the result format's version
 
 
 def header(

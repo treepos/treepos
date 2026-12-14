@@ -24,6 +24,11 @@ def test_the_plan_is_named_by_its_runs_id_and_says_when_it_was_planned() -> None
     assert (result["plan_id"], result["planned_at"]) == (stamp.plan_id, stamp.planned_at)
 
 
+def test_the_plan_names_its_org_or_none_with_no_plan() -> None:
+    assert plan_result(PlanRun((), Plan("acme", ()), ()))["org"] == "acme"
+    assert plan_result(PlanRun((), None, ()))["org"] is None
+
+
 def test_the_result_starts_with_the_header() -> None:
     result = plan_result(PlanRun((), Plan("acme", ()), ("raw_token",)))
     assert (result["command"], result["preview"]) == ("plan", ["raw_token"])

@@ -141,8 +141,8 @@ def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(
     monkeypatch.chdir(tmp_path)
     planning = [*spec(case)["run"], "--out", "plan.json"]
     assert run(planning) == spec(case)["exit"]
-    top_and_live = [arg for pair in _options(planning, "--tree-id", "--live-state") for arg in pair]
-    applying = ["apply", planning[1], "--plan", "plan.json", *top_and_live, "--out", "applied.json"]
+    given = [arg for pair in _options(planning, "--tree-id", "--live-state") for arg in pair]
+    applying = ["apply", "--plan", "plan.json", *given, "--out", "applied.json"]
     assert run(applying) == 0
     Path("plan.json").unlink()
     assert run(planning) == spec(case)["exit"]
