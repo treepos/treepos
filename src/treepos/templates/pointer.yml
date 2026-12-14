@@ -1,7 +1,7 @@
 # The pointer (docs/actions.md), copied into a runner repo as .github/workflows/treepos.yml: when
-# treepos runs, which version, which environment holds the credential's keys, and whether it
-# applies. It calls the repo's own build.yml at the same commit, and `secrets: inherit` hands each
-# job its environment's secrets.
+# treepos runs, which version, the run's settings, which environment holds the credential's keys,
+# and whether it applies. It calls the repo's own treepos-build.yml at the same commit, and
+# `secrets: inherit` hands each job its environment's secrets.
 name: treepos
 
 on:
@@ -17,13 +17,16 @@ permissions:
 
 jobs:
   run:
-    uses: ./.github/workflows/build.yml # zizmor: ignore[secrets-inherit,self-repository]
+    uses: ./.github/workflows/treepos-build.yml # zizmor: ignore[secrets-inherit,self-repository]
     # A workflow called with ./ comes from this commit, resolved before any job runs, so no
     # step can change it. Within the repo, inherit passes the environment's secrets too, and
-    # build.yml hands each step that runs treepos the one key it names.
+    # treepos-build.yml hands each step that runs treepos the keys it names.
     secrets: inherit
     with:
       version: TREEPOS_VERSION                       # the treepos release to run
       dependencies-as-of: TREEPOS_DEPENDENCIES_AS_OF  # its dependencies as they stood at that release
+      tree-id: TREEPOS_TREE_ID  # the tree's ID, which every mark names
+      # An App signs in with credential: app_installation, and app-id and installation-id,
+      # each quoted, as "123".
       environment: treepos  # the environment holding the credential's keys
       apply: false          # plan only; true once plans are trusted

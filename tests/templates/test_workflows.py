@@ -1,10 +1,13 @@
 """The workflow templates a runner repo is given (docs/actions.md): the pointer, which names the
-treepos version and its dependencies' date, and the `build.yml` it calls in the same repo, whose
-jobs install that version from PyPI. Every action they use is pinned by SHA, and every job runs in
-the environment the pointer names."""
+treepos version, its dependencies' date and the run's settings, and the jobs file it calls in the
+same repo, `treepos-build.yml`, the same in every runner repo, whose jobs install that version from
+PyPI. Every action they use is pinned by SHA, and every job runs in the environment the pointer
+names."""
 
+import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -13,12 +16,16 @@ from typing import Any, cast
 import pytest
 from ruamel.yaml import YAML
 
+from treepos.cli import options, plan
 from treepos.cli.main import main
+from treepos.pipeline.sign_in.credential import fine_grained_pat
+from treepos.pipeline.sign_in.live import LiveGitHub
 from treepos.pipeline.tree.top_file import TOP_FILE
 
 ROOT = Path(__file__).parents[2]
 TEMPLATES = ROOT / "src" / "treepos" / "templates"
-LOCAL_BUILD = "./.github/workflows/build.yml"
+JOBS = "treepos-build.yml"  # the jobs file the pointer calls
+LOCAL_BUILD = f"./.github/workflows/{JOBS}"
 PINNED = re.compile(r"[\w.-]+/[\w.-]+(/[\w./-]+)?@[0-9a-f]{40}")
 
 
@@ -40,15 +47,15 @@ def uses(node: object) -> list[str]:
 
 
 def actions(name: str) -> list[str]:
-    """The actions a template uses, the repo's own `build.yml` aside."""
+    """The actions a template uses, the repo's own jobs file aside."""
     return [u for u in uses(load(TEMPLATES / name)) if u != LOCAL_BUILD]
 
 
 def build_jobs() -> list[dict[str, Any]]:
-    return list(load(TEMPLATES / "build.yml")["jobs"].values())
+    return list(load(TEMPLATES / JOBS)["jobs"].values())
 
 
-@pytest.mark.parametrize("name", ["pointer.yml", "build.yml"])
+@pytest.mark.parametrize("name", ["pointer.yml", JOBS])
 def test_every_action_a_template_uses_is_pinned_by_sha(name: str) -> None:
     assert all(PINNED.fullmatch(u) for u in actions(name)), actions(name)
 
@@ -99,7 +106,7 @@ def script(step: dict[str, Any], tmp_path: Path, **env: str) -> tuple[int, str]:
 
 
 def plan_fails() -> dict[str, Any]:
-    (step,) = steps_where(load(TEMPLATES / "build.yml")["jobs"]["plan"], 'exit "$TREEPOS_CODE"')
+    (step,) = steps_where(load(TEMPLATES / JOBS)["jobs"]["plan"], 'exit "$TREEPOS_CODE"')
     return step
 
 
@@ -121,7 +128,7 @@ def test_a_failed_plan_with_nothing_to_apply_says_nothing_of_the_rest(
     assert ran == (2, "")
 
 
-def test_only_the_step_running_treepos_has_a_secret_the_key_it_names_and_installs_nothing() -> None:
+def test_only_the_step_running_treepos_has_secrets_the_keys_it_names_and_installs_nothing() -> None:
     for job in build_jobs():
         (runs,) = steps_where(job, "secrets.")
         assert "uv " not in runs["run"]
@@ -135,19 +142,19 @@ def test_build_plans_the_top_file_by_its_conventional_name() -> None:
 
 
 def test_the_apply_job_checks_nothing_out_as_the_plan_names_its_org() -> None:
-    apply = load(TEMPLATES / "build.yml")["jobs"]["apply"]
+    apply = load(TEMPLATES / JOBS)["jobs"]["apply"]
     assert not any("checkout" in step.get("uses", "") for step in apply["steps"])
 
 
 def test_every_setting_build_gives_is_one_the_cli_reads(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["plan", "--help"]) == 0
     read = set(re.findall(r"\$(TREEPOS_[A-Z_]+)", capsys.readouterr().out))
-    assert set(load(TEMPLATES / "build.yml")["env"]) <= read
+    assert set(load(TEMPLATES / JOBS)["env"]) <= read
 
 
 def test_the_pointer_passes_exactly_the_inputs_build_takes() -> None:
     (job,) = load(TEMPLATES / "pointer.yml")["jobs"].values()
-    inputs = load(TEMPLATES / "build.yml")["on"]["workflow_call"]["inputs"]
+    inputs = load(TEMPLATES / JOBS)["on"]["workflow_call"]["inputs"]
     required = {name for name, spec in inputs.items() if spec.get("required")}
     assert required <= set(job["with"]) <= set(inputs)
 
@@ -167,14 +174,14 @@ def test_each_command_adds_its_summary_to_the_jobs(command: str) -> None:
 
 
 def running(command: str) -> str:
-    """The line in build.yml running `treepos <command>`, with the lines it continues onto."""
+    """The line in the jobs file running `treepos <command>`, with the lines it continues onto."""
     scripts = " ".join(s.get("run", "") for job in build_jobs() for s in job["steps"])
     line = re.search(rf"treepos {command} (?:\\\n|[^\n])*", scripts)
-    assert line, f"build.yml never runs `treepos {command}`"
+    assert line, f"{JOBS} never runs `treepos {command}`"
     return line.group()
 
 
-@pytest.mark.parametrize("name", ["pointer.yml", "build.yml"])
+@pytest.mark.parametrize("name", ["pointer.yml", JOBS])
 def test_the_templates_pin_each_action_as_this_repos_workflows_do(name: str) -> None:
     """Dependabot updates the pins in .github/workflows but not in the templates, so a bump there
     fails here until the templates follow it."""
@@ -185,3 +192,49 @@ def test_the_templates_pin_each_action_as_this_repos_workflows_do(name: str) -> 
     }
     stale = [u for u in actions(name) if ours.get(u.split("@")[0]) != u]
     assert not stale, f"{name} pins {stale}, unlike .github/workflows"
+
+
+def test_the_jobs_file_takes_every_setting_from_its_inputs() -> None:
+    build = load(TEMPLATES / JOBS)
+    inputs = build["on"]["workflow_call"]["inputs"]
+    taken = {f"${{{{ inputs.{name} }}}}" for name in inputs}
+    assert set(build["env"].values()) <= taken
+
+
+def test_only_the_version_its_date_and_the_trees_id_must_be_given() -> None:
+    inputs = load(TEMPLATES / JOBS)["on"]["workflow_call"]["inputs"]
+    required = {name for name, spec in inputs.items() if spec.get("required")}
+    assert required == {"version", "dependencies-as-of", "tree-id"}
+
+
+@pytest.mark.parametrize("command", ["plan", "apply"])
+def test_each_command_is_given_both_key_places_so_either_credential_signs_in(command: str) -> None:
+    line = running(command)
+    assert "--token env:TREEPOS_TOKEN" in line
+    assert "--app-key env:TREEPOS_APP_KEY" in line
+
+
+def test_the_jobs_files_defaults_sign_in_with_the_token_though_both_key_places_are_given() -> None:
+    build = load(TEMPLATES / JOBS)
+    inputs = build["on"]["workflow_call"]["inputs"]
+    given = {name: spec.get("default", "") for name, spec in inputs.items()}
+    given["tree-id"] = "4f1c2e9a-0b7d-4e7a-9c2e-1d3b5a6f8e21"
+    environ = {  # each `${{ inputs.<name> }}`, as the test above checks
+        variable: given[value.removeprefix("${{ inputs.").removesuffix(" }}")]
+        for variable, value in build["env"].items()
+    }
+    arguments = parse_plan(running("plan"), environ)
+    assert options.live_source(arguments) == LiveGitHub(fine_grained_pat(["TREEPOS_TOKEN"]))
+
+
+def parse_plan(line: str, environ: dict[str, str]) -> argparse.Namespace:
+    """The jobs file's `treepos plan` line as the CLI parses it, its settings read from `environ`,
+    each workflow variable it names given a value."""
+    workflow = {"GITHUB_REPOSITORY_ID": "1", "GITHUB_RUN_ID": "2", "GITHUB_OUTPUT": "o"}
+    command = line.split("||")[0].replace("\\\n", " ")
+    argv = [workflow.get(word.removeprefix("$"), word) for word in shlex.split(command)[2:]]
+    parser = argparse.ArgumentParser()
+    plan.add(parser.add_subparsers())
+    arguments = parser.parse_args(["plan", *argv])
+    options.with_variables(arguments, environ)
+    return arguments
