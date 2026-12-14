@@ -1,5 +1,6 @@
-"""A team's name, as GitHub takes one: some text that isn't blank, no longer than the community
-reports, since GitHub doesn't document it. Any such name has a slug (`slug.py`)."""
+"""A team's name, as GitHub takes one: some text that isn't blank, no longer than the sandbox tests
+show GitHub takes (`tests/adapters/github_api/test_teams_sandbox.py`), since GitHub doesn't
+document it. Any such name has a slug (`slug.py`)."""
 
 from typing import Annotated
 
