@@ -35,10 +35,30 @@ RULES = "spec.teams[0].spec.child.spec.rules"
 
 
 def verdict(*teams: dict[str, Any]) -> list[tuple[str, str]]:
-    org = organization(teams=list(teams))
+    return verdict_in(organization(teams=list(teams)))
+
+
+def verdict_in(org: dict[str, Any]) -> list[tuple[str, str]]:
     found = build(org, catalogue=CATALOGUE, within=NodePath(), file_node=NodePath()).findings
     assert all(f.code is Code.POLICY_VIOLATION for f in found)
     return [(str(f.at), f.summary) for f in found]
+
+
+def with_a_team_one_node_below(team_depth: int) -> list[tuple[str, str]]:
+    """What a policy around repo platform says of team devs, which its config, a node, declares
+    one node below the policy's child, where the policy's grant for teams reaches `team_depth`."""
+    config = written("repository_config", "platform", teams=[team("devs")])
+    platform = written("repository", "platform", github={"name": "platform"}, config=config)
+    rules = [
+        {"handle": "repos", "match": {"kind": "repository"}, "writable": ["*"]},
+        {
+            "handle": "configs",
+            "match": {"kind": "repository_config", "depth": 1},
+            "writable": ["*"],
+        },
+        {"handle": "teams", "match": {"kind": "team", "depth": team_depth}, "writable": ["*"]},
+    ]
+    return verdict_in(organization(repositories=[policy("p", platform, *rules)]))
 
 
 def said(found: list[tuple[str, str]], at: str, *parts: str) -> bool:
@@ -152,6 +172,19 @@ def test_a_grant_wider_than_an_ancestors_is_no_error_and_the_ancestor_still_refu
         "team devs's github.privacy isn't writable here: policy outer doesn't allow it",
     ) in found
     assert not any(at.startswith(RULES) for at, _ in found)
+
+
+def test_a_grant_at_depth_0_refuses_a_write_one_node_below() -> None:
+    assert with_a_team_one_node_below(0) == [
+        (
+            "spec.repositories[0].spec.child.spec.config.spec.teams[0].spec.github.name",
+            "team devs's github.name isn't writable here: policy p doesn't allow it",
+        )
+    ]
+
+
+def test_a_grant_at_depth_1_allows_it() -> None:
+    assert with_a_team_one_node_below(1) == []
 
 
 BASE = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")

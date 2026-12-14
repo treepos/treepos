@@ -5,7 +5,7 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.trees import DELEGATION, policy, team
-from tests.support.walk import built_ok
+from tests.support.walk import built_ok, written
 
 from treepos.catalogue import CATALOGUE
 from treepos.core.codes import Code, Effect
@@ -18,14 +18,14 @@ LISTS: dict[str, Any] = {"handle": "lists", "match": {"kind": "member_source/*"}
 
 
 def found(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
-    """Each finding an org of `teams` makes as compile checks it: as each object is read, then
-    across each subtree, knowing the nodes those hold."""
-    walked = build(
-        organization(teams=list(teams)),
-        catalogue=CATALOGUE,
-        within=NodePath(),
-        file_node=NodePath(),
-    )
+    """Each finding an org of `teams` makes as compile checks it."""
+    return found_in(organization(teams=list(teams)))
+
+
+def found_in(org: dict[str, Any]) -> list[tuple[Code, str, str]]:
+    """Each finding `org` makes as compile checks it: as each object is read, then across each
+    subtree, knowing the nodes those hold."""
+    walked = build(org, catalogue=CATALOGUE, within=NodePath(), file_node=NodePath())
     assert walked.value is not None
     held = frozenset(f.node for f in walked.findings if f.effect is Effect.NODE)
     findings = (*walked.findings, *check_subtree_bounds(walked.value, held))
@@ -48,6 +48,39 @@ def test_distinct_counts_the_values_at_its_path_across_every_match_below_nested_
     ]
 
 
+def test_an_ancestors_distinct_still_holds_where_a_policy_below_allows_more() -> None:
+    five = LISTS | {"distinct": {"path": "members[]", "max": 5}}
+    one = LISTS | {"distinct": {"path": "members[]", "max": 1}}
+    inner = policy("inner", team("devs", "will", "ann"), TEAMS, five)
+    assert found(policy("outer", inner, TEAMS, one, DELEGATION)) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.teams[0].spec.child.spec.child",
+            "2 values at members[] below policy outer, by acme, whose rule lists allows at most 1",
+        )
+    ]
+
+
+def test_distinct_counts_the_values_of_every_object_below_together() -> None:
+    config = written(
+        "repository_config", "platform", teams=[team("devs", "will"), team("ops", "ann")]
+    )
+    platform = written("repository", "platform", github={"name": "platform"}, config=config)
+    everything = {"handle": "all", "match": {"kind": "*"}, "writable": ["*"]}
+    one = {
+        "handle": "lists",
+        "match": {"kind": "member_source/*"},
+        "distinct": {"path": "members[]", "max": 1},
+    }
+    assert found_in(organization(repositories=[policy("p", platform, everything, one)])) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.repositories[0].spec.child",
+            "2 values at members[] below policy p, by acme, whose rule lists allows at most 1",
+        )
+    ]
+
+
 def test_a_required_rule_is_met_by_any_match_below_a_nested_one_too() -> None:
     required = {"handle": "a-list", "match": {"kind": "member_source/list"}, "required": True}
     assert found(policy("p", team("devs", "will"), TEAMS, LISTS, required)) == []
@@ -57,6 +90,18 @@ def test_a_required_rule_is_met_by_any_match_below_a_nested_one_too() -> None:
             Code.POLICY_VIOLATION,
             "spec.teams[0].spec.child",
             "nothing below policy p, by acme, is what its rule keep-ops requires",
+        )
+    ]
+
+
+def test_an_ancestors_required_rule_still_holds_where_a_policy_below_requires_nothing() -> None:
+    keep_ops = {"handle": "keep-ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
+    inner = policy("inner", team("devs"), TEAMS)
+    assert found(policy("outer", inner, TEAMS, keep_ops, DELEGATION)) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.teams[0].spec.child.spec.child",
+            "nothing below policy outer, by acme, is what its rule keep-ops requires",
         )
     ]
 
