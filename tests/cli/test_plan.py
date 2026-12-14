@@ -102,9 +102,9 @@ def test_error_findings_are_logged_written_and_exit_1(
     assert "unknown_field" in [f["code"] for f in made["findings"]]
 
 
-def test_an_error_that_stops_the_run_exits_2_and_is_still_written(tmp_path: Path) -> None:
-    repo = runner_repo(tmp_path, org=DEVS)  # a top file holding another kind
-    assert main(repo.plan_arguments) == 2
+def test_a_top_file_holding_another_kind_exits_1_and_plans_nothing(tmp_path: Path) -> None:
+    repo = runner_repo(tmp_path, org=DEVS)
+    assert main(repo.plan_arguments) == 1
     assert plan_of(repo)["applicable"] is False
 
 

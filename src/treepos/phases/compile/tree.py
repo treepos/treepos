@@ -4,7 +4,7 @@ kind, for every kind, which no kind has to ask for (`handles_once`)."""
 
 from collections.abc import Iterator
 
-from treepos.core.codes import Effect
+from treepos.core.codes import Code, Effect
 from treepos.core.files import FileAt
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
@@ -17,6 +17,7 @@ from treepos.phases.compile.bounds import check_subtree_bounds
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
+from treepos.phases.compile.walk import not_held
 
 
 def compile_tree(
@@ -28,7 +29,8 @@ def compile_tree(
 ) -> Outcome[Built | None]:
     """The tree whose top object `top` holds, written in it or brought in by a ref, which takes
     what `holds` says, built and checked; `top` is the input of `file_node`, or, by default, of the
-    node its object is. The top object is told to `reading.told_top` once it's validated."""
+    node its object is. The top object is told to `reading.told_top` once it's validated. One of
+    a kind `holds` doesn't take is no tree, its one finding the mismatch any field gives."""
     read = read_file(
         top,
         reading,
@@ -40,6 +42,14 @@ def compile_tree(
     )
     if read.value is None:
         return read
+    if holds is not None and (problem := not_held(holds, read.value.placed.definition)):
+        top_object = read.value
+        line = line_of(top_object.at, top_object.lines)
+        params = {"problem": problem}
+        mismatch = Finding(
+            Code.SCHEMA_INVALID, top_object.file_node, params, file=top_object.file, line=line
+        )
+        return Outcome(None, (mismatch,))
     checked = (*read.findings, *check_tree(read.value))
     held = frozenset(f.node for f in checked if f.effect is Effect.NODE)
     return Outcome(read.value, (*checked, *check_subtree_bounds(read.value, held)))

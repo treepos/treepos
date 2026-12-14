@@ -29,10 +29,10 @@ def signed_in_as(
         assert isinstance(source, LiveGitHub), f"only live GitHub is opened as {account.login}"
         return Live(
             lambda run: readers(github, run),
+            lambda: writers(github),
             None,
             (),
             account,
-            write=lambda: writers(github),
             source=elsewhere,
         )
 

@@ -63,8 +63,7 @@ nothing of the tree. `plan` reads the top file and the files beside it from disk
 
 Each command exits `0` when it ran with no error, as warnings don't count; `1` when it ran with
 errors, so what they held or refused isn't planned or applied and the rest is; and `2` when it
-couldn't run: bad arguments, an input or plan it refuses, an error that stops a plan, or a result
-it can't write.
+couldn't run: bad arguments, an input or plan it refuses, or a result it can't write.
 
 To keep a team's settings in its own repo, which takes three steps for a new one:
 [docs/team-files.md](https://github.com/treepos/treepos/blob/main/docs/team-files.md).

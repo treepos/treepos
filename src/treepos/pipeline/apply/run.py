@@ -52,16 +52,10 @@ def run_apply(plan: Path, *, tree_id: str, live: LiveSource, services: Services 
         case LiveGitHub(credential=RunnerCredential()):
             state = services.open_live(live, secrets=services.secrets)
             applied, plan_id, account = _to_github(plan, state, tree_id)
-        case LiveGitHub(credential=None):
+        case LiveGitHub():  # given none, or a raw token
             raise BootstrapError(
-                "applying to GitHub signs in with the runner's credential, and the run is given"
-                " none",
+                "applying to GitHub needs the runner's credential, never a raw token",
                 instead=Instead.RUNNER_CREDENTIAL,
-            )
-        case LiveGitHub():
-            raise BootstrapError(
-                "apply signs in with the runner's credential, fine_grained_pat or"
-                " app_installation, never a raw token"
             )
     return ApplyRun(applied.findings, applied.value, (), plan_id, tree_id, account)
 

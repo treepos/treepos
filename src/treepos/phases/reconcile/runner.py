@@ -99,7 +99,7 @@ def reconcile(
     out = barred - spared
     chains = [[step(types[each.type], each)] for each in remove_barred(followed, out, types, run)]
     chains += [
-        [step(w.type, Planned(w.type.name, op, w.node)) for op in ops]
+        [step(w.type, Planned(w.type.name, op)) for op in ops]
         for w, ops in zip(planning, diffs, strict=True)
     ]
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}

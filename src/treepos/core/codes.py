@@ -19,7 +19,6 @@ class Effect(StrEnum):
 
     NODE = "node"  # holds the node it's about, and everything below it
     CHANGE = "change"  # keeps one change, and those that need it, from applying
-    RUN = "run"  # stops the run before anything is applied
     REPORT = "report"  # only reported
 
 
@@ -56,7 +55,6 @@ class Code(StrEnum):
     RUNNER_REPO_UNDECLARED = "runner_repo_undeclared"
     SETTING_UNREAD = "setting_unread"
     NODE_HELD = "node_held"
-    TOP_FILE_INVALID = "top_file_invalid"
     PRECONDITION_FAILED = "precondition_failed"
     APPLY_ERROR = "apply_error"
     PEOPLE_BINDING_INVALID = "people_binding_invalid"
@@ -150,7 +148,6 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Severity.WARNING,
         Effect.REPORT,
     ),
-    Code.TOP_FILE_INVALID: CodeInfo("{problem}", Severity.ERROR, Effect.RUN),
     Code.SETTING_UNREAD: CodeInfo(
         "the {type}'s {settings} can't be read by the account reading it, so they aren't planned",
         Severity.ERROR,

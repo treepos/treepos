@@ -53,7 +53,7 @@ def apply(
     *,
     run: Run,
 ) -> Outcome[Applied]:
-    """`plan` applied to its org in `run`, whose root a removal's findings are about."""
+    """`plan` applied to its org in `run`, whose root its findings are about."""
     applying = _Applying(plan.org, types, readers, writers, run.root)
     steps: list[Step] = []
     findings: list[Finding] = []
@@ -83,15 +83,14 @@ class _Applying:
             live = self.readers[planned.type].read(self.org)
         except ReadError as error:
             return Step(Status.SKIPPED, f"live state couldn't be read: {error}"), None
-        node = planned.node or self.root
         params = {"operation": str(operation_id(index))}
         unmet = self.types[planned.type].unmet(planned.operation, live)
         if unmet is not None:
-            finding = Finding(Code.PRECONDITION_FAILED, node, params | {"reason": unmet})
+            finding = Finding(Code.PRECONDITION_FAILED, self.root, params | {"reason": unmet})
             return Step(Status.SKIPPED, unmet), finding
         try:
             self.writers[planned.type].run(self.org, planned.operation)
         except WriteRefused as error:
-            finding = Finding(Code.APPLY_ERROR, node, params | {"reason": str(error)})
+            finding = Finding(Code.APPLY_ERROR, self.root, params | {"reason": str(error)})
             return Step(Status.FAILED, str(error)), finding
         return Step(Status.APPLIED), None

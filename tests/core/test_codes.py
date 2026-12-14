@@ -12,11 +12,6 @@ def test_an_error_does_more_than_report(code: Code) -> None:
     assert code.info.effect is not Effect.REPORT
 
 
-def test_a_top_file_holding_no_org_stops_the_run() -> None:
-    info = Code.TOP_FILE_INVALID.info
-    assert (info.severity, info.effect) == (Severity.ERROR, Effect.RUN)
-
-
 @pytest.mark.parametrize("code", WARNINGS)
 def test_a_warning_only_reports(code: Code) -> None:
     assert code.info.effect is Effect.REPORT

@@ -22,7 +22,7 @@ class Reading:
     default_renderer: str  # the renderer kind for a ref naming none
     # How a repo named on its own is named in full, for a ref's kind; and whether a repo the source
     # can't find, as it names it, is one the tree may make.
-    in_full: InFull | None = None
+    in_full: InFull = lambda name: name
     may_make: Callable[[str], bool] = lambda repo: False
     # Told the top object once it's validated, before any ref in it, or below it, is read.
     told_top: Callable[[Placed[Any]], None] = lambda top: None

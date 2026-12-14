@@ -54,7 +54,7 @@ def read_files(
     *,
     catalogue: Catalogue = CATALOGUE,
     file_node: NodePath = ACME,
-    in_full: InFull | None = None,
+    in_full: InFull = str,
 ) -> Outcome[Built | None]:
     """`top` read as a node's file would be, its refs read from `files`, each the text at its
     place, with the `none` renderer, a repo named on its own named in full as `in_full` says."""

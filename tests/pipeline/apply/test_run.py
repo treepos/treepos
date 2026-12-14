@@ -114,20 +114,15 @@ PAT = fine_grained_pat("treepos-bot", ["KEY"])
 
 
 @pytest.mark.parametrize(
-    ("live", "says", "instead"),
-    [
-        (LiveGitHub(TokenVariable("KEY")), "never a raw token", None),
-        (LiveGitHub(), "the run is given none", Instead.RUNNER_CREDENTIAL),
-    ],
-    ids=["a raw token", "no credential"],
+    "live", [LiveGitHub(TokenVariable("KEY")), LiveGitHub()], ids=["a raw token", "no credential"]
 )
-def test_applying_to_github_is_refused_before_signing_in_without_what_it_needs(
-    tmp_path: Path, live: LiveGitHub, says: str, instead: Instead | None
+def test_applying_to_github_without_the_runners_credential_is_refused_before_signing_in(
+    tmp_path: Path, live: LiveGitHub
 ) -> None:
     made = runner_repo(tmp_path)
-    with pytest.raises(BootstrapError, match=says) as raised:
+    with pytest.raises(BootstrapError, match="credential, never a raw token") as raised:
         run_apply(made.plan, tree_id=TREE_ID, live=live)
-    assert raised.value.instead is instead
+    assert raised.value.instead is Instead.RUNNER_CREDENTIAL
 
 
 BOT = Account(99, "treepos-bot")

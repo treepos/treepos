@@ -14,7 +14,7 @@ def make(index: int, needs: str = "", provides: str = "") -> Step:
     def keyed(keys: str) -> frozenset[tuple[str, str]]:
         return frozenset(("toy", key) for key in keys)
 
-    return Step(Planned("toy", index, None), keyed(needs), keyed(provides))
+    return Step(Planned("toy", index), keyed(needs), keyed(provides))
 
 
 @st.composite

@@ -72,7 +72,7 @@ def test_a_broken_top_file_plans_nothing_its_finding_the_roots(tmp_path: Path) -
 def test_a_top_file_holding_no_org_plans_nothing_naming_the_tree(tmp_path: Path) -> None:
     team = written("team", "devs", github={"name": "devs"})
     run = planned_from_file(runner_repo(tmp_path, org=team))
-    assert Code.TOP_FILE_INVALID in {f.code for f in run.findings}
+    assert Code.SCHEMA_INVALID in {f.code for f in run.findings}
     assert (run.plan, run.tree_id) == (None, TREE_ID)
     assert run.snapshot is not None  # the live-state file was read
 

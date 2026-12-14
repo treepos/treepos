@@ -3,8 +3,8 @@
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, signed in with the credential the run's settings give: the
 runner's, or a raw token, which makes the result a preview. With none, it can't
-be read. Live GitHub is read as the account signed in as, which comes with it, and written, by
-apply only, through the same adapter, signed in with the runner's credential, never a raw token.
+be read. Live GitHub is read as the account signed in as, which comes with it, and written through
+the same adapter, by apply only, which refuses a raw token before it opens anything.
 A snapshot of live GitHub comes with its digest, and other repos' files are read through the same
 credential.
 
@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from treepos.adapters.github_api.opened import GitHub, with_token
+from treepos.adapters.memory_github.tables import writers
 from treepos.framework.run import Run
 from treepos.pipeline import memory_github
 from treepos.pipeline.errors import BootstrapError, Instead
@@ -43,18 +44,14 @@ class LiveGitHub:
 type LiveSource = LiveStateFile | LiveGitHub
 
 
-def _none_to_write() -> Mapping[str, Writer[Any]]:
-    raise BootstrapError("live state read with a raw token is never written to")
-
-
 @dataclass(frozen=True)
 class Live:
     read: Callable[[Run], Mapping[str, Reader[Any]]]  # its readers, for the tree a run plans
+    # Its writers, which only apply asks for, only with the runner's credential.
+    write: Callable[[], Mapping[str, Writer[Any]]]
     snapshot: str | None  # the live state's digest, where one is taken
     preview: tuple[str, ...]  # the reasons reading it makes a result a preview
     account: Account | None = None  # the account it's read as, where it's read as one
-    # Its writers, which only apply asks for, and only with the runner's credential.
-    write: Callable[[], Mapping[str, Writer[Any]]] = _none_to_write
     # Where other repos' files are read, each named `owner/name`, where it's signed in to GitHub.
     source: Source | None = None
 
@@ -80,6 +77,7 @@ def open_live(source: LiveSource, *, secrets: Secrets) -> Live:
             memory = state.github
             return Live(
                 lambda run: memory_github.readers(memory, run),
+                lambda: writers(memory),
                 state.snapshot,
                 (),
             )
@@ -97,14 +95,15 @@ def _github(credential: RunnerCredential | RawToken | None, secrets: Secrets) ->
             )
         case RunnerCredential():
             github = signed_in(credential, secrets)
-            return Live(_reads(github), None, (), github.identity, github.writers, github.source)
+            return Live(_reads(github), github.writers, None, (), github.identity, github.source)
         case _:
             token = read_token(credential, secrets=secrets)
             try:
                 github = with_token(token.text, token.where)
             except SignInError as error:
                 raise BootstrapError(str(error)) from error
-            return Live(_reads(github), None, (RAW_TOKEN,), github.identity, source=github.source)
+            reads, writes = _reads(github), github.writers
+            return Live(reads, writes, None, (RAW_TOKEN,), github.identity, github.source)
 
 
 def _reads(github: GitHub) -> Callable[[Run], Mapping[str, Reader[Any]]]:

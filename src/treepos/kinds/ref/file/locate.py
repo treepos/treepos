@@ -7,7 +7,7 @@ from treepos.kinds.ref.file.spec import RefFileSpec
 from treepos.kinds.ref.renderer import named_renderer
 
 
-def locate(ref: Built, within: FileAt, in_full: InFull | None) -> Located:
+def locate(ref: Built, within: FileAt, in_full: InFull) -> Located:
     """Where `ref` points, from `within`; a file beside it is in its repo, whatever `in_full` is."""
     spec: RefFileSpec = ref.placed.spec
     try:

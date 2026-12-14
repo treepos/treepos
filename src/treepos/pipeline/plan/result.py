@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from treepos.catalogue import OBJECT_TYPES
-from treepos.core.codes import Code, Effect
+from treepos.core.codes import Code
 from treepos.core.json import JSON
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import ObjectType
@@ -39,15 +39,10 @@ def plan_result(
     result["planned_at"] = run.stamp.planned_at
     result["run_id"] = run.stamp.run_id
     result["snapshot"] = run.snapshot
-    result["applicable"] = plan is not None and not run.preview and not stopped(run)
+    result["applicable"] = plan is not None and not run.preview
     result["held"] = _held(held(run.findings) if plan is None else plan.held)
     result["operations"] = [] if plan is None else _operations(plan, types)
     return result
-
-
-def stopped(run: PlanRun) -> bool:
-    """Whether an error stopped the run, so its plan can't be applied."""
-    return any(finding.effect is Effect.RUN for finding in run.findings)
 
 
 def _operations(plan: Plan, types: Mapping[str, ObjectType[Any, Any]]) -> list[JSON]:

@@ -28,7 +28,7 @@ def test_it_points_at_its_path_in_its_repo_at_its_revision(
     at: dict[str, Any], revision: Branch | Commit
 ) -> None:
     ref = built_ok(repo_ref(at))
-    assert locate(ref, WITHIN, None).file == FileAt("platform-config", revision, "repos/web.yaml")
+    assert locate(ref, WITHIN, str).file == FileAt("platform-config", revision, "repos/web.yaml")
 
 
 def test_a_repo_named_on_its_own_is_named_in_full_once_thats_known() -> None:
@@ -54,7 +54,7 @@ def test_one_whose_revision_isnt_valid_points_nowhere() -> None:
     assert [f.split(":")[0] for f in findings] == ["spec.at.spec.sha"]
     assert ref is not None
     with pytest.raises(LocateError, match="revision isn't valid"):
-        locate(ref, WITHIN, None)
+        locate(ref, WITHIN, str)
 
 
 def test_it_points_with_the_renderer_it_names() -> None:
@@ -64,4 +64,4 @@ def test_it_points_with_the_renderer_it_names() -> None:
             "ref/repo", "web", repo="r", path="a.yaml", at=at, renderer=written("renderer/none")
         )
     )
-    assert locate(ref, WITHIN, None).renderer == "renderer/none"
+    assert locate(ref, WITHIN, str).renderer == "renderer/none"

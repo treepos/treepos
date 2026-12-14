@@ -17,7 +17,7 @@ from treepos.cli.github_output import flag, write_outputs
 from treepos.cli.log import log
 from treepos.cli.out import OutError, write
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.plan.result import plan_result, stopped
+from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
 
@@ -57,8 +57,6 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
         write_outputs(arguments.github_output, {"changes": flag(changes(result))})
     except OutError as error:
         print(f"treepos plan: {error}", file=sys.stderr)
-        return 2
-    if stopped(planned):
         return 2
     return 0 if result["ok"] else 1
 

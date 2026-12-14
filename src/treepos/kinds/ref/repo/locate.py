@@ -13,14 +13,13 @@ from treepos.kinds.revision.spec import RevisionSpec
 _AT = FieldPath(("at",))
 
 
-def locate(ref: Built, within: FileAt, in_full: InFull | None) -> Located:
-    """Where `ref` points, its repo named in full as `in_full` says, if it's named on its own and
-    that's known."""
+def locate(ref: Built, within: FileAt, in_full: InFull) -> Located:
+    """Where `ref` points, its repo named in full as `in_full` says, if it's named on its own."""
     spec: RefRepoSpec = ref.placed.spec
     held = ref.child(_AT)
     if held is None:  # its revision didn't validate, and the walk has reported why
         raise LocateError("its revision isn't valid, so it points nowhere")
     revision: RevisionSpec = held.placed.spec
     owner, name = owner_and_name(spec.repo)
-    repo = in_full(name) if owner is None and in_full is not None else spec.repo
+    repo = in_full(name) if owner is None else spec.repo
     return Located(FileAt(repo, revision.revision(), spec.path), named_renderer(ref))

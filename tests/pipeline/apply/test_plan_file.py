@@ -23,16 +23,14 @@ ID = "0f8e2b7c-5d1a-4c3e-9b6f-2a7d4e8c1b90"
 SEEN = {"id": 2, "name": "old", "privacy": "secret", "parent": None}
 MEMBER = {"role": "member", "pending": False}
 OPERATIONS = (  # one of each type's operations, so each is read back through the plan file
-    Planned(TEAM, CreateTeam(Team(name="devs", privacy="closed")), None),
-    Planned(ORG_MEMBER, Invite(7, "member"), None),
-    Planned(ORG_MEMBER, SetRole(8, "owner", expect=MEMBER), None),
-    Planned(TEAM_MEMBER, Add("devs", 7), None, needs=(0, 1)),
-    Planned(TEAM_MEMBER, Demote("ops", 8, expect={"role": "maintainer"}), None),
-    Planned(TEAM, DeleteTeam("old", expect=SEEN), None, needs=(0, 1, 2, 3, 4)),
-    Planned(ORG_MEMBER, Remove(9, expect=MEMBER), None, needs=(0, 1, 2, 3, 4)),
-    Planned(
-        TEAM_MEMBER, LeaveTeam("ops", 6, expect={"role": "member"}), None, needs=(0, 1, 2, 3, 4)
-    ),
+    Planned(TEAM, CreateTeam(Team(name="devs", privacy="closed"))),
+    Planned(ORG_MEMBER, Invite(7, "member")),
+    Planned(ORG_MEMBER, SetRole(8, "owner", expect=MEMBER)),
+    Planned(TEAM_MEMBER, Add("devs", 7), needs=(0, 1)),
+    Planned(TEAM_MEMBER, Demote("ops", 8, expect={"role": "maintainer"})),
+    Planned(TEAM, DeleteTeam("old", expect=SEEN), needs=(0, 1, 2, 3, 4)),
+    Planned(ORG_MEMBER, Remove(9, expect=MEMBER), needs=(0, 1, 2, 3, 4)),
+    Planned(TEAM_MEMBER, LeaveTeam("ops", 6, expect={"role": "member"}), needs=(0, 1, 2, 3, 4)),
 )
 
 
@@ -86,12 +84,6 @@ def test_a_plan_read_with_a_raw_token_is_never_applied(
 def test_a_preview_for_any_reason_is_refused(tmp_path: Path) -> None:
     with pytest.raises(BootstrapError, match="below_root"):
         read_plan(written(tmp_path, preview=["below_root"]), snapshot=SNAPSHOT)
-
-
-def test_a_plan_an_error_stopped_is_refused(tmp_path: Path) -> None:
-    stopped = [{"code": "top_file_invalid", "level": "error"}]
-    with pytest.raises(BootstrapError, match="top_file_invalid"):
-        read_plan(written(tmp_path, findings=stopped), snapshot=SNAPSHOT)
 
 
 def test_a_result_of_another_command_is_refused(tmp_path: Path) -> None:
@@ -159,9 +151,8 @@ def test_a_preview_whose_reasons_arent_listed_is_refused_saying_so(tmp_path: Pat
     [
         ({"operations": {}}, "operations isn't a list"),
         ({"operations": ["create"]}, "operation 1 isn't a JSON object"),
-        ({"findings": "none"}, "findings isn't a list"),
     ],
-    ids=["operations", "an operation", "findings"],
+    ids=["operations", "an operation"],
 )
 def test_a_plan_in_another_shape_is_refused_saying_why(
     tmp_path: Path, changed: dict[str, Any], says: str

@@ -44,11 +44,6 @@ def test_a_plan_is_applicable_with_nodes_held() -> None:
     assert plan_result(PlanRun((holds,), plan, ()))["applicable"] is True
 
 
-def test_a_plan_is_not_applicable_once_an_error_stops_the_run() -> None:
-    stops = Finding(Code.TOP_FILE_INVALID, NodePath(), {"problem": "x"})
-    assert plan_result(PlanRun((stops,), Plan("acme", ()), ()))["applicable"] is False
-
-
 def test_held_nodes_are_listed_with_the_codes_that_hold_them() -> None:
     plan = Plan("acme", (), {ACME: (Code.UNKNOWN_FIELD,)})
     assert plan_result(PlanRun((), plan, ()))["held"] == [
@@ -90,7 +85,7 @@ WIDGETS = {"widget": labelled("widget", "widget")}
 
 
 def test_an_operation_its_type_describes_as_its_own_kind_is_written() -> None:
-    run = PlanRun((), Plan("acme", (Planned("widget", "w", ACME),)), ())
+    run = PlanRun((), Plan("acme", (Planned("widget", "w"),)), ())
     assert plan_result(run, types=WIDGETS)["operations"] == [
         {
             "id": 1,
@@ -104,13 +99,13 @@ def test_an_operation_its_type_describes_as_its_own_kind_is_written() -> None:
 
 
 def test_each_operation_is_written_with_its_id_and_the_ids_it_needs() -> None:
-    steps = (Planned("widget", "a", ACME), Planned("widget", "b", None, needs=(0,)))
+    steps = (Planned("widget", "a"), Planned("widget", "b", needs=(0,)))
     result = plan_result(PlanRun((), Plan("acme", steps), ()), types=WIDGETS)
     operations: Any = result["operations"]
     assert [(op["id"], op["needs"]) for op in operations] == [(1, []), (2, [1])]
 
 
 def test_an_operation_its_type_describes_as_another_kind_is_a_bug_that_stops_the_result() -> None:
-    run = PlanRun((), Plan("acme", (Planned("widget", "w", ACME),)), ())
+    run = PlanRun((), Plan("acme", (Planned("widget", "w"),)), ())
     with pytest.raises(ValueError, match="a widget operation is described as a gadget"):
         plan_result(run, types={"widget": labelled("widget", "gadget")})

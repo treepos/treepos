@@ -264,15 +264,21 @@ class _Walk:
 
     def _takes(self, holds: Holds, definition: KindDef[Any], at: FieldPath, node: NodePath) -> bool:
         """Whether a field that `holds` says takes the kind; if not, it's an error of `node`'s."""
-        if definition.kind.role is Role.CONTRACT:
-            return True  # never written as an object, which validating it reports
-        contract = definition.kind.implements
-        held_as = contract if contract in holds.kinds else definition.name  # held by its contract
-        if held_as not in holds.kinds:
-            problem = f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
+        problem = not_held(holds, definition)
+        if problem is not None:
             self.findings.append(Finding(Code.SCHEMA_INVALID, node, {"problem": problem}, at))
-            return False
-        return True
+        return problem is None
+
+
+def not_held(holds: Holds, definition: KindDef[Any]) -> str | None:
+    """Why a field that `holds` says doesn't take the kind, if it doesn't."""
+    if definition.kind.role is Role.CONTRACT:
+        return None  # never written as an object, which validating it reports
+    contract = definition.kind.implements
+    held_as = contract if contract in holds.kinds else definition.name  # held by its contract
+    if held_as not in holds.kinds:
+        return f"this field holds {' or '.join(holds.kinds)}, not {definition.name}"
+    return None
 
 
 def object_node(document: object, catalogue: Catalogue, within: NodePath) -> NodePath:

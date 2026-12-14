@@ -31,13 +31,25 @@ def teams(org: Built) -> list[Built]:
     return [child.built for child in org.children if child.at.parts[0] == "teams"]
 
 
-def test_a_top_file_holding_another_kind_is_invalid_and_holds_no_org(tmp_path: Path) -> None:
+def test_a_top_file_holding_another_kind_is_the_mismatch_any_field_gives(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path, org=written("team", "devs", github={"name": "devs"}))
     compiled = compile_top(top_file(repo.top))
     assert compiled.value is None
     [invalid] = compiled.findings
-    assert (invalid.code, invalid.node) == (Code.TOP_FILE_INVALID, NodePath())
-    assert invalid.params["problem"] == "the top file holds team, not organization"
+    assert (invalid.code, invalid.node) == (Code.SCHEMA_INVALID, NodePath())
+    assert invalid.file == top_file(repo.top).file
+    assert invalid.params["problem"] == "this field holds organization, not team"
+    assert invalid.line == 1
+
+
+def test_a_top_file_holding_another_kind_under_a_policy_is_the_same_mismatch(
+    tmp_path: Path,
+) -> None:
+    team = written("team", "devs", github={"name": "devs"})
+    repo = runner_repo(tmp_path, org=written("policy", "around", child=team))
+    compiled = compile_top(top_file(repo.top))
+    assert compiled.value is None
+    assert [(f.code, f.node) for f in compiled.findings] == [(Code.SCHEMA_INVALID, NodePath())]
 
 
 def test_an_org_that_cant_be_read_has_its_own_findings(tmp_path: Path) -> None:
@@ -98,7 +110,7 @@ def test_a_top_file_holding_another_kind_holds_no_tree_its_one_finding_saying_so
     repo = runner_repo(tmp_path, org=api)
     compiled = compile_top(top_file(repo.top), ON_GITHUB)
     assert compiled.value is None
-    assert [(f.code, f.node) for f in compiled.findings] == [(Code.TOP_FILE_INVALID, NodePath())]
+    assert [(f.code, f.node) for f in compiled.findings] == [(Code.SCHEMA_INVALID, NodePath())]
 
 
 def test_an_org_the_top_file_holds_that_isnt_valid_is_held_at_its_own_node(

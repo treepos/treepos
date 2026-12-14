@@ -114,7 +114,7 @@ def yaml(document: dict[str, Any]) -> str:
 
 
 def read(
-    files: dict[FileAt, dict[str, Any] | str], *, in_full: InFull | None = None
+    files: dict[FileAt, dict[str, Any] | str], *, in_full: InFull = str
 ) -> tuple[Built | None, list[Finding]]:
     texts = {at: c if isinstance(c, str) else yaml(c) for at, c in files.items()}
     outcome = read_files(texts, BASE, catalogue=CATALOGUE, file_node=ACME, in_full=in_full)
