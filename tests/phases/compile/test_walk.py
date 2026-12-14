@@ -224,29 +224,6 @@ class GroupSource(Source):
     group: str
 
 
-def told(document: object) -> list[str]:
-    """Each object the walk tells it's told, by its handle, as it walks `document`."""
-    said: list[str] = []
-    build(
-        document,
-        catalogue=CATALOGUE,
-        within=NodePath(),
-        file_node=FILE,
-        told=lambda placed: said.append(str(placed.handle)),
-    )
-    return said
-
-
-def test_the_files_object_is_told_once_past_the_pass_throughs_around_it() -> None:
-    document = wrap("around", child=realm("acme", widgets=[widget("w")], realms=[realm("sub")]))
-    assert told(document) == ["acme"]
-
-
-def test_a_files_object_that_isnt_valid_is_never_told() -> None:
-    assert told(realm("acme", colour="red")) == []
-    assert told(wrap("around", child=realm("acme", colour="red"))) == []
-
-
 @pytest.mark.parametrize(
     ("document", "node"),
     [

@@ -28,9 +28,8 @@ class SourceContract:
         assert self.make({MAIN: ""}).read(MAIN) == ""
 
     def test_a_repo_that_isnt_there_is_no_repo_naming_it(self) -> None:
-        with pytest.raises(NoRepo) as error:
+        with pytest.raises(NoRepo, match="acme/web"):
             self.make({MAIN: "a: 1\n"}).read(FileAt("acme/web", MAIN.revision, MAIN.path))
-        assert error.value.repo == "acme/web"
 
     @pytest.mark.parametrize(
         "missing",

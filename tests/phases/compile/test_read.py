@@ -49,7 +49,7 @@ class Refusing:
 
 
 def read(
-    files: dict[str, str] | SourceError, *, may_make: bool = False
+    files: dict[str, str] | SourceError,
 ) -> tuple[Built | None, list[Finding]]:
     if isinstance(files, SourceError):
         source = Refusing(files)
@@ -60,7 +60,6 @@ def read(
         source=source,
         renderers={"renderer/none": NoneRenderer()},
         default_renderer="renderer/none",
-        may_make=lambda repo: may_make,
     )
     outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=NODE)
     return outcome.value, list(outcome.findings)
@@ -112,11 +111,11 @@ def test_a_file_that_isnt_yaml_is_a_render_error_at_its_line() -> None:
     assert (finding.code, finding.file, finding.line) == (Code.RENDER_ERROR, BASE, 2)
 
 
-MISSING = NoRepo("repo acme/org-tree isn't there", repo="acme/org-tree")
+MISSING = NoRepo("repo acme/org-tree isn't there")
 
 
-def test_a_file_in_a_repo_the_tree_could_make_says_how_to_make_it_and_then_read_it() -> None:
-    _, [finding] = read(MISSING, may_make=True)
+def test_a_file_in_a_repo_thats_not_there_says_how_to_make_it_and_then_read_it() -> None:
+    _, [finding] = read(MISSING)
     assert (finding.code, finding.node, finding.file) == (Code.REF_REPO_MISSING, NODE, BASE)
     assert finding.summary == (
         "org-tree@main:.treepos/base.yaml can't be read: repo acme/org-tree isn't there. If this"
@@ -124,11 +123,6 @@ def test_a_file_in_a_repo_the_tree_could_make_says_how_to_make_it_and_then_read_
         " .treepos/base.yaml to the new repo, then put the ref back"
     )
     assert "path" not in finding.params  # the field path the result shows is left to it
-
-
-def test_a_missing_repo_outside_the_trees_org_is_just_unreadable() -> None:
-    _, [finding] = read(MISSING)
-    assert finding.code is Code.REF_UNREADABLE
 
 
 def test_a_path_that_isnt_a_file_says_a_ref_file_shares_one() -> None:

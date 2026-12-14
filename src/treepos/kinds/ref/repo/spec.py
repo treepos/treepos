@@ -13,7 +13,7 @@ from treepos.kinds.ref.spec import RefSpec
 
 
 def _repo(text: str) -> str:
-    """A repo's name in GitHub's syntax, or `owner/repo` where another owner's is meant."""
+    """A repo's name in GitHub's syntax, `owner/repo` to say the org it's in."""
     owner, name = owner_and_name(text)
     try:
         if owner is not None:

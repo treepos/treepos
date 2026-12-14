@@ -146,7 +146,7 @@ def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Pa
     ops = written(
         "ref/repo",
         "ops",
-        repo="platform-config",
+        repo="acme/platform-config",
         path="teams/ops.yaml",
         at=written("revision/branch", name="main"),
     )

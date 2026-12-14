@@ -18,7 +18,7 @@ ACME = NodePath(("acme",))
 ELSEWHERE = written(
     "ref/repo",
     "ops",
-    repo="platform-config",
+    repo="acme/platform-config",
     path="teams/ops.yaml",
     at=written("revision/branch", name="main"),
 )
@@ -76,7 +76,7 @@ def test_the_whole_tree_is_read_from_the_top_file_its_findings_the_top_orgs_node
     assert {(f.code, f.node) for f in compiled.findings} == {(Code.UNKNOWN_FIELD, ACME)}
 
 
-def test_once_signed_in_a_repo_named_on_its_own_is_read_from_the_top_orgs_github(
+def test_once_signed_in_another_repo_is_read_from_github(
     tmp_path: Path,
 ) -> None:
     repo = runner_repo(tmp_path, org=acme(teams=[ELSEWHERE]))
@@ -86,17 +86,17 @@ def test_once_signed_in_a_repo_named_on_its_own_is_read_from_the_top_orgs_github
     assert [str(team.placed.handle) for team in teams(compiled.value)] == ["ops"]
 
 
-def test_signed_in_to_nothing_another_repo_is_unresolved_named_in_full(tmp_path: Path) -> None:
+def test_signed_in_to_nothing_another_repo_is_unresolved(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path, org=acme(teams=[ELSEWHERE]))
     compiled = compile_top(top_file(repo.top))
     [unreadable] = [f for f in compiled.findings if f.code is Code.REF_UNREADABLE]
     assert unreadable.params["file"].startswith("acme/platform-config")
 
 
-def test_a_repo_in_the_top_orgs_github_doesnt_have_may_be_one_the_tree_makes(
+def test_a_repo_github_doesnt_have_may_be_one_the_tree_is_to_make(
     tmp_path: Path,
 ) -> None:
-    missing = written("ref/repo", "ops", repo="not-made-yet", path="ops.yaml", at=MAIN)
+    missing = written("ref/repo", "ops", repo="acme/not-made-yet", path="ops.yaml", at=MAIN)
     repo = runner_repo(tmp_path, org=acme(teams=[missing]))
     compiled = compile_top(top_file(repo.top), ON_GITHUB)
     assert Code.REF_REPO_MISSING in {f.code for f in compiled.findings}
@@ -122,11 +122,11 @@ def test_an_org_the_top_file_holds_that_isnt_valid_is_held_at_its_own_node(
     assert {(f.code, f.node) for f in compiled.findings} == {(Code.UNKNOWN_FIELD, ACME)}
 
 
-def test_a_top_file_holding_just_a_ref_reads_the_org_from_its_file_naming_repos_in_it(
+def test_a_top_file_holding_just_a_ref_reads_the_org_from_its_file(
     tmp_path: Path,
 ) -> None:
     org = written("ref/repo", "acme", repo="acme/org-config", path="org.yaml", at=MAIN)
-    org_file = json.dumps(acme(teams=[ELSEWHERE]))  # ELSEWHERE names its repo on its own
+    org_file = json.dumps(acme(teams=[ELSEWHERE]))
     github = MemorySource(
         {
             "acme/org-config": {Branch("main"): {"org.yaml": org_file}},

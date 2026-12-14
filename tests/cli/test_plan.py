@@ -24,7 +24,7 @@ BROKEN = written("team", "devs", github={"name": "devs"}, colour="red")  # a fie
 OPS = written(
     "ref/repo",
     "ops",
-    repo="platform-config",
+    repo="acme/platform-config",
     path="teams/ops.yaml",
     at=written("revision/branch", name="main"),
 )

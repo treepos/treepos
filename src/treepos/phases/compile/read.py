@@ -23,7 +23,7 @@ from treepos.framework.pass_through import Above
 from treepos.phases.compile.entry import entry_node
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.reading import Reading
-from treepos.phases.compile.walk import Resolve, Told, build, object_node
+from treepos.phases.compile.walk import Resolve, build, object_node
 from treepos.ports.renderer import Failure, Rendered, RenderFailure, Scope
 from treepos.ports.source import NoRepo, NotAFile, SourceError
 
@@ -43,13 +43,11 @@ def read_file(
     above: Above = (),
     entry: bool = False,
     holds: Holds | None = None,
-    told: Told | None = None,
 ) -> Outcome[Built | None]:
     """The object `at` holds, built, with every finding in it located; `above` are the
     pass-throughs above it, in the files that bring it in, and `holds` what the field it stands in
     holds. `file_node` is the node the file is the input of, or none for the node its object is,
-    as the top file is its top object's, the root's while it can't be rendered. Its object is told
-    to `told`, if given, as soon as it's validated, or passed on, if it's a ref."""
+    as the top file is its top object's, the root's while it can't be rendered."""
     own_node = file_node is None
     line = (*line, (at, renderer))
     file_node = NodePath() if file_node is None else file_node
@@ -60,7 +58,7 @@ def read_file(
     try:
         rendered = reading.renderers[renderer].render(scope)
     except SourceError as error:
-        return Outcome(None, (_unreadable(error, at, file_node, reading),))
+        return Outcome(None, (_unreadable(error, at, file_node),))
     except RenderFailure as failure:
         return Outcome(None, (_render_finding(failure, at, file_node),))
     if own_node:
@@ -74,7 +72,6 @@ def read_file(
         above=above,
         entry=entry,
         holds=holds,
-        told=told,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
@@ -85,12 +82,12 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
     """How a ref in `file` is resolved: located from where it's written, then read in turn."""
 
     def resolve(
-        ref: Built, holds: Holds, within: NodePath, at: FieldPath, above: Above, told: Told | None
+        ref: Built, holds: Holds, within: NodePath, at: FieldPath, above: Above
     ) -> Outcome[Built | None]:
         locate = ref.placed.definition.kind.locate
         assert locate is not None  # every ref's kind locates, which the catalogue checks
         try:
-            located = locate(ref, file, reading.in_full)
+            located = locate(ref, file)
         except LocateError as error:
             params = {"problem": f"the ref points nowhere: {error}"}
             where = at / FieldPath(("spec",))
@@ -124,7 +121,6 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
                 above=above,
                 entry=node == within.child(str(ref.placed.handle)),
                 holds=holds,
-                told=told,
             )
         except RecursionError:  # the line nests too deeply to read, short of the cap; a runaway
             # recursion in what reads the file would be refused here too, as too deep
@@ -151,12 +147,12 @@ def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:
     return replace(built, children=children, file=at, lines=rendered.lines, wrapped_by=wrapped)
 
 
-def _unreadable(error: SourceError, at: FileAt, node: NodePath, reading: Reading) -> Finding:
-    """Why `at` can't be read: its repo isn't there, and is one the tree may make; it isn't a file,
-    which a ref/file shares; or some other reason, which the source says."""
+def _unreadable(error: SourceError, at: FileAt, node: NodePath) -> Finding:
+    """Why `at` can't be read: its repo isn't there, which may be one the tree is to make; it isn't
+    a file, which a ref/file shares; or some other reason, which the source says."""
     params = {"file": str(at), "problem": str(error)}
     match error:
-        case NoRepo(repo=repo) if reading.may_make(repo):
+        case NoRepo():
             return Finding(Code.REF_REPO_MISSING, node, params | {"file_path": at.path}, file=at)
         case NotAFile():
             return Finding(Code.REF_NOT_A_FILE, node, params, file=at)

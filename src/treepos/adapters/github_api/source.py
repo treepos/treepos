@@ -109,4 +109,4 @@ class GitHubSource:
 
 def _no_repo(owner: str, repo: str) -> NoRepo:
     named = full_name(owner, repo)
-    return NoRepo(f"repo {named} doesn't exist, or the credential can't read it", repo=named)
+    return NoRepo(f"repo {named} doesn't exist, or the credential can't read it")

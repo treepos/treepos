@@ -31,15 +31,10 @@ from treepos.framework.sets import READ_ONCE
 from treepos.phases.compile.entry import entry_node
 from treepos.phases.compile.validate import validate
 
-type Told = Callable[[Placed[Any]], None]
-"""Told the top object once it's validated, before any ref in it is read."""
-
-type Resolve = Callable[
-    [Built, Holds, NodePath, FieldPath, Above, Told | None], Outcome[Built | None]
-]
+type Resolve = Callable[[Built, Holds, NodePath, FieldPath, Above], Outcome[Built | None]]
 """What a ref brings in: given the ref as built, what its field holds, the node it stands in,
-where it's written, the pass-throughs above it and who's told its file's object, if anyone is, the
-object its file holds, built, or the findings that say why there's none."""
+where it's written and the pass-throughs above it, the object its file holds, built, or the
+findings that say why there's none."""
 
 
 def build(
@@ -52,7 +47,6 @@ def build(
     above: Above = (),
     entry: bool = False,
     holds: Holds | None = None,
-    told: Told | None = None,
 ) -> Outcome[Built | None]:
     """The object a file holds, built, with the findings of everything written in it.
 
@@ -60,11 +54,9 @@ def build(
     of: for a node kind, `within` and the object's handle. A ref is resolved through `resolve`.
     `above` are the pass-throughs above the file's object, in the files that bring it in; `entry`
     says the file is a child node's entry, so its object is that node whatever it holds; `holds`
-    is what the field the file stands in holds, if one does. `told` is told the file's object, past
-    any pass-throughs around it, once it's validated, before anything in it is resolved; where
-    that object is a ref, it's passed on to the ref's file.
+    is what the field the file stands in holds, if one does.
     """
-    walk = _Walk(catalogue, file_node, resolve, above, holds, told)
+    walk = _Walk(catalogue, file_node, resolve, above, holds)
     built = walk.unwrapped(document, within=within, at=FieldPath(), entry=entry)
     return Outcome(built, tuple(walk.findings))
 
@@ -77,16 +69,12 @@ class _Walk:
         resolve: Resolve | None,
         above: Above,
         holds: Holds | None,
-        told: Told | None = None,
     ) -> None:
         self.catalogue = catalogue
         self.file_node = file_node
         self.resolve = resolve
         self.above = above  # the pass-throughs above where the walk is
         self.holds = holds  # what the field the file stands in holds, if one does
-        # Told the file's object, the first that's no pass-through, if anyone is; passed on to a
-        # ref's file where the object is a ref.
-        self.told = told
         self.in_ref = False  # walking a ref's own fields, none of which may be a ref
         self.findings: list[Finding] = []
 
@@ -98,10 +86,6 @@ class _Walk:
         placed = outcome.value
         if placed is None:
             return None
-        role = placed.definition.kind.role
-        if self.told is not None and not self.in_ref and role is not Role.PASS_THROUGH:
-            told, self.told = self.told, None
-            told(placed)  # before anything in it is resolved
         # A node kind needs a handle, which the catalogue checks, so a node always has one.
         is_node = _is_node(placed.definition, placed.spec, entry)
         node = within.child(cast(str, placed.handle)) if is_node else within
@@ -224,8 +208,7 @@ class _Walk:
             return None  # a ref written wrongly, or refused, points nowhere, as its findings say
         if self.resolve is None:
             raise ValueError("a ref was met in a walk given no way to resolve one")
-        told, self.told = self.told, None  # still waiting only for a ref that's the file's object
-        outcome = self.resolve(ref, holds, within, at, self.above, told)
+        outcome = self.resolve(ref, holds, within, at, self.above)
         target = outcome.value
         if target is not None and not self._refs(ref, target, holds, within, at):
             return None

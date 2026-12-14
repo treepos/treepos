@@ -23,7 +23,7 @@ class LocalSource:
     def read(self, at: FileAt) -> str:
         folder = self._folders.get((at.repo, at.revision))
         if folder is None and not any(repo == at.repo for repo, _ in self._folders):
-            raise NoRepo(f"there's no local folder for {at.repo}", repo=at.repo)
+            raise NoRepo(f"there's no local folder for {at.repo}")
         if folder is None:
             raise SourceError(f"there's no local folder for {at.repo} at {at.revision}")
         try:
