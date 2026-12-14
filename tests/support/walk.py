@@ -13,6 +13,7 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
+from treepos.framework.holds import Holds
 from treepos.phases.compile.read import read_file
 from treepos.phases.compile.reading import Reading
 from treepos.phases.compile.tree import compile_tree
@@ -70,11 +71,15 @@ def written(kind: str, handle: str | None = None, **spec: Any) -> dict[str, Any]
 
 
 def compiled(
-    files: Mapping[str, Mapping[Revision, Mapping[str, str]]], top: FileAt
+    files: Mapping[str, Mapping[Revision, Mapping[str, str]]],
+    top: FileAt,
+    *,
+    holds: Holds | None = None,
 ) -> Outcome[Built | None]:
     """The tree whose top object is the file `top`, compiled from `files` (by repo, revision and
-    path) as the shipped kinds read them."""
+    path) as the shipped kinds read them; given what the top file `holds`, as a run gives it, a
+    ref or a policy there is read too."""
     reading = Reading(
         CATALOGUE, MemorySource(files), {"renderer/none": NoneRenderer()}, "renderer/none"
     )
-    return compile_tree(top, reading, file_node=NodePath())
+    return compile_tree(top, reading, file_node=NodePath(), holds=holds)

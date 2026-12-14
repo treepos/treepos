@@ -8,6 +8,7 @@ TESTS = Path(__file__).parent
 CODE = TESTS.parent / "src" / "treepos"
 # What tests no one module of treepos's, each in a place the table names or with its reason.
 ELSEWHERE = {
+    "catalogue/test_composition.py",  # every kind the catalogue ships, written every way it may be
     "contracts/test_each_setting.py",  # holds the contracts themselves to their lists of settings
     "phases/compile/test_refs.py",  # a walk: reading and building a tree through its refs
     "scripts/test_conventions.py",  # a module of scripts/, not of treepos
