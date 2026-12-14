@@ -239,6 +239,25 @@ def test_a_result_that_cant_be_written_exits_2_after_logging_the_findings(
     assert "can't be written" in log
 
 
+def test_a_summary_that_cant_be_written_exits_2_writing_no_changes_so_nothing_is_applied(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
+    outputs = tmp_path / "outputs"
+    summary = ["--summary", str(tmp_path / "missing" / "summary.md")]
+    assert main([*repo.plan_arguments, *summary, "--github-output", str(outputs)]) == 2
+    assert "summary can't be written" in capsys.readouterr().err
+    assert not outputs.exists()
+
+
+def test_a_summary_is_added_after_what_the_file_holds(tmp_path: Path) -> None:
+    repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
+    summary = tmp_path / "summary.md"
+    summary.write_bytes(b"Running treepos\n")
+    assert main([*repo.plan_arguments, "--summary", str(summary)]) == 0
+    assert summary.read_bytes().startswith(b"Running treepos\n### treepos plan\n")
+
+
 CREATE = ("create", "team")
 SHARED = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
 

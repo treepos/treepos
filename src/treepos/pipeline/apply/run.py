@@ -17,11 +17,12 @@ from pathlib import Path
 from treepos.adapters.memory_github.tables import writers
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.findings import Finding
+from treepos.core.json import JSON
 from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.phases.apply.runner import Applied, apply
-from treepos.pipeline.apply.plan_file import read_plan
+from treepos.pipeline.apply.plan_file import PlanFile, read_plan
 from treepos.pipeline.memory_github import from_live_state, readers, write_back, written
 from treepos.pipeline.services import REAL, Services
 from treepos.pipeline.sign_in.credential import RunnerCredential
@@ -35,11 +36,12 @@ class ApplyRun:
     applied: Applied
     preview: tuple[str, ...]
     plan_id: str  # the plan's, which the result names it by
+    operations: tuple[JSON, ...]  # the plan's, as its file holds them
     tree_id: str | None = None
     identity: Account | None = None
 
 
-type Applying = tuple[Outcome[Applied], str, Account | None]  # the plan applied, its ID, as whom
+type Applying = tuple[Outcome[Applied], PlanFile, Account | None]  # what was applied, as whom
 
 
 def run_apply(
@@ -50,11 +52,19 @@ def run_apply(
     it can't be. `services` are how it opens live GitHub."""
     match to:
         case LiveStateFile(path=path):
-            applied, plan_id, account = _to_file(plan, path, tree_id)
+            applied, applying, account = _to_file(plan, path, tree_id)
         case RunnerCredential():
             state = services.open_live(LiveGitHub(to), secrets=services.secrets)
-            applied, plan_id, account = _to_github(plan, state, tree_id)
-    return ApplyRun(applied.findings, applied.value, (), plan_id, tree_id, account)
+            applied, applying, account = _to_github(plan, state, tree_id)
+    return ApplyRun(
+        applied.findings,
+        applied.value,
+        (),
+        applying.plan_id,
+        applying.operations,
+        tree_id,
+        account,
+    )
 
 
 def _to_github(plan: Path, state: Live, tree_id: str) -> Applying:
@@ -64,7 +74,7 @@ def _to_github(plan: Path, state: Live, tree_id: str) -> Applying:
     )
     run = Run(tree_id, NodePath())
     applied = apply(applying.plan, OBJECT_TYPES, state.read(run), state.write(), run=run)
-    return applied, applying.plan_id, account
+    return applied, applying, account
 
 
 def _to_file(plan: Path, live_state: Path, tree_id: str) -> Applying:
@@ -75,7 +85,7 @@ def _to_file(plan: Path, live_state: Path, tree_id: str) -> Applying:
     try:
         run = Run(tree_id, NodePath())
         applied = apply(applying.plan, OBJECT_TYPES, readers(github, run), writers(github), run=run)
-        return applied, applying.plan_id, None
+        return applied, applying, None
     finally:
         if written(github) != before:
             write_back(github, live_state)

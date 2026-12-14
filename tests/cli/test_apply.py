@@ -120,3 +120,12 @@ def test_a_result_that_cant_be_written_exits_2_after_logging(
     out = ["--out", str(tmp_path / "missing" / "applied.json")]
     assert main(["apply", *made.tree_option, *made.plan_option, *made.live_option, *out]) == 2
     assert "can't be written" in capsys.readouterr().err
+
+
+def test_a_summary_that_cant_be_written_exits_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made = planned_repo(tmp_path)
+    summary = ["--summary", str(tmp_path / "missing" / "summary.md")]
+    assert main([*made.apply_arguments, *summary]) == 2
+    assert "summary can't be written" in capsys.readouterr().err

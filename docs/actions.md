@@ -125,6 +125,10 @@ it's the org's choice, so a plan warns of it, `base_permission_grants_runner_rep
    org setting the credential can't read, still applies the rest: the plan job fails, and its
    summary says so.
 
+Each job's summary lists what it planned or applied, and each finding. GitHub shows none of a
+summary over 1 MiB, which a plan of many thousands of operations can reach; the plan artifact
+holds every operation, and the log every finding.
+
 Runs never overlap: a second run waits for the first. `build.yml` takes the concurrency group
 `treepos`, so give no other workflow in the runner repo that name.
 

@@ -156,12 +156,22 @@ def test_the_pointer_passes_exactly_the_inputs_build_takes() -> None:
 def test_every_flag_build_passes_is_one_the_cli_takes(
     command: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    scripts = " ".join(s.get("run", "") for job in build_jobs() for s in job["steps"])
-    line = re.search(rf"treepos {command} (?:[^\n]|\\\n)*", scripts)
-    assert line, f"build.yml never runs `treepos {command}`"
     assert main([command, "--help"]) == 0
     known = set(re.findall(r"--[a-z][a-z-]*", capsys.readouterr().out))
-    assert set(re.findall(r"--[a-z][a-z-]*", line.group())) <= known
+    assert set(re.findall(r"--[a-z][a-z-]*", running(command))) <= known
+
+
+@pytest.mark.parametrize("command", ["plan", "apply"])
+def test_each_command_adds_its_summary_to_the_jobs(command: str) -> None:
+    assert '--summary "$GITHUB_STEP_SUMMARY"' in running(command)
+
+
+def running(command: str) -> str:
+    """The line in build.yml running `treepos <command>`, with the lines it continues onto."""
+    scripts = " ".join(s.get("run", "") for job in build_jobs() for s in job["steps"])
+    line = re.search(rf"treepos {command} (?:\\\n|[^\n])*", scripts)
+    assert line, f"build.yml never runs `treepos {command}`"
+    return line.group()
 
 
 @pytest.mark.parametrize("name", ["pointer.yml", "build.yml"])
