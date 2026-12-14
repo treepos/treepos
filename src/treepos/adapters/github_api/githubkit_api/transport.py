@@ -1,18 +1,20 @@
 """Every call to GitHub, made one way: a failure is an `ApiError`, which says whether its request
-was tried again on an answer it may already have been carried out on (`ApiError.retried`), and a
-rate limit not waited out says when it resets."""
+was tried again on an answer it may already have been carried out on (`ApiError.retried`), a rate
+limit not waited out says when it resets, and a refusal says the permissions the call needs, where
+GitHub names them."""
 
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 
+import httpx
 from githubkit import GitHub
 from githubkit.exception import GitHubException, RateLimitExceeded, RequestFailed
 from githubkit.versions import RestVersionSwitcher
 from pydantic import ValidationError
 
-from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.errors import FORBIDDEN, ApiError
 from treepos.adapters.github_api.retrying import Retrying, unwrapped
 
 PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
@@ -60,8 +62,10 @@ class Transport:
             )
         if isinstance(failure, RequestFailed):
             response = failure.response
+            headers = cast(httpx.Headers, cast(Any, response).headers)
+            needs = _needs(response.status_code, headers.get(_ACCEPTED))
             return ApiError(
-                f"GitHub answered {response.status_code}: {_message(response.text)}",
+                f"GitHub answered {response.status_code}: {_message(response.text)}{needs}",
                 status=response.status_code,
                 retried=retried,
             )
@@ -72,6 +76,26 @@ class Transport:
         been carried out on, as the client's policy recorded it."""
         policy = self._github.config.auto_retry
         return isinstance(policy, Retrying) and policy.retried
+
+
+_ACCEPTED = "x-accepted-github-permissions"
+
+
+def _needs(status: int, accepted: str | None) -> str:
+    """What GitHub's `X-Accepted-GitHub-Permissions` says a refused call needs, by GitHub's names:
+    each set it takes, its permissions joined by `,`, the sets by `;`
+    (https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api). Nothing on
+    another answer, which may carry it too, or where GitHub named none."""
+    sets = [_permissions(each) for each in (accepted or "").split(";")]
+    named = [each for each in sets if each]
+    if status != FORBIDDEN or not named:
+        return ""
+    return f" (the call needs {' or '.join(' and '.join(each) for each in named)})"
+
+
+def _permissions(accepted: str) -> list[str]:
+    """One set, each of whose permissions is needed: `pull_requests=write,contents=read`."""
+    return [part.replace(" ", "") for part in accepted.split(",") if part.strip()]
 
 
 def _message(text: str) -> str:

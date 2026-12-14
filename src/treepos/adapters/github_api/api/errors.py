@@ -1,6 +1,7 @@
 """How a call to GitHub fails: an `ApiError`, with GitHub's status where it answered."""
 
 UNAUTHENTICATED = 401  # the status for a credential GitHub doesn't take, which another key may mend
+FORBIDDEN = 403  # the status for a call the credential may not make
 NOT_FOUND = 404  # the status for what isn't there, or what the credential can't see
 
 
