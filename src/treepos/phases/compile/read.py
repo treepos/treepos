@@ -23,7 +23,7 @@ from treepos.framework.pass_through import Above
 from treepos.phases.compile.entry import entry_node
 from treepos.phases.compile.lines import line_of
 from treepos.phases.compile.reading import Reading
-from treepos.phases.compile.walk import Resolve, build, object_node
+from treepos.phases.compile.walk import Resolve, Told, build, object_node
 from treepos.ports.renderer import Failure, Rendered, RenderFailure, Scope
 from treepos.ports.source import NoRepo, NotAFile, SourceError
 
@@ -43,13 +43,14 @@ def read_file(
     above: Above = (),
     entry: bool = False,
     holds: Holds | None = None,
+    told: Told | None = None,
 ) -> Outcome[Built | None]:
     """The object `at` holds, built, with every finding in it located; `above` are the
     pass-throughs above it, in the files that bring it in, and `holds` what the field it stands in
-    holds, none for the top file. `file_node` is the node the file is the input of, or none for
-    the node its object is, as the top file is its top object's, the root's while it can't be
-    rendered. The top file's object is told to `reading.told_top` as soon as it's validated."""
-    is_top, own_node = not line, file_node is None
+    holds. `file_node` is the node the file is the input of, or none for the node its object is,
+    as the top file is its top object's, the root's while it can't be rendered. Its object is told
+    to `told`, if given, as soon as it's validated, or passed on, if it's a ref."""
+    own_node = file_node is None
     line = (*line, (at, renderer))
     file_node = NodePath() if file_node is None else file_node
     scope = Scope(entry=at.path, read=lambda path: reading.source.read(replace(at, path=path)))
@@ -73,7 +74,7 @@ def read_file(
         above=above,
         entry=entry,
         holds=holds,
-        told=reading.told_top if is_top else None,
+        told=told,
     )
     findings = tuple(_located(f, at, rendered) for f in walked.findings)
     top = None if walked.value is None else _written(walked.value, at, rendered)
@@ -84,7 +85,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
     """How a ref in `file` is resolved: located from where it's written, then read in turn."""
 
     def resolve(
-        ref: Built, holds: Holds, within: NodePath, at: FieldPath, above: Above
+        ref: Built, holds: Holds, within: NodePath, at: FieldPath, above: Above, told: Told | None
     ) -> Outcome[Built | None]:
         locate = ref.placed.definition.kind.locate
         assert locate is not None  # every ref's kind locates, which the catalogue checks
@@ -123,6 +124,7 @@ def _resolver(file: FileAt, reading: Reading, file_node: NodePath, line: Line) -
                 above=above,
                 entry=node == within.child(str(ref.placed.handle)),
                 holds=holds,
+                told=told,
             )
         except RecursionError:  # the line nests too deeply to read, short of the cap; a runaway
             # recursion in what reads the file would be refused here too, as too deep

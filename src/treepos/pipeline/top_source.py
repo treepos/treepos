@@ -4,8 +4,8 @@ runner runs in, and every other repo from GitHub, once the run has signed in to 
 left unresolved, saying why.
 
 Which org the tree is in is the top org's, whose login the walk tells `TopOrg` as soon as it has
-validated the top file's object, before it reads any ref: a repo named on its own is named in
-full in it, and a repo GitHub doesn't have may be one the tree makes, if it's in it.
+validated the top object, before it reads any ref in it: a repo named on its own is named in full
+in it, and a repo GitHub doesn't have may be one the tree makes, if it's in it.
 """
 
 from typing import Any
@@ -21,14 +21,14 @@ from treepos.ports.source import Source, SourceError
 
 
 class TopOrg:
-    """The tree's org, once the walk has told it the top file's object: none until then, or if
-    that isn't an org."""
+    """The tree's org, once the walk has told it the top object: none until then, or if that
+    isn't an org."""
 
     def __init__(self) -> None:
         self.login: str | None = None
 
     def told(self, top: Placed[Any]) -> None:
-        """Told the top file's object, validated, before any ref in it is read."""
+        """Told the top object, validated, before any ref in it is read."""
         self.login = placed_login(top)
 
     def in_full(self, name: str) -> str:

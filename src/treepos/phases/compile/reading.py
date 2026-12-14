@@ -1,7 +1,7 @@
 """What compile reads files with: the catalogue, the source, the renderers by kind, the one a ref
 naming none is read with, how a repo named on its own is named in full and which repos the tree
-may make, and who's told the top file's object as soon as it's validated, before any ref in it is
-read, as what names repos in full may need to know it."""
+may make, and who's told the top object as soon as it's validated, before any ref in it is read,
+as what names repos in full may need to know it."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -24,5 +24,5 @@ class Reading:
     # can't find, as it names it, is one the tree may make.
     in_full: InFull | None = None
     may_make: Callable[[str], bool] = lambda repo: False
-    # Told the top file's object once it's validated, before any ref in it, or below it, is read.
+    # Told the top object once it's validated, before any ref in it, or below it, is read.
     told_top: Callable[[Placed[Any]], None] = lambda top: None

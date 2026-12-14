@@ -644,8 +644,8 @@ class Recorded:
 def read_top(
     files: dict[FileAt, dict[str, Any] | str],
 ) -> tuple[Built | None, list[str], list[Finding]]:
-    """`BASE` read as the top file, the input of the node its object is: what it holds, each read
-    and what the top object was told as, in order, and the findings."""
+    """`BASE` read as the top file, holding a realm, the input of the node its object is: what it
+    holds, each read and what the top object was told as, in order, and the findings."""
     said: list[str] = []
     texts = {at: c if isinstance(c, str) else yaml(c) for at, c in files.items()}
     reading = Reading(
@@ -655,7 +655,15 @@ def read_top(
         default_renderer="renderer/none",
         told_top=lambda top: said.append(f"told {top.handle}"),
     )
-    outcome = read_file(BASE, reading, renderer="renderer/none", within=NodePath(), file_node=None)
+    outcome = read_file(
+        BASE,
+        reading,
+        renderer="renderer/none",
+        within=NodePath(),
+        file_node=None,
+        holds=Holds("realm"),
+        told=reading.told_top,
+    )
     return outcome.value, said, list(outcome.findings)
 
 
@@ -666,3 +674,62 @@ def test_the_top_files_object_is_told_before_any_ref_in_it_is_read_and_no_other_
     )
     assert (top is not None, findings) == (True, [])
     assert said == ["read .treepos/base.yaml", "told acme", "read .treepos/widgets/docs.yaml"]
+
+
+ACME_FILE = BASE.beside("acme.yaml")
+
+
+def test_a_top_file_holding_just_a_ref_passes_its_place_on_to_the_refs_file() -> None:
+    refs = [file_ref("docs", "widgets/docs.yaml")]
+    top, said, findings = read_top(
+        {
+            BASE: file_ref("acme", "acme.yaml"),
+            ACME_FILE: realm("acme", widgets=refs),
+            DOCS: widget("docs"),
+        }
+    )
+    assert findings == []
+    assert top is not None
+    assert (top.node, top.file) == (ACME, ACME_FILE)  # the realm's entry file is the ref's
+    assert said == [
+        "read .treepos/base.yaml",
+        "read .treepos/acme.yaml",
+        "told acme",
+        "read .treepos/widgets/docs.yaml",
+    ]
+
+
+def test_a_top_refs_policy_is_above_what_it_brings_in_which_is_told_all_the_same() -> None:
+    top, said, findings = read_top(
+        {BASE: wrap("around", child=file_ref("acme", "acme.yaml")), ACME_FILE: realm("acme")}
+    )
+    assert (findings, "told acme" in said) == ([], True)
+    assert top is not None
+    assert [w.placed.handle for w in top.wrapped_by] == ["around"]
+
+
+def test_a_top_ref_bringing_in_a_kind_the_top_file_doesnt_hold_is_refused() -> None:
+    top, _, findings = read_top({BASE: file_ref("acme", "acme.yaml"), ACME_FILE: widget("acme")})
+    assert (top, [f.code for f in findings]) == (None, [Code.SCHEMA_INVALID])
+    assert findings[0].params["problem"] == "this field holds realm, not widget"
+
+
+def test_a_top_ref_whose_file_passes_its_place_on_again_tells_the_object_at_the_end() -> None:
+    nested = BASE.beside("nested.yaml")
+    top, said, findings = read_top(
+        {
+            BASE: file_ref("acme", "nested.yaml"),
+            nested: wrap("around", child=file_ref("acme", "acme.yaml")),
+            ACME_FILE: realm("acme", widgets=[file_ref("docs", "widgets/docs.yaml")]),
+            DOCS: widget("docs"),
+        }
+    )
+    assert findings == []
+    assert top is not None
+    assert said == [
+        "read .treepos/base.yaml",
+        "read .treepos/nested.yaml",
+        "read .treepos/acme.yaml",
+        "told acme",
+        "read .treepos/widgets/docs.yaml",
+    ]

@@ -1,5 +1,6 @@
 """The tree read once, from the top file down."""
 
+import json
 from pathlib import Path
 
 from tests.support.runner_repo import acme, runner_repo
@@ -22,15 +23,8 @@ ELSEWHERE = written(
     at=written("revision/branch", name="main"),
 )
 MAIN = written("revision/branch", name="main")
-ON_GITHUB = MemorySource(
-    {
-        "acme/platform-config": {
-            Branch("main"): {
-                "teams/ops.yaml": "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
-            }
-        }
-    }
-)
+OPS = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
+ON_GITHUB = MemorySource({"acme/platform-config": {Branch("main"): {"teams/ops.yaml": OPS}}})
 
 
 def teams(org: Built) -> list[Built]:
@@ -80,10 +74,11 @@ def test_once_signed_in_a_repo_named_on_its_own_is_read_from_the_top_orgs_github
     assert [str(team.placed.handle) for team in teams(compiled.value)] == ["ops"]
 
 
-def test_signed_in_to_nothing_another_repo_is_unresolved(tmp_path: Path) -> None:
+def test_signed_in_to_nothing_another_repo_is_unresolved_named_in_full(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path, org=acme(teams=[ELSEWHERE]))
     compiled = compile_top(top_file(repo.top))
-    assert Code.REF_UNREADABLE in {f.code for f in compiled.findings}
+    [unreadable] = [f for f in compiled.findings if f.code is Code.REF_UNREADABLE]
+    assert unreadable.params["file"].startswith("acme/platform-config")
 
 
 def test_a_repo_in_the_top_orgs_github_doesnt_have_may_be_one_the_tree_makes(
@@ -113,3 +108,21 @@ def test_an_org_the_top_file_holds_that_isnt_valid_is_held_at_its_own_node(
     compiled = compile_top(top_file(runner_repo(tmp_path, org=broken).top))
     assert compiled.value is None
     assert {(f.code, f.node) for f in compiled.findings} == {(Code.UNKNOWN_FIELD, ACME)}
+
+
+def test_a_top_file_holding_just_a_ref_reads_the_org_from_its_file_naming_repos_in_it(
+    tmp_path: Path,
+) -> None:
+    org = written("ref/repo", "acme", repo="acme/org-config", path="org.yaml", at=MAIN)
+    org_file = json.dumps(acme(teams=[ELSEWHERE]))  # ELSEWHERE names its repo on its own
+    github = MemorySource(
+        {
+            "acme/org-config": {Branch("main"): {"org.yaml": org_file}},
+            "acme/platform-config": {Branch("main"): {"teams/ops.yaml": OPS}},
+        }
+    )
+    compiled = compile_top(top_file(runner_repo(tmp_path, org=org).top), github)
+    assert compiled.findings == ()
+    assert compiled.value is not None
+    assert compiled.value.node == ACME
+    assert [str(team.placed.handle) for team in teams(compiled.value)] == ["ops"]
