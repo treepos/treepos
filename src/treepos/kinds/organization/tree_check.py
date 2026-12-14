@@ -1,5 +1,6 @@
 """An organization's rules on the repos it declares, each with a handle of its own, and on the
-people it names, read through its people registry.
+people it names, read through its people registry, besides warning where its base permission
+reaches the runner repo (`base_permission.py`).
 
 Every handle it writes names an account in the registry, or is retired: in a list, a retired handle
 is dropped with a warning; as break-glass, it's an error, since a break-glass owner must be
@@ -17,6 +18,7 @@ from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
+from treepos.kinds.organization.base_permission import reaches_runner
 from treepos.kinds.organization.people import org_registry
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
@@ -25,6 +27,7 @@ from treepos.kinds.people.resolve import item_at, unresolved
 
 def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
     spec: OrganizationSpec = org.placed.spec
+    yield from reaches_runner(spec)
     github = spec.github
     names = org_registry(org)
     if names is None:

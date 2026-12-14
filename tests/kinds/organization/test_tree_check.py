@@ -36,6 +36,12 @@ def test_handles_naming_accounts_pass() -> None:
     assert problems(members=["will", "alice", "bob"], exclude_members=["bob"]) == []
 
 
+def test_a_base_permission_reaching_the_runner_repo_is_warned_of_with_the_rest() -> None:
+    assert problems(base_permission="write") == [
+        ("base_permission_reaches_runner", "spec.github.base_permission", "write")
+    ]
+
+
 def test_an_org_naming_handles_reads_a_people_registry() -> None:
     assert problems(registry=False) == [
         (
