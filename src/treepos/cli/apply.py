@@ -9,7 +9,6 @@ doesn't, since the next plan plans it again.
 
 import argparse
 import sys
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -37,13 +36,13 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.set_defaults(run=run)
 
 
-def run(arguments: argparse.Namespace, services: Services, environ: Mapping[str, str]) -> int:
+def run(arguments: argparse.Namespace, services: Services) -> int:
     try:
         applied = run_apply(
             arguments.plan,
             top=arguments.top,
             tree_id=arguments.tree_id,
-            live=options.live_source(arguments, environ),
+            live=options.live_source(arguments),
             services=services,
         )
     except (BootstrapError, options.SettingError) as error:

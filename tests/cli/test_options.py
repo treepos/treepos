@@ -41,7 +41,7 @@ def parsed(*arguments: str, environ: dict[str, str] | None = None) -> argparse.N
 
 def source(*arguments: str, environ: dict[str, str] | None = None) -> LiveSource:
     """Where `arguments`, with `environ`, say live state is read."""
-    return options.live_source(parsed(*arguments, environ=environ), environ or {})
+    return options.live_source(parsed(*arguments, environ=environ))
 
 
 def test_a_setting_is_its_flag_or_else_its_variable_and_the_flag_wins() -> None:
@@ -102,12 +102,13 @@ def test_an_app_installation_is_its_app_its_installation_and_each_key() -> None:
 @pytest.mark.parametrize(
     ("arguments", "says"),
     [
-        (["--credential", "fine_grained_pat", "--token", "env:T"], "needs its account"),
+        (["--credential", "fine_grained_pat", "--token", "env:T"], "--account or TREEPOS_ACCOUNT"),
         (["--credential", "fine_grained_pat", "--account", "bot"], "at least one --token"),
-        (["--credential", "app_installation", "--app-key", "env:K"], "needs its App"),
+        (["--credential", "app_installation", "--app-key", "env:K"], "--app-id or TREEPOS_APP_ID"),
         (
             ["--credential", "app_installation", "--app-id", "1", "--app-key", "env:K"],
-            "needs the App's installation: --installation-id or TREEPOS_INSTALLATION_ID",
+            "installation an app_installation credential signs in as is needed:"
+            " --installation-id or TREEPOS_INSTALLATION_ID",
         ),
         (
             ["--credential", "app_installation", "--app-id", "1", "--installation-id", "2"],
@@ -123,15 +124,13 @@ def test_the_runners_credential_without_what_its_type_needs_is_a_setting_error(
         source(*arguments)
 
 
-def test_a_live_state_file_reads_no_credential_so_needs_none_and_refuses_none() -> None:
-    environ = {"TREEPOS_CREDENTIAL": TOKEN, "TREEPOS_ACCOUNT": "not a login"}
-    made = source("--live-state", "github.yaml", environ=environ)
-    assert made == LiveStateFile(Path("github.yaml"))
+def test_a_live_state_file_needs_no_credential() -> None:
+    assert source("--live-state", "github.yaml") == LiveStateFile(Path("github.yaml"))
 
 
-def test_a_setting_its_credential_doesnt_take_is_never_read() -> None:
-    environ = {"TREEPOS_ACCOUNT": "not a login", "TREEPOS_APP_ID": ""}
-    assert source("--credential", "gh", environ=environ) == LiveGitHub(TokenGh())
+def test_every_setting_is_read_before_the_run_so_one_its_credential_doesnt_take_is_too() -> None:
+    with pytest.raises(options.SettingError, match="TREEPOS_ACCOUNT: an account is"):
+        source("--credential", "gh", environ={"TREEPOS_ACCOUNT": "not a login"})
 
 
 @pytest.mark.parametrize(

@@ -41,7 +41,7 @@ def main(
     except options.SettingError as error:
         print(f"treepos {arguments.command}: {error}", file=sys.stderr)
         return 2
-    return arguments.run(arguments, services, variables)
+    return arguments.run(arguments, services)
 
 
 def run() -> NoReturn:

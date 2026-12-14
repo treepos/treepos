@@ -10,7 +10,6 @@ writes nothing, and says why.
 
 import argparse
 import sys
-from collections.abc import Mapping
 from typing import Any
 
 from treepos.cli import options
@@ -38,12 +37,12 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.set_defaults(run=run)
 
 
-def run(arguments: argparse.Namespace, services: Services, environ: Mapping[str, str]) -> int:
+def run(arguments: argparse.Namespace, services: Services) -> int:
     try:
         planned = run_plan(
             arguments.top,
             tree_id=arguments.tree_id,
-            live=options.live_source(arguments, environ),
+            live=options.live_source(arguments),
             runner_repo_id=arguments.runner_repo_id,
             run_id=arguments.run_id,
             services=services,

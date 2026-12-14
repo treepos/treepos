@@ -2,17 +2,16 @@
 
 A setting of the run is a flag with an environment variable beside it, read when the flag isn't
 given, through the same parser, so a flag wins over its variable and a bad value of either is a
-bad argument. The tree's ID is read before a command runs (`with_variables`); the credential's
-settings only where it signs in, against live GitHub, and each only for the credential that takes
-it (`live_source`), so a variable no run reads is never refused. No value given for the credential
-is ever repeated, nor a key's place: it could be a token pasted in the wrong place.
+bad argument. Every setting is read before a command runs (`with_variables`); what a credential's
+type needs is checked where it signs in (`live_source`). No value given for the credential is ever
+repeated, nor a key's place: it could be a token pasted in the wrong place.
 """
 
 import argparse
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from treepos.pipeline.credential import (
     KEY_PLACE,
@@ -52,37 +51,26 @@ class Setting:
         return self.flag.removeprefix("--").replace("-", "_")
 
 
-def _add(parser: argparse.ArgumentParser, setting: Setting) -> None:
-    parser.add_argument(
-        setting.flag, type=setting.parse, help=f"{setting.help}; else ${setting.variable}"
-    )
-
-
 def settings(parser: argparse.ArgumentParser, *each: Setting) -> None:
     """`each` setting, as a flag of `parser`'s command, read from its variable before the command
     runs, if the flag doesn't give it."""
     for setting in each:
-        _add(parser, setting)
-    parser.set_defaults(settings=each)
-
-
-def given(arguments: argparse.Namespace, setting: Setting, environ: Mapping[str, str]) -> object:
-    """What `setting` is: its flag's value in `arguments`, or else its variable's in `environ`,
-    or none; a `SettingError` if its variable is read wrong."""
-    flag = getattr(arguments, setting.dest)
-    if flag is not None or setting.variable not in environ:
-        return flag
-    try:
-        return setting.parse(environ[setting.variable])
-    except argparse.ArgumentTypeError as error:
-        raise SettingError(f"{setting.variable}: {error}") from None
+        parser.add_argument(
+            setting.flag, type=setting.parse, help=f"{setting.help}; else ${setting.variable}"
+        )
+    parser.set_defaults(settings=(*(parser.get_default("settings") or ()), *each))
 
 
 def with_variables(arguments: argparse.Namespace, environ: Mapping[str, str]) -> None:
-    """Each setting `arguments`' command reads before it runs, as `given` says; a `SettingError`
-    if one is read wrong, or one needed is given neither way."""
+    """Each setting of `arguments`' command its flag doesn't give, read from its variable in
+    `environ`; a `SettingError` if one is read wrong, or one needed is given neither way."""
     for setting in getattr(arguments, "settings", ()):
-        setattr(arguments, setting.dest, given(arguments, setting, environ))
+        if getattr(arguments, setting.dest) is None and setting.variable in environ:
+            try:
+                value = setting.parse(environ[setting.variable])
+            except argparse.ArgumentTypeError as error:
+                raise SettingError(f"{setting.variable}: {error}") from None
+            setattr(arguments, setting.dest, value)
         if setting.required and getattr(arguments, setting.dest) is None:
             raise SettingError(f"{setting.help} is needed: {setting.flag} or {setting.variable}")
 
@@ -186,8 +174,7 @@ INSTALLATION_ID = Setting(
 def credential(parser: argparse.ArgumentParser) -> None:
     """The credential's settings, and where its keys are read, each key's flag repeated, tried in
     order."""
-    for setting in (CREDENTIAL, ACCOUNT, APP_ID, INSTALLATION_ID):
-        _add(parser, setting)
+    settings(parser, CREDENTIAL, ACCOUNT, APP_ID, INSTALLATION_ID)
     place = _checked(key_variable)
     parser.add_argument(
         "--token",
@@ -207,40 +194,33 @@ def credential(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def live_source(arguments: argparse.Namespace, environ: Mapping[str, str]) -> LiveSource:
+def live_source(arguments: argparse.Namespace) -> LiveSource:
     """Where `arguments` say live state is read: the `--live-state` file, or live GitHub, signed
-    in with the credential the run's settings give, if they give one, its settings read from
-    `environ` where no flag gives them; a `SettingError` if it's given without what its type
-    needs."""
+    in with the credential the run's settings give, if they give one; a `SettingError` if it's
+    given without what its type needs."""
     if arguments.live_state is not None:
         return LiveStateFile(arguments.live_state)
-    return LiveGitHub(_credential(arguments, environ))
+    return LiveGitHub(_credential(arguments))
 
 
-def _credential(
-    arguments: argparse.Namespace, environ: Mapping[str, str]
-) -> RunnerCredential | RawToken | None:
-    form = given(arguments, CREDENTIAL, environ)
+def _needed(arguments: argparse.Namespace, setting: Setting) -> Any:
+    """What `setting` is, which the credential's type needs; a `SettingError` if it's given
+    neither way."""
+    value = getattr(arguments, setting.dest)
+    if value is None:
+        raise SettingError(f"{setting.help} is needed: {setting.flag} or {setting.variable}")
+    return value
+
+
+def _credential(arguments: argparse.Namespace) -> RunnerCredential | RawToken | None:
+    form = arguments.credential
     if form == FINE_GRAINED_PAT:
-        account = given(arguments, ACCOUNT, environ)
-        if not isinstance(account, str):
-            raise SettingError(
-                f"{FINE_GRAINED_PAT} needs its account: --account or TREEPOS_ACCOUNT"
-            )
+        account = _needed(arguments, ACCOUNT)
         if not arguments.token:
             raise SettingError(f"{FINE_GRAINED_PAT} needs at least one --token {KEY_PLACE}")
         return fine_grained_pat(account, arguments.token)
     if form == APP_INSTALLATION:
-        app_id, installation_id = (
-            given(arguments, setting, environ) for setting in (APP_ID, INSTALLATION_ID)
-        )
-        if not isinstance(app_id, int):
-            raise SettingError(f"{APP_INSTALLATION} needs its App: --app-id or TREEPOS_APP_ID")
-        if not isinstance(installation_id, int):
-            raise SettingError(
-                f"{APP_INSTALLATION} needs the App's installation: --installation-id or"
-                " TREEPOS_INSTALLATION_ID"
-            )
+        app_id, installation_id = (_needed(arguments, s) for s in (APP_ID, INSTALLATION_ID))
         if not arguments.app_key:
             raise SettingError(f"{APP_INSTALLATION} needs at least one --app-key {KEY_PLACE}")
         return app_installation(app_id, installation_id, arguments.app_key)
@@ -279,16 +259,10 @@ RUNNER_REPO_ID = "--runner-repo-id"
 def runner_repo_id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         RUNNER_REPO_ID,
-        type=_repo_id,
+        type=_whole,
         help="the runner repo's ID, so it's never removed, declared or not; the workflow passes"
         " its own",
     )
-
-
-def _repo_id(text: str) -> int:
-    if not text.isdigit() or int(text) < 1:
-        raise argparse.ArgumentTypeError(f"{text!r} isn't a repo's ID")
-    return int(text)
 
 
 def github_output(parser: argparse.ArgumentParser) -> None:
