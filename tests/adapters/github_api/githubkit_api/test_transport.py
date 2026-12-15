@@ -54,6 +54,47 @@ def test_an_error_says_each_reason_github_gives_beside_its_message(transport: Tr
         assert reason in said
 
 
+def _answered(status: int, message: str, **headers: str) -> httpx.Response:
+    return httpx.Response(status, json={"message": message}, headers=headers)
+
+
+@respx.mock
+def test_a_refusal_says_the_permissions_github_says_the_call_needs_by_its_names(
+    transport: Transport,
+) -> None:
+    accepted = "pull_requests=write,contents = read; issues=read"
+    respx.get(f"{API}/orgs/acme/teams").mock(
+        return_value=_answered(
+            403, "Resource not accessible", **{"X-Accepted-GitHub-Permissions": accepted}
+        )
+    )
+    with pytest.raises(ApiError) as raised:
+        TeamsClient(transport).teams("acme")
+    assert str(raised.value) == (
+        "GitHub answered 403: Resource not accessible (the call needs"
+        " pull_requests=write and contents=read or issues=read)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "headers"),
+    [
+        (403, {}),
+        (403, {"X-Accepted-GitHub-Permissions": " ; "}),
+        (422, {"X-Accepted-GitHub-Permissions": "contents=read"}),
+    ],
+    ids=["no header", "naming none", "not a refusal"],
+)
+@respx.mock
+def test_any_other_answer_says_only_what_github_answered(
+    transport: Transport, status: int, headers: dict[str, str]
+) -> None:
+    respx.get(f"{API}/orgs/acme/teams").mock(return_value=_answered(status, "No", **headers))
+    with pytest.raises(ApiError) as raised:
+        TeamsClient(transport).teams("acme")
+    assert str(raised.value) == f"GitHub answered {status}: No"
+
+
 @respx.mock
 def test_a_call_that_never_got_an_answer_is_an_api_error_with_no_status(
     transport: Transport,

@@ -98,7 +98,8 @@ A permission left out never makes a blind write: what the credential can't read 
 nothing that needs it is planned. An org setting it can't read is `setting_unread`; a whole kind of
 object it can't read, such as the repos or the members, is `live_unreadable`, which holds the tree;
 a ref's file is `ref_unreadable`, or `ref_repo_missing` if its repo can't be seen; and a write
-GitHub refuses is an `apply_error`.
+GitHub refuses is an `apply_error`. Where GitHub says which permissions a refused call needs, the
+finding says so too, by GitHub's own names: "(the call needs contents=read)".
 
 ## The environment
 
