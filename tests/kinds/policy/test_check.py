@@ -90,3 +90,28 @@ def test_a_check_reads_one_value_and_a_when_reads_it_whole(
 ) -> None:
     with pytest.raises(ValidationError, match=refused):
         check(**fields)
+
+
+def test_some_holds_conditions_on_one_element_each_with_a_path_from_it() -> None:
+    written = check(
+        path="checks", some=[{"path": "context", "const": "ci/test"}, {"path": "ids[]", "min": 1}]
+    )
+    assert written.some is not None
+    assert [(c.path, c.const, c.min) for c in written.some] == [
+        ("context", "ci/test", None),
+        ("ids[]", None, 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"some": []},
+        {"some": [{"path": "a", "some": [{"path": "b", "const": 1}]}]},
+        {"some": [{"path": "a", "when": [{"path": "b", "const": 1}]}]},
+    ],
+    ids=["no condition", "a some in a some", "a when in a some"],
+)
+def test_some_takes_conditions_without_some_or_when(fields: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        check(**fields)

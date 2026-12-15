@@ -54,3 +54,20 @@ def test_a_check_applies_only_where_every_when_holds() -> None:
     conditioned = check("approvals", min=5, when=[{"path": "visibility", "const": "public"}])
     assert not applies(conditioned, VALUES)
     assert applies(check("approvals", min=5, when=[{"path": "archived", "const": False}]), VALUES)
+
+
+CHECKS = [{"context": "ci/test", "app_id": 1}, {"context": "lint", "app_id": 15368}]
+
+
+def test_some_holds_where_one_element_meets_every_condition_together() -> None:
+    some = check(
+        "checks", some=[{"path": "context", "const": "ci/test"}, {"path": "app_id", "const": 15368}]
+    )
+    assert not holds(some, {"checks": CHECKS})  # each condition met, but by different elements
+    assert holds(some, {"checks": [*CHECKS, {"context": "ci/test", "app_id": 15368}]})
+
+
+def test_some_fails_on_an_empty_list_where_every_element_passes() -> None:
+    assert not holds(check("checks", some=[{"path": "app_id", "min": 1}]), {"checks": []})
+    assert holds(check("checks[].app_id", min=1), {"checks": []})
+    assert not holds(check("checks", some=[{"path": "app_id", "min": 1}]), {"checks": "x"})

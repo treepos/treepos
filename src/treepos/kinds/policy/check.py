@@ -2,8 +2,9 @@
 value must satisfy as it ends up, each of which must hold.
 
 A check has at least one keyword, and every keyword it has must hold, so a `min` above its `max`
-holds for no value. `when` holds conditions on the same object, each reading its path whole, that
-must hold for the check to apply.
+holds for no value. `some` holds conditions, each with no `some` of its own, that one element of a
+list must meet together, each path read from the element. `when` holds conditions on the same
+object, each reading its path whole, that must hold for the check to apply.
 """
 
 from collections.abc import Mapping
@@ -30,11 +31,12 @@ KEYWORDS: Mapping[str, str] = {  # each keyword's field, and its name as config 
     "min": "min",
     "max": "max",
     "includes": "includes",
+    "some": "some",
 }
 
 
-class Condition(Spec):
-    """A check that holds or doesn't, with no condition of its own."""
+class Element(Spec):
+    """A condition on one element of a list: what `some` is made of."""
 
     path: CheckPathText
     const: Scalar | None = None
@@ -46,10 +48,16 @@ class Condition(Spec):
 
     @model_validator(mode="after")
     def _keywords(self) -> Self:
-        if all(getattr(self, field) is None for field in KEYWORDS):
+        if all(getattr(self, field, None) is None for field in KEYWORDS):
             written = ", ".join(KEYWORDS.values())
             raise ValueError(f"a check on {self.path} has no keyword, one of {written}")
         return self
+
+
+class Condition(Element):
+    """A check that holds or doesn't, with no condition of its own."""
+
+    some: Annotated[Many[Element], Field(min_length=1)] | None = None
 
 
 class When(Condition):
