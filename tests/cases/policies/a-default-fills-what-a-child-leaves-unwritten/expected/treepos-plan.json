@@ -1,0 +1,39 @@
+{
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [],
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "data"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "private",
+        "topics": [],
+        "has_issues": true,
+        "has_wiki": false,
+        "allow_merge_commit": false,
+        "marks": {
+          "treepos_owner": "org",
+          "treepos_handle": "data",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    }
+  ]
+}

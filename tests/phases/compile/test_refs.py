@@ -3,7 +3,7 @@
 import inspect
 import json
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from functools import partial
 from typing import Annotated, Any
 
@@ -15,13 +15,13 @@ from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
+from treepos.framework.bounded import Bounded, Written
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.pass_through import Wrapping
-from treepos.framework.placed import Placed
 from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
 from treepos.kinds.ref import REF
@@ -65,10 +65,11 @@ class Wrap(Spec):
     child: Held
 
 
-def refusing(chain: Sequence[Wrapping], placed: Placed[Any]) -> Iterator[Problem]:
-    for wrapping in chain:
-        if wrapping.wrapper.placed.spec.refuses == placed.handle:
-            yield Problem(Code.POLICY_VIOLATION, {"problem": "no refs here"})
+def refusing(chain: Sequence[Wrapping], written: Written) -> Bounded:
+    placed = written.placed
+    refused = [w for w in chain if w.wrapper.placed.spec.refuses == placed.handle]
+    problems = (Problem(Code.POLICY_VIOLATION, {"problem": "no refs here"}) for _ in refused)
+    return Bounded(placed, tuple(problems))
 
 
 CATALOGUE = Catalogue.build(

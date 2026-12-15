@@ -23,9 +23,10 @@ apply      the plan -> each operation re-checked, then written
   as holding its node.
 - **Compile follows one rule.** The tree is read node by node from the top file, which holds the top
   object, in place or by a ref as any file may, once, after the run has signed in where it reads
-  GitHub. Every policy above an object in its branch applies to it as it's read, so a ref they
-  refuse is never fetched. A ref's file is read in its place, as if written there. A policy's rules
-  about its whole subtree, `required` and `distinct`, apply once the tree is read.
+  GitHub. Every policy above an object in its branch applies to it as it's read, filling what its
+  file leaves unwritten and checking it, so a ref they refuse is never fetched. A ref's file is
+  read in its place, as if written there. A policy's rules about its whole subtree, `required`
+  and `distinct`, apply once the tree is read.
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.
@@ -75,10 +76,10 @@ WIDGET = Kind(
   field holds.
 - **A kind's logic for a phase is a part**: a typed function field of `Parts`, which `Kind`
   extends. A part left out is a phase the kind takes no part in. A ref's implementation gives
-  `locate`, the file it points at and the renderer it names; a pass-through's gives `bounds`, its
-  verdict on each object below it, given every pass-through of its kind above that object, and
-  `subtree_bounds`, its verdict across its own subtree, given the nodes held already, so the
-  phases that run them never name a policy.
+  `locate`, the file it points at and the renderer it names; a pass-through's gives `bounds`, each
+  object below it as it ends up and its verdict on it, given the object as its file writes it and
+  every pass-through of its kind above it, and `subtree_bounds`, its verdict across its own
+  subtree, given the nodes held already, so the phases that run them never name a policy.
 - **An interface is a contract kind and its implementations.** The contract (`Role.CONTRACT`)
   holds the fields every implementation shares, and is never written itself. An implementation
   is named `<contract>/<name>` and extends the contract's spec. A field holding a contract takes

@@ -14,9 +14,9 @@ if TYPE_CHECKING:  # the built tree names the kinds, so it's named here only for
     from typing import Any
 
     from treepos.core.paths import NodePath
+    from treepos.framework.bounded import Bounded, Written
     from treepos.framework.built import Built
     from treepos.framework.pass_through import Wrapping
-    from treepos.framework.placed import Placed
     from treepos.framework.problem import Problem
     from treepos.framework.tree import Barred, DesiredContext, OnlyHere, TreeContext, Wanted
 
@@ -49,9 +49,10 @@ type TreeCheck = Callable[[Built, TreeContext], Iterable[Problem]]
 """A kind's rules on one of its objects that need the whole tree, run once it's built."""
 
 
-type Bounds = Callable[[Sequence[Wrapping], Placed[Any]], Iterable[Problem]]
-"""A pass-through's part: what's wrong with an object, a ref among them, given every pass-through
-above it of the part's kind, outermost first, and the object as validated."""
+type Bounds = Callable[[Sequence[Wrapping], Written], Bounded]
+"""A pass-through's part: given every pass-through above an object of the part's kind, outermost
+first, and the object, a ref among them, as its file writes it, the object as it ends up, filled
+where its file writes nothing, and what's wrong with it."""
 
 
 type SubtreeBounds = Callable[[Built, Built, frozenset[NodePath]], Iterable[tuple[Built, Problem]]]
