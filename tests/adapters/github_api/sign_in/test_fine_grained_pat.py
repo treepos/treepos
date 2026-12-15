@@ -34,14 +34,16 @@ UNAUTHENTICATED = httpx.Response(401, json={"message": "Bad credentials"})
 @respx.mock
 def test_the_first_key_signs_in_as_the_account_whose_id_comes_with_it() -> None:
     route = answers({"k1-secret": ME})
-    assert sign_in(ME_AS, KEYS).identity == Account(42, "acme-treepos")
+    signed = sign_in(ME_AS, KEYS)
+    assert (signed.identity, signed.key) == (Account(42, "acme-treepos"), KEYS[0])
     assert route.call_count == 1
 
 
 @respx.mock
 def test_the_next_key_is_tried_once_github_says_one_doesnt_authenticate() -> None:
     answers({"k1-secret": UNAUTHENTICATED, "k2-secret": ME})
-    assert sign_in(ME_AS, KEYS).identity == Account(42, "acme-treepos")
+    signed = sign_in(ME_AS, KEYS)
+    assert (signed.identity, signed.key) == (Account(42, "acme-treepos"), KEYS[1])
 
 
 @respx.mock

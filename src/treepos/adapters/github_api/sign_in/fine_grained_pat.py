@@ -33,5 +33,5 @@ def sign_in(
             if error.status == UNAUTHENTICATED:
                 continue
             raise SignInError(f"key {key.number} can't sign in: {error}") from error
-        return SignedIn(transport, account)
+        return SignedIn(transport, account, key)
     raise SignInError("no key of the credential signs in")

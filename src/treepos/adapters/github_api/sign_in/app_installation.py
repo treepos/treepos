@@ -43,5 +43,5 @@ def sign_in(
                 f"key {key.number} can't sign in as App {app}'s installation {installation}:"
                 f" {error}"
             ) from error
-        return SignedIn(signed, None)
+        return SignedIn(signed, None, key)
     raise SignInError(f"no key of the credential signs in as App {app}")

@@ -37,6 +37,7 @@ def test_the_app_takes_its_installations_token_with_a_jwt_signed_with_the_first_
     route = installation(TOKEN)
     signed = sign_in(APP, KEYS)
     assert signed.identity is None  # an App is no account in the org
+    assert signed.key == KEYS[0]
     assert route.calls.last.request.headers["Authorization"].startswith("Bearer ")
     read = respx.routes[0].calls.last.request  # the read as the installation, with its token
     assert read.headers["Authorization"].endswith("ghs_installation")
@@ -53,7 +54,7 @@ def test_no_org_is_asked_which_installation_the_app_has() -> None:
 @respx.mock
 def test_the_next_key_is_tried_once_github_says_one_doesnt_authenticate() -> None:
     route = installation(UNAUTHENTICATED, TOKEN)
-    sign_in(APP, KEYS)
+    assert sign_in(APP, KEYS).key == KEYS[1]
     calls: list[Any] = list(route.calls)
     first, then = (call.request.headers["Authorization"] for call in calls)
     assert first != then  # the next key's own JWT, never the first's again

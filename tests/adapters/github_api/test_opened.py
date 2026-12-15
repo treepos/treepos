@@ -23,7 +23,7 @@ def test_a_raw_token_signs_in_as_its_account_and_reads_with_it() -> None:
     teams = respx.get(f"{API}/orgs/acme/teams").mock(return_value=httpx.Response(200, json=[]))
     github = with_token(f"{TOKEN}\n", "the file")
     github.readers(none_managed)["team"].read("acme")
-    assert github.identity == Account(7, "bot")
+    assert (github.identity, github.key) == (Account(7, "bot"), None)  # no key, only a token
     assert teams.calls.last.request.headers["Authorization"].endswith(TOKEN)
 
 
@@ -62,6 +62,7 @@ def test_a_credential_signs_in_as_its_account_with_a_reader_and_writer_of_each_t
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(42, "bot")))
     github = signed_in(FineGrainedPat(), [Key(1, TOKEN, "key 1")])
     assert github.identity == Account(42, "bot")
+    assert github.key == Key(1, TOKEN, "key 1")
     assert set(github.readers(none_managed)) == set(github.writers())
 
 

@@ -91,6 +91,14 @@ def test_each_finding_is_the_log_line_escaped() -> None:
     assert summary.endswith(f"\n\n- {escape(line(result['findings'][0]))}\n")
 
 
+def test_an_info_finding_is_counted_and_listed_like_any_other() -> None:
+    finding = Finding(Code.CREDENTIAL_KEY_SIGNED_IN, NodePath(), {"key": "key 1's variable TOKEN"})
+    result = planned(findings=(finding,))
+    summary = plan_summary(result)
+    assert "Errors: 0, warnings: 0, info: 1." in summary
+    assert summary.endswith(f"\n\n- {escape(line(result['findings'][0]))}\n")
+
+
 def test_a_result_with_no_findings_lists_none() -> None:
     assert not any(row.startswith("- ") for row in plan_summary(planned(INVITE)).splitlines())
 

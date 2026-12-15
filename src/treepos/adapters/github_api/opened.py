@@ -36,6 +36,7 @@ class GitHub:
     readers: Callable[[Managed], Mapping[str, Reader[Any]]]
     writers: Callable[[], Mapping[str, Writer[Any]]]  # a writer for each object type
     source: Source  # the files of GitHub's repos, each named `owner/name`
+    key: Key | None = None  # the key that signed in, where a credential's keys did
 
 
 def signed_in(
@@ -44,7 +45,7 @@ def signed_in(
     """GitHub signed in to with `credential`, with the first of `keys` that works; a
     `SignInError` if none can. A test passes a quicker `retrying`."""
     signed = sign_in(credential, keys, retrying or Retrying())
-    return _opened(signed.transport, signed.identity)
+    return _opened(signed.transport, signed.identity, signed.key)
 
 
 def with_token(text: str, where: str, *, retrying: Retrying | None = None) -> GitHub:
@@ -58,11 +59,12 @@ def with_token(text: str, where: str, *, retrying: Retrying | None = None) -> Gi
     return _opened(transport, account)
 
 
-def _opened(transport: Transport, identity: Account | None) -> GitHub:
+def _opened(transport: Transport, identity: Account | None, key: Key | None = None) -> GitHub:
     alone = AloneReads()  # one read of each repo alone, for all that's opened
     return GitHub(
         identity,
         lambda managed: readers(transport, managed=managed, alone=alone),
         lambda: writers(transport, alone=alone),
         GitHubSource(SourceClient(transport)),
+        key,
     )
