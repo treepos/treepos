@@ -1,13 +1,14 @@
-# The job layout a runner repo's pointer calls (docs/actions.md), copied into the runner repo as
-# .github/workflows/build.yml: `plan`, then `apply` when the pointer's `apply` is on and the plan
-# has a change. One run at a time; every job in the credential's environment, which holds its keys,
-# with read-only contents. The run's settings are the `env` below, which every treepos command
-# reads. Each job installs the pointer's treepos version from PyPI, with its dependencies as they
-# stood at that release, in a step that has no secrets, then runs the CLI in a step that alone has
-# the credential's key, from the environment's secret of the same name. The plan reaches the apply
-# job as an artifact naming its org, so apply applies exactly what was planned, checking nothing
-# out. The `check` job and the change cache come with change detection.
-name: treepos
+# The jobs a runner repo's pointer calls (docs/actions.md), copied unchanged into the runner repo
+# as .github/workflows/treepos-build.yml: `plan`, then `apply` when the pointer's `apply` is on and
+# the plan has a change. One run at a time; every job in the credential's environment, which holds
+# its keys, with read-only contents. The run's settings are the pointer's inputs, handed to every
+# treepos command as the `env` below. Each job installs the pointer's treepos version from PyPI,
+# with its dependencies as they stood at that release, in a step that has no secrets, then runs the
+# CLI in a step that alone has the credential's keys, from the environment's secrets of the same
+# names. The plan reaches the apply job as an artifact naming its org, so apply applies exactly
+# what was planned, checking nothing out. The `check` job and the change cache come with change
+# detection.
+name: treepos jobs
 
 on:
   workflow_call:
@@ -28,13 +29,29 @@ on:
         description: Its dependencies install as they stood at this time, that of its release.
         type: string
         required: true
+      tree-id:
+        description: The tree's ID, which every mark names.
+        type: string
+        required: true
+      credential:
+        description: What the run signs in with, fine_grained_pat or app_installation.
+        type: string
+        default: fine_grained_pat
+      app-id:
+        description: The App an app_installation signs in as.
+        type: string
+        default: ""
+      installation-id:
+        description: The installation an app_installation signs in as.
+        type: string
+        default: ""
 
-# The run's settings, filled in once, as docs/actions.md says: the tree's ID, and the credential,
-# here a machine account's fine-grained tokens. An App's, its installation's ID among them, are
-# given as it says.
+# The run's settings, as every treepos command reads them; one left empty isn't given.
 env:
-  TREEPOS_TREE_ID: TREE_ID
-  TREEPOS_CREDENTIAL: fine_grained_pat
+  TREEPOS_TREE_ID: ${{ inputs.tree-id }}
+  TREEPOS_CREDENTIAL: ${{ inputs.credential }}
+  TREEPOS_APP_ID: ${{ inputs.app-id }}
+  TREEPOS_INSTALLATION_ID: ${{ inputs.installation-id }}
 
 concurrency:
   group: treepos
@@ -69,11 +86,15 @@ jobs:
           echo "Running $(treepos --version)" | tee -a "$GITHUB_STEP_SUMMARY"
       - id: plan
         env:
-          TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }} # the credential's key, to this step alone
+          # The credential's keys, to this step alone: only its type's are read, so the other's
+          # secret may be missing.
+          TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }}
+          TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}
         run: |
           set -euo pipefail
           code=0
-          treepos plan .treepos/base.yaml --token env:TREEPOS_TOKEN --out treepos-plan.json \
+          treepos plan .treepos/base.yaml --token env:TREEPOS_TOKEN --app-key env:TREEPOS_APP_KEY \
+            --out treepos-plan.json \
             --runner-repo-id "$GITHUB_REPOSITORY_ID" --run-id "$GITHUB_RUN_ID" \
             --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT" # so this step never fails, and its outputs hold
@@ -119,7 +140,11 @@ jobs:
           echo "Running $(treepos --version)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: apply
         env:
-          TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }} # the credential's key, to this step alone
+          # The credential's keys, to this step alone: only its type's are read, so the other's
+          # secret may be missing.
+          TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }}
+          TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}
         run: |
-          treepos apply --token env:TREEPOS_TOKEN --plan treepos-plan.json \
+          treepos apply --token env:TREEPOS_TOKEN --app-key env:TREEPOS_APP_KEY \
+            --plan treepos-plan.json \
             --summary "$GITHUB_STEP_SUMMARY"

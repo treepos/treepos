@@ -203,10 +203,27 @@ def test_a_credential_variable_read_wrong_is_a_setting_error_never_echoed(
     assert TOKEN not in str(raised.value)
 
 
-@pytest.mark.parametrize(
-    "text", ["0", "-1", "²", ""], ids=["zero", "negative", "a superscript", "empty"]
-)
+@pytest.mark.parametrize("text", ["0", "-1", "²"], ids=["zero", "negative", "a superscript"])
 def test_an_id_is_a_whole_number_from_1_in_ascii_digits(text: str) -> None:
     environ = {"TREEPOS_CREDENTIAL": "app_installation", "TREEPOS_APP_ID": text}
     with pytest.raises(options.SettingError, match="an ID is a whole number from 1"):
         source("--app-key", "env:K", environ=environ)
+
+
+def test_an_id_given_empty_as_a_flag_is_a_bad_argument() -> None:
+    with pytest.raises(SystemExit):
+        parsed("--app-id", "")
+
+
+@pytest.mark.parametrize("variable", ["TREEPOS_APP_ID", "TREEPOS_INSTALLATION_ID"])
+def test_a_variable_thats_empty_isnt_given_as_a_workflow_input_left_empty_sets_it(
+    variable: str,
+) -> None:
+    read = parsed("--credential", "fine_grained_pat", environ={variable: ""})
+    assert (read.app_id, read.installation_id) == (None, None)
+
+
+def test_a_needed_setting_whose_variable_is_empty_is_needed() -> None:
+    read = parser().parse_args([])
+    with pytest.raises(options.SettingError, match="--tree-id or TREEPOS_TREE_ID"):
+        options.with_variables(read, {"TREEPOS_TREE_ID": ""})

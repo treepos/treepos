@@ -63,11 +63,12 @@ def settings(parser: argparse.ArgumentParser, *each: Setting) -> None:
 
 def with_variables(arguments: argparse.Namespace, environ: Mapping[str, str]) -> None:
     """Each setting of `arguments`' command its flag doesn't give, read from its variable in
-    `environ`; a `SettingError` if one is read wrong, or one needed is given neither way."""
+    `environ`; an empty variable isn't given, since a workflow input left at its default sets it
+    empty. A `SettingError` if one is read wrong, or one needed is given neither way."""
     for setting in getattr(arguments, "settings", ()):
-        if getattr(arguments, setting.dest) is None and setting.variable in environ:
+        if getattr(arguments, setting.dest) is None and (text := environ.get(setting.variable)):
             try:
-                value = setting.parse(environ[setting.variable])
+                value = setting.parse(text)
             except argparse.ArgumentTypeError as error:
                 raise SettingError(f"{setting.variable}: {error}") from None
             setattr(arguments, setting.dest, value)
