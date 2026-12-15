@@ -65,7 +65,7 @@ class Code(StrEnum):
     VALUE_REPEATED = "value_repeated"
     POLICY_VIOLATION = "policy_violation"
     BREAK_GLASS_SUSPENDED = "break_glass_suspended"
-    BASE_PERMISSION_WRITES_RUNNER_REPO = "base_permission_writes_runner_repo"
+    BASE_PERMISSION_GRANTS_RUNNER_REPO_WRITE = "base_permission_grants_runner_repo_write"
 
     @property
     def info(self) -> CodeInfo:
@@ -183,7 +183,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         Severity.ERROR,
         Effect.NODE,
     ),
-    Code.BASE_PERMISSION_WRITES_RUNNER_REPO: CodeInfo(
+    Code.BASE_PERMISSION_GRANTS_RUNNER_REPO_WRITE: CodeInfo(
         "the base permission {permission} gives every member {permission} on the runner repo, so"
         " every member can change its workflows and the run's settings",
         Severity.WARNING,

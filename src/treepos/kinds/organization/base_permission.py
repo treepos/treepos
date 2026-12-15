@@ -13,7 +13,9 @@ _WRITES: frozenset[Permission] = frozenset({"write", "admin"})
 _AT = FieldPath(("spec", "github", "base_permission"))
 
 
-def writes_runner_repo(spec: OrganizationSpec) -> Iterator[Problem]:
+def grants_runner_repo_write(spec: OrganizationSpec) -> Iterator[Problem]:
     permission = spec.github.base_permission
     if permission in _WRITES:
-        yield Problem(Code.BASE_PERMISSION_WRITES_RUNNER_REPO, {"permission": permission}, _AT)
+        yield Problem(
+            Code.BASE_PERMISSION_GRANTS_RUNNER_REPO_WRITE, {"permission": permission}, _AT
+        )

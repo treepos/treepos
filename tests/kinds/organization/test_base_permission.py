@@ -7,12 +7,12 @@ from tests.support.people import people
 from tests.support.walk import built_ok
 
 from treepos.core.codes import Code, Severity
-from treepos.kinds.organization.base_permission import writes_runner_repo
+from treepos.kinds.organization.base_permission import grants_runner_repo_write
 
 
 def warned(permission: str) -> list[tuple[Code, str, dict[str, str]]]:
     org = built_ok(organization(people=people(), github={"base_permission": permission}))
-    return [(p.code, str(p.at), dict(p.params)) for p in writes_runner_repo(org.placed.spec)]
+    return [(p.code, str(p.at), dict(p.params)) for p in grants_runner_repo_write(org.placed.spec)]
 
 
 @pytest.mark.parametrize("permission", ["write", "admin"])
@@ -21,7 +21,7 @@ def test_a_base_permission_letting_every_member_write_is_warned_of_where_its_wri
 ) -> None:
     assert warned(permission) == [
         (
-            Code.BASE_PERMISSION_WRITES_RUNNER_REPO,
+            Code.BASE_PERMISSION_GRANTS_RUNNER_REPO_WRITE,
             "spec.github.base_permission",
             {"permission": permission},
         )
@@ -34,4 +34,4 @@ def test_one_that_doesnt_is_no_warning(permission: str) -> None:
 
 
 def test_its_a_warning_by_default_since_the_base_permission_is_the_orgs_choice() -> None:
-    assert Code.BASE_PERMISSION_WRITES_RUNNER_REPO.info.severity is Severity.WARNING
+    assert Code.BASE_PERMISSION_GRANTS_RUNNER_REPO_WRITE.info.severity is Severity.WARNING
