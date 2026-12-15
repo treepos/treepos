@@ -11,7 +11,7 @@ from importlib.metadata import version
 from typing import cast
 
 from treepos.catalogue import OBJECT_TYPES
-from treepos.core.codes import Code
+from treepos.core.codes import Code, Severity
 from treepos.pipeline.result.header import RESULT
 
 DECIDED = ("ok", "counts", "findings", "applicable", "held", "operations")
@@ -20,7 +20,8 @@ ENGINE_VERSION = version("treepos")
 ENGINE = re.compile(rb'("engine": \{\s*"version": ")([^"]*)(")')
 FORMAT = re.compile(rb'(^  "result": ")([^"]*)(")', re.MULTILINE)
 SNAPSHOT = re.compile(rb'("snapshot": ")([^"]*)(")')
-FINDING_LINE = re.compile(rb"^(warning|info) (\S+) ")
+_NOT_ERRORS = b"|".join(level.value.encode() for level in Severity if level is not Severity.ERROR)
+FINDING_LINE = re.compile(b"^(" + _NOT_ERRORS + rb") (\S+) ")
 
 
 def digest(live: bytes | None) -> bytes | None:
@@ -62,7 +63,7 @@ class Scope:
 
     def shows(self, level: str, code: str) -> bool:
         """Whether a case about this shows a finding: one of its codes, or any error."""
-        return level == "error" or code in self.codes
+        return level == Severity.ERROR or code in self.codes
 
 
 def scope(about: object) -> Scope | None:

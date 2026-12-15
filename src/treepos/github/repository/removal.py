@@ -15,6 +15,7 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import ArchiveRepo, RepoOperation, SetMarks
 from treepos.github.repository.owner import ORG
+from treepos.github.values.marks import REMOVED
 
 
 def remove(live: Sequence[Repo], run: Run) -> tuple[RepoOperation, ...]:
@@ -42,5 +43,5 @@ def removed_marks(repo: Repo, run: Run) -> Marks:
     """The marks `repo` has once the tree `run` plans for removes it."""
     tree = run.tree_id
     if repo.marks is not None and repo.marks.tree == tree:
-        return replace(repo.marks, status="removed")
-    return Marks(tree, ORG, f"repo-{repo.id}", "removed")
+        return replace(repo.marks, status=REMOVED)
+    return Marks(tree, ORG, f"repo-{repo.id}", REMOVED)

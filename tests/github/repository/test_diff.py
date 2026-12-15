@@ -16,6 +16,7 @@ from treepos.github.repository.operations import (
 )
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.repository.settings import as_seen
+from treepos.github.values.marks import REMOVED
 
 
 def public(**fields: Any) -> Repo:
@@ -44,7 +45,7 @@ def test_a_claim_marks_the_repo_then_sets_what_differs() -> None:
 
 
 def test_a_removed_repo_declared_again_is_marked_managed_and_unarchived() -> None:
-    removed = replace(MARKS, status="removed")
+    removed = replace(MARKS, status=REMOVED)
     live = replace(LIVE, archived=True, marks=removed)
     assert diff(DECLARED, live) == (
         SetMarks("api", MARKS, expect={"id": 9, "marks": removed}),

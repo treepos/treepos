@@ -19,17 +19,18 @@ on.
 
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import Literal, assert_never
+from typing import assert_never
 
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.org_members import OrgMembersApi
+from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 from treepos.adapters.github_api.writing import Done, gone, write
 from treepos.github.org_member.key import address
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
 from treepos.ports.github import ReadError, WriteRefused
 
-_INVITE_AS: Mapping[Role, Literal["admin", "direct_member"]] = {
+_INVITE_AS: Mapping[Role, InviteRole] = {
     "member": "direct_member",
     "owner": "admin",
 }
@@ -116,5 +117,5 @@ class OrgMembersWriter:
         write(f"account {account} in {org}", call, done=done)
 
 
-def _member(role: Role) -> Literal["admin", "member"]:
+def _member(role: Role) -> MemberRole:
     return "admin" if role == "owner" else "member"

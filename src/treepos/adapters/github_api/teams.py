@@ -11,7 +11,7 @@ privacy and parent, in the org's list of teams, which can show a new team only s
 """
 
 from collections.abc import Callable, Mapping
-from typing import assert_never, cast, get_args
+from typing import assert_never, get_args
 
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.teams import TeamData, TeamsApi
@@ -23,7 +23,7 @@ from treepos.github.team.provider import PROVIDER, Notification
 from treepos.github.team.slug import slug
 from treepos.ports.github import ReadError, WriteRefused
 
-NOTIFICATIONS: tuple[str, ...] = get_args(Notification.__value__)
+NOTIFICATIONS: tuple[Notification, ...] = get_args(Notification.__value__)
 
 
 class TeamsReader:
@@ -46,9 +46,13 @@ class TeamsReader:
                 raise ReadError(
                     f"{org}'s team {each.slug} has a notification setting treepos doesn't know"
                 )
-            notification = cast(Notification | None, each.notification_setting)
             teams[at] = Team(
-                each.name, each.privacy, parent, each.id, each.description or "", notification
+                each.name,
+                each.privacy,
+                parent,
+                each.id,
+                each.description or "",
+                each.notification_setting,
             )
         return teams
 

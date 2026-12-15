@@ -26,7 +26,7 @@ class FakeTeamsApi:
         org: str,
         *,
         name: str,
-        privacy: str,
+        privacy: Privacy,
         parent_id: int | None,
         provider: Mapping[str, object] | None = None,
     ) -> None:
@@ -36,7 +36,7 @@ class FakeTeamsApi:
         settings = dict(provider or {})
         team = Team(
             name,
-            cast("Privacy", privacy),
+            privacy,
             parent,
             description=cast("str | None", settings.get("description")),
             notification_setting=cast("Any", settings.get("notification_setting")),

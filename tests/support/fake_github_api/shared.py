@@ -15,11 +15,12 @@ What it owns of how GitHub's REST API shows the in-memory GitHub's state:
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, Literal
+from typing import Any
 
 from tests.support.api_errors import not_found, unprocessable
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.roles import MemberRole
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.memory_github.org_members import OrgMembersReader
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -141,7 +142,7 @@ class SharedFake:
         ]
         return listed + self._teams_also.get(org, [])
 
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         self.call("members", org, role)
         self.known(org)
         return [

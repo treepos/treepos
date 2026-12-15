@@ -10,6 +10,7 @@ from tests.support.plans import edited_plan
 from tests.support.runner_repo import runner_repo
 from tests.support.walk import written
 
+from treepos.core.codes import Code
 from treepos.github.repository.owner import ORG, RepoOwner
 
 
@@ -178,19 +179,33 @@ def test_an_apply_that_stops_anywhere_is_finished_by_the_next_run(org: OrgFiles,
 
 
 @pytest.mark.parametrize(
-    "after",
+    ("after", "code"),
     [
-        pytest.param({"org": [repo("a", "y"), repo("b", "x")]}, id="two entries swap names"),
-        pytest.param({"org": [repo("a", "y")]}, id="an entry is named as one that's dropped"),
-        pytest.param({"org": [repo("a", "y", "x"), repo("b", "x", "y")]}, id="with the old names"),
+        pytest.param(
+            {"org": [repo("a", "y"), repo("b", "x")]},
+            Code.NAME_CLAIMED_TWICE,
+            id="two entries swap names",
+        ),
+        pytest.param(
+            {"org": [repo("a", "y")]},
+            Code.NAME_CHANGED,
+            id="an entry is named as one that's dropped",
+        ),
+        pytest.param(
+            {"org": [repo("a", "y", "x"), repo("b", "x", "y")]},
+            Code.NAME_CLAIMED_TWICE,
+            id="with the old names",
+        ),
     ],
 )
-def test_a_name_another_repo_still_has_is_never_taken_from_it(org: OrgFiles, after: Files) -> None:
+def test_a_name_another_repo_still_has_is_never_taken_from_it(
+    org: OrgFiles, after: Files, code: Code
+) -> None:
     org.run({"org": [repo("a", "x"), repo("b", "y")]})
     repos = org.repos
     plan = org.plan(after)
     assert operations(plan) == []
-    assert findings(plan) != []
+    assert {found for _, found in findings(plan)} == {code.value}
     org.apply()
     assert org.repos == repos
 

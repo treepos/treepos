@@ -10,6 +10,7 @@ from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.githubkit_api.answers import strings
 from treepos.adapters.github_api.githubkit_api.shared import SharedClient
 from treepos.adapters.github_api.githubkit_api.transport import PER_PAGE, Transport
+from treepos.github.repository.model import Visibility
 from treepos.github.repository.provider import LISTED, PROVIDER
 
 
@@ -76,7 +77,7 @@ class ReposClient:
         }
 
     def create_repo(
-        self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
+        self, org: str, *, name: str, visibility: Visibility, properties: Mapping[str, str]
     ) -> int:
         body: dict[str, Any] = {"name": name, "visibility": visibility}
         if properties:

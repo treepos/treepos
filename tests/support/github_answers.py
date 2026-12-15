@@ -1,6 +1,8 @@
 """GitHub's REST answers, written from its published schema with every field it requires."""
 
-from typing import Any
+from typing import Any, Literal
+
+from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 
 API = "https://api.github.com"
 
@@ -30,7 +32,7 @@ def user(id: int, login: str) -> dict[str, Any]:
     }
 
 
-def invitation(id: int, login: str | None, role: str) -> dict[str, Any]:
+def invitation(id: int, login: str | None, role: InviteRole) -> dict[str, Any]:
     """An org invitation as the list of pending ones gives it; `id` is the invitation's."""
     return {
         "id": id,
@@ -146,7 +148,7 @@ def org(**fields: Any) -> dict[str, Any]:
     } | fields
 
 
-def membership(state: str, role: str = "member") -> dict[str, Any]:
+def membership(state: str, role: MemberRole | Literal["maintainer"] = "member") -> dict[str, Any]:
     """Someone's membership of an org or a team, as its read gives it."""
     return {"state": state, "role": role}
 

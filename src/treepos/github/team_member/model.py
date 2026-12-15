@@ -5,6 +5,8 @@ from typing import Literal, get_args
 
 type Role = Literal["member", "maintainer"]
 ROLES: tuple[Role, ...] = get_args(Role.__value__)
+MEMBER: Role = "member"
+MAINTAINER: Role = "maintainer"
 
 
 @dataclass(frozen=True)

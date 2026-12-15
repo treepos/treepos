@@ -69,11 +69,11 @@ class FakeReposApi:
         return replace(read, **self._repo_as.get((org, at(repo.name)), {}))
 
     def create_repo(
-        self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
+        self, org: str, *, name: str, visibility: Visibility, properties: Mapping[str, str]
     ) -> int:
         self.shared.call_writing("create_repo", org, name, visibility, dict(properties))
         self.shared.known(org)
-        repo = Repo(name, cast("Visibility", visibility), marks=self._marks(properties))
+        repo = Repo(name, visibility, marks=self._marks(properties))
         self.shared.write(lambda: ReposWriter(self.shared.github).run(org, CreateRepo(repo)))
         return self._repo(org, name).id or 0
 

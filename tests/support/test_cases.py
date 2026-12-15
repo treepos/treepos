@@ -17,6 +17,8 @@ from tests.support.cases import (
     scoped,
 )
 from treepos.catalogue import OBJECT_TYPES
+from treepos.core.codes import Code, Severity
+from treepos.github.type_names import ORG_MEMBER, REPOSITORY, TEAM
 from treepos.pipeline.result.header import RESULT
 
 
@@ -56,15 +58,29 @@ def test_a_snapshot_of_any_other_live_state_is_kept_so_it_fails() -> None:
     assert masked(data, b"orgs: {}\n") == data
 
 
-TEAMS = Scope(frozenset({"team"}), frozenset({"node_held"}))
+TEAMS = scope({"operations": [TEAM], "findings": [Code.NODE_HELD.value]})
+
+
+def _counts(*found: Severity) -> dict[str, int]:
+    """A result's counts of findings, each level counted among `found`."""
+    return {level.value: found.count(level) for level in Severity}
+
+
+def _finding(code: Code) -> dict[str, str]:
+    """A finding of `code`, as a result writes it, at its code's level."""
+    return {"code": code.value, "level": code.info.severity.value}
+
+
+def _line(level: Severity, code: Code, summary: str) -> bytes:
+    """A finding's line on stderr."""
+    return f"{level.value} {code.value} acme: {summary}\n".encode()
 
 
 def _plan(operations: list[dict[str, Any]], findings: list[dict[str, Any]]) -> bytes:
-    counts = {"error": 0, "warning": 0, "info": 0}
     plan = {
         "command": "plan",
         "ok": True,
-        "counts": counts,
+        "counts": _counts(),
         "findings": findings,
         "applicable": True,
         "held": [],
@@ -78,9 +94,9 @@ def _op(at: int, kind: str, needs: list[int]) -> dict[str, Any]:
 
 
 def test_a_scoped_plan_keeps_its_kinds_operations_numbered_among_themselves() -> None:
-    ops = [_op(1, "org_member", []), _op(2, "team", []), _op(3, "team", [1, 2])]
+    ops = [_op(1, ORG_MEMBER, []), _op(2, TEAM, []), _op(3, TEAM, [1, 2])]
     kept = json.loads(scoped("treepos-plan.json", _plan(ops, []), TEAMS))["operations"]
-    assert kept == [_op(1, "team", []), _op(2, "team", [1])]
+    assert kept == [_op(1, TEAM, []), _op(2, TEAM, [1])]
 
 
 def test_a_scoped_plan_keeps_what_the_run_decided_and_none_of_its_header() -> None:
@@ -91,39 +107,40 @@ def test_a_scoped_plan_keeps_what_the_run_decided_and_none_of_its_header() -> No
 
 
 def test_a_scoped_plan_keeps_its_codes_findings_and_counts_them() -> None:
-    held = {"code": "node_held", "level": "warning"}
-    findings = [held, {"code": "repo_claimed", "level": "warning"}]
+    held = _finding(Code.NODE_HELD)
+    findings = [held, _finding(Code.REPO_CLAIMED)]
     plan = json.loads(scoped("treepos-plan.json", _plan([], findings), TEAMS))
-    assert (plan["findings"], plan["counts"]) == ([held], {"error": 0, "warning": 1, "info": 0})
+    assert (plan["findings"], plan["counts"]) == ([held], _counts(Severity.WARNING))
 
 
 def test_a_scoped_plan_keeps_every_error_so_a_case_failing_on_one_says_why() -> None:
-    error = {"code": "unknown_field", "level": "error"}
+    error = _finding(Code.UNKNOWN_FIELD)
     plan = json.loads(scoped("treepos-plan.json", _plan([], [error]), TEAMS))
-    assert (plan["findings"], plan["counts"]) == ([error], {"error": 1, "warning": 0, "info": 0})
+    assert (plan["findings"], plan["counts"]) == ([error], _counts(Severity.ERROR))
 
 
 def test_a_scoped_plan_keeps_each_held_node_with_every_code_that_holds_it() -> None:
     plan = json.loads(_plan([], []))
-    plan["held"] = [{"node": "acme", "codes": ["unknown_field"]}]
+    plan["held"] = [{"node": "acme", "codes": [Code.UNKNOWN_FIELD.value]}]
     data = (json.dumps(plan, indent=2) + "\n").encode()
     assert json.loads(scoped("treepos-plan.json", data, TEAMS))["held"] == plan["held"]
 
 
 def test_a_scoped_stderr_drops_an_info_it_is_not_about() -> None:
-    assert scoped(STDERR, b"info repo_claimed acme: claimed\n", TEAMS) == b""
+    info = _line(Severity.INFO, Code.REPO_CLAIMED, "claimed")
+    assert scoped(STDERR, info, TEAMS) == b""
 
 
 def test_a_scoped_stderr_keeps_every_error_line() -> None:
-    err = b"error unknown_field acme: isn't a field\n"
+    err = _line(Severity.ERROR, Code.UNKNOWN_FIELD, "isn't a field")
     assert scoped(STDERR, err, TEAMS) == err
 
 
 def test_a_scoped_stderr_keeps_its_codes_findings_and_every_line_that_isnt_one() -> None:
-    err = (
-        b"warning node_held acme: held\nwarning repo_claimed acme: claimed\ntreepos plan: stopped\n"
-    )
-    assert scoped(STDERR, err, TEAMS) == b"warning node_held acme: held\ntreepos plan: stopped\n"
+    held = _line(Severity.WARNING, Code.NODE_HELD, "held")
+    claimed = _line(Severity.WARNING, Code.REPO_CLAIMED, "claimed")
+    stopped = b"treepos plan: stopped\n"
+    assert scoped(STDERR, held + claimed + stopped, TEAMS) == held + stopped
 
 
 def test_a_case_about_all_operations_keeps_every_kind() -> None:
@@ -131,7 +148,7 @@ def test_a_case_about_all_operations_keeps_every_kind() -> None:
 
 
 def test_a_case_about_all_of_its_output_keeps_it_whole() -> None:
-    plan = _plan([_op(1, "repository", [])], [{"code": "repo_claimed", "level": "warning"}])
+    plan = _plan([_op(1, REPOSITORY, [])], [_finding(Code.REPO_CLAIMED)])
     assert scoped("treepos-plan.json", plan, scope("all")) == plan
 
 

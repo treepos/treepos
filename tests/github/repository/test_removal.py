@@ -9,13 +9,14 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.operations import ArchiveRepo, SetMarks
 from treepos.github.repository.owner import ORG
 from treepos.github.repository.removal import remove
+from treepos.github.values.marks import REMOVED
 
 
 def test_a_repo_the_tree_marks_keeps_its_marks_removed() -> None:
     live = repo(id=9, marks=MARKS)
     assert remove([live], RUN) == (
         ArchiveRepo(
-            "api", replace(MARKS, status="removed"), {"id": 9, "marks": MARKS, "archived": False}
+            "api", replace(MARKS, status=REMOVED), {"id": 9, "marks": MARKS, "archived": False}
         ),
     )
 
@@ -30,7 +31,7 @@ def test_a_repo_the_tree_never_marked_is_marked_as_its_own_owned_by_its_org(
     assert remove([live], RUN) == (
         ArchiveRepo(
             "web",
-            Marks("812044", ORG, "repo-12", "removed"),
+            Marks("812044", ORG, "repo-12", REMOVED),
             {"id": 12, "marks": marks, "archived": False},
         ),
     )
@@ -38,7 +39,7 @@ def test_a_repo_the_tree_never_marked_is_marked_as_its_own_owned_by_its_org(
 
 def test_an_archived_repo_is_only_marked_and_one_already_removed_is_left_alone() -> None:
     archived = repo("web", archived=True, id=12)
-    removed = repo(archived=True, id=9, marks=replace(MARKS, status="removed"))
+    removed = repo(archived=True, id=9, marks=replace(MARKS, status=REMOVED))
     assert remove([archived, removed], RUN) == (
-        SetMarks("web", Marks("812044", ORG, "repo-12", "removed"), {"id": 12, "marks": None}),
+        SetMarks("web", Marks("812044", ORG, "repo-12", REMOVED), {"id": 12, "marks": None}),
     )

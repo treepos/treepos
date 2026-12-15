@@ -11,6 +11,7 @@ from treepos.framework.notice import Notice
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.notice import notice
 from treepos.github.repository.owner import ORG, RepoOwner
+from treepos.github.values.marks import REMOVED
 
 DECLARED = repo(marks=MARKS)
 
@@ -21,7 +22,7 @@ def test_the_trees_own_repo_says_nothing() -> None:
 
 @pytest.mark.parametrize(
     "marks",
-    [None, Marks("99", ORG, "api"), replace(MARKS, status="removed")],
+    [None, Marks("99", ORG, "api"), replace(MARKS, status=REMOVED)],
     ids=["unmarked", "another tree's", "removed"],
 )
 def test_a_repo_the_tree_doesnt_manage_is_a_claim(marks: Marks | None) -> None:
@@ -35,7 +36,7 @@ def test_a_repo_the_tree_doesnt_manage_is_a_claim(marks: Marks | None) -> None:
         (replace(MARKS, handle="old"), True),
         (replace(MARKS, owner=RepoOwner(7)), True),
         (replace(MARKS, owner=RepoOwner(7), handle="old"), False),
-        (replace(MARKS, status="removed"), False),
+        (replace(MARKS, status=REMOVED), False),
         (None, False),
     ],
     ids=["its owner's", "its handle's", "neither's", "one removed already", "unmarked"],

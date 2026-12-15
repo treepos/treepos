@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
-from treepos.github.team_member.model import ROLES, Role
+from treepos.github.team_member.model import MAINTAINER, MEMBER, ROLES, Role
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
 from treepos.github.type_names import TEAM_MEMBER as TYPE_NAME
 
@@ -23,11 +23,11 @@ def read_back(described: Described, org: str) -> TeamMemberOperation:
                 raise PlanError("adding a team member expects them absent, and changes nothing")
             return Add(team, account)
         case "update":
-            if dict(described.changes) != {"role": "member"}:
+            if dict(described.changes) != {"role": MEMBER}:
                 raise PlanError("a team member's update makes them a plain member, and only that")
-            if _role(described) != "maintainer":
+            if _role(described) != MAINTAINER:
                 raise PlanError("a team member's update expects a maintainer")
-            return Demote(team, account, expect={"role": "maintainer"})
+            return Demote(team, account, expect={"role": MAINTAINER})
         case "remove":
             if described.changes:
                 raise PlanError("a removal changes nothing")

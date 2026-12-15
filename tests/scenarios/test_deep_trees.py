@@ -14,6 +14,7 @@ from tests.support.runner_repo import runner_repo
 from tests.support.walk import written
 
 from treepos.adapters.renderer_none.parse import MAX_DEPTH
+from treepos.core.codes import Code
 from treepos.phases.compile.read import MAX_HOPS
 
 # Repos nested in each file, as many as fit under the parser's cap: a file's config nests 2
@@ -46,7 +47,7 @@ def test_the_deepest_tree_is_planned_applied_and_planned_again_without_a_crash(
 ) -> None:
     org = OrgFiles(runner_repo(tmp_path))
     first = org.plan(deepest())
-    assert {code for _, code in findings(first)} <= {"ref_depth_exceeded"}
+    assert {code for _, code in findings(first)} == {Code.REF_DEPTH_EXCEEDED.value}
     assert len(first["operations"]) > 150  # read deep, whatever's past it refused
     org.apply()
     assert org.plan(deepest())["operations"] == []

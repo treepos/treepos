@@ -1,8 +1,7 @@
 """A team's members and invitations, read and changed: the team members protocol over githubkit."""
 
-from typing import Literal
-
 from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.roles import MemberRole
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.githubkit_api.shared import SharedClient
@@ -18,7 +17,7 @@ class TeamMembersClient:
     def teams(self, org: str) -> list[TeamData]:
         return self._shared.teams(org)
 
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         return self._shared.members(org, role=role)
 
     def account_id(self, login: str) -> int:

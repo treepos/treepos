@@ -15,6 +15,7 @@ from typing import Literal
 
 from tests.support.fake_github_api.shared import INVITED_AS, SharedFake
 from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.roles import MemberRole
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
@@ -37,7 +38,7 @@ class FakeTeamMembersApi:
     def teams(self, org: str) -> list[TeamData]:
         return self.shared.teams(org)
 
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         return self.shared.members(org, role=role)
 
     def account_id(self, login: str) -> int:
