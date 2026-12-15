@@ -1,10 +1,14 @@
-"""A live repo read as the model has it: its marks from its custom property values."""
+"""A live repo read as the model has it: its marks from its custom property values, and whether
+it's managed, as they say."""
+
+from dataclasses import replace
 
 import pytest
-from tests.support.repo import MARKS, VALUES, repo
+from tests.support.repo import MARKS, RUN, VALUES, repo
 
 from treepos.framework.object_type import Unreadable
-from treepos.github.repository.as_read import as_read
+from treepos.github.repository.as_read import as_read, managed
+from treepos.github.values.marks import REMOVED
 
 
 def test_a_repo_holding_the_marks_values_is_read_with_the_marks() -> None:
@@ -35,3 +39,16 @@ def test_marks_that_cant_be_read_are_unreadable_never_unmarked_naming_the_repo(
 ) -> None:
     with pytest.raises(Unreadable, match="repo api's marks can't be read"):
         as_read(repo(properties=values))
+
+
+@pytest.mark.parametrize(
+    ("marks", "managed_here"),
+    [
+        (MARKS, True),
+        (replace(MARKS, status=REMOVED), False),
+        (None, False),
+    ],
+    ids=["its marks", "removed", "unmarked"],
+)
+def test_a_repo_is_managed_where_its_marks_say_managed(marks: object, managed_here: bool) -> None:
+    assert managed(repo(marks=marks), RUN) is managed_here

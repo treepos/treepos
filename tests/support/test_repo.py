@@ -1,7 +1,7 @@
 """The repo a test writes: named, and holding the fields the test gives it."""
 
 from tests.support.repo import MARKS, RUN, VALUES, repo
-from treepos.github.repository.model import managed
+from treepos.github.repository.as_read import managed
 from treepos.github.repository.property_values import values_of
 
 
