@@ -25,9 +25,13 @@ when a maintainer leaves.
 1. **Choose the version**: a final one such as `0.2.0`, or a pre-release such as `0.2.0a1`,
    `0.2.0b1` or `0.2.0rc1`. Those are the forms whose tags start the workflow. Until 1.0, what
    counts as breaking is in [git.md](git.md#commit-messages).
-2. **Set it**, on a branch, with `uv version <version>`, and land it on `main` as
+2. **Bring the templates' pins up to date**: run `uv run python scripts/template_pins.py sync`,
+   and land any change on `main` in a PR first. The release refuses templates that pin actions
+   differently from the repo's workflows, and Dependabot updates the workflows but not the
+   templates.
+3. **Set the version**, on a branch, with `uv version <version>`, and land it on `main` as
    `build: release <version>`.
-3. **Tag that commit, as it landed on `main`, and push the tag**, once `ci` has passed on it.
+4. **Tag that commit, as it landed on `main`, and push the tag**, once `ci` has passed on it.
    Only an organization owner can push a `v*` tag
    ([github-setup.md](github-setup.md#6-protect-release-tags)). A runner runs a release by
    naming its version ([actions.md](../actions.md#which-treepos-runs)).
@@ -37,7 +41,7 @@ when a maintainer leaves.
    git push origin v<version>
    ```
 
-4. **Check TestPyPI, then approve.** Look at <https://test.pypi.org/p/treepos>: the version, the
+5. **Check TestPyPI, then approve.** Look at <https://test.pypi.org/p/treepos>: the version, the
    README and its links. Then in the run on GitHub, choose **Review deployments** and approve
    `pypi`.
 

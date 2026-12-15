@@ -181,19 +181,6 @@ def running(command: str) -> str:
     return line.group()
 
 
-@pytest.mark.parametrize("name", ["pointer.yml", JOBS])
-def test_the_templates_pin_each_action_as_this_repos_workflows_do(name: str) -> None:
-    """Dependabot updates the pins in .github/workflows but not in the templates, so a bump there
-    fails here until the templates follow it."""
-    ours = {
-        u.split("@")[0]: u
-        for path in (ROOT / ".github" / "workflows").glob("*.yml")
-        for u in uses(load(path))
-    }
-    stale = [u for u in actions(name) if ours.get(u.split("@")[0]) != u]
-    assert not stale, f"{name} pins {stale}, unlike .github/workflows"
-
-
 def test_the_jobs_file_takes_every_setting_from_its_inputs() -> None:
     build = load(TEMPLATES / JOBS)
     inputs = build["on"]["workflow_call"]["inputs"]

@@ -46,6 +46,12 @@ jobs:
           version="$(uv version --short --frozen)"
           [ "$TAG" = "v$version" ] ||
             { echo "::error::$TAG doesn't name the version in pyproject.toml, $version"; exit 1; }
+      - name: the templates pin each action as this repo's workflows do
+        run: |
+          python3 scripts/template_pins.py check || {
+            echo "::error::stale pins: sync with uv run python scripts/template_pins.py sync"
+            exit 1
+          }
       - run: uv build --no-sources
       - name: the sdist and the wheel each install and plan a case
         run: bash scripts/test_package.sh
