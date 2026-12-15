@@ -80,22 +80,16 @@ def test_a_mark_holding_several_values_cant_be_read() -> None:
         ReposReader(api, tree_manages).read(ORG)
 
 
-def test_a_repo_that_still_has_an_old_trees_mark_is_read_by_the_four_marks_it_has_now() -> None:
-    api = fake_with(Repo("api"))
-    api.values_of(ORG, "api", MARKS.values() | {"treepos_tree": "812044"})
-    assert ReposReader(api, tree_manages).read(ORG)["api"].marks == MARKS
-
-
-def test_a_repo_with_only_an_old_trees_mark_is_unmarked() -> None:
-    api = fake_with(Repo("api"))
-    api.values_of(ORG, "api", {"treepos_tree": "812044"})
-    assert ReposReader(api, tree_manages).read(ORG)["api"].marks is None
-
-
 def test_other_properties_are_no_marks() -> None:
     api = fake_with(Repo("api"))
     api.values_of(ORG, "api", {"team": "platform"})
     assert ReposReader(api, tree_manages).read(ORG)["api"].marks is None
+
+
+def test_another_property_holding_several_values_is_read_past() -> None:
+    api = fake_with(Repo("api"))
+    api.values_of(ORG, "api", {**MARKS.values(), "teams": ("a", "b")})
+    assert ReposReader(api, tree_manages).read(ORG)["api"].marks == MARKS
 
 
 def test_a_listing_that_fails_is_a_read_error() -> None:
