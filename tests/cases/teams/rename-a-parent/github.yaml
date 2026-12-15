@@ -9,4 +9,4 @@ orgs:
     teams:
       - {name: eng, privacy: closed}
       - {name: devs, privacy: closed, parent: eng}
-    custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status]
+    custom_properties: {treepos_handle: {value_type: string}, treepos_marks: {value_type: single_select, allowed_values: ["1"]}, treepos_owner: {value_type: string}, treepos_status: {value_type: single_select, allowed_values: [managed, removed]}}

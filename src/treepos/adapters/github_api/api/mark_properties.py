@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from treepos.github.mark_properties.definitions import Definition
+from treepos.github.mark_properties.model import Definition
 
 
 class MarkPropertiesApi(Protocol):

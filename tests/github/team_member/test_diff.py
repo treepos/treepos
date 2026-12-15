@@ -15,6 +15,10 @@ def test_a_member_needs_nothing() -> None:
     assert diff(ALICE, ALICE) == ()
 
 
+def test_someone_pending_is_in_the_team_already_and_left_to_accept() -> None:
+    assert diff(ALICE, TeamMember("devs", 7, pending=True)) == ()
+
+
 def test_a_maintainer_is_made_a_plain_member_expecting_them_a_maintainer() -> None:
     live = TeamMember("devs", 7, "maintainer")
     assert diff(ALICE, live) == (Demote("devs", 7, expect={"role": "maintainer"}),)

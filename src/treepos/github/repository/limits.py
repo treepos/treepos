@@ -1,25 +1,18 @@
-"""What an org doesn't offer a repo: a wiki or auto-merge on one that isn't public, on GitHub Free
-(research's GitHub facts, `04-repositories`), the plan being the org's live object's. GitHub
-takes either write and leaves the setting off, as the sandbox showed, so each declared on where
-the plan doesn't offer it is refused, whether or not the repo has it on already, and never
-planned to be ignored. A plan the account can't see, or an org that wasn't read, can't be told to
-offer them, so they're refused there too. Turning one off needs no plan.
+"""What an org doesn't offer a repo, as `offers.py` says: a wiki or auto-merge on one that isn't
+public, on GitHub Free, the plan being the org's live object's. GitHub takes either write and
+leaves the setting off, so each declared on where the plan doesn't offer it is refused, whether
+or not the repo has it on already, and never planned to be ignored. A plan the account can't see,
+or an org that wasn't read, can't be told to offer them, so they're refused there too. Turning one
+off needs no plan.
 """
 
 from treepos.core.codes import Code
 from treepos.framework.notice import Notice
 from treepos.framework.object_type import Seen
-from treepos.github.organization.model import ADDRESS, FREE, Org
-from treepos.github.repository.model import Repo, Visibility
+from treepos.github.organization.model import ADDRESS, Org
+from treepos.github.repository.model import Repo
+from treepos.github.repository.offers import PAID_WHEN_PRIVATE, offered
 from treepos.github.type_names import ORGANIZATION
-
-PAID_WHEN_PRIVATE = {"has_wiki": "a wiki", "allow_auto_merge": "auto-merge"}  # by setting
-
-
-def offered(plan: str | None, visibility: Visibility) -> bool:
-    """Whether `plan`, none where it's unseen, gives a repo of `visibility` the settings
-    `PAID_WHEN_PRIVATE` names."""
-    return visibility == "public" or (plan is not None and plan != FREE)
 
 
 def limits(desired: Repo, live: Seen) -> tuple[Notice, ...]:

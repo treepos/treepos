@@ -9,13 +9,13 @@ import pytest
 
 from tests.support.api_errors import bad_gateway, forbidden
 from tests.support.fake_github_api.facade import FakeGitHubApi
-from tests.support.github_data import repo_data, team_data
+from tests.support.github_data import repo_data, string_properties, team_data
 from tests.support.repo import VALUES, repo
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.api.team_members import TeamMemberData
-from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
+from treepos.github.mark_properties.model import Definition
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.provider import PRIVATE, PROFILE
 from treepos.github.organization.settings import CREATES_PRIVATE, CREATES_PUBLIC, CREATING
@@ -27,6 +27,10 @@ from treepos.github.team_member.model import TeamMember
 ORG = "acme"
 OWNER, ALICE, BOB = OrgMember(1, "owner"), OrgMember(2, "member"), OrgMember(3, "member")
 ENG, DEVS = Team("Eng", "closed"), Team("devs", "closed", "eng")
+GIVEN = (
+    Definition("team", "string"),
+    Definition("tier", "single_select", ("a", "b"), values_editable_by="org_and_repo_actors"),
+)
 
 
 def fake(
@@ -43,7 +47,7 @@ def fake(
     api.shared.github.seed_members(ORG, members)
     api.shared.github.seed_team_members(ORG, in_teams)
     api.shared.github.seed_repos(ORG, repos)
-    api.shared.github.properties(ORG).update(defined)
+    api.shared.github.properties(ORG).update(string_properties(*defined))
     return api
 
 
@@ -163,13 +167,6 @@ def test_a_repos_values_are_exactly_what_a_test_says() -> None:
     assert api.property_values(ORG) == {1: {"team": "platform"}}
 
 
-def test_the_org_defines_a_property_as_a_test_says_someone_may_have_changed_it() -> None:
-    api = fake()
-    odd = replace(DEFINITIONS[0], required=True)
-    api.defined_as(ORG, odd)
-    assert api.property_definitions(ORG) == [odd]
-
-
 def test_an_account_with_no_login_is_unknown_to_github() -> None:
     api = fake()
     api.shared.account_is_gone(2)
@@ -251,7 +248,7 @@ WRITES: dict[str, Callable[[FakeGitHubApi, str], object]] = {
         org, name="api", visibility="private", properties={}
     ),
     "invite": lambda api, org: api.invite(org, 2, role="direct_member"),
-    "define_properties": lambda api, org: api.define_properties(org, DEFINITIONS),
+    "define_properties": lambda api, org: api.define_properties(org, GIVEN),
     "update_org": lambda api, org: api.update_org(org, {"blog": ""}),
 }
 
@@ -364,7 +361,7 @@ def test_a_repo_is_unarchived() -> None:
     assert [each.archived for each in api.shared.github.repos(ORG).values()] == [False]
 
 
-@pytest.mark.parametrize("given", [DEFINITIONS[:1], DEFINITIONS], ids=["one", "all"])
+@pytest.mark.parametrize("given", [GIVEN[:1], GIVEN], ids=["one", "both"])
 def test_defining_properties_defines_those_sent_and_no_other_each_as_sent(
     given: tuple[Definition, ...],
 ) -> None:
@@ -373,22 +370,15 @@ def test_defining_properties_defines_those_sent_and_no_other_each_as_sent(
     assert api.property_definitions(ORG) == sorted(given, key=lambda d: d.name)
 
 
-def test_a_property_is_defined_as_the_definition_given_says() -> None:
-    api = fake()
-    api.define_properties(ORG, DEFINITIONS)
-    assert {each.name: each for each in api.property_definitions(ORG)} == {
-        each.name: each for each in DEFINITIONS
-    }
-
-
 def test_a_definition_given_again_replaces_the_one_the_org_has() -> None:
     api = fake()
-    api.defined_as(ORG, replace(DEFINITIONS[0], required=True))
-    api.define_properties(ORG, DEFINITIONS)
-    assert DEFINITIONS[0] in api.property_definitions(ORG)
+    api.define_properties(ORG, GIVEN)
+    changed = replace(GIVEN[0], required=True)
+    api.define_properties(ORG, (changed,))
+    assert api.property_definitions(ORG) == sorted([changed, GIVEN[1]], key=lambda d: d.name)
 
 
-def test_a_property_the_org_defines_that_treepos_doesnt_keep_is_a_string() -> None:
+def test_a_property_the_org_defines_by_name_is_a_plain_string() -> None:
     api = fake(defined=["team"])
     assert api.property_definitions(ORG) == [Definition("team", "string")]
 

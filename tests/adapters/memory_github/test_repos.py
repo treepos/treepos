@@ -4,6 +4,7 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.repos import DEFINED, HANDLE, ORG, OWNER, VALUES, ReposContract, tree_manages
+from tests.support.github_data import string_properties
 
 from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -19,7 +20,7 @@ class TestMemoryRepos(ReposContract):
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         github = MemoryGitHub(orgs=[ORG])
         github.seed_repos(ORG, repos)
-        github.properties(ORG).update(defined)
+        github.properties(ORG).update(string_properties(*defined))
         return ReposReader(github, tree_manages), ReposWriter(github)
 
 
@@ -43,7 +44,7 @@ def test_a_repo_has_no_value_of_a_property_the_org_doesnt_define() -> None:
 def test_a_repo_isnt_made_for_an_owner_made_in_another_org() -> None:
     github = MemoryGitHub(orgs=[ORG, "other"])
     for org in (ORG, "other"):
-        github.properties(org).update(DEFINED)
+        github.properties(org).update(string_properties(*DEFINED))
     writer = ReposWriter(github)
     writer.run("other", CreateRepo(Repo("api"), VALUES))
     with pytest.raises(WriteRefused, match="repo api wasn't made by this run"):

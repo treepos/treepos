@@ -77,7 +77,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 | `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
 | `org_files.py` | An org as its files, each a list of `repo(...)` and `team(...)`, planned and applied for real, and what a plan does as short lines |
 | `github_state.py` | `live_state(acme={...})` and `settled_github("acme")`, each org settled |
-| `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`; a run, a repo's marks and the same as its custom property values |
+| `repo.py`, `team_models.py`, `github_data.py` | GitHub's models by keyword: `repo(...)`, `team_model(...)`, `repo_data(...)`, `team_data(...)`, and `string_properties(...)`, an org's string properties by name; a run, a repo's marks and the same as its custom property values |
 | `repo_operations.py` | Each repo operation and how the plan format writes it, which describe's and read_back's tests share |
 | `github_answers.py`, `api_errors.py` | GitHub's answers, for respx, and the client's errors |
 | `githubkit_client.py` | A transport whose retries are quick, and what a request sent, for the githubkit clients' tests |
@@ -150,7 +150,9 @@ repos and teams it makes to show before a test writes to them.
 
 **A contract test of an adapter names properties and values, never marks**, which are the object
 type's reading of them: the repos contract holds two string properties' values, and the type's own
-tests read them as marks (`as_read`).
+tests read them as marks (`as_read`). Likewise the mark properties contract names arbitrary
+property definitions, never treepos's: which an org should define, and whether it has, are the
+type's too.
 
 **Each setting has a contract test of its own**, so a failure names the setting GitHub treats
 differently: a type's contract lists a change to each in `EACH`, those GitHub ties together as one

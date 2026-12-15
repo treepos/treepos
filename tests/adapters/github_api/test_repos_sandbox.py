@@ -19,6 +19,7 @@ from functools import partial
 
 import pytest
 from tests.contracts.repos import DEFINED, PRIVATE, VALUES, ReposContract, created, tree_manages
+from tests.support.github_data import string_properties
 from tests.support.sandbox import (
     MARKS,
     ORG,
@@ -60,7 +61,7 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         transport, github = sandbox()
         settings_as_new(OrgClient(transport), self.org)
-        define_only(transport, github, self.org, defined)
+        define_only(transport, github, self.org, string_properties(*defined).values())
         api = ReposClient(transport)
         writer = ReposWriter(api)
         for repo in repos:

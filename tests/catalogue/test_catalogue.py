@@ -3,6 +3,7 @@
 from typing import Any
 
 from treepos.catalogue import CATALOGUE, OBJECT_TYPES
+from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.operations import Invite
 from treepos.github.organization.operations import UpdateOrg
@@ -13,7 +14,7 @@ from treepos.github.team_member.operations import Add
 
 # One operation of each object type, so a type added to the catalogue is made to add its own.
 OPERATIONS: dict[str, Any] = {
-    "mark_properties": DefineMarkProperties(),
+    "mark_properties": DefineMarkProperties(DEFINITIONS),
     "organization": UpdateOrg({"blog": "https://acme.test"}, {"blog": ""}),
     "repository": ArchiveRepo("docs", {"treepos_status": "removed"}, {"id": 3}),
     "team": CreateTeam(Team(name="devs", privacy="closed")),

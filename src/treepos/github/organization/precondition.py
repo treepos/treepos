@@ -5,7 +5,7 @@ from collections.abc import Mapping
 
 from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.organization.operations import OrgOperation
-from treepos.github.organization.settings import value
+from treepos.github.organization.value import value
 
 
 def unmet(operation: OrgOperation, live: Mapping[str, Org]) -> str | None:

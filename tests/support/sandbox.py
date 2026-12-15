@@ -28,7 +28,7 @@ from treepos.adapters.github_api.githubkit_api.repos import ReposClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.memory_github.store import NEW_ORG
-from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
+from treepos.github.mark_properties.model import Definition
 from treepos.github.organization.diff import diff
 from treepos.github.organization.model import ADDRESS
 from treepos.github.organization.operations import OrgOperation
@@ -166,20 +166,20 @@ class SettlesInSandbox:
             pause = _waited(pause)
 
 
-def define_only(transport: Transport, github: GitHub[Any], org: str, names: Iterable[str]) -> None:
-    """The org defining exactly these custom properties: treepos's as `DEFINITIONS` says, any
-    other as a string. Its repos go first, as a repo can hold a property up (`_undefine`)."""
+def define_only(
+    transport: Transport, github: GitHub[Any], org: str, definitions: Iterable[Definition]
+) -> None:
+    """The org defining exactly these custom properties. Its repos go first, as a repo can hold a
+    property up (`_undefine`)."""
     refuse_unless_sandbox(org)
     clear_repos(transport, github, org)
     api = MarkPropertiesClient(transport)
-    wanted = set(names)
+    wanted = tuple(sorted(definitions, key=lambda d: d.name))
     for each in api.property_definitions(org):
-        if each.name not in wanted:
+        if each.name not in {d.name for d in wanted}:
             _undefine(api, github, org, each.name)
-    ours = {d.name: d for d in DEFINITIONS}
-    definitions = tuple(ours.get(name, Definition(name, "string")) for name in sorted(wanted))
-    if definitions:
-        api.define_properties(org, definitions)
+    if wanted:
+        api.define_properties(org, wanted)
 
 
 def _undefine(api: MarkPropertiesClient, github: GitHub[Any], org: str, name: str) -> None:

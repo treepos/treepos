@@ -14,6 +14,7 @@ the file as GitHub would be. The text is parsed and written by the functions a c
 adapter imports another. The form `import` writes, objects of the kinds, replaces it."""
 
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import asdict
 from typing import Annotated, Any, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
@@ -24,8 +25,8 @@ from treepos.adapters.memory_github.teams import NOTIFIED, TeamsWriter
 from treepos.core.json import JSON
 from treepos.core.paths import FieldPath
 from treepos.framework.many import Many
-from treepos.framework.sets import Set
 from treepos.framework.spec import STRICT
+from treepos.github.mark_properties.model import Definition, ValueType
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.organization.model import FREE, Permission
 from treepos.github.organization.provider import OrgProviderSettings
@@ -104,6 +105,18 @@ class _OrgOwn(BaseModel):
     members_can_create_private_repositories: bool | None = None
 
 
+class _Property(BaseModel):
+    """A custom property's definition as GitHub lists it, each setting left out where it's GitHub's
+    default."""
+
+    model_config = STRICT
+    value_type: ValueType
+    allowed_values: Many[str] | None = None
+    values_editable_by: str | None = "org_actors"
+    required: bool | None = False
+    default_value: str | None = None
+
+
 class _Org(OrgProviderSettings, _OrgOwn):
     """An org: its plan, its settings under GitHub's names, each left out where it's as GitHub
     gives a new org, then its teams, members, repos and custom properties."""
@@ -111,7 +124,7 @@ class _Org(OrgProviderSettings, _OrgOwn):
     teams: Many[_Team] = ()
     members: Many[_Member] = ()
     repos: Many[_Repo] = ()
-    custom_properties: Set[str] = ()  # the names the org defines, treepos's marks among them
+    custom_properties: Mapping[str, _Property] = {}  # by name, as the org defines them
 
 
 class _State(BaseModel):
@@ -168,7 +181,12 @@ def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
             github.seed_members(org, members)
             github.seed_team_members(org, in_teams)
             github.seed_repos(org, repos)
-            github.properties(org).update(settings.custom_properties)
+            github.properties(org).update(
+                {
+                    name: Definition(name, **p.model_dump())
+                    for name, p in settings.custom_properties.items()
+                }
+            )
             github.plans[org] = settings.plan
             written = {name: getattr(settings, name) for name in SETTINGS}
             github.settings(org).update({k: v for k, v in written.items() if v is not None})
@@ -235,7 +253,10 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
             )
             for repo in github.repos(org).values()
         ),
-        custom_properties=tuple(sorted(github.properties(org))),
+        custom_properties={
+            name: _Property(**{k: v for k, v in asdict(d).items() if k != "name"})
+            for name, d in sorted(github.properties(org).items())
+        },
     )
 
 

@@ -10,6 +10,7 @@ from tests.support.walk import built, built_ok, written
 from treepos.core.paths import NodePath
 from treepos.framework.object_type import ObjectType
 from treepos.framework.tree import Barred, DesiredContext, OnlyHere, Wanted
+from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.key import key
@@ -108,7 +109,7 @@ def org_written(**github: Any) -> dict[str, Any]:
 
 def test_the_org_wants_treeposs_mark_properties_in_its_node() -> None:
     assert wanted_of(org_written(), MARK_PROPERTIES_TYPE) == [
-        Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), NodePath(("acme",)))
+        Wanted(MARK_PROPERTIES_TYPE, MarkProperties(DEFINITIONS), NodePath(("acme",)))
     ]
 
 

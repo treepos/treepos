@@ -6,7 +6,7 @@ from treepos.github.mark_properties.operations import DefineMarkProperties
 
 
 def diff(desired: MarkProperties, live: MarkProperties | None) -> tuple[DefineMarkProperties, ...]:
-    return (DefineMarkProperties(),) if live is None else ()
+    return (DefineMarkProperties(desired.defined),) if live is None or not live.defined else ()
 
 
 def remove(live: object, run: Run) -> tuple[DefineMarkProperties, ...]:

@@ -4,6 +4,7 @@ Its repos reader reads in full only the repos it's told the tree manages."""
 
 from collections.abc import Mapping
 
+from tests.support.github_data import string_properties
 from tests.support.repo import VALUES, repo
 
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -31,7 +32,7 @@ def test_only_a_repo_the_tree_manages_is_read_in_full() -> None:
     github = MemoryGitHub(orgs=["acme"])
     repos = [repo("api", properties=VALUES, provider=UNLISTED), repo("web", provider=UNLISTED)]
     github.seed_repos("acme", repos)
-    github.properties("acme").update(VALUES)
+    github.properties("acme").update(string_properties(*VALUES))
     read: Mapping[str, Repo] = readers(github, managed=managed)[REPOSITORY].read("acme")
     settings = {at: each.provider.delete_branch_on_merge for at, each in read.items()}
     assert settings == {"api": True, "web": None}

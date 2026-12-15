@@ -5,6 +5,7 @@ from contextlib import suppress
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from tests.support.github_data import string_properties
 from tests.support.repo import VALUES
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
@@ -12,6 +13,7 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
+from treepos.github.mark_properties.model import Definition
 from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import ProviderSettings
@@ -221,7 +223,9 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
         ]
         github.seed_repos(org, repos)
         if draw(st.booleans()):
-            github.properties(org).update(k for repo in repos for k in repo.properties)
+            github.properties(org).update(
+                string_properties(*{k for repo in repos for k in repo.properties})
+            )
     return github
 
 
@@ -238,7 +242,13 @@ def test_any_state_github_could_hold_reads_back_as_it_was_written(github: Memory
 
 REPOS = """orgs:
   acme:
-    custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status]
+    custom_properties:
+      treepos_handle: {value_type: string}
+      treepos_marks: {value_type: single_select, allowed_values: ["1"]}
+      treepos_owner: {value_type: string, values_editable_by: org_and_repo_actors}
+      treepos_status:
+        {value_type: single_select, allowed_values: [managed, removed],
+         required: true, default_value: managed}
     repos:
       - {id: 812044, name: acme-runner}
       - id: 9
@@ -268,8 +278,21 @@ def test_each_orgs_repos_read_back_as_they_were_written() -> None:
     assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
-def test_an_org_defines_the_custom_properties_it_lists() -> None:
-    assert load(REPOS, file="github.yaml", parse=parse).properties("acme") == set(VALUES)
+def test_an_org_defines_the_custom_properties_it_lists_each_as_listed() -> None:
+    assert load(REPOS, file="github.yaml", parse=parse).properties("acme") == {
+        "treepos_handle": Definition("treepos_handle", "string"),
+        "treepos_marks": Definition("treepos_marks", "single_select", ("1",)),
+        "treepos_owner": Definition("treepos_owner", "string", None, "org_and_repo_actors"),
+        "treepos_status": Definition(
+            "treepos_status", "single_select", ("managed", "removed"), "org_actors", True, "managed"
+        ),
+    }
+
+
+def test_a_custom_property_of_a_type_github_has_none_of_is_refused() -> None:
+    state = "orgs: {acme: {custom_properties: {team: {value_type: number}}}}"
+    with pytest.raises(LiveStateError, match="value_type"):
+        load(state, file="github.yaml", parse=parse)
 
 
 def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:

@@ -18,9 +18,10 @@ from typing import Any, assert_never
 from pydantic import ValidationError
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.github.mark_properties.model import Definition
 from treepos.github.repository.address import at, by_address
-from treepos.github.repository.limits import PAID_WHEN_PRIVATE, offered
 from treepos.github.repository.model import Repo
+from treepos.github.repository.offers import PAID_WHEN_PRIVATE, offered
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
@@ -48,7 +49,7 @@ class ReposReader:
 
     def read(self, org: str) -> Mapping[str, Repo]:
         repos, defined = self._github.repos(org).values(), self._github.properties(org)
-        if any(set(repo.properties) - defined for repo in repos):
+        if any(set(repo.properties) - defined.keys() for repo in repos):
             raise ReadError("repos hold custom properties the org doesn't define")
         return {at: _as_read(repo, self._full(repo)) for at, repo in by_address(repos).items()}
 
@@ -97,10 +98,12 @@ class ReposWriter:
             case _:
                 assert_never(operation)
 
-    def _values(self, org: str, defined: set[str], properties: Values) -> dict[str, str]:
+    def _values(
+        self, org: str, defined: Mapping[str, Definition], properties: Values
+    ) -> dict[str, str]:
         """`properties`, to be written: of properties the org defines, as GitHub holds no value of
         one it doesn't, and each repo they name by its ID."""
-        if undefined := sorted(set(properties) - defined):
+        if undefined := sorted(set(properties) - defined.keys()):
             raise WriteRefused(
                 f"the org doesn't define the custom properties {', '.join(undefined)}"
             )

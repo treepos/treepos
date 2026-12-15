@@ -1,0 +1,31 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "live_unreadable",
+      "level": "error",
+      "node": "acme",
+      "summary": "type mark_properties couldn't be read, so nothing of it is planned: acme's mark properties treepos_owner are missing or defined otherwise",
+      "location": null,
+      "params": {
+        "type": "mark_properties",
+        "reason": "acme's mark properties treepos_owner are missing or defined otherwise"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme",
+      "codes": [
+        "live_unreadable"
+      ]
+    }
+  ],
+  "operations": []
+}

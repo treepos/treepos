@@ -21,7 +21,8 @@ from treepos.github.repository.operations import (
 from treepos.github.repository.property_values import values_of
 from treepos.github.repository.provider import PAIRED, PROVIDER
 from treepos.github.repository.removal import marked
-from treepos.github.repository.settings import SETTINGS, as_seen, value
+from treepos.github.repository.seen import as_seen
+from treepos.github.repository.settings import SETTINGS, value
 
 
 def diff(desired: Repo, live: Repo | None) -> tuple[RepoOperation, ...]:

@@ -163,20 +163,38 @@ An adapter translates between a port and the outside world; config is the kinds'
 adapter needs through the port's own types, passed in by the pipeline."""
 
 [[tool.importlinter.contracts]]
-name = "An adapter never imports a repo's marks"
+name = "An adapter imports nothing of what treepos means by a GitHub value"
 type = "forbidden"
 source_modules = ["treepos.adapters"]
-forbidden_modules = [
-    "treepos.github.repository.marks",
-    "treepos.github.repository.owner",
-    "treepos.github.repository.made",
-    "treepos.github.values.marks",
+forbidden_modules = ["treepos.github"]
+ignore_imports = [
+    # Each is a shape GitHub gives or a rule GitHub keeps, and nothing treepos wants of a value.
+    "treepos.adapters.** -> treepos.github.*.model",
+    "treepos.adapters.** -> treepos.github.*.operations",
+    "treepos.adapters.** -> treepos.github.*.address",
+    "treepos.adapters.** -> treepos.github.type_names",
+    "treepos.adapters.** -> treepos.github.org_member.key",
+    "treepos.adapters.** -> treepos.github.organization.provider",
+    "treepos.adapters.** -> treepos.github.organization.settings",
+    "treepos.adapters.** -> treepos.github.repository.provider",
+    "treepos.adapters.** -> treepos.github.repository.settings",
+    "treepos.adapters.** -> treepos.github.repository.repo_id",
+    "treepos.adapters.** -> treepos.github.repository.offers",
+    "treepos.adapters.** -> treepos.github.team.provider",
+    "treepos.adapters.** -> treepos.github.team.settings",
+    "treepos.adapters.** -> treepos.github.team.slug",
+    "treepos.adapters.** -> treepos.github.team.nesting",
+    "treepos.adapters.** -> treepos.github.values.account_id",
+    "treepos.adapters.** -> treepos.github.values.full_name",
 ]
-allow_indirect_imports = true  # adapters import repository.model, which holds Repo.marks
 broken_contract_guidance = """
-A repo's marks are treepos's reading of its custom properties, so they're the object type's: an
-adapter reads and writes the property values as GitHub shows them, and the type's `as_read` and its
-operations turn them into marks and back (docs/architecture.md, "How a GitHub object is written")."""
+An adapter is told what to do and does it, and gives back what GitHub holds as GitHub shows it. It
+never knows what a value means to treepos: which properties are treepos's, which a repo's marks
+are, which settings are required or valid. That is the object type's, through its `as_read`, its
+diff and its operations (docs/architecture.md, "How a GitHub object is written"), and such a
+module is not on the list above, so importing it is refused. To allow another module, add it to the
+list and say which it is: a shape GitHub gives, or a rule GitHub keeps that the plan needs too,
+written once in `github/` and called."""
 
 [[tool.importlinter.contracts]]
 name = "No adapter imports another"

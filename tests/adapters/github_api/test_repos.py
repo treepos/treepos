@@ -18,6 +18,7 @@ from tests.contracts.repos import (
 from tests.support.api_errors import bad_gateway, retried, unprocessable
 from tests.support.fake_github_api.repos import FakeReposApi
 from tests.support.fake_github_api.shared import SharedFake
+from tests.support.github_data import string_properties
 
 from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
 from treepos.github.repository.model import Repo
@@ -36,7 +37,7 @@ from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 def fake_with(*repos: Repo, defined: Iterable[str] = DEFINED) -> FakeReposApi:
     api = FakeReposApi(SharedFake(ORG))
     api.shared.github.seed_repos(ORG, repos)
-    api.shared.github.properties(ORG).update(defined)
+    api.shared.github.properties(ORG).update(string_properties(*defined))
     return api
 
 

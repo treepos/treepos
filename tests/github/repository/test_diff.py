@@ -15,7 +15,7 @@ from treepos.github.repository.operations import (
     UpdateRepo,
 )
 from treepos.github.repository.provider import ProviderSettings
-from treepos.github.repository.settings import as_seen
+from treepos.github.repository.seen import as_seen
 from treepos.github.values.marks import REMOVED
 
 

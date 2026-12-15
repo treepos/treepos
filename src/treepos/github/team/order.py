@@ -12,7 +12,7 @@ from treepos.framework.run import Run
 from treepos.github.team.model import Team
 from treepos.github.team.nesting import nests
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
-from treepos.github.team.settings import as_seen
+from treepos.github.team.seen import as_seen
 from treepos.github.team.slug import slug
 from treepos.github.type_names import TEAM as TYPE_NAME
 
