@@ -76,3 +76,17 @@ def test_a_repeat_read_outside_config_is_a_problem_and_an_empty_list_still_refus
         check(**{"in": ["x", "x"]})
     with pytest.raises(ValidationError, match="at least 1 item"):
         check(**{"in": []})
+
+
+@pytest.mark.parametrize(
+    ("fields", "refused"),
+    [
+        ({"path": "github.*", "const": 1}, "names many fields"),
+        ({"const": 1, "when": [{"path": "github[]", "const": 1}]}, "can't step into"),
+    ],
+)
+def test_a_check_reads_one_value_and_a_when_reads_it_whole(
+    fields: dict[str, Any], refused: str
+) -> None:
+    with pytest.raises(ValidationError, match=refused):
+        check(**fields)

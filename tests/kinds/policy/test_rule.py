@@ -55,3 +55,16 @@ def test_a_rule_that_denies_what_it_matches_may_validate_and_require_it_too() ->
 def test_its_writable_entries_are_each_held_once() -> None:
     written = {"handle": "teams", "match": {"kind": "team"}, "writable": ["*", "!a", "*"]}
     assert Rule.model_validate(written, context=READ_ONCE).writable == ("*", "!a")
+
+
+@pytest.mark.parametrize("entry", ["github.access[]", "!github.access[].id"])
+def test_writable_never_steps_into_a_lists_elements_since_a_list_is_written_whole(
+    entry: str,
+) -> None:
+    with pytest.raises(ValidationError, match="can't step into a list's elements"):
+        rule(writable=[entry])
+
+
+def test_a_distinct_path_names_one_value_never_many_fields() -> None:
+    with pytest.raises(ValidationError, match="names many fields"):
+        rule(distinct={"path": "github.*", "max": 1})

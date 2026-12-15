@@ -16,13 +16,13 @@ from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.kinds.policy.check import Check
 from treepos.kinds.policy.match import Exclude, Match
-from treepos.kinds.policy.patterns.field_path import FieldPathText, field_path
+from treepos.kinds.policy.patterns.field_path import CheckPathText, allowed
 
 DENIED = "!"  # before a path in `writable`, which it takes out
 
 
 def _writable(entry: str) -> str:
-    field_path(entry.removeprefix(DENIED))
+    allowed(entry.removeprefix(DENIED), elements=False, opened=True)  # a list is written whole
     return entry
 
 
@@ -30,7 +30,7 @@ type Writable = Annotated[str, AfterValidator(_writable)]  # a field path, or on
 
 
 class Distinct(Spec):
-    path: FieldPathText
+    path: CheckPathText
     max: Annotated[int, Field(ge=0)]
 
 

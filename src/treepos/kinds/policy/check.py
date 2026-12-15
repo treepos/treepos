@@ -2,8 +2,8 @@
 value must satisfy as it ends up, each of which must hold.
 
 A check has at least one keyword, and every keyword it has must hold, so a `min` above its `max`
-holds for no value. `when` holds checks of the same object, without `when` of their own, that must
-hold for the check to apply.
+holds for no value. `when` holds conditions on the same object, each reading its path whole, that
+must hold for the check to apply.
 """
 
 from collections.abc import Mapping
@@ -16,7 +16,7 @@ from treepos.framework.one_of import one_of
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.framework.written import NUMBER, TEXT, TRUE_OR_FALSE
-from treepos.kinds.policy.patterns.field_path import FieldPathText
+from treepos.kinds.policy.patterns.field_path import CheckPathText, PlainPathText
 from treepos.kinds.policy.patterns.name import NamePatternText
 
 # what `const` and `in` compare: a value, or an element
@@ -34,9 +34,9 @@ KEYWORDS: Mapping[str, str] = {  # each keyword's field, and its name as config 
 
 
 class Condition(Spec):
-    """A check that holds or doesn't, with no condition of its own: what `when` is made of."""
+    """A check that holds or doesn't, with no condition of its own."""
 
-    path: FieldPathText
+    path: CheckPathText
     const: Scalar | None = None
     in_: Annotated[Set[Scalar], Field(min_length=1)] | None = Field(default=None, alias="in")
     glob: Annotated[Set[NamePatternText], Field(min_length=1)] | None = None
@@ -52,5 +52,11 @@ class Condition(Spec):
         return self
 
 
+class When(Condition):
+    """A condition on the object, read whole: what `when` is made of."""
+
+    path: PlainPathText
+
+
 class Check(Condition):
-    when: Many[Condition] = ()  # every one must hold on the object for this check to apply
+    when: Many[When] = ()  # every one must hold on the object for this check to apply
