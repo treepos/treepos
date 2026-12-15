@@ -1,5 +1,5 @@
 # The rename the plan in teams/rename-a-parent makes, applied to the live state it read.
 after: teams/rename-a-parent
-run: [apply, --tree-id, '812044', --live-state, github.yaml]
+run: [apply, --tree-id, '812044', --live-state, github.yaml, --summary, summary.md]
 exit: 0
 about: all

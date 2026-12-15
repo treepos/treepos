@@ -262,6 +262,15 @@ def github_output(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def summary(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--summary",
+        type=Path,
+        help="a file to add a Markdown summary of the result to; the workflow passes"
+        " $GITHUB_STEP_SUMMARY",
+    )
+
+
 def run_id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--run-id", help="the workflow run planning, recorded in the plan; the workflow passes it"

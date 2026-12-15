@@ -28,6 +28,7 @@ from treepos.pipeline.result.header import RESULT
 class PlanFile:
     plan_id: str
     plan: Plan  # to apply to the org it names
+    operations: tuple[JSON, ...]  # as the file holds them, which a summary describes
 
 
 def read_plan(
@@ -63,7 +64,7 @@ def read_plan(
             for i, op in enumerate(operations)
         ),
     )
-    return PlanFile(_plan_id(result, path), plan)
+    return PlanFile(_plan_id(result, path), plan, tuple(operations))
 
 
 def _plan_id(result: dict[str, JSON], path: Path) -> str:

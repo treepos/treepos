@@ -4,8 +4,9 @@ Live state is read from GitHub, signed in with what `--credential` names, the ru
 or a raw token, or from the in-memory GitHub a `--live-state` file holds. The tree is named by
 `--tree-id`, and the runner repo, named by `--runner-repo-id`, is never removed.
 Findings are logged, then the result is written, even with error findings, so they can be read,
-with `changes` in `--github-output`: whether there's an operation to apply. A run that can't start
-writes nothing, and says why.
+then its summary to `--summary`, then `changes` to `--github-output`: whether there's an operation
+to apply. If the summary can't be written, `changes` isn't, so nothing is applied. A run that
+can't start writes nothing, and says why.
 """
 
 import argparse
@@ -15,7 +16,8 @@ from typing import Any
 from treepos.cli import options
 from treepos.cli.github_output import flag, write_outputs
 from treepos.cli.log import log
-from treepos.cli.out import OutError, write
+from treepos.cli.out import OutError, append, write
+from treepos.cli.summary import plan_summary
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
@@ -33,6 +35,7 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     options.runner_repo_id(parser)
     options.run_id(parser)
     options.github_output(parser)
+    options.summary(parser)
     options.out(parser, "plan")
     parser.set_defaults(run=run)
 
@@ -51,9 +54,11 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
         print(f"treepos plan: {error}", file=sys.stderr)
         return 2
     result = plan_result(planned)
-    log(planned.findings)
+    log(result)
     try:
         write(result, arguments.out)
+        if arguments.summary is not None:
+            append(arguments.summary, plan_summary(result), "summary")
         write_outputs(arguments.github_output, {"changes": flag(changes(result))})
     except OutError as error:
         print(f"treepos plan: {error}", file=sys.stderr)

@@ -75,7 +75,7 @@ jobs:
           code=0
           treepos plan .treepos/base.yaml --token env:TREEPOS_TOKEN --out treepos-plan.json \
             --runner-repo-id "$GITHUB_REPOSITORY_ID" --run-id "$GITHUB_RUN_ID" \
-            --github-output "$GITHUB_OUTPUT" || code=$?
+            --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT" # so this step never fails, and its outputs hold
       - if: ${{ steps.plan.outputs.code != '0' }}
         env:
@@ -120,4 +120,6 @@ jobs:
       - name: apply
         env:
           TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }} # the credential's key, to this step alone
-        run: treepos apply --token env:TREEPOS_TOKEN --plan treepos-plan.json
+        run: |
+          treepos apply --token env:TREEPOS_TOKEN --plan treepos-plan.json \
+            --summary "$GITHUB_STEP_SUMMARY"
