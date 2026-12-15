@@ -1,0 +1,16 @@
+kind: organization
+handle: acme
+spec:
+  github: {login: acme, owners: [will], base_permission: write}
+  break_glass: [will]
+  people:
+    kind: people
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, handle: will, spec: {id: 1}}
+  repositories:
+    - kind: repository
+      handle: acme-runner
+      spec:
+        github: {name: acme-runner}

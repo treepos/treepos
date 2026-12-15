@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "base_permission_grants_runner_repo_write",
+      "level": "warning",
+      "node": "acme",
+      "summary": "the base permission write gives every member write on the runner repo, so every member can change its workflows and the run's settings",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "org.yaml",
+        "line": 4
+      },
+      "params": {
+        "path": "spec.github.base_permission",
+        "permission": "write"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [],
+  "operations": []
+}

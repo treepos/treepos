@@ -110,6 +110,10 @@ which has to be one GitHub stores: letters, digits and `_`, not starting with a 
 and limit it to the `main` branch, so only what's merged can reach the keys. `build.yml` hands
 each key to the one step that runs treepos, in the variable of the same name.
 
+Whoever can write to the runner repo can change its workflows and the run's settings, so keep that
+to the org's owners. An org whose `base_permission` is `write` or `admin` gives it to every member:
+it's the org's choice, so a plan warns of it, `base_permission_grants_runner_repo_write`, and goes on.
+
 ## What a run does
 
 1. **Plan**, in the environment, signed in with the runner's credential. The runner repo
