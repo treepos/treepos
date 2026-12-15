@@ -3,7 +3,7 @@
 and its apply result go.
 
 A test passes what it's about, such as `org=acme(teams=[...])`, and reads the paths and the
-command-line arguments by name, the tree's ID among them. Each file is written as JSON, which the
+command-line arguments by name. Each file is written as JSON, which the
 renderer reads as YAML, as `live_state` writes its own.
 """
 
@@ -16,7 +16,6 @@ from typing import Any
 from tests.support.github_state import OWNER, live_state
 from tests.support.org import organization
 from tests.support.people import WILL, account, people
-from tests.support.repo import TREE_ID
 
 
 def acme(**spec: Any) -> dict[str, Any]:
@@ -39,13 +38,8 @@ class RunnerRepo:
 
     @property
     def top_arguments(self) -> list[str]:
-        """The top file, which `plan` reads, and the tree's ID."""
-        return [str(self.top), *self.tree_option]
-
-    @property
-    def tree_option(self) -> list[str]:
-        """The tree's ID, which every run is given."""
-        return ["--tree-id", TREE_ID]
+        """The top file, which `plan` reads."""
+        return [str(self.top)]
 
     @property
     def live_option(self) -> list[str]:
@@ -72,13 +66,7 @@ class RunnerRepo:
 
     @property
     def apply_arguments(self) -> list[str]:
-        return [
-            "apply",
-            *self.tree_option,
-            *self.plan_option,
-            *self.live_option,
-            *self.applied_out_option,
-        ]
+        return ["apply", *self.plan_option, *self.live_option, *self.applied_out_option]
 
 
 def runner_repo(

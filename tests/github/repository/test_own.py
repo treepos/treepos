@@ -4,7 +4,7 @@ from the org down, and what each declared repo's marks will name as its owner.""
 from collections.abc import Sequence
 
 import pytest
-from tests.support.repo import RUN, TREE_ID, repo
+from tests.support.repo import RUN, repo
 
 from treepos.core.paths import NodePath
 from treepos.framework.tree import Own, Wanted, declarers
@@ -13,7 +13,7 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.repository.own import with_owners
-from treepos.github.repository.owner import ORG, PendingOwner, name_of, parse, value_of
+from treepos.github.repository.owner import PendingOwner, name_of, parse, value_of
 from treepos.github.values.marks import Status
 
 ACME = NodePath(("acme",))
@@ -25,12 +25,12 @@ def declared(
 ) -> Wanted[Repo]:
     """The repo `name` as `handle` in `node`, with its `former` addresses; `declares` is the node
     its config is, if it's one."""
-    model = repo(name, marks=Marks(TREE_ID, None, handle))
+    model = repo(name, marks=Marks(None, handle))
     return Wanted(REPOSITORY_TYPE, model, node, former=former, declares=declares)
 
 
 def live(name: str, id: int, owner: str, handle: str, status: Status = "managed") -> Repo:
-    return repo(name, id=id, marks=Marks(TREE_ID, parse(owner), handle, status))
+    return repo(name, id=id, marks=Marks(parse(owner), handle, status))
 
 
 def own(wanted: Sequence[Wanted[Repo]], *repos: Repo) -> list[tuple[str, bool] | None]:
@@ -81,11 +81,10 @@ def test_of_two_with_one_handle_its_own_is_the_one_under_its_name_and_the_others
     assert own(wanted, *repos) == [("site", True), ("web", True)]
 
 
-def test_nothing_the_tree_doesnt_manage_is_anyones_own() -> None:
-    wanted = [declared("web", ACME, "web"), declared("api", ACME, "api"), declared("x", ACME, "x")]
+def test_nothing_that_isnt_managed_is_anyones_own() -> None:
+    wanted = [declared("web", ACME, "web"), declared("api", ACME, "api")]
     repos = live("web", 7, "org", "web", "removed"), repo("api", id=8)
-    other = repo("x", id=9, marks=Marks("another-tree", ORG, "x"))
-    assert own(wanted, *repos, other) == [None, None, None]
+    assert own(wanted, *repos) == [None, None]
 
 
 def test_what_a_node_owns_isnt_sure_while_its_own_repo_is_anothers() -> None:

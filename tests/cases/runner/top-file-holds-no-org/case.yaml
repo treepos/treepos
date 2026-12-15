@@ -1,5 +1,5 @@
 # A top file holding a team, not an org: the mismatch any field gives, which holds the root, so
 # nothing is planned, and the plan, written so its finding can be read, can't be applied.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml]
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml]
 exit: 1
 about: all

@@ -1,1 +1,1 @@
-warning repo_claimed acme: repo acme-runner, which this tree didn't mark, is claimed: the plan sets every setting
+warning repo_claimed acme: repo acme-runner, which isn't marked managed, is claimed: the plan sets every setting

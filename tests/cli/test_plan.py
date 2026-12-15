@@ -11,7 +11,6 @@ import respx
 from tests.support.github_answers import API, user
 from tests.support.github_state import settled
 from tests.support.plans import planned
-from tests.support.repo import TREE_ID
 from tests.support.runner_repo import RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
@@ -54,33 +53,15 @@ def test_a_top_file_of_any_name_reads_its_refs_from_its_own_folder(tmp_path: Pat
     work.mkdir()
     repo.top.replace(work / "base.yaml")
     (work / "devs.yaml").write_text(json.dumps(DEVS), encoding="utf-8")
-    arguments = ["plan", str(work / "base.yaml"), "--tree-id", TREE_ID, *repo.live_option]
+    arguments = ["plan", str(work / "base.yaml"), *repo.live_option]
     assert main([*arguments, *repo.plan_out_option]) == 0
-    made = plan_of(repo)
-    assert made["tree_id"] == TREE_ID
-    assert ("create", "team") in planned(made)  # the team devs.yaml, beside it, declares
+    assert ("create", "team") in planned(plan_of(repo))  # the team devs.yaml, beside it, declares
 
 
 def test_the_top_file_must_be_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repo = runner_repo(tmp_path)
-    assert main(["plan", "--tree-id", TREE_ID, *repo.live_option, *repo.plan_out_option]) == 2
+    assert main(["plan", *repo.live_option, *repo.plan_out_option]) == 2
     assert "<top file>" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize(
-    ("environ", "code"), [({}, 2), ({"TREEPOS_TREE_ID": TREE_ID}, 0)], ids=["none", "a variable"]
-)
-def test_the_trees_id_is_given_by_its_flag_or_else_its_variable(
-    tmp_path: Path, environ: dict[str, str], code: int, capsys: pytest.CaptureFixture[str]
-) -> None:
-    repo = runner_repo(tmp_path)
-    arguments = ["plan", str(repo.top), *repo.live_option, *repo.plan_out_option]
-    assert main(arguments, environ=environ) == code
-    if code == 2:
-        assert "--tree-id or TREEPOS_TREE_ID" in capsys.readouterr().err
-        assert not repo.plan.exists()
-    else:
-        assert plan_of(repo)["tree_id"] == TREE_ID
 
 
 def test_out_dash_writes_the_result_to_stdout(

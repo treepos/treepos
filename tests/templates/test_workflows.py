@@ -188,10 +188,10 @@ def test_the_jobs_file_takes_every_setting_from_its_inputs() -> None:
     assert set(build["env"].values()) <= taken
 
 
-def test_only_the_version_its_date_and_the_trees_id_must_be_given() -> None:
+def test_only_the_version_and_its_date_must_be_given() -> None:
     inputs = load(TEMPLATES / JOBS)["on"]["workflow_call"]["inputs"]
     required = {name for name, spec in inputs.items() if spec.get("required")}
-    assert required == {"version", "dependencies-as-of", "tree-id"}
+    assert required == {"version", "dependencies-as-of"}
 
 
 @pytest.mark.parametrize("command", ["plan", "apply"])
@@ -205,7 +205,6 @@ def test_the_jobs_files_defaults_sign_in_with_the_token_though_both_key_places_a
     build = load(TEMPLATES / JOBS)
     inputs = build["on"]["workflow_call"]["inputs"]
     given = {name: spec.get("default", "") for name, spec in inputs.items()}
-    given["tree-id"] = "4f1c2e9a-0b7d-4e7a-9c2e-1d3b5a6f8e21"
     environ = {  # each `${{ inputs.<name> }}`, as the test above checks
         variable: given[value.removeprefix("${{ inputs.").removesuffix(" }}")]
         for variable, value in build["env"].items()

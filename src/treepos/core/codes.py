@@ -123,7 +123,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "{type} {name} isn't planned: {problem}", Severity.ERROR, Effect.CHANGE
     ),
     Code.REPO_CLAIMED: CodeInfo(
-        "repo {name}, which this tree didn't mark, is claimed: the plan sets every setting",
+        "repo {name}, which isn't marked managed, is claimed: the plan sets every setting",
         Severity.WARNING,
         Effect.REPORT,
     ),

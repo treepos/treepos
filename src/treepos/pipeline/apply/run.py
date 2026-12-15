@@ -4,11 +4,11 @@ token.
 
 It signs in with what the run's settings give, and applies the plan to the org it names, reading
 nothing of the tree. The plan is refused, a `BootstrapError`, unless it may be applied to that
-state: by the tree it names, as the account it names. Whenever applying changed a live-state
+state: as the account it names. Whenever applying changed a live-state
 file, even partway through, it's written back over the file, so the next plan reads what's there;
 a refused plan, or one whose every operation was skipped, leaves the file as it was. The result
 reports apply's own findings, about the root, since a plan names no node: the tree's were the
-plan's. Repos are read for the tree the run's settings name, by its ID.
+plan's.
 """
 
 from dataclasses import dataclass
@@ -37,7 +37,6 @@ class ApplyRun:
     preview: tuple[str, ...]
     plan_id: str  # the plan's, which the result names it by
     operations: tuple[JSON, ...]  # the plan's, as its file holds them
-    tree_id: str | None = None
     identity: Account | None = None
 
 
@@ -45,45 +44,37 @@ type Applying = tuple[Outcome[Applied], PlanFile, Account | None]  # what was ap
 
 
 def run_apply(
-    plan: Path, *, tree_id: str, to: LiveStateFile | RunnerCredential, services: Services = REAL
+    plan: Path, *, to: LiveStateFile | RunnerCredential, services: Services = REAL
 ) -> ApplyRun:
-    """`plan` applied to the live state of the org it names, by the tree `tree_id` names: `to` a
-    live-state file, or live GitHub signed in with the runner's credential; a `BootstrapError` if
-    it can't be. `services` are how it opens live GitHub."""
+    """`plan` applied to the live state of the org it names: `to` a live-state file, or live
+    GitHub signed in with the runner's credential; a `BootstrapError` if it can't be. `services`
+    are how it opens live GitHub."""
     match to:
         case LiveStateFile(path=path):
-            applied, applying, account = _to_file(plan, path, tree_id)
+            applied, applying, account = _to_file(plan, path)
         case RunnerCredential():
             state = services.open_live(LiveGitHub(to), secrets=services.secrets)
-            applied, applying, account = _to_github(plan, state, tree_id)
+            applied, applying, account = _to_github(plan, state)
     return ApplyRun(
-        applied.findings,
-        applied.value,
-        (),
-        applying.plan_id,
-        applying.operations,
-        tree_id,
-        account,
+        applied.findings, applied.value, (), applying.plan_id, applying.operations, account
     )
 
 
-def _to_github(plan: Path, state: Live, tree_id: str) -> Applying:
+def _to_github(plan: Path, state: Live) -> Applying:
     account = state.account
-    applying = read_plan(
-        plan, snapshot=None, tree_id=tree_id, identity=None if account is None else account.id
-    )
-    run = Run(tree_id, NodePath())
+    applying = read_plan(plan, snapshot=None, identity=None if account is None else account.id)
+    run = Run(NodePath())
     applied = apply(applying.plan, OBJECT_TYPES, state.read(run), state.write(), run=run)
     return applied, applying, account
 
 
-def _to_file(plan: Path, live_state: Path, tree_id: str) -> Applying:
+def _to_file(plan: Path, live_state: Path) -> Applying:
     state = from_live_state(live_state)
     github = state.github
-    applying = read_plan(plan, snapshot=state.snapshot, tree_id=tree_id)
+    applying = read_plan(plan, snapshot=state.snapshot)
     before = written(github)
     try:
-        run = Run(tree_id, NodePath())
+        run = Run(NodePath())
         applied = apply(applying.plan, OBJECT_TYPES, readers(github, run), writers(github), run=run)
         return applied, applying, None
     finally:

@@ -9,6 +9,7 @@ from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.mark_properties.model import ADDRESS, MarkProperties
 
 OTHER = Definition("team", "string")
+OLD_TREE = Definition("treepos_tree", "string")  # what an older treepos defined, and still may be
 
 
 def test_none_of_them_is_none_whatever_else_is_defined() -> None:
@@ -17,6 +18,14 @@ def test_none_of_them_is_none_whatever_else_is_defined() -> None:
 
 def test_every_one_as_defined_is_the_set() -> None:
     assert as_read([*DEFINITIONS, OTHER]) == {ADDRESS: MarkProperties()}
+
+
+def test_an_org_that_still_defines_an_old_trees_property_has_the_set() -> None:
+    assert as_read([*DEFINITIONS, OLD_TREE]) == {ADDRESS: MarkProperties()}
+
+
+def test_an_org_defining_only_an_old_trees_property_has_none_of_them() -> None:
+    assert as_read([OLD_TREE]) == {}
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
 # A team is made with the notification setting it declares: ops.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml]
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml]
 exit: 0
 about: {operations: [team]}

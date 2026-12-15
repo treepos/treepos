@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from tests.support.repo import TREE_ID
 from tests.support.runner_repo import RunnerRepo, acme
 from tests.support.walk import written
 from treepos.adapters.memory_github.live_state import dump, load
@@ -62,15 +61,13 @@ class OrgFiles:
         for name, held in files.items():
             text = held if isinstance(held, str) else json.dumps(_document(name, held))
             (self.on_disk.folder / f"{name}.yaml").write_text(text, encoding="utf-8")
-        result = plan_result(
-            run_plan(self.on_disk.top, tree_id=TREE_ID, live=LiveStateFile(self.on_disk.live))
-        )
+        result = plan_result(run_plan(self.on_disk.top, live=LiveStateFile(self.on_disk.live)))
         self.on_disk.plan.write_text(json.dumps(result), encoding="utf-8")
         return result
 
     def apply(self) -> None:
         live = LiveStateFile(self.on_disk.live)
-        applied = run_apply(self.on_disk.plan, tree_id=TREE_ID, to=live)
+        applied = run_apply(self.on_disk.plan, to=live)
         assert applied.applied.complete
 
     def run(self, files: Files) -> list[str]:

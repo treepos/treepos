@@ -27,13 +27,7 @@ def plan_result(
     run: PlanRun, types: Mapping[str, ObjectType[Any, Any]] = OBJECT_TYPES
 ) -> dict[str, JSON]:
     plan = run.plan
-    result = header(
-        "plan",
-        run.findings,
-        preview=run.preview,
-        tree_id=run.tree_id,
-        identity=run.identity,
-    )
+    result = header("plan", run.findings, preview=run.preview, identity=run.identity)
     result["plan_id"] = run.stamp.plan_id
     result["org"] = None if plan is None else plan.org
     result["planned_at"] = run.stamp.planned_at

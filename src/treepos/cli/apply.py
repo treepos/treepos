@@ -1,10 +1,9 @@
 """`treepos apply`: a plan applied, the result to `--out`: to the `--live-state` file it was made
 from, or else to live GitHub, signed in with the runner's credential, which `--credential` and
 the options beside it give, never a raw token, to the org the plan names, reading nothing of the
-tree. The plan must be the tree's `--tree-id` names.
-A plan that can't be applied is refused, writing nothing: exit 2. Otherwise each operation's status
-is the result, with its summary to `--summary`; a write GitHub refused exits 1, and one skipped
-because its precondition changed doesn't, since the next plan plans it again.
+tree. A plan that can't be applied is refused, writing nothing: exit 2. Otherwise each operation's
+status is the result, with its summary to `--summary`; a write GitHub refused exits 1, and one
+skipped because its precondition changed doesn't, since the next plan plans it again.
 """
 
 import argparse
@@ -29,7 +28,6 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.add_argument(
         "--plan", type=Path, default=Path(options.result_file("plan")), help="the plan to apply"
     )
-    options.settings(parser, options.TREE_ID)
     options.credential(parser)
     options.live_state(parser)
     options.summary(parser)
@@ -41,7 +39,6 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
     try:
         applied = run_apply(
             arguments.plan,
-            tree_id=arguments.tree_id,
             to=options.applied_to(arguments),
             services=services,
         )

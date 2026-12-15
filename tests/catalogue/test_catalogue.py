@@ -18,7 +18,7 @@ from treepos.github.values.marks import REMOVED
 OPERATIONS: dict[str, Any] = {
     "mark_properties": DefineMarkProperties(),
     "organization": UpdateOrg({"blog": "https://acme.test"}, {"blog": ""}),
-    "repository": ArchiveRepo("docs", Marks("1", RepoOwner(1), "docs", REMOVED), {"id": 3}),
+    "repository": ArchiveRepo("docs", Marks(RepoOwner(1), "docs", REMOVED), {"id": 3}),
     "team": CreateTeam(Team(name="devs", privacy="closed")),
     "org_member": Invite(7, "member"),
     "team_member": Add("devs", 7),

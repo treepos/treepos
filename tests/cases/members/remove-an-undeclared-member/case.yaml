@@ -1,5 +1,5 @@
 # A member nobody declares is removed from the org, and with her goes her place in a team:
 # carol, who is in devs.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml]
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml]
 exit: 0
 about: {operations: [org_member, team_member]}

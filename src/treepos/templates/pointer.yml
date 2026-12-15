@@ -25,7 +25,6 @@ jobs:
     with:
       version: TREEPOS_VERSION                       # the treepos release to run
       dependencies-as-of: TREEPOS_DEPENDENCIES_AS_OF  # its dependencies as they stood at that release
-      tree-id: TREEPOS_TREE_ID  # the tree's ID, which every mark names
       # An App signs in with credential: app_installation, and app-id and installation-id,
       # each quoted, as "123".
       environment: treepos  # the environment holding the credential's keys

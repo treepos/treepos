@@ -1,6 +1,6 @@
 # Repo settings as provider fields: docs has its declared settings set where they
 # differ, a commit message with its title, and has_issues, which it leaves out, left as GitHub has
 # it; api is made, then given its settings.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml, --runner-repo-id, '812044']
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 0
 about: {operations: [repository]}

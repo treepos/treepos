@@ -12,6 +12,6 @@ for dist in dist/*.tar.gz dist/*.whl; do
   case_dir="$(mktemp -d)"
   cp -r tests/cases/orgs/settled-plans-nothing/. "$case_dir"
   (cd "$case_dir" && uv run --isolated --no-project --python "$python" --with "$root/$dist" -- \
-    treepos plan repos/acme/acme-runner/.treepos/org.yaml --tree-id 812044 \
+    treepos plan repos/acme/acme-runner/.treepos/org.yaml \
     --live-state github.yaml --runner-repo-id 812044 --out -) > /dev/null
 done

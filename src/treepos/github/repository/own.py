@@ -38,7 +38,7 @@ def with_owners(
     """The repos `wanted`, each with what declares it as its marks' owner, and its own live repo
     if it has one: `declared_by` is, for each, the place among `wanted` of the repo whose config
     declares it, or none where the org's does. A repo comes before those its config declares, and
-    the run's tree's marks say whose a repo is."""
+    its marks say whose a repo is."""
     owners: dict[int | None, _Owner] = {None: _Owner(ORG, sure=True)}
     declaring = set(declared_by)
     done = list(wanted)

@@ -96,6 +96,12 @@ def test_a_plan_in_another_result_format_is_refused_naming_its_format(tmp_path: 
         read_plan(written(tmp_path, result="0.1.0"), snapshot=SNAPSHOT)
 
 
+def test_a_plan_of_the_format_that_named_a_tree_is_refused_by_its_version(tmp_path: Path) -> None:
+    old = written(tmp_path, result="0.4.0", tree_id="812044")
+    with pytest.raises(BootstrapError, match=r"result format 0\.4\.0, not .*: plan again"):
+        read_plan(old, snapshot=SNAPSHOT)
+
+
 def test_a_plan_is_applied_to_the_org_it_names(tmp_path: Path) -> None:
     assert read_plan(written(tmp_path), snapshot=SNAPSHOT).plan.org == "acme"
 

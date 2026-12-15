@@ -4,7 +4,7 @@ none, a warning says none is spared, and kept with no node declaring it, that it
 from dataclasses import replace
 
 import pytest
-from tests.support.repo import RUN, TREE_ID, repo
+from tests.support.repo import RUN, repo
 
 from treepos.core.codes import Code
 from treepos.framework.notice import Notice
@@ -41,7 +41,7 @@ def test_told_no_runner_repo_a_warning_says_none_is_spared_where_there_are_repos
 
 def declares(name: str, *former: str) -> Wanted[Repo]:
     """The repo `name`, with the handle `runner`, declared in the org's node."""
-    marks = Marks(TREE_ID, None, "runner")
+    marks = Marks(None, "runner")
     return Wanted(REPOSITORY_TYPE, repo(name, marks=marks), RUN.root, former=former)
 
 
@@ -50,7 +50,7 @@ def declares(name: str, *former: str) -> Wanted[Repo]:
     [
         (declares("ACME-Runner"), repo("acme-runner", id=812044)),
         (declares("runner", "acme-runner"), repo("acme-runner", id=812044)),
-        (declares("runner"), repo("acme-runner", id=812044, marks=Marks(TREE_ID, ORG, "runner"))),
+        (declares("runner"), repo("acme-runner", id=812044, marks=Marks(ORG, "runner"))),
     ],
     ids=["by its name, as GitHub compares it", "by a former name", "by its marks, as its own"],
 )

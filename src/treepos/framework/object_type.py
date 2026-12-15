@@ -26,11 +26,11 @@ where nothing it's within is removed too.
 it: a parent team has to be closed. One whose last child the plan removes or moves out, or whose
 child's node is held, is still a parent in that plan, so a later run makes it what's wanted.
 
-`remove`, `managed` and `notice` are given the run (`run.py`), such as the tree's ID a repo's marks
-name.
+`remove`, `managed` and `notice` are given the run (`run.py`), such as the runner repo a removal
+spares.
 
-`managed` is whether a live one is some object's of the tree already, such as a repo the tree marks:
-taking it over from that object waits while anything is held.
+`managed` is whether a live one is some object's of the tree already, such as a repo marked
+managed: taking it over from that object waits while anything is held.
 
 `notice` is what a wanted object's pairing is worth telling whoever reads the plan, such as a claim,
 given the live ones of its type nobody wants, such as one it may have been renamed from.

@@ -19,7 +19,6 @@ from treepos.github.repository.provider import ProviderSettings
 from treepos.github.values import marks as properties
 
 VALUES: dict[str, JSON] = {
-    properties.TREE: "812044",
     properties.OWNER: "org",
     properties.HANDLE: "api",
     properties.STATUS: properties.MANAGED,

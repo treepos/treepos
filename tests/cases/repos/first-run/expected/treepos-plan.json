@@ -10,7 +10,6 @@
     "warning": 1,
     "info": 0
   },
-  "tree_id": "812044",
   "identity": null,
   "preview": [],
   "findings": [
@@ -18,7 +17,7 @@
       "code": "repo_claimed",
       "level": "warning",
       "node": "acme",
-      "summary": "repo acme-runner, which this tree didn't mark, is claimed: the plan sets every setting",
+      "summary": "repo acme-runner, which isn't marked managed, is claimed: the plan sets every setting",
       "location": null,
       "params": {
         "name": "acme-runner"
@@ -59,7 +58,6 @@
       },
       "changes": {
         "marks": {
-          "treepos_tree": "812044",
           "treepos_owner": "org",
           "treepos_handle": "acme-runner",
           "treepos_status": "managed",
@@ -85,7 +83,6 @@
         "visibility": "private",
         "topics": [],
         "marks": {
-          "treepos_tree": "812044",
           "treepos_owner": "org",
           "treepos_handle": "api",
           "treepos_status": "managed",

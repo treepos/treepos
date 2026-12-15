@@ -1,4 +1,4 @@
-"""Whether a tree manages a live repo, as its marks say."""
+"""Whether a live repo is managed, as its marks say."""
 
 from dataclasses import replace
 
@@ -14,12 +14,9 @@ from treepos.github.values.marks import REMOVED
     [
         (MARKS, True),
         (replace(MARKS, status=REMOVED), False),
-        (replace(MARKS, tree="2"), False),
         (None, False),
     ],
-    ids=["its marks", "removed", "another tree's", "unmarked"],
+    ids=["its marks", "removed", "unmarked"],
 )
-def test_a_run_manages_a_repo_its_trees_marks_name_managed(
-    marks: object, managed_here: bool
-) -> None:
+def test_a_repo_is_managed_where_its_marks_say_managed(marks: object, managed_here: bool) -> None:
     assert managed(repo(marks=marks), RUN) is managed_here

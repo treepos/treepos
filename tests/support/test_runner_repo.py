@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 
 from tests.support.github_state import live_state
-from tests.support.repo import TREE_ID
 from tests.support.runner_repo import acme, runner_repo
 from tests.support.walk import built, written
 from treepos.cli.main import main
@@ -42,13 +41,11 @@ def test_the_live_state_a_test_gives_is_the_one_written(tmp_path: Path) -> None:
 
 def test_the_options_name_the_files_each_command_reads_and_writes(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path)
-    top = [str(repo.top), "--tree-id", TREE_ID]
+    top = [str(repo.top)]
     live = ["--live-state", str(repo.live)]
     assert repo.plan_arguments == ["plan", *top, *live, "--out", str(repo.plan)]
     assert repo.apply_arguments == [
         "apply",
-        "--tree-id",
-        TREE_ID,
         "--plan",
         str(repo.plan),
         *live,

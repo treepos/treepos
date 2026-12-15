@@ -1,4 +1,4 @@
-# A repo nothing declares is archived and marked removed: stray, which no tree marked.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml, --runner-repo-id, '812044']
+# A repo nothing declares is archived and marked removed: stray, which isn't marked managed.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 0
 about: {operations: [repository]}

@@ -24,7 +24,6 @@ TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoe
 
 def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(prog="treepos plan")
-    options.settings(made, options.TREE_ID)
     options.credential(made)
     options.live_state(made)
     return made
@@ -32,9 +31,9 @@ def parser() -> argparse.ArgumentParser:
 
 def parsed(*arguments: str, environ: dict[str, str] | None = None) -> argparse.Namespace:
     """`arguments` parsed, each setting read before a command runs that they don't give read from
-    `environ`, the tree's ID given there unless it says otherwise."""
+    `environ`."""
     read = parser().parse_args(list(arguments))
-    options.with_variables(read, {"TREEPOS_TREE_ID": "812044"} | (environ or {}))
+    options.with_variables(read, environ or {})
     return read
 
 
@@ -44,26 +43,20 @@ def source(*arguments: str, environ: dict[str, str] | None = None) -> LiveSource
 
 
 def test_a_setting_is_its_flag_or_else_its_variable_and_the_flag_wins() -> None:
-    assert parsed().tree_id == "812044"
-    assert parsed("--tree-id", "4f1c2e9a").tree_id == "4f1c2e9a"
-
-
-def test_a_setting_a_command_needs_given_neither_way_is_a_setting_error() -> None:
-    read = parser().parse_args([])
-    with pytest.raises(options.SettingError, match="--tree-id or TREEPOS_TREE_ID"):
-        options.with_variables(read, {})
+    assert parsed(environ={"TREEPOS_APP_ID": "7"}).app_id == 7
+    assert parsed("--app-id", "9", environ={"TREEPOS_APP_ID": "7"}).app_id == 9
 
 
 def test_a_variable_read_wrong_is_a_setting_error_naming_the_variable() -> None:
-    with pytest.raises(options.SettingError, match="TREEPOS_TREE_ID: 'Acme' isn't a tree ID"):
-        parsed(environ={"TREEPOS_TREE_ID": "Acme"})
+    with pytest.raises(options.SettingError, match="TREEPOS_APP_ID: an ID is a whole number"):
+        parsed(environ={"TREEPOS_APP_ID": "0"})
 
 
 def test_a_flag_read_wrong_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exited:
-        parser().parse_args(["--tree-id", "Acme"])
+        parser().parse_args(["--app-id", "0"])
     assert exited.value.code == 2
-    assert "isn't a tree ID" in capsys.readouterr().err
+    assert "an ID is a whole number" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -221,9 +214,3 @@ def test_a_variable_thats_empty_isnt_given_as_a_workflow_input_left_empty_sets_i
 ) -> None:
     read = parsed("--credential", "fine_grained_pat", environ={variable: ""})
     assert (read.app_id, read.installation_id) == (None, None)
-
-
-def test_a_needed_setting_whose_variable_is_empty_is_needed() -> None:
-    read = parser().parse_args([])
-    with pytest.raises(options.SettingError, match="--tree-id or TREEPOS_TREE_ID"):
-        options.with_variables(read, {"TREEPOS_TREE_ID": ""})

@@ -36,7 +36,7 @@ from treepos.ports.github import Reader
 
 ACME = NodePath(("acme",))
 # Repos are what a tree places and none are read here, so who places them is never looked at.
-NO_REPOS = Run("no-tree", NodePath(("acme",)))
+NO_REPOS = Run(NodePath(("acme",)))
 TYPES = {t.name: t for t in (TEAM_TYPE, ORG_MEMBER_TYPE, TEAM_MEMBER_TYPE)}
 DEVS = team_model("devs")
 ALICE, BOB = OrgMember(7, "member"), OrgMember(8, "member")

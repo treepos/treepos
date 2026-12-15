@@ -7,13 +7,12 @@ import pytest
 from treepos.github.repository.marks import Marks, UnreadableMarks, marks_of
 from treepos.github.repository.owner import ORG, PendingOwner, RepoOwner
 
-MARKS = Marks(tree="812044", owner=RepoOwner(812050), handle="api")
+MARKS = Marks(owner=RepoOwner(812050), handle="api")
 
 
 def test_marks_are_written_as_their_properties_and_read_back() -> None:
     values = MARKS.values()
     assert values == {
-        "treepos_tree": "812044",
         "treepos_owner": "812050",
         "treepos_handle": "api",
         "treepos_status": "managed",
@@ -36,9 +35,15 @@ def test_marks_whose_owner_isnt_made_yet_cant_be_written() -> None:
         replace(MARKS, owner=PendingOwner("data")).values()
 
 
-def test_a_repo_with_none_of_the_marks_is_marked_by_no_tree() -> None:
+def test_a_repo_with_none_of_the_marks_is_unmarked() -> None:
     assert marks_of({}) is None
     assert marks_of({"team": "platform"}) is None
+
+
+def test_the_mark_of_a_tree_an_old_engine_wrote_is_no_mark_and_is_ignored() -> None:
+    old = {"treepos_tree": "812044"}
+    assert marks_of(old) is None
+    assert marks_of(MARKS.values() | old) == MARKS
 
 
 @pytest.mark.parametrize(
@@ -47,7 +52,7 @@ def test_a_repo_with_none_of_the_marks_is_marked_by_no_tree() -> None:
         MARKS.values() | {"treepos_marks": "2"},
         {k: v for k, v in MARKS.values().items() if k != "treepos_handle"},
         MARKS.values() | {"treepos_status": "lost"},
-        {"treepos_tree": "812044"},
+        {"treepos_owner": "812050"},
         MARKS.values() | {"treepos_owner": "data"},
     ],
     ids=[

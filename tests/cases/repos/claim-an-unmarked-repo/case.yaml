@@ -1,5 +1,5 @@
-# A repo the tree declares and GitHub has, which no tree marked, is claimed: web is marked, with
-# a warning, and the plan sets every setting it declares.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml, --runner-repo-id, '812044']
+# A repo the tree declares and GitHub has, which isn't marked managed, is claimed: web is marked,
+# with a warning, and the plan sets every setting it declares.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 0
 about: {operations: [repository], findings: [repo_claimed]}

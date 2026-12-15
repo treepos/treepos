@@ -3,6 +3,6 @@
 # another with a member and settings of its own, and repos marked with their settings. Nothing is
 # planned and nothing is found, so a type that plans what it shouldn't, or warns where nothing's
 # wrong, fails here whatever it's about.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml, --runner-repo-id, '812044']
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
 exit: 0
 about: all
