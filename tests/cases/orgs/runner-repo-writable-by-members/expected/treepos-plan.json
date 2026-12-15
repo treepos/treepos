@@ -7,10 +7,10 @@
   },
   "findings": [
     {
-      "code": "base_permission_reaches_runner",
+      "code": "runner_repo_writable_by_members",
       "level": "warning",
       "node": "acme",
-      "summary": "the base permission write gives every member write on the runner repo, so on its workflows and the run's settings",
+      "summary": "the base permission write gives every member write on the runner repo, so every member can change its workflows and the run's settings",
       "location": {
         "repo": ".treepos",
         "revision": "local",

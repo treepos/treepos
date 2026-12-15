@@ -2,4 +2,4 @@
 # choice, so the plan warns of it, on the org's own line, and plans as it would without it.
 run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml]
 exit: 0
-about: {operations: all, findings: [base_permission_reaches_runner]}
+about: {operations: all, findings: [runner_repo_writable_by_members]}
