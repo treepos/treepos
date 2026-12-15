@@ -1,1 +1,0 @@
-warning runner_repo_writable_by_members acme: the base permission write gives every member write on the runner repo, so every member can change its workflows and the run's settings (.treepos@local:org.yaml:4, spec.github.base_permission)

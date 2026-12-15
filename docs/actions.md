@@ -112,7 +112,7 @@ each key to the one step that runs treepos, in the variable of the same name.
 
 Whoever can write to the runner repo can change its workflows and the run's settings, so keep that
 to the org's owners. An org whose `base_permission` is `write` or `admin` gives it to every member:
-it's the org's choice, so a plan warns of it, `runner_repo_writable_by_members`, and goes on.
+it's the org's choice, so a plan warns of it, `base_permission_writes_runner_repo`, and goes on.
 
 ## What a run does
 

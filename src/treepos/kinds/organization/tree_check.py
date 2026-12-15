@@ -18,7 +18,7 @@ from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
-from treepos.kinds.organization.base_permission import runner_repo_writable
+from treepos.kinds.organization.base_permission import writes_runner_repo
 from treepos.kinds.organization.people import org_registry
 from treepos.kinds.organization.spec import OrganizationSpec
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
@@ -27,7 +27,7 @@ from treepos.kinds.people.resolve import item_at, unresolved
 
 def tree_check(org: Built, ctx: TreeContext) -> Iterator[Problem]:
     spec: OrganizationSpec = org.placed.spec
-    yield from runner_repo_writable(spec)
+    yield from writes_runner_repo(spec)
     github = spec.github
     names = org_registry(org)
     if names is None:

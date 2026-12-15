@@ -7,7 +7,7 @@
   },
   "findings": [
     {
-      "code": "runner_repo_writable_by_members",
+      "code": "base_permission_writes_runner_repo",
       "level": "warning",
       "node": "acme",
       "summary": "the base permission write gives every member write on the runner repo, so every member can change its workflows and the run's settings",

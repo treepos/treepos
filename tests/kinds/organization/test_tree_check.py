@@ -38,7 +38,7 @@ def test_handles_naming_accounts_pass() -> None:
 
 def test_a_base_permission_reaching_the_runner_repo_is_warned_of_with_the_rest() -> None:
     assert problems(base_permission="write") == [
-        ("runner_repo_writable_by_members", "spec.github.base_permission", "write")
+        ("base_permission_writes_runner_repo", "spec.github.base_permission", "write")
     ]
 
 
