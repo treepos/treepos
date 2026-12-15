@@ -11,34 +11,35 @@ from collections.abc import Mapping
 
 from treepos.core.json import JSON
 from treepos.framework.described import Described
-from treepos.github.repository.made import written
+from treepos.github.repository.made import named, written
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
     RepoOperation,
     RestoreRepo,
-    SetMarks,
+    SetProperties,
     UpdateRepo,
 )
-from treepos.github.repository.owner import name_of
+from treepos.github.repository.property_values import values_of
+from treepos.github.repository.repo_id import Values
 from treepos.github.type_names import REPOSITORY as TYPE_NAME
 
 
 def describe(operation: RepoOperation, org: str) -> Described:
     match operation:
-        case CreateRepo(repo=repo):
+        case CreateRepo(repo=repo, properties=properties):
             target: dict[str, JSON] = {"kind": TYPE_NAME, "org": org, "name": repo.name}
             topics: list[JSON] = list(repo.topics)
             made: dict[str, JSON] = {"visibility": repo.visibility, "topics": topics}
             made |= repo.provider.model_dump(exclude_none=True)
-            return Described("create", target, {"absent": True}, made | _marks(repo.marks))
+            return Described("create", target, {"absent": True}, made | _marks(properties))
         case UpdateRepo(name=name, changes=changes, expect=expect):
             return Described("update", _by_id(name, expect), _json(expect), _json(changes))
-        case SetMarks(name=name, marks=marks, expect=expect):
-            return Described("mark", _by_id(name, expect), _json(expect), _marks(marks))
-        case ArchiveRepo(name=name, marks=marks, expect=expect):
-            return Described("archive", _by_id(name, expect), _json(expect), _marks(marks))
+        case SetProperties(name=name, properties=properties, expect=expect):
+            return Described("mark", _by_id(name, expect), _json(expect), _marks(properties))
+        case ArchiveRepo(name=name, properties=properties, expect=expect):
+            return Described("archive", _by_id(name, expect), _json(expect), _marks(properties))
         case RestoreRepo(name=name, expect=expect):
             return Described("restore", _by_id(name, expect), _json(expect), {})
 
@@ -50,12 +51,14 @@ def _by_id(name: str, expect: Mapping[str, object]) -> dict[str, JSON]:
     return {"kind": TYPE_NAME, "repo_id": repo_id, "name": name}
 
 
-def _marks(marks: Marks | None) -> dict[str, JSON]:
-    if marks is None:
+def _marks(properties: Values) -> dict[str, JSON]:
+    """The marks a create or a mark sets, as the plan writes them, beside the name of the repo
+    that owns them, if one does."""
+    if not properties:
         return {}
-    named = None if marks.owner is None else name_of(marks.owner)
-    owner: dict[str, JSON] = {} if named is None else {"owner": named}
-    return owner | {"marks": _values(marks)}
+    owner = named(properties)
+    marks: dict[str, JSON] = {"marks": written(properties)}
+    return marks if owner is None else {"owner": owner} | marks
 
 
 def _values(marks: object) -> JSON:
@@ -64,7 +67,7 @@ def _values(marks: object) -> JSON:
         return None
     if not isinstance(marks, Marks):
         raise TypeError(f"a repo's marks are {marks!r}, which a plan can't write")
-    return written(marks)
+    return written(values_of(marks))
 
 
 def _json(values: Mapping[str, object]) -> dict[str, JSON]:

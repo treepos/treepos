@@ -6,19 +6,16 @@ from treepos.catalogue import CATALOGUE, OBJECT_TYPES
 from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.operations import Invite
 from treepos.github.organization.operations import UpdateOrg
-from treepos.github.repository.marks import Marks
 from treepos.github.repository.operations import ArchiveRepo
-from treepos.github.repository.owner import RepoOwner
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam
 from treepos.github.team_member.operations import Add
-from treepos.github.values.marks import REMOVED
 
 # One operation of each object type, so a type added to the catalogue is made to add its own.
 OPERATIONS: dict[str, Any] = {
     "mark_properties": DefineMarkProperties(),
     "organization": UpdateOrg({"blog": "https://acme.test"}, {"blog": ""}),
-    "repository": ArchiveRepo("docs", Marks(RepoOwner(1), "docs", REMOVED), {"id": 3}),
+    "repository": ArchiveRepo("docs", {"treepos_status": "removed"}, {"id": 3}),
     "team": CreateTeam(Team(name="devs", privacy="closed")),
     "org_member": Invite(7, "member"),
     "team_member": Add("devs", 7),

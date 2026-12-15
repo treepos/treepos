@@ -1,4 +1,5 @@
-"""A GitHub repo and its marks, as a test of repo operations writes them."""
+"""A GitHub repo, its marks, and the marks as GitHub's custom property values, as a test of repo
+operations writes them."""
 
 from typing import Any
 
@@ -10,6 +11,12 @@ from treepos.github.repository.owner import ORG
 
 RUN = Run(NodePath(("acme",)))  # a run planning org acme
 MARKS = Marks(ORG, "api")  # the marks of the org's repo `api`
+VALUES = {  # MARKS as a repo holds them in GitHub
+    "treepos_owner": "org",
+    "treepos_handle": "api",
+    "treepos_status": "managed",
+    "treepos_marks": "1",
+}
 
 
 def repo(name: str = "api", **fields: Any) -> Repo:

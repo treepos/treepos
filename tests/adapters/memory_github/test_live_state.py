@@ -5,6 +5,7 @@ from contextlib import suppress
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from tests.support.repo import VALUES
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
@@ -12,15 +13,12 @@ from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
 from treepos.github.org_member.model import ROLES, OrgMember
-from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo, Visibility
-from treepos.github.repository.owner import ORG, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.github.team_member.model import ROLES as TEAM_ROLES
 from treepos.github.team_member.model import TeamMember
-from treepos.github.values.marks import PROPERTIES, STATUSES
 from treepos.ports.github import WriteRefused
 
 STATE = """orgs:
@@ -184,7 +182,7 @@ def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
 
 
 NAMES = st.text(st.characters(codec="utf-8"), min_size=1, max_size=12)
-OWNERS = st.just(ORG) | st.integers(1, 2**40).map(RepoOwner)
+VALUES_OF_A_PROPERTY = NAMES | st.lists(NAMES, max_size=3).map(tuple)
 PRIVACIES: list[Privacy] = ["secret", "closed"]
 
 
@@ -217,13 +215,13 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
             in_teams = [TeamMember(t, a, draw(st.sampled_from(TEAM_ROLES))) for t, a in chosen]
             github.seed_team_members(org, in_teams)
         names = draw(st.lists(REPO_NAMES, max_size=4, unique_by=str.lower))
-        marks = st.none() | st.builds(Marks, OWNERS, NAMES, st.sampled_from(STATUSES))
+        properties = st.dictionaries(NAMES, VALUES_OF_A_PROPERTY, max_size=3)
         repos = [
-            Repo(n, draw(st.sampled_from(VISIBILITIES)), id=None, marks=draw(marks)) for n in names
+            Repo(n, draw(st.sampled_from(VISIBILITIES)), properties=draw(properties)) for n in names
         ]
         github.seed_repos(org, repos)
         if draw(st.booleans()):
-            github.properties(org).update(PROPERTIES)
+            github.properties(org).update(k for repo in repos for k in repo.properties)
     return github
 
 
@@ -247,17 +245,21 @@ REPOS = """orgs:
         name: api
         visibility: public
         topics: [config]
-        marks: {owner: org, handle: api}
+        properties:
+          treepos_owner: org
+          treepos_handle: api
+          treepos_status: managed
+          treepos_marks: "1"
 """
 
 
-def test_each_orgs_repos_keep_their_ids_settings_and_marks() -> None:
+def test_each_orgs_repos_keep_their_ids_settings_and_property_values() -> None:
     repo = load(REPOS, file="github.yaml", parse=parse).repos("acme")[9]
-    assert (repo.name, repo.visibility, repo.topics, repo.marks) == (
+    assert (repo.name, repo.visibility, repo.topics, repo.properties) == (
         "api",
         "public",
         ("config",),
-        Marks(ORG, "api"),
+        VALUES,
     )
 
 
@@ -266,8 +268,8 @@ def test_each_orgs_repos_read_back_as_they_were_written() -> None:
     assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
-def test_an_org_with_marked_repos_defines_the_mark_properties() -> None:
-    assert load(REPOS, file="github.yaml", parse=parse).properties("acme") == set(PROPERTIES)
+def test_an_org_defines_the_custom_properties_it_lists() -> None:
+    assert load(REPOS, file="github.yaml", parse=parse).properties("acme") == set(VALUES)
 
 
 def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:

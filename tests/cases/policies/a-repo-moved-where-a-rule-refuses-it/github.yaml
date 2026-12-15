@@ -8,6 +8,6 @@ orgs:
       - {id: 1, role: owner}
     custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status]
     repos:
-      - {id: 812044, name: acme-runner, marks: {owner: org, handle: acme-runner}}
-      - {id: 1, name: data, marks: {owner: org, handle: data}}
-      - {id: 2, name: web, marks: {owner: org, handle: web}}
+      - {id: 812044, name: acme-runner, properties: {treepos_owner: org, treepos_handle: acme-runner, treepos_status: managed, treepos_marks: "1"}}
+      - {id: 1, name: data, properties: {treepos_owner: org, treepos_handle: data, treepos_status: managed, treepos_marks: "1"}}
+      - {id: 2, name: web, properties: {treepos_owner: org, treepos_handle: web, treepos_status: managed, treepos_marks: "1"}}

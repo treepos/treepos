@@ -112,6 +112,9 @@ team or a team's member, has a package in `github/` holding pure parts, each in 
 
 - **Its model**: plain frozen data in GitHub's shape, with GitHub's field names and IDs. A kind's
   `desired` part turns config into these models, so a kind never knows GitHub's API.
+- **How a live one is read**: into the model from what an adapter read of it, as GitHub shows it,
+  such as a repo's marks from its custom property values (`as_read`), or an `Unreadable` for one
+  that can't be, which is never read as absent.
 - **Its diff**: from a desired model and the live one, or its absence, the operations that make
   GitHub match, each carrying the live values it read, so apply can check nothing changed since.
 - **Its operations**: what a plan holds, such as `CreateTeam` or `UpdateTeam`, as data.
@@ -148,9 +151,9 @@ protocols in `ports/github.py` that each type fills in with its own models and o
 phase names only the generic protocols, never a team, as the layers require.
 
 - **Each adapter builds them, one of each type in its `tables.py`, and the pipeline hands each
-  phase only what it may use**: observe and apply's re-reads get readers, and only apply gets
-  writers. Planning holds no writer, so it can't write, and a plan is data before anything runs
-  it.
+  phase only what it may use**: observe and apply's re-reads get readers, each wrapped so it gives
+  its objects as their type reads them (`pipeline/managed.py`), and only apply gets writers.
+  Planning holds no writer, so it can't write, and a plan is data before anything runs it.
 - **Each type's reader and writer have two implementations**, in `adapters/`: the real one, over
   GitHub's API, and an in-memory GitHub that keeps GitHub's rules (an owner deleting a team
   deletes its children too, say). Tests use it; `plan --live-state` reads it from a file in place
@@ -185,7 +188,7 @@ something only if its job needs it: a rule known in two layers is written twice.
 | `cli` | The command line: arguments, running the pipeline, reporting. It imports only the pipeline and core; only it parses arguments | Its flags, and how a result is shown: output, exit codes, the words that name a flag | What a command does, which is the pipeline's, and every rule of a kind, an object type or GitHub |
 | `pipeline` | Each command: picks the adapters and the catalogue, and runs the phases in order, reaching the world through the `Services` it's given. A run signs in, then reads the tree: `sign_in` opens live state from the run's settings alone, the one stage that asks for a secret, and `tree` reads the tree once, from the top file, through the source it's given; neither imports the other | Which adapter fills each port, and the renderer kind each renderer is; the phases' order; where live state comes from; and the run's facts: the tree, its runner repo, the account | Anything particular to a kind or an object type: its name, keys, fields and rules; which object types an adapter reads and writes, which is the adapter's table; and how GitHub is signed in to |
 | `catalogue` | The list of every kind and object type the engine ships | Each kind and object type, by name | What any of them does |
-| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator, and the host a run reads its secrets from. Neither imports the other, a phase never imports a kind or an object type, no adapter imports another or a kind, only the GitHub adapter imports GitHub's client libraries, and only the host's runs a program. The pipeline opens the GitHub adapter only through its one entry, `opened`, which signs in | A phase: what's the same for every kind and object type ([above](#what-belongs-to-the-phases)). An adapter: the world behind its port, such as GitHub's API, and the object types' models it translates to | A phase: any one kind or object type, and the world, which it reaches through ports. An adapter: config, which is the kinds', and a rule of GitHub's an object type writes, which it calls rather than writes again |
+| `phases`, `adapters` | The phases' runners, and the outside world behind each port: files, renderers, GitHub, the simulator, and the host a run reads its secrets from. Neither imports the other, a phase never imports a kind or an object type, no adapter imports another or a kind, only the GitHub adapter imports GitHub's client libraries, and only the host's runs a program. The pipeline opens the GitHub adapter only through its one entry, `opened`, which signs in | A phase: what's the same for every kind and object type ([above](#what-belongs-to-the-phases)). An adapter: the world behind its port, such as GitHub's API, and the object types' models and operations it translates to, with values as GitHub shows them | A phase: any one kind or object type, and the world, which it reaches through ports. An adapter: config, which is the kinds', treepos's own reading of a value, such as a repo's marks, which is the object type's, and a rule of GitHub's an object type writes, which it calls rather than writes again |
 | `kinds` | One package per kind: its spec and its logic. It may import the object types it produces, and the forms of GitHub's values it takes | Config: its kind's fields and their rules, and what it produces | GitHub's own rules and its values' forms, which are the object types', and what's the same for every kind, which is the phases' |
 | `github` | One package per GitHub object treepos reads or writes: its model in GitHub's shape, its diff and its operations, all pure; `type_names`, the name each is known by; and `values`, the forms of GitHub's values that no one object owns. It never imports a kind, a port or the tree's paths | GitHub's objects and rules: what each may be, how it changes, the order GitHub needs, the forms of its values, and how GitHub's API shows each, which both GitHub adapters share | Config's own fields and rules, which are the kinds'; how GitHub's API is called, which is the GitHub adapter's; and a writer's state |
 | `framework` | How a kind and an object type are declared, the interface each phase gives them, and the catalogue type | How kinds and object types are declared and what a phase gives them, with none in mind | Any kind's or GitHub's own values and their rules |

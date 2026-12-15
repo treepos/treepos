@@ -4,14 +4,14 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from tests.support.repo import MARKS, repo
+from tests.support.repo import MARKS, VALUES, repo
 
 from treepos.github.repository.diff import diff
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     CreateRepo,
     RestoreRepo,
-    SetMarks,
+    SetProperties,
     UpdateRepo,
 )
 from treepos.github.repository.provider import ProviderSettings
@@ -28,8 +28,8 @@ DECLARED = public()
 LIVE = public(id=9)
 
 
-def test_a_repo_that_isnt_there_is_made_with_its_settings_and_marks() -> None:
-    assert diff(DECLARED, None) == (CreateRepo(DECLARED),)
+def test_a_repo_that_isnt_there_is_made_with_its_settings_and_its_marks_as_values() -> None:
+    assert diff(DECLARED, None) == (CreateRepo(replace(DECLARED, marks=None), VALUES),)
 
 
 def test_a_repo_as_declared_changes_nothing() -> None:
@@ -39,7 +39,7 @@ def test_a_repo_as_declared_changes_nothing() -> None:
 def test_a_claim_marks_the_repo_then_sets_what_differs() -> None:
     live = replace(LIVE, visibility="private", marks=None)
     assert diff(DECLARED, live) == (
-        SetMarks("api", MARKS, expect={"id": 9, "marks": None}),
+        SetProperties("api", VALUES, expect={"id": 9, "marks": None}),
         UpdateRepo("api", changes={"visibility": "public"}, expect=as_seen(live)),
     )
 
@@ -48,7 +48,7 @@ def test_a_removed_repo_declared_again_is_marked_managed_and_unarchived() -> Non
     removed = replace(MARKS, status=REMOVED)
     live = replace(LIVE, archived=True, marks=removed)
     assert diff(DECLARED, live) == (
-        SetMarks("api", MARKS, expect={"id": 9, "marks": removed}),
+        SetProperties("api", VALUES, expect={"id": 9, "marks": removed}),
         RestoreRepo("api", expect={"id": 9, "archived": True}),
     )
 
@@ -82,7 +82,10 @@ def test_a_provider_setting_not_read_is_set_expecting_nothing_of_it() -> None:
 def test_a_repo_is_made_with_its_provider_settings() -> None:
     declared = replace(DECLARED, provider=ProviderSettings(has_wiki=False))
     (made,) = diff(declared, None)
-    assert made == CreateRepo(public(provider=ProviderSettings(has_wiki=False)))
+    assert made == CreateRepo(
+        repo(visibility="public", topics=("config",), provider=ProviderSettings(has_wiki=False)),
+        VALUES,
+    )
 
 
 def test_a_commit_message_is_set_with_its_title_as_github_takes_them() -> None:

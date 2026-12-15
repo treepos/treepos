@@ -15,7 +15,7 @@ from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
 from treepos.framework.run import Run
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.managed import managed_by
+from treepos.pipeline.managed import as_read, managed_by
 from treepos.ports.github import Reader
 
 
@@ -43,4 +43,4 @@ def written(github: MemoryGitHub) -> str:
 
 def readers(github: MemoryGitHub, run: Run) -> Mapping[str, Reader[Any]]:
     """The in-memory GitHub's readers, its repos as the tree `run` plans reads them."""
-    return tables.readers(github, managed=managed_by(run))
+    return as_read(tables.readers(github, managed=managed_by(run)))

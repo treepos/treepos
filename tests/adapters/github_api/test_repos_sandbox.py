@@ -18,8 +18,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from functools import partial
 
 import pytest
-from tests.contracts.repos import MARKS as MARKS_OF_API
-from tests.contracts.repos import ReposContract, tree_manages
+from tests.contracts.repos import DEFINED, PRIVATE, VALUES, ReposContract, created, tree_manages
 from tests.support.sandbox import (
     MARKS,
     ORG,
@@ -39,7 +38,6 @@ from treepos.adapters.github_api.githubkit_api.organization import OrgClient
 from treepos.adapters.github_api.githubkit_api.repos import ReposClient
 from treepos.adapters.github_api.organization import OrgWriter
 from treepos.adapters.github_api.repos import ReposReader, ReposWriter
-from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.organization.operations import UpdateOrg
 from treepos.github.repository.model import MOST_TOPICS, Repo
 from treepos.github.repository.operations import (
@@ -58,15 +56,15 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
     org = ORG or "unset"
 
     def make(
-        self, repos: Iterable[Repo], *, marked: bool = True
+        self, repos: Iterable[Repo], *, defined: Iterable[str] = DEFINED
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
         transport, github = sandbox()
         settings_as_new(OrgClient(transport), self.org)
-        define_only(transport, github, self.org, [d.name for d in DEFINITIONS] if marked else [])
+        define_only(transport, github, self.org, defined)
         api = ReposClient(transport)
         writer = ReposWriter(api)
         for repo in repos:
-            writer.run(self.org, CreateRepo(repo))
+            writer.run(self.org, created(repo))
             # GitHub refuses a change to a repo made moments ago, so each is waited for.
             if repo.archived:
                 archive = partial(api.update_repo, self.org, repo.name, {"archived": True})
@@ -79,12 +77,12 @@ class TestSandboxRepos(SettlesInSandbox, ReposContract):
                 raise AssertionError(f"repo {repo.name} never settled: {error}") from error
         return _ReadingAfresh(api), _ArchiveSettling(writer, api)
 
-    def test_a_repo_read_by_its_name_holds_its_id_and_the_marks_it_was_made_with(self) -> None:
-        reader, _ = self.make([Repo("api", marks=MARKS_OF_API)])
+    def test_a_repo_read_by_its_name_holds_its_id_and_the_values_it_was_made_with(self) -> None:
+        reader, _ = self.make([PRIVATE])
         api = ReposClient(sandbox()[0])
-        alone, sent = api.repo(self.org, "api"), MARKS_OF_API.values()
+        alone = api.repo(self.org, "api")
         assert alone.properties is not None
-        assert {k: alone.properties.get(k) for k in sent} == sent
+        assert {k: alone.properties.get(k) for k in VALUES} == VALUES
 
         def listed() -> None:
             assert self.by_name(reader)["api"].id == alone.id
@@ -158,7 +156,7 @@ class _ArchiveSettling:
 
 def test_a_private_repo_is_made_forkable_where_its_org_lets_private_repos_be_forked() -> None:
     org = ORG or "unset"
-    reader, writer = TestSandboxRepos().make([Repo("api", marks=MARKS_OF_API)])
+    reader, writer = TestSandboxRepos().make([PRIVATE])
     OrgWriter(OrgUpdatesSettling(OrgClient(sandbox()[0]))).run(
         org, UpdateOrg({"members_can_fork_private_repositories": True}, {})
     )

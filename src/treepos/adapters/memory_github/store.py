@@ -142,7 +142,7 @@ class MemoryGitHub:
     def seed_repos(self, org: str, repos: Iterable[Repo]) -> None:
         """Start the org with these repos, as if made earlier, each keeping its ID or given the
         next. Two with one name, ignoring case, or one ID, is a mistake in the test, so it's
-        refused. The custom properties a marked repo needs are the org's to define apart."""
+        refused. The custom properties a repo holds values of are the org's to define apart."""
         seeded = self.repos(org)
         for repo in repos:
             if any(at(r.name) == at(repo.name) for r in seeded.values()):

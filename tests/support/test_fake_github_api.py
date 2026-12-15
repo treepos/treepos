@@ -10,7 +10,7 @@ import pytest
 from tests.support.api_errors import bad_gateway, forbidden
 from tests.support.fake_github_api.facade import FakeGitHubApi
 from tests.support.github_data import repo_data, team_data
-from tests.support.repo import MARKS, repo
+from tests.support.repo import VALUES, repo
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
@@ -23,7 +23,6 @@ from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import TeamMember
-from treepos.github.values.marks import PROPERTIES
 
 ORG = "acme"
 OWNER, ALICE, BOB = OrgMember(1, "owner"), OrgMember(2, "member"), OrgMember(3, "member")
@@ -158,8 +157,8 @@ def test_an_invitation_only_github_lists_for_a_team_is_listed_with_the_teams_alo
     assert (api.team_invitations(ORG, "eng"), api.invitations(ORG)) == ([to_the_team], [])
 
 
-def test_a_repos_values_are_exactly_what_a_test_says_its_marks_or_not() -> None:
-    api = fake(repos=[repo("api", marks=MARKS)], defined=PROPERTIES)
+def test_a_repos_values_are_exactly_what_a_test_says() -> None:
+    api = fake(repos=[repo("api", properties=VALUES)], defined=[*VALUES, "team"])
     api.values_of(ORG, "api", {"team": "platform"})
     assert api.property_values(ORG) == {1: {"team": "platform"}}
 
@@ -292,7 +291,7 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
     "read": lambda api: api.repo(ORG, "web"),
     "update": lambda api: api.update_repo(ORG, "web", {"has_wiki": False}),
     "topics": lambda api: api.set_topics(ORG, "web", ("a",)),
-    "properties": lambda api: api.set_properties(ORG, "web", MARKS.values()),
+    "properties": lambda api: api.set_properties(ORG, "web", VALUES),
 }
 
 
@@ -300,7 +299,7 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
 def test_a_call_naming_a_repo_that_isnt_there_is_a_404(
     call: Callable[[FakeGitHubApi], object],
 ) -> None:
-    assert status_of(lambda: call(fake(repos=[repo("api")], defined=PROPERTIES))) == 404
+    assert status_of(lambda: call(fake(repos=[repo("api")], defined=VALUES))) == 404
 
 
 def test_a_repo_is_named_whatever_the_case() -> None:
@@ -315,14 +314,10 @@ REFUSED: dict[str, Callable[[FakeGitHubApi], object]] = {
     "a name taken, whatever the case": lambda api: api.create_repo(
         ORG, name="API", visibility="private", properties={}
     ),
-    "marks that can't be read": lambda api: api.create_repo(
-        ORG, name="web", visibility="private", properties={"treepos_owner": "1"}
-    ),
     "an archived repo changed": lambda api: api.update_repo(ORG, "old", {"has_wiki": False}),
-    "marks that can't be read, set": lambda api: api.set_properties(
-        ORG, "api", {"treepos_owner": "1"}
+    "values of properties the org doesn't define": lambda api: api.set_properties(
+        ORG, "api", VALUES
     ),
-    "marks the org doesn't define": lambda api: api.set_properties(ORG, "api", MARKS.values()),
     "a setting the org doesn't have": lambda api: api.update_org(ORG, {"no_such_setting": True}),
     "someone invited already": lambda api: api.invite(ORG, 2, role="direct_member"),
     "no such parent team": lambda api: api.create_team(
@@ -349,24 +344,18 @@ def test_a_write_the_in_memory_github_refuses_is_a_422(
 # --- the in-memory GitHub's rules, which the fake leaves to it ----------------------------------
 
 
-def test_an_archive_keeps_the_repos_marks() -> None:
-    api = fake(repos=[repo("api", marks=MARKS)], defined=PROPERTIES)
+def test_an_archive_keeps_the_repos_property_values() -> None:
+    api = fake(repos=[repo("api", properties=VALUES)], defined=VALUES)
     api.update_repo(ORG, "api", {"archived": True})
     [archived] = api.shared.github.repos(ORG).values()
-    assert (archived.archived, archived.marks) == (True, MARKS)
+    assert (archived.archived, archived.properties) == (True, VALUES)
 
 
-def test_a_repo_with_no_marks_is_archived_with_none() -> None:
+def test_a_repo_with_no_property_values_is_archived_with_none() -> None:
     api = fake(repos=[repo("api")])
     api.update_repo(ORG, "api", {"archived": True})
     [archived] = api.shared.github.repos(ORG).values()
-    assert (archived.archived, archived.marks) == (True, None)
-
-
-def test_a_marked_repo_is_not_archived_where_the_org_doesnt_define_the_marks() -> None:
-    api = fake(repos=[repo("api", marks=MARKS)])
-    assert status_of(lambda: api.update_repo(ORG, "api", {"archived": True})) == 422
-    assert [each.archived for each in api.shared.github.repos(ORG).values()] == [False]
+    assert (archived.archived, archived.properties) == (True, {})
 
 
 def test_a_repo_is_unarchived() -> None:
@@ -574,7 +563,7 @@ def test_a_repo_is_listed_with_the_settings_the_orgs_listing_holds_and_null_for_
 
 def test_a_repo_read_by_its_name_gives_every_setting_and_its_custom_properties() -> None:
     held = ProviderSettings(has_wiki=False, allow_squash_merge=False, description="the API")
-    api = fake(repos=[repo("api", provider=held, marks=MARKS)], defined=PROPERTIES)
+    api = fake(repos=[repo("api", provider=held, properties=VALUES)], defined=VALUES)
     read = api.repo(ORG, "api")
     assert read.settings == {
         "has_wiki": False,
@@ -582,7 +571,7 @@ def test_a_repo_read_by_its_name_gives_every_setting_and_its_custom_properties()
         "description": "the API",
         "homepage": None,
     }
-    assert read.properties == MARKS.values()
+    assert read.properties == VALUES
 
 
 def test_a_repo_no_test_says_is_listed_as_the_in_memory_github_holds_it() -> None:
@@ -590,32 +579,32 @@ def test_a_repo_no_test_says_is_listed_as_the_in_memory_github_holds_it() -> Non
     assert api.repos(ORG) == [repo_data("api", settings={"description": None, "homepage": None})]
 
 
-def test_a_repos_marks_are_its_values_of_the_properties_the_org_defines() -> None:
-    api = fake(repos=[repo("api", marks=MARKS)], defined=PROPERTIES)
-    assert api.property_values(ORG) == {1: MARKS.values()}
+def test_a_repos_values_are_those_of_the_properties_the_org_defines() -> None:
+    api = fake(repos=[repo("api", properties=VALUES)], defined=VALUES)
+    assert api.property_values(ORG) == {1: VALUES}
 
 
-def test_a_repos_marks_are_valued_only_for_the_properties_the_org_defines() -> None:
-    api = fake(repos=[repo("api", marks=MARKS)], defined=["treepos_owner", "team"])
-    assert api.property_values(ORG) == {1: {"treepos_owner": MARKS.values()["treepos_owner"]}}
+def test_a_repos_values_are_given_only_for_the_properties_the_org_defines() -> None:
+    api = fake(repos=[repo("api", properties=VALUES)], defined=["treepos_owner", "team"])
+    assert api.property_values(ORG) == {1: {"treepos_owner": VALUES["treepos_owner"]}}
 
 
-def test_a_repo_with_no_marks_has_no_values() -> None:
-    api = fake(repos=[repo("api")], defined=PROPERTIES)
+def test_a_repo_with_no_values_has_none() -> None:
+    api = fake(repos=[repo("api")], defined=VALUES)
     assert api.property_values(ORG) == {}
 
 
-def test_a_repo_marked_through_the_fake_has_its_values() -> None:
-    api = fake(repos=[repo("api")], defined=PROPERTIES)
-    api.set_properties(ORG, "api", MARKS.values())
-    assert api.property_values(ORG) == {1: MARKS.values()}
+def test_a_repo_given_values_through_the_fake_has_them() -> None:
+    api = fake(repos=[repo("api")], defined=VALUES)
+    api.set_properties(ORG, "api", VALUES)
+    assert api.property_values(ORG) == {1: VALUES}
 
 
-def test_marking_a_repo_again_replaces_the_values_a_test_said_it_holds() -> None:
-    api = fake(repos=[repo("api")], defined=PROPERTIES)
+def test_setting_values_again_replaces_the_values_a_test_said_the_repo_holds() -> None:
+    api = fake(repos=[repo("api")], defined=VALUES)
     api.values_of(ORG, "api", {"team": "platform"})
-    api.set_properties(ORG, "api", MARKS.values())
-    assert api.property_values(ORG) == {1: MARKS.values()}
+    api.set_properties(ORG, "api", VALUES)
+    assert api.property_values(ORG) == {1: VALUES}
 
 
 def test_the_properties_an_org_defines_are_listed_by_name() -> None:

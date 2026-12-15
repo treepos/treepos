@@ -13,7 +13,6 @@ from treepos.github.mark_properties.as_read import ChangedByHand, as_read
 from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
-from treepos.github.values.marks import PROPERTIES
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -38,4 +37,4 @@ class MarkPropertiesWriter:
             defined = self._github.properties(org)
         except ReadError as error:
             raise WriteRefused(str(error)) from error
-        defined.update(PROPERTIES)
+        defined.update(d.name for d in DEFINITIONS)

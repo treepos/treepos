@@ -163,6 +163,22 @@ An adapter translates between a port and the outside world; config is the kinds'
 adapter needs through the port's own types, passed in by the pipeline."""
 
 [[tool.importlinter.contracts]]
+name = "An adapter never imports a repo's marks"
+type = "forbidden"
+source_modules = ["treepos.adapters"]
+forbidden_modules = [
+    "treepos.github.repository.marks",
+    "treepos.github.repository.owner",
+    "treepos.github.repository.made",
+    "treepos.github.values.marks",
+]
+allow_indirect_imports = true  # adapters import repository.model, which holds Repo.marks
+broken_contract_guidance = """
+A repo's marks are treepos's reading of its custom properties, so they're the object type's: an
+adapter reads and writes the property values as GitHub shows them, and the type's `as_read` and its
+operations turn them into marks and back (docs/architecture.md, "How a GitHub object is written")."""
+
+[[tool.importlinter.contracts]]
 name = "No adapter imports another"
 type = "independence"
 modules = ["treepos.adapters.*"]
