@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from treepos.github.repository.model import Visibility
+
 
 @dataclass(frozen=True)
 class RepoData:
@@ -38,7 +40,7 @@ class ReposApi(Protocol):
         ...
 
     def create_repo(
-        self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
+        self, org: str, *, name: str, visibility: Visibility, properties: Mapping[str, str]
     ) -> int:
         """Make a repo: the ID GitHub gives it."""
         ...

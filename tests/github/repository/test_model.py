@@ -6,13 +6,14 @@ import pytest
 from tests.support.repo import MARKS, RUN, repo
 
 from treepos.github.repository.model import managed
+from treepos.github.values.marks import REMOVED
 
 
 @pytest.mark.parametrize(
     ("marks", "managed_here"),
     [
         (MARKS, True),
-        (replace(MARKS, status="removed"), False),
+        (replace(MARKS, status=REMOVED), False),
         (replace(MARKS, tree="2"), False),
         (None, False),
     ],

@@ -273,6 +273,9 @@ sources file and a bounds document come with the options that read them.
   value returned, the error raised. A message is asserted where its wording is the behaviour, once
   per message, matching what sets it apart (`pytest.raises(..., match=...)`). A contract doesn't
   pin an implementation's wording.
+- **A test can't pass by finding nothing.** It asserts the exact codes or values it's about, never
+  a subset (`<=`) or that something was found (`!= []`), and a closed value it names comes from its
+  type, such as `Code.NODE_HELD`, or through the builder that checks it, so a rename fails it.
 - **A behaviour decided below is tested there**, such as a path's or a login's form, or who counts
   as a member: a kind that reads it keeps one test showing it does, never the rule's cases again.
 - **Assert only the behaviour the test is about.** A test of how a team is planned checks the

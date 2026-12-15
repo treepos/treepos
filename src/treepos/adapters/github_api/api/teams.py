@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
+from treepos.github.team.model import Privacy
+
 
 @dataclass(frozen=True)
 class TeamData:
@@ -30,7 +32,7 @@ class TeamsApi(TeamsListing, Protocol):
         org: str,
         *,
         name: str,
-        privacy: str,
+        privacy: Privacy,
         parent_id: int | None,
         provider: Mapping[str, object] | None = None,
     ) -> None:

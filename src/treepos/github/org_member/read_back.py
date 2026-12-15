@@ -26,7 +26,7 @@ def read_back(described: Described, org: str) -> OrgMemberOperation:
             return Invite(account, _role_set(described))
         case "update":
             role, seen = _role_set(described), _seen(described)
-            if seen != {"role": "member" if role == "owner" else "owner", "pending": False}:
+            if seen != {"role": _other(role), "pending": False}:
                 raise PlanError("a role change expects a member, accepted, in the other role")
             return SetRole(account, role, expect=seen)
         case "remove":
@@ -61,6 +61,10 @@ def _seen(described: Described) -> dict[str, object]:
     if not isinstance(seen["pending"], bool):
         raise PlanError("a change to a member expects pending to be true or false")
     return {"role": _role(seen["role"]), "pending": seen["pending"]}
+
+
+def _other(role: Role) -> Role:
+    return "member" if role == "owner" else "owner"
 
 
 def _role(role: JSON) -> Role:

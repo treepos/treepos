@@ -2,7 +2,9 @@
 account's ID by its login and its login by its ID, and the invitation data both list."""
 
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Protocol
+
+from treepos.adapters.github_api.api.roles import MemberRole
 
 
 @dataclass(frozen=True)
@@ -14,7 +16,7 @@ class InvitationData:
 
 
 class MembersListing(Protocol):
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         """The account IDs of `org`'s members in `role`, every page of them."""
         ...
 

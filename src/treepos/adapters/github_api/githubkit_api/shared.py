@@ -2,9 +2,8 @@
 members in a role, and an account's ID and login, which org members and team members read; and a
 repo read by its name, which repos and the source read."""
 
-from typing import Literal
-
 from treepos.adapters.github_api.api.errors import ApiError
+from treepos.adapters.github_api.api.roles import MemberRole
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.githubkit_api.answers import field, object_of
 from treepos.adapters.github_api.githubkit_api.transport import PER_PAGE, Transport
@@ -38,7 +37,7 @@ class SharedClient:
             for team in listed
         ]
 
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         rest = self._t.rest
         listed = self._t.call(
             lambda: list(

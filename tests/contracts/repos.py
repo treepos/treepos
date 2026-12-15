@@ -26,6 +26,7 @@ from treepos.github.repository.owner import ORG as ORG_OWNED
 from treepos.github.repository.owner import PendingOwner, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.repository.settings import value
+from treepos.github.values.marks import REMOVED as REMOVED_STATUS
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
@@ -38,7 +39,7 @@ def tree_manages(repo: Repo) -> bool:
     return managed(repo, Run(TREE, NodePath()))
 
 
-REMOVED = replace(MARKS, status="removed")
+REMOVED = replace(MARKS, status=REMOVED_STATUS)
 
 PRIVATE = Repo("api", marks=MARKS)
 PUBLIC = Repo("api", "public", marks=MARKS)  # so a wiki and auto-merge can be on, on GitHub Free

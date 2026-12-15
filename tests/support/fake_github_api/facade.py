@@ -15,9 +15,12 @@ from tests.support.fake_github_api.teams import FakeTeamsApi
 from treepos.adapters.github_api.api.organization import OrgData
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.github.mark_properties.definitions import Definition
+from treepos.github.repository.model import Visibility
+from treepos.github.team.model import Privacy
 
 
 class FakeGitHubApi:
@@ -43,7 +46,7 @@ class FakeGitHubApi:
         org: str,
         *,
         name: str,
-        privacy: str,
+        privacy: Privacy,
         parent_id: int | None,
         provider: Mapping[str, object] | None = None,
     ) -> None:
@@ -57,7 +60,7 @@ class FakeGitHubApi:
     def delete_team(self, org: str, slug: str) -> None:
         self._teams_fake.delete_team(org, slug)
 
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         return self.shared.members(org, role=role)
 
     def account_id(self, login: str) -> int:
@@ -69,10 +72,10 @@ class FakeGitHubApi:
     def invitations(self, org: str) -> list[InvitationData]:
         return self._org_members_fake.invitations(org)
 
-    def invite(self, org: str, account_id: int, *, role: Literal["admin", "direct_member"]) -> None:
+    def invite(self, org: str, account_id: int, *, role: InviteRole) -> None:
         self._org_members_fake.invite(org, account_id, role=role)
 
-    def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
+    def set_membership(self, org: str, login: str, *, role: MemberRole) -> None:
         self._org_members_fake.set_membership(org, login, role=role)
 
     def remove_membership(self, org: str, login: str) -> None:
@@ -109,7 +112,7 @@ class FakeGitHubApi:
         return self._repos_fake.repo(org, name)
 
     def create_repo(
-        self, org: str, *, name: str, visibility: str, properties: Mapping[str, str]
+        self, org: str, *, name: str, visibility: Visibility, properties: Mapping[str, str]
     ) -> int:
         return self._repos_fake.create_repo(
             org, name=name, visibility=visibility, properties=properties

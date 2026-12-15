@@ -30,7 +30,7 @@ def header(
     identity: Account | None = None,
 ) -> dict[str, JSON]:
     levels = [finding.code.info.severity.value for finding in findings]
-    counts: dict[str, JSON] = {level: levels.count(level) for level in ("error", "warning", "info")}
+    counts: dict[str, JSON] = {level.value: levels.count(level.value) for level in Severity}
     return {
         "result": RESULT,
         "command": command,

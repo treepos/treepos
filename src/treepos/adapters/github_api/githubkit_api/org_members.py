@@ -1,8 +1,7 @@
 """The org's members and invitations, read and changed: the org members protocol over githubkit."""
 
-from typing import Literal
-
 from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 from treepos.adapters.github_api.githubkit_api.shared import SharedClient
 from treepos.adapters.github_api.githubkit_api.transport import PER_PAGE, Transport
 
@@ -13,7 +12,7 @@ class OrgMembersClient:
     def __init__(self, transport: Transport) -> None:
         self._t, self._shared = transport, SharedClient(transport)
 
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         return self._shared.members(org, role=role)
 
     def account_id(self, login: str) -> int:
@@ -31,11 +30,11 @@ class OrgMembersClient:
         )
         return [InvitationData(each.login, each.role) for each in listed]
 
-    def invite(self, org: str, account_id: int, *, role: Literal["admin", "direct_member"]) -> None:
+    def invite(self, org: str, account_id: int, *, role: InviteRole) -> None:
         orgs = self._t.rest.orgs
         self._t.call(lambda: orgs.create_invitation(org, invitee_id=account_id, role=role))
 
-    def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
+    def set_membership(self, org: str, login: str, *, role: MemberRole) -> None:
         orgs = self._t.rest.orgs
         self._t.call(lambda: orgs.set_membership_for_user(org, login, role=role))
 

@@ -34,6 +34,11 @@ do what they would decide.
 - **The layers point down**: each imports only from those below it, and import-linter fails the
   build on an import that points the wrong way ([docs/architecture.md](docs/architecture.md)).
 - **pyright runs in strict mode** and ruff lints and formats. Both run in the hooks and in CI.
+- **A value from a closed set is held as its type.** Where a `Literal` alias or an enum names the
+  values something takes, whatever else holds or compares one is typed with it, never `str`: a
+  parameter as the alias, a subset as `frozenset[Permission]`, the whole set from `get_args`. Then
+  pyright fails on a value that isn't one. It doesn't check `dataclasses.replace`'s keywords or a
+  `dict[str, ...]`'s values, so a value passed there is a typed constant.
 - **Docs change with the code.** If a change alters something `docs/` describes, the same PR
   updates it.
 

@@ -17,5 +17,7 @@ PROPERTIES = (TREE, OWNER, HANDLE, STATUS, MARKS)
 
 type Status = Literal["managed", "removed"]
 STATUSES: tuple[Status, ...] = get_args(Status.__value__)
+MANAGED: Status = "managed"
+REMOVED: Status = "removed"
 
 FORMAT = "1"  # the value of `treepos_marks`

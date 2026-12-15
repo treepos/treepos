@@ -1,9 +1,8 @@
 """The fake of GitHub's org membership endpoints, over the in-memory GitHub's org members writer."""
 
-from typing import Literal
-
 from tests.support.fake_github_api.shared import INVITED_AS, ROLES, SharedFake
 from treepos.adapters.github_api.api.people import InvitationData
+from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 from treepos.adapters.memory_github.org_members import OrgMembersWriter
 from treepos.github.org_member.operations import Invite, Remove, SetRole
 
@@ -12,7 +11,7 @@ class FakeOrgMembersApi:
     def __init__(self, shared: SharedFake) -> None:
         self.shared = shared
 
-    def members(self, org: str, *, role: Literal["admin", "member"]) -> list[int]:
+    def members(self, org: str, *, role: MemberRole) -> list[int]:
         return self.shared.members(org, role=role)
 
     def account_id(self, login: str) -> int:
@@ -31,14 +30,14 @@ class FakeOrgMembersApi:
         ]
         return pending + self.shared.invitations_also(org)
 
-    def invite(self, org: str, account_id: int, *, role: Literal["admin", "direct_member"]) -> None:
+    def invite(self, org: str, account_id: int, *, role: InviteRole) -> None:
         self.shared.call_writing("invite", org, account_id, role)
         self.shared.known(org)
         self.shared.write(
             lambda: OrgMembersWriter(self.shared.github).run(org, Invite(account_id, ROLES[role]))
         )
 
-    def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
+    def set_membership(self, org: str, login: str, *, role: MemberRole) -> None:
         self.shared.call_writing("set_membership", org, login, role)
         self.shared.known(org)
         operation = SetRole(self.shared.account_id(login), ROLES[role], expect={})

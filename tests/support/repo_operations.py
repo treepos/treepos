@@ -16,16 +16,17 @@ from treepos.github.repository.operations import (
 )
 from treepos.github.repository.owner import PendingOwner, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
+from treepos.github.values import marks as properties
 
 VALUES: dict[str, JSON] = {
-    "treepos_tree": "812044",
-    "treepos_owner": "org",
-    "treepos_handle": "api",
-    "treepos_status": "managed",
-    "treepos_marks": "1",
+    properties.TREE: "812044",
+    properties.OWNER: "org",
+    properties.HANDLE: "api",
+    properties.STATUS: properties.MANAGED,
+    properties.MARKS: properties.FORMAT,
 }
-REMOVED = replace(MARKS, status="removed")
-REMOVED_VALUES: dict[str, JSON] = VALUES | {"treepos_status": "removed"}
+REMOVED = replace(MARKS, status=properties.REMOVED)
+REMOVED_VALUES: dict[str, JSON] = VALUES | {properties.STATUS: properties.REMOVED}
 BY_ID: dict[str, JSON] = {"kind": "repository", "repo_id": 9, "name": "api"}
 SEEN = {"id": 9, "name": "api", "visibility": "private", "topics": ("config",)}
 
@@ -90,7 +91,7 @@ CASES: list[tuple[RepoOperation, Described]] = [
             "mark",
             BY_ID,
             {"marks": VALUES},
-            {"owner": "data", "marks": VALUES | {"treepos_owner": "7"}},
+            {"owner": "data", "marks": VALUES | {properties.OWNER: "7"}},
         ),
     ),
     (
@@ -103,7 +104,7 @@ CASES: list[tuple[RepoOperation, Described]] = [
                 "visibility": "private",
                 "topics": [],
                 "owner": "data",
-                "marks": VALUES | {"treepos_owner": None},
+                "marks": VALUES | {properties.OWNER: None},
             },
         ),
     ),

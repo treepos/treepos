@@ -9,6 +9,7 @@ from collections.abc import Mapping
 
 from treepos.core.json import JSON
 from treepos.framework.described import Described
+from treepos.github.team_member.model import MEMBER
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
 from treepos.github.type_names import TEAM_MEMBER as TYPE_NAME
 
@@ -19,7 +20,7 @@ def describe(operation: TeamMemberOperation, org: str) -> Described:
             return Described("add", _target(org, team, account), {"absent": True}, {})
         case Demote(team=team, account=account, expect=expect):
             target = _target(org, team, account)
-            return Described("update", target, _seen(expect), {"role": "member"})
+            return Described("update", target, _seen(expect), {"role": MEMBER})
         case Remove(team=team, account=account, expect=expect):
             return Described("remove", _target(org, team, account), _seen(expect), {})
 

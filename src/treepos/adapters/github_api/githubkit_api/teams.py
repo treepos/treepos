@@ -25,7 +25,7 @@ class TeamsClient:
         org: str,
         *,
         name: str,
-        privacy: str,
+        privacy: Privacy,
         parent_id: int | None,
         provider: Mapping[str, object] | None = None,
     ) -> None:
@@ -34,7 +34,7 @@ class TeamsClient:
             lambda: teams.create(
                 org,
                 name=name,
-                privacy=cast("Privacy", privacy),
+                privacy=privacy,
                 parent_team_id=UNSET if parent_id is None else parent_id,
                 description=cast(Any, settings.get("description", UNSET)),
                 notification_setting=cast(Any, settings.get("notification_setting", UNSET)),

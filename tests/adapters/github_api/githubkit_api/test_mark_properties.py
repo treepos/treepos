@@ -10,6 +10,7 @@ from tests.support.githubkit_client import quick_transport, sent
 
 from treepos.adapters.github_api.githubkit_api.mark_properties import MarkPropertiesClient
 from treepos.github.mark_properties.definitions import Definition
+from treepos.github.values.marks import FORMAT, MARKS, STATUS, STATUSES
 
 
 @pytest.fixture
@@ -23,10 +24,10 @@ def test_property_definitions_are_read_leaving_unsaid_fields_none(
 ) -> None:
     listed = [
         {
-            "property_name": "treepos_status",
+            "property_name": STATUS,
             "value_type": "single_select",
             "required": False,
-            "allowed_values": ["managed", "removed"],
+            "allowed_values": list(STATUSES),
             "values_editable_by": "org_actors",
         },
         {"property_name": "team", "value_type": "string"},
@@ -35,7 +36,7 @@ def test_property_definitions_are_read_leaving_unsaid_fields_none(
         return_value=httpx.Response(200, json=listed)
     )
     assert api.property_definitions("acme") == [
-        Definition("treepos_status", "single_select", ("managed", "removed")),
+        Definition(STATUS, "single_select", STATUSES),
         Definition("team", "string", values_editable_by=None, required=None),  # GitHub didn't say
     ]
 
@@ -47,15 +48,15 @@ def test_property_definitions_are_defined_as_their_definitions_say(
     defined = respx.patch(f"{API}/orgs/acme/properties/schema").mock(
         return_value=httpx.Response(200, json=[])
     )
-    api.define_properties("acme", (Definition("treepos_marks", "single_select", ("1",)),))
+    api.define_properties("acme", (Definition(MARKS, "single_select", (FORMAT,)),))
     assert sent(defined) == {
         "properties": [
             {
-                "property_name": "treepos_marks",
+                "property_name": MARKS,
                 "value_type": "single_select",
                 "required": False,
                 "values_editable_by": "org_actors",
-                "allowed_values": ["1"],
+                "allowed_values": [FORMAT],
             }
         ]
     }

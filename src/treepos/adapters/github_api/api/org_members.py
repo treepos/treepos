@@ -1,8 +1,9 @@
 """An org's members and invitations, as GitHub's REST API lists and changes them."""
 
-from typing import Literal, Protocol
+from typing import Protocol
 
 from treepos.adapters.github_api.api.people import AccountLookup, InvitationData, MembersListing
+from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 
 
 class OrgMembersApi(MembersListing, AccountLookup, Protocol):
@@ -10,11 +11,9 @@ class OrgMembersApi(MembersListing, AccountLookup, Protocol):
         """Every invitation to `org` not yet accepted, every page of them."""
         ...
 
-    def invite(
-        self, org: str, account_id: int, *, role: Literal["admin", "direct_member"]
-    ) -> None: ...
+    def invite(self, org: str, account_id: int, *, role: InviteRole) -> None: ...
 
-    def set_membership(self, org: str, login: str, *, role: Literal["admin", "member"]) -> None:
+    def set_membership(self, org: str, login: str, *, role: MemberRole) -> None:
         """Set a member's role; GitHub invites someone not in the org instead."""
         ...
 
