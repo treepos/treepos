@@ -90,7 +90,7 @@ def said(document: dict[str, Any]) -> Desired:
         document, catalogue=CATALOGUE, within=NodePath(), file_node=NodePath(("acme",))
     ).value
     assert tree is not None
-    return desired(tree, Run("1", NodePath(("acme",))))
+    return desired(tree, Run(NodePath(("acme",))))
 
 
 def wanted(document: dict[str, Any]) -> tuple[Wanted[Any], ...]:

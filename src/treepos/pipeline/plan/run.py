@@ -6,9 +6,9 @@ credential the run's settings give, the runner's or a raw token, which needs no 
 Then the tree is read once, from the top file down: the top file, and every file a ref reads from
 its folder, from disk, the checkout the runner runs in, so reading it makes no preview; every other
 repo a ref points into from GitHub. A top file that doesn't hold an org has its findings for the
-result. The run is told the tree's ID, as its settings give it, which every mark names; the runner
-repo's ID, as `--runner-repo-id` gives it; and the account live state is read as, which their
-types spare (`github/repository/spare.py`, `github/org_member/spare.py`).
+result. The run is told the runner repo's ID, as `--runner-repo-id` gives it, and the account live
+state is read as, which their types spare (`github/repository/spare.py`,
+`github/org_member/spare.py`).
 """
 
 from dataclasses import dataclass, field, replace
@@ -37,7 +37,6 @@ class PlanRun:
     plan: Plan | None  # none when the tree couldn't be read as far as its org
     preview: tuple[str, ...]  # every reason it's a preview, as the result format names them
     snapshot: str | None = None  # the live state's digest, which the plan was made against
-    tree_id: str | None = None  # the tree's ID, as the run's settings give it
     identity: Account | None = None  # the account it was read as, which it's applied as
     stamp: Stamp = field(default_factory=new)  # the plan's ID, and when it was planned
 
@@ -45,16 +44,15 @@ class PlanRun:
 def run_plan(
     top: Path,
     *,
-    tree_id: str,
     live: LiveSource,
     runner_repo_id: int | None = None,
     run_id: str | None = None,
     services: Services = REAL,
 ) -> PlanRun:
-    """The plan for the tree `top`, the top file, holds, whose ID is `tree_id`; a
-    `BootstrapError` if the run can't start. `runner_repo_id` is the runner repo's ID, which is
-    never removed; `run_id` the workflow run planning, which the plan records; `services` are how
-    it opens live state and stamps the plan."""
+    """The plan for the tree `top`, the top file, holds; a `BootstrapError` if the run can't start.
+    `runner_repo_id` is the runner repo's ID, which is never removed; `run_id` the workflow run
+    planning, which the plan records; `services` are how it opens live state and stamps the
+    plan."""
     stamped = replace(services.stamp(), run_id=run_id)
     file = top_file(top)
     state = services.open_live(live, secrets=services.secrets)
@@ -65,15 +63,12 @@ def run_plan(
         None,
         reasons,
         snapshot=state.snapshot,
-        tree_id=tree_id,
         identity=state.account,
         stamp=stamped,
     )
     if tree is None:
         return unplanned
-    run = Run(
-        tree_id, tree.node, runner_repo_id, None if state.account is None else state.account.id
-    )
+    run = Run(tree.node, runner_repo_id, None if state.account is None else state.account.id)
     observed = observe(login(tree), state.read(run), run=run)
     found = (*compiled.findings, *observed.findings)
     wanted = desired(tree, run)

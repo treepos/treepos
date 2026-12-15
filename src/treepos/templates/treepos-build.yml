@@ -29,10 +29,6 @@ on:
         description: Its dependencies install as they stood at this time, that of its release.
         type: string
         required: true
-      tree-id:
-        description: The tree's ID, which every mark names.
-        type: string
-        required: true
       credential:
         description: What the run signs in with, fine_grained_pat or app_installation.
         type: string
@@ -48,7 +44,6 @@ on:
 
 # The run's settings, as every treepos command reads them; one left empty isn't given.
 env:
-  TREEPOS_TREE_ID: ${{ inputs.tree-id }}
   TREEPOS_CREDENTIAL: ${{ inputs.credential }}
   TREEPOS_APP_ID: ${{ inputs.app-id }}
   TREEPOS_INSTALLATION_ID: ${{ inputs.installation-id }}

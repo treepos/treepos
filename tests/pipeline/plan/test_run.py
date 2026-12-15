@@ -7,7 +7,6 @@ import pytest
 from tests.support.github_state import OWNER, live_state, settled_github
 from tests.support.memory_live import signed_in_as
 from tests.support.plans import operation
-from tests.support.repo import TREE_ID
 from tests.support.runner_repo import RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
@@ -45,7 +44,7 @@ LIVE = live_state(
 
 def planned_from_file(repo: RunnerRepo) -> PlanRun:
     """`repo`'s tree planned against its live-state file."""
-    return run_plan(repo.top, tree_id=TREE_ID, live=LiveStateFile(repo.live))
+    return run_plan(repo.top, live=LiveStateFile(repo.live))
 
 
 def test_the_tree_is_planned_against_the_live_state_and_its_refs_beside_the_runner_make_no_preview(
@@ -69,11 +68,11 @@ def test_a_broken_top_file_plans_nothing_its_finding_the_roots(tmp_path: Path) -
     assert run.plan is None
 
 
-def test_a_top_file_holding_no_org_plans_nothing_naming_the_tree(tmp_path: Path) -> None:
+def test_a_top_file_holding_no_org_plans_nothing(tmp_path: Path) -> None:
     team = written("team", "devs", github={"name": "devs"})
     run = planned_from_file(runner_repo(tmp_path, org=team))
     assert Code.SCHEMA_INVALID in {f.code for f in run.findings}
-    assert (run.plan, run.tree_id) == (None, TREE_ID)
+    assert run.plan is None
     assert run.snapshot is not None  # the live-state file was read
 
 
@@ -116,7 +115,7 @@ def test_a_run_that_cant_start_is_a_bootstrap_error_before_anything_is_read(
 def test_the_run_signs_in_before_it_reads_any_file(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path, org=BROKEN)
     signed = signed_in_as(settled_github("acme"), Account(99, "treepos-bot"))
-    run = run_plan(repo.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=signed)
+    run = run_plan(repo.top, live=LiveGitHub(PAT), services=signed)
     assert run.plan is None
     assert [f.code for f in run.findings] == [Code.RENDER_ERROR]
     assert run.identity == Account(99, "treepos-bot")
@@ -129,7 +128,7 @@ def test_a_team_planned_against_github_is_left_by_the_account_it_signs_in_as(
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(99, "member")])
     services = signed_in_as(github, Account(99, "treepos-bot"))
     repo = runner_repo(tmp_path, org=acme(teams=TEAMS))
-    run = run_plan(repo.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=services)
+    run = run_plan(repo.top, live=LiveGitHub(PAT), services=services)
     assert run.plan is not None
     left = [p.operation for p in run.plan.operations if p.type == "team_member"]
     assert {(op.team, op.account) for op in left} == {("devs", 99), ("engineering", 99)}
@@ -150,7 +149,7 @@ def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Pa
     github.seed_members("acme", [OrgMember(1, "owner")])
     services = signed_in_as(github, Account(1, "will"), elsewhere=elsewhere)
     repo = runner_repo(tmp_path, org=acme(teams=[*TEAMS, ops]))
-    run = run_plan(repo.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=services)
+    run = run_plan(repo.top, live=LiveGitHub(PAT), services=services)
     assert run.plan is not None
     made = {
         p.operation.team.name for p in run.plan.operations if isinstance(p.operation, CreateTeam)

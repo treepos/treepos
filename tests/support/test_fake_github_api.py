@@ -316,11 +316,11 @@ REFUSED: dict[str, Callable[[FakeGitHubApi], object]] = {
         ORG, name="API", visibility="private", properties={}
     ),
     "marks that can't be read": lambda api: api.create_repo(
-        ORG, name="web", visibility="private", properties={"treepos_tree": "1"}
+        ORG, name="web", visibility="private", properties={"treepos_owner": "1"}
     ),
     "an archived repo changed": lambda api: api.update_repo(ORG, "old", {"has_wiki": False}),
     "marks that can't be read, set": lambda api: api.set_properties(
-        ORG, "api", {"treepos_tree": "1"}
+        ORG, "api", {"treepos_owner": "1"}
     ),
     "marks the org doesn't define": lambda api: api.set_properties(ORG, "api", MARKS.values()),
     "a setting the org doesn't have": lambda api: api.update_org(ORG, {"no_such_setting": True}),
@@ -596,8 +596,8 @@ def test_a_repos_marks_are_its_values_of_the_properties_the_org_defines() -> Non
 
 
 def test_a_repos_marks_are_valued_only_for_the_properties_the_org_defines() -> None:
-    api = fake(repos=[repo("api", marks=MARKS)], defined=["treepos_tree", "team"])
-    assert api.property_values(ORG) == {1: {"treepos_tree": MARKS.tree}}
+    api = fake(repos=[repo("api", marks=MARKS)], defined=["treepos_owner", "team"])
+    assert api.property_values(ORG) == {1: {"treepos_owner": MARKS.values()["treepos_owner"]}}
 
 
 def test_a_repo_with_no_marks_has_no_values() -> None:

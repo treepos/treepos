@@ -2,11 +2,10 @@
 
 Findings are ordered by node, file and line. Each keeps its code's default level until the
 run's `checks` can change it, and says where it was written once a file was read: its repo,
-revision, file and line, with the field's path among its params. The tree is named by its
-`tree_id`, as the run's settings give it, or none, and the account it read or applied as is its
-`identity`, or none. The treepos that ran is its `engine`, named by its version, which names a
-release. The format's `sources`, `scope` and `not_checked`, and a finding's link, column, commit,
-`via`, `related` and `lowered_by`, come with what makes them.
+revision, file and line, with the field's path among its params. The account it read or applied
+as is its `identity`, or none. The treepos that ran is its `engine`, named by its version, which
+names a release. The format's `sources`, `scope` and `not_checked`, and a finding's link, column,
+commit, `via`, `related` and `lowered_by`, come with what makes them.
 """
 
 from collections.abc import Iterable, Sequence
@@ -18,7 +17,7 @@ from treepos.core.findings import Finding
 from treepos.core.json import JSON
 from treepos.ports.sign_in import Account
 
-RESULT = "0.4.0"  # the result format's version
+RESULT = "0.5.0"  # the result format's version
 
 
 def header(
@@ -26,7 +25,6 @@ def header(
     findings: Sequence[Finding],
     *,
     preview: Sequence[str],
-    tree_id: str | None = None,
     identity: Account | None = None,
 ) -> dict[str, JSON]:
     levels = [finding.code.info.severity.value for finding in findings]
@@ -37,7 +35,6 @@ def header(
         "engine": {"version": version("treepos")},
         "ok": Severity.ERROR.value not in levels,
         "counts": counts,
-        "tree_id": tree_id,
         "identity": None if identity is None else {"login": identity.login, "id": identity.id},
         "preview": list(preview),
         "findings": [_finding(each) for each in ordered(findings)],

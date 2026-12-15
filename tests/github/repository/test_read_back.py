@@ -61,7 +61,12 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
         ),
         (
             Described("mark", BY_ID, {"marks": None}, {"marks": {"treepos_tree": "1"}}),
-            "marks are its treepos_tree",
+            "marks are its treepos_owner",
+        ),
+        (
+            # the shape a plan of result format 0.4.0 carries
+            Described("mark", BY_ID, {"marks": None}, {"marks": VALUES | {"treepos_tree": "1"}}),
+            "marks are its treepos_owner",
         ),
         (
             Described(
@@ -88,7 +93,7 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
         ),
         (
             Described("create", CREATE, {"absent": True}, CREATING | {"owner": "data"}),
-            "marks are its treepos_tree",
+            "marks are its treepos_owner",
         ),
         (Described("mark", BY_ID, {}, {"marks": VALUES}), "mark expects marks"),
         (
@@ -117,6 +122,7 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
         "a commit message without its title",
         "an update not expecting every setting",
         "marks missing",
+        "marks with an old tree's mark too",
         "marks that don't parse",
         "marks with no owner, naming none",
         "an owner that isn't a name",

@@ -1,5 +1,5 @@
 # The first run's plan, applied: the mark properties are defined, and api is made, marked.
 after: repos/first-run
-run: [apply, --tree-id, '812044', --live-state, github.yaml]
+run: [apply, --live-state, github.yaml]
 exit: 0
 about: all

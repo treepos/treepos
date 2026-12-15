@@ -1,4 +1,4 @@
-"""A GitHub repo and the tree that marks it, as a test of repo operations writes them."""
+"""A GitHub repo and its marks, as a test of repo operations writes them."""
 
 from typing import Any
 
@@ -8,9 +8,8 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.owner import ORG
 
-TREE_ID = "812044"  # the tree's ID, as the run's settings give it
-RUN = Run(TREE_ID, NodePath(("acme",)))  # a run of that tree, planning org acme
-MARKS = Marks(TREE_ID, ORG, "api")  # the marks the tree puts on its org's repo `api`
+RUN = Run(NodePath(("acme",)))  # a run planning org acme
+MARKS = Marks(ORG, "api")  # the marks of the org's repo `api`
 
 
 def repo(name: str = "api", **fields: Any) -> Repo:

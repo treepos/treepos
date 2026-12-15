@@ -17,7 +17,7 @@ from treepos.pipeline.sign_in.credential import TokenVariable, fine_grained_pat
 from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile, open_live
 from treepos.ports.sign_in import Account
 
-TREE = Run("1", NodePath(("acme",)))
+TREE = Run(NodePath(("acme",)))
 PAT = fine_grained_pat(["TREEPOS_KEY"])  # the runner's credential
 
 

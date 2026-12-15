@@ -10,7 +10,7 @@
       "code": "repo_claimed",
       "level": "warning",
       "node": "acme",
-      "summary": "repo web, which this tree didn't mark, is claimed: the plan sets every setting",
+      "summary": "repo web, which isn't marked managed, is claimed: the plan sets every setting",
       "location": null,
       "params": {
         "name": "web"
@@ -33,7 +33,6 @@
       },
       "changes": {
         "marks": {
-          "treepos_tree": "812044",
           "treepos_owner": "org",
           "treepos_handle": "web",
           "treepos_status": "managed",

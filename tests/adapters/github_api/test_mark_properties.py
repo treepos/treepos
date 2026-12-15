@@ -15,7 +15,7 @@ from treepos.github.mark_properties.model import ADDRESS, MarkProperties
 from treepos.github.mark_properties.operations import DefineMarkProperties, MarkPropertiesOperation
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
-TREE, NODE, HANDLE, STATUS, FORMAT = DEFINITIONS
+NODE, HANDLE, STATUS, FORMAT = DEFINITIONS
 
 
 class TestApiMarkProperties(MarkPropertiesContract):
@@ -38,10 +38,10 @@ def defined_by_hand(*definitions: Definition) -> FakeMarkPropertiesApi:
 @pytest.mark.parametrize(
     "defined",
     [
-        (TREE, NODE),
-        (TREE, NODE, HANDLE, STATUS, replace(FORMAT, allowed_values=("1", "2"))),
-        (replace(TREE, values_editable_by="org_and_repo_actors"), NODE, HANDLE, STATUS, FORMAT),
-        (replace(TREE, required=None), NODE, HANDLE, STATUS, FORMAT),
+        (NODE, HANDLE),
+        (NODE, HANDLE, STATUS, replace(FORMAT, allowed_values=("1", "2"))),
+        (replace(NODE, values_editable_by="org_and_repo_actors"), HANDLE, STATUS, FORMAT),
+        (replace(NODE, required=None), HANDLE, STATUS, FORMAT),
     ],
     ids=["some missing", "a select's values changed", "repo actors may set one", "one unsaid"],
 )

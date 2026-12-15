@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from typing import cast
 
 import pytest
-from tests.contracts.repos import MARKS, ORG, REMOVED, TREE, ReposContract, tree_manages
+from tests.contracts.repos import MARKS, ORG, REMOVED, ReposContract, tree_manages
 from tests.support.api_errors import bad_gateway, retried, unprocessable
 from tests.support.fake_github_api.repos import FakeReposApi
 from tests.support.fake_github_api.shared import SharedFake
@@ -60,7 +60,7 @@ def test_a_visibility_treepos_doesnt_know_is_a_read_error() -> None:
 @pytest.mark.parametrize(
     "values",
     [
-        {"treepos_tree": "1"},
+        {"treepos_owner": "1"},
         MARKS.values() | {"treepos_marks": "2"},
         MARKS.values() | {"treepos_status": "lost"},
     ],
@@ -78,6 +78,18 @@ def test_a_mark_holding_several_values_cant_be_read() -> None:
     api.values_of(ORG, "api", {**MARKS.values(), "treepos_status": ("managed",)})
     with pytest.raises(ReadError, match="treepos_status hold several values"):
         ReposReader(api, tree_manages).read(ORG)
+
+
+def test_a_repo_that_still_has_an_old_trees_mark_is_read_by_the_four_marks_it_has_now() -> None:
+    api = fake_with(Repo("api"))
+    api.values_of(ORG, "api", MARKS.values() | {"treepos_tree": "812044"})
+    assert ReposReader(api, tree_manages).read(ORG)["api"].marks == MARKS
+
+
+def test_a_repo_with_only_an_old_trees_mark_is_unmarked() -> None:
+    api = fake_with(Repo("api"))
+    api.values_of(ORG, "api", {"treepos_tree": "812044"})
+    assert ReposReader(api, tree_manages).read(ORG)["api"].marks is None
 
 
 def test_other_properties_are_no_marks() -> None:
@@ -127,7 +139,7 @@ def test_only_the_repos_the_tree_manages_are_read_alone() -> None:
 
 
 def test_a_repo_read_alone_is_read_once_until_treepos_writes_it() -> None:
-    web = Marks("1", OrgOwner(), "web")
+    web = Marks(OrgOwner(), "web")
     api = fake_with(Repo("api", marks=MARKS), Repo("web", marks=web))
     alone = AloneReads()
     reader, writer = ReposReader(api, tree_manages, alone), ReposWriter(api, alone=alone)
@@ -240,7 +252,7 @@ def test_a_repo_found_made_gives_its_id_to_the_repos_it_owns() -> None:
     api.shared.fail(retried(422), on=["create_repo"], times=1)
     writer = ReposWriter(api)
     writer.run(ORG, CreateRepo(API))
-    writer.run(ORG, CreateRepo(Repo("web", marks=Marks(TREE, PendingOwner("api"), "web"))))
+    writer.run(ORG, CreateRepo(Repo("web", marks=Marks(PendingOwner("api"), "web"))))
     sent = cast("dict[str, str]", api.shared.calls_to("create_repo")[-1][-1])
     assert sent["treepos_owner"] == str({r.name: r.id for r in api.repos(ORG)}["api"])
 
@@ -248,12 +260,11 @@ def test_a_repo_found_made_gives_its_id_to_the_repos_it_owns() -> None:
 @pytest.mark.parametrize(
     "there",
     [
-        Repo("api", marks=Marks("2", OrgOwner(), "api")),
-        Repo("api", marks=Marks(TREE, RepoOwner(7), "api")),
+        Repo("api", marks=Marks(RepoOwner(7), "api")),
         Repo("api", marks=REMOVED),
         Repo("api"),
     ],
-    ids=["another tree's", "another owner's", "removed", "unmarked"],
+    ids=["another owner's", "removed", "unmarked"],
 )
 def test_a_create_tried_again_and_then_refused_is_refused_where_the_repo_there_isnt_it(
     there: Repo,
@@ -296,7 +307,5 @@ def test_a_create_refused_without_being_tried_again_is_refused_whatever_reads() 
 def test_a_repo_isnt_made_for_an_owner_this_run_didnt_make() -> None:
     api = fake_with(Repo("api", marks=MARKS))  # there already, but whose ID nobody has told it
     with pytest.raises(WriteRefused, match="repo api, wasn't made by this run"):
-        ReposWriter(api).run(
-            ORG, CreateRepo(Repo("web", marks=Marks(TREE, PendingOwner("api"), "web")))
-        )
+        ReposWriter(api).run(ORG, CreateRepo(Repo("web", marks=Marks(PendingOwner("api"), "web"))))
     assert list(ReposReader(api, tree_manages).read(ORG)) == ["api"]

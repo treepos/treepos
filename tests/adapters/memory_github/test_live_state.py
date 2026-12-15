@@ -217,7 +217,7 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
             in_teams = [TeamMember(t, a, draw(st.sampled_from(TEAM_ROLES))) for t, a in chosen]
             github.seed_team_members(org, in_teams)
         names = draw(st.lists(REPO_NAMES, max_size=4, unique_by=str.lower))
-        marks = st.none() | st.builds(Marks, NAMES, OWNERS, NAMES, st.sampled_from(STATUSES))
+        marks = st.none() | st.builds(Marks, OWNERS, NAMES, st.sampled_from(STATUSES))
         repos = [
             Repo(n, draw(st.sampled_from(VISIBILITIES)), id=None, marks=draw(marks)) for n in names
         ]
@@ -240,14 +240,14 @@ def test_any_state_github_could_hold_reads_back_as_it_was_written(github: Memory
 
 REPOS = """orgs:
   acme:
-    custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status, treepos_tree]
+    custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status]
     repos:
       - {id: 812044, name: acme-runner}
       - id: 9
         name: api
         visibility: public
         topics: [config]
-        marks: {tree: "812044", owner: org, handle: api}
+        marks: {owner: org, handle: api}
 """
 
 
@@ -257,7 +257,7 @@ def test_each_orgs_repos_keep_their_ids_settings_and_marks() -> None:
         "api",
         "public",
         ("config",),
-        Marks("812044", ORG, "api"),
+        Marks(ORG, "api"),
     )
 
 

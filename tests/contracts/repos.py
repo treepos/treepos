@@ -30,13 +30,12 @@ from treepos.github.values.marks import REMOVED as REMOVED_STATUS
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
-TREE = "1"  # the ID of the tree whose marks a contract's repos carry
-MARKS = Marks(TREE, ORG_OWNED, "api")
+MARKS = Marks(ORG_OWNED, "api")
 
 
 def tree_manages(repo: Repo) -> bool:
-    """Whether `repo` is read in full: the tree a contract's repos are marked for manages it."""
-    return managed(repo, Run(TREE, NodePath()))
+    """Whether `repo` is read in full: it's managed, as a contract's repos are marked."""
+    return managed(repo, Run(NodePath()))
 
 
 REMOVED = replace(MARKS, status=REMOVED_STATUS)
@@ -80,7 +79,7 @@ class ReposContract(Settles):
     def make(
         self, repos: Iterable[Repo], *, marked: bool = True
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
-        """A reader, reading in full the repos `TREE` manages (`tree_manages`), and a writer,
+        """A reader, reading in full the repos that are managed (`tree_manages`), and a writer,
         over org `self.org`, holding exactly these repos, and defining treepos's custom
         properties if `marked`."""
         raise NotImplementedError
@@ -107,7 +106,7 @@ class ReposContract(Settles):
     def test_a_repo_made_in_the_same_run_owns_one_marked_with_its_id(self) -> None:
         reader, writer = self.make([Repo("docs")])
         writer.run(self.org, CreateRepo(Repo("api", marks=MARKS)))
-        owned = Marks(TREE, PendingOwner("api"), "web")
+        owned = Marks(PendingOwner("api"), "web")
         writer.run(self.org, CreateRepo(Repo("web", marks=owned)))
         writer.run(self.org, SetMarks("docs", replace(owned, handle="docs"), expect={}))
 
@@ -116,13 +115,13 @@ class ReposContract(Settles):
             made = repos["api"].id
             assert made is not None
             owner = RepoOwner(made)
-            assert repos["web"].marks == Marks(TREE, owner, "web")
-            assert repos["docs"].marks == Marks(TREE, owner, "docs")
+            assert repos["web"].marks == Marks(owner, "web")
+            assert repos["docs"].marks == Marks(owner, "docs")
 
         self.settled(shows)
 
     def test_each_repo_is_read_under_its_name_whatever_its_marks(self) -> None:
-        other = Marks("2", ORG_OWNED, "web")
+        other = Marks(RepoOwner(2), "web")
         reader, _ = self.make([Repo("api", marks=MARKS), Repo("web", marks=other), Repo("Docs")])
 
         def shows() -> None:

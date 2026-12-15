@@ -1,5 +1,5 @@
 # An org whose base permission gives every member Write, so on the runner repo too: it's the org's
 # choice, so the plan warns of it, on the org's own line, and plans as it would without it.
-run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --tree-id, '812044', --live-state, github.yaml]
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml]
 exit: 0
 about: {operations: all, findings: [base_permission_grants_runner_repo_write]}

@@ -19,7 +19,6 @@
       },
       "preconditions": {
         "marks": {
-          "treepos_tree": "812044",
           "treepos_owner": "99",
           "treepos_handle": "web",
           "treepos_status": "managed",
@@ -28,7 +27,6 @@
       },
       "changes": {
         "marks": {
-          "treepos_tree": "812044",
           "treepos_owner": "org",
           "treepos_handle": "web",
           "treepos_status": "managed",
@@ -47,7 +45,6 @@
       },
       "preconditions": {
         "marks": {
-          "treepos_tree": "812044",
           "treepos_owner": "org",
           "treepos_handle": "handbook",
           "treepos_status": "managed",
@@ -56,7 +53,6 @@
       },
       "changes": {
         "marks": {
-          "treepos_tree": "812044",
           "treepos_owner": "org",
           "treepos_handle": "docs",
           "treepos_status": "managed",

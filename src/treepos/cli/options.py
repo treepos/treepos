@@ -27,7 +27,6 @@ from treepos.pipeline.sign_in.credential import (
     key_variable,
 )
 from treepos.pipeline.sign_in.live import LiveGitHub, LiveSource, LiveStateFile
-from treepos.pipeline.sign_in.settings import tree_id
 from treepos.pipeline.tree.top_file import TOP_FILE
 
 
@@ -37,14 +36,13 @@ class SettingError(Exception):
 
 @dataclass(frozen=True)
 class Setting:
-    """A setting of the run: its flag, the variable that stands in for it, how either is read,
-    and whether a command that takes it needs it."""
+    """A setting of the run: its flag, the variable that stands in for it, and how either is
+    read."""
 
     flag: str
     variable: str
     parse: Callable[[str], object]
     help: str
-    required: bool = False
 
     @property
     def dest(self) -> str:
@@ -64,7 +62,7 @@ def settings(parser: argparse.ArgumentParser, *each: Setting) -> None:
 def with_variables(arguments: argparse.Namespace, environ: Mapping[str, str]) -> None:
     """Each setting of `arguments`' command its flag doesn't give, read from its variable in
     `environ`; an empty variable isn't given, since a workflow input left at its default sets it
-    empty. A `SettingError` if one is read wrong, or one needed is given neither way."""
+    empty. A `SettingError` if one is read wrong."""
     for setting in getattr(arguments, "settings", ()):
         if getattr(arguments, setting.dest) is None and (text := environ.get(setting.variable)):
             try:
@@ -72,8 +70,6 @@ def with_variables(arguments: argparse.Namespace, environ: Mapping[str, str]) ->
             except argparse.ArgumentTypeError as error:
                 raise SettingError(f"{setting.variable}: {error}") from None
             setattr(arguments, setting.dest, value)
-        if setting.required and getattr(arguments, setting.dest) is None:
-            raise SettingError(f"{setting.help} is needed: {setting.flag} or {setting.variable}")
 
 
 def top(parser: argparse.ArgumentParser) -> None:
@@ -95,11 +91,6 @@ def _checked[T](parse: Callable[[str], T]) -> Callable[[str], T]:
             raise argparse.ArgumentTypeError(str(error)) from None
 
     return checked
-
-
-TREE_ID = Setting(
-    "--tree-id", "TREEPOS_TREE_ID", _checked(tree_id), "the tree's ID, which every mark names", True
-)
 
 
 def live_state(parser: argparse.ArgumentParser) -> None:

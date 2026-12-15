@@ -1,8 +1,8 @@
 """`treepos plan`: the tree read from the top file, planned against live state, written to `--out`.
 
 Live state is read from GitHub, signed in with what `--credential` names, the runner's credential
-or a raw token, or from the in-memory GitHub a `--live-state` file holds. The tree is named by
-`--tree-id`, and the runner repo, named by `--runner-repo-id`, is never removed.
+or a raw token, or from the in-memory GitHub a `--live-state` file holds. The runner repo, named by
+`--runner-repo-id`, is never removed.
 Findings are logged, then the result is written, even with error findings, so they can be read,
 then its summary to `--summary`, then `changes` to `--github-output`: whether there's an operation
 to apply. If the summary can't be written, `changes` isn't, so nothing is applied. A run that
@@ -29,7 +29,6 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
         "plan", help="plan the tree against live state, changing nothing"
     )
     options.top(parser)
-    options.settings(parser, options.TREE_ID)
     options.credential(parser)
     options.live_state(parser)
     options.runner_repo_id(parser)
@@ -44,7 +43,6 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
     try:
         planned = run_plan(
             arguments.top,
-            tree_id=arguments.tree_id,
             live=options.live_source(arguments),
             runner_repo_id=arguments.runner_repo_id,
             run_id=arguments.run_id,

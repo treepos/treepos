@@ -101,7 +101,7 @@ def test_a_scoped_plan_keeps_its_kinds_operations_numbered_among_themselves() ->
 
 def test_a_scoped_plan_keeps_what_the_run_decided_and_none_of_its_header() -> None:
     plan = json.loads(_plan([], []))
-    plan |= {"engine": {"version": "9.9.9"}, "tree_id": "812044"}
+    plan |= {"engine": {"version": "9.9.9"}}
     data = (json.dumps(plan, indent=2) + "\n").encode()
     assert list(json.loads(scoped("treepos-plan.json", data, TEAMS))) == list(DECIDED)
 

@@ -87,7 +87,6 @@ class _Member(BaseModel):
 
 class _Marks(BaseModel):
     model_config = STRICT
-    tree: str
     owner: Annotated[str, Field(pattern=f"^({OWNER.pattern})$")]
     handle: str
     status: Status = "managed"
@@ -254,15 +253,13 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
 
 def _read_marks(marks: _Marks) -> Marks:
     """`marks` as the file holds them: an owner as GitHub's value."""
-    return Marks(marks.tree, parse_owner(marks.owner), marks.handle, marks.status)
+    return Marks(parse_owner(marks.owner), marks.handle, marks.status)
 
 
 def _marks(marks: Marks) -> _Marks:
     """`marks` as GitHub keeps them."""
     values = marks.values()
-    return _Marks(
-        tree=marks.tree, owner=values[OWNER_MARK], handle=marks.handle, status=marks.status
-    )
+    return _Marks(owner=values[OWNER_MARK], handle=marks.handle, status=marks.status)
 
 
 def _settings_of(github: MemoryGitHub, org: str) -> dict[str, Any]:

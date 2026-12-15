@@ -52,7 +52,6 @@ themselves.
 
 | Setting | Flag | Variable | Pointer input |
 |---|---|---|---|
-| The tree's ID, which every mark names: a fresh UUID, never changed while the tree's marks stand | `--tree-id` | `TREEPOS_TREE_ID` | `tree-id` |
 | The credential: `fine_grained_pat` or `app_installation` | `--credential` | `TREEPOS_CREDENTIAL` | `credential`, `fine_grained_pat` unless given |
 | The App an `app_installation` signs in as, and its installation, by their IDs | `--app-id`, `--installation-id` | `TREEPOS_APP_ID`, `TREEPOS_INSTALLATION_ID` | `app-id`, `installation-id` |
 | Where each key is: `env:<VAR>`, the variable holding it, repeated and tried in order | `--token`, or `--app-key` for an App | None | None: the jobs read `TREEPOS_TOKEN` and `TREEPOS_APP_KEY` |

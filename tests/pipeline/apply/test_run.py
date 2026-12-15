@@ -8,7 +8,6 @@ import pytest
 from tests.support.github_state import OWNER, live_state, settled_github
 from tests.support.memory_live import signed_in_as
 from tests.support.plans import edited_plan, operation, planned, statuses
-from tests.support.repo import TREE_ID
 from tests.support.runner_repo import RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
@@ -46,13 +45,13 @@ def repo(tmp_path: Path) -> RunnerRepo:
 
 def plan(made: RunnerRepo) -> Any:
     """Plan, write the plan to where `apply` reads it, and return it."""
-    result = plan_result(run_plan(made.top, tree_id=TREE_ID, live=LiveStateFile(made.live)))
+    result = plan_result(run_plan(made.top, live=LiveStateFile(made.live)))
     made.plan.write_text(json.dumps(result), encoding="utf-8")
     return result
 
 
 def apply(made: RunnerRepo) -> Any:
-    return run_apply(made.plan, tree_id=TREE_ID, to=LiveStateFile(made.live))
+    return run_apply(made.plan, to=LiveStateFile(made.live))
 
 
 def test_a_plan_applied_twice_is_refused_the_second_time_as_its_state_has_moved_on(
@@ -131,9 +130,7 @@ def signing_in(tmp_path: Path) -> RunnerRepo:
 
 def plan_against(made: RunnerRepo, services: Services) -> Any:
     """Plan against GitHub, write the plan to where `apply` reads it, and return it."""
-    result = plan_result(
-        run_plan(made.top, tree_id=TREE_ID, live=LiveGitHub(PAT), services=services)
-    )
+    result = plan_result(run_plan(made.top, live=LiveGitHub(PAT), services=services))
     made.plan.write_text(json.dumps(result), encoding="utf-8")
     return result
 
@@ -144,7 +141,7 @@ def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
     made = signing_in(tmp_path)
     services = signed_in_as(github_with_bot(), BOT)
     assert plan_against(made, services)["operations"] != []
-    run = run_apply(made.plan, tree_id=TREE_ID, to=PAT, services=services)
+    run = run_apply(made.plan, to=PAT, services=services)
     assert (run.applied.complete, run.identity) == (True, BOT)
     assert plan_against(made, services)["operations"] == []
 
@@ -157,7 +154,7 @@ def test_a_plan_made_as_another_account_is_refused_before_anything_is_written(
     assert ("create", "team") in planned(plan_against(made, signed_in_as(github, BOT)))
     other = signed_in_as(github, Account(98, "someone-else"))
     with pytest.raises(BootstrapError, match="planned as account 99"):
-        run_apply(made.plan, tree_id=TREE_ID, to=PAT, services=other)
+        run_apply(made.plan, to=PAT, services=other)
     assert github.teams("acme") == {}  # the team the plan creates isn't there
 
 
@@ -169,6 +166,6 @@ def test_an_orgs_settings_planned_against_github_are_applied_as_the_runners_acco
     github.seed_members("acme", [OrgMember(1, "owner"), OrgMember(BOT.id, "member")])
     services = signed_in_as(github, BOT)
     assert ("update", "organization") in planned(plan_against(made, services))
-    run = run_apply(made.plan, tree_id=TREE_ID, to=PAT, services=services)
+    run = run_apply(made.plan, to=PAT, services=services)
     assert run.applied.complete is True
     assert github.settings("acme")["default_repository_permission"] == "none"
