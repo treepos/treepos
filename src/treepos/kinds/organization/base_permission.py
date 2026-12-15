@@ -6,9 +6,10 @@ from collections.abc import Iterator
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.problem import Problem
+from treepos.github.organization.model import Permission
 from treepos.kinds.organization.spec import OrganizationSpec
 
-_WRITES = ("write", "admin")
+_WRITES: frozenset[Permission] = frozenset({"write", "admin"})
 _AT = FieldPath(("spec", "github", "base_permission"))
 
 
