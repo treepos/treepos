@@ -24,6 +24,7 @@ import pytest
 from githubkit import GitHub
 from githubkit.exception import RequestFailed
 from tests.contracts.teams import TeamsContract
+from tests.support.rate_limits import STOP
 from tests.support.sandbox import (
     MARKS,
     ORG,
@@ -55,8 +56,11 @@ pytestmark = MARKS
 def clear(api: TeamsClient, org: str) -> None:
     """Every team in `org` deleted, as GitHub lists them, so an org the reader refuses, such as two
     teams treepos would know as one, is cleared too: children first, since GitHub may still be
-    deleting a parent's children after it answers, and then waited for until none is listed."""
+    deleting a parent's children after it answers, and then waited for until none is listed; none
+    once the run has stopped at a rate limit (`rate_limits.py`)."""
     refuse_unless_sandbox(org)
+    if STOP.stopped:
+        return
     teams = api.teams(org)
     names = {team.name: team for team in teams}
     depth = {team.slug: _depth(team, names) for team in teams}

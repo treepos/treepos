@@ -5,10 +5,10 @@ It needs only a sandbox token that authenticates, with no permission of its own.
 workflow sets it. Signing in as an App isn't run: the sandbox has no App installed.
 """
 
+from tests.support.rate_limits import StoppingAtLimits
 from tests.support.sandbox import MARKS, TOKEN, sandbox
 
 from treepos.adapters.github_api.githubkit_api.session import SessionClient
-from treepos.adapters.github_api.retrying import Retrying
 from treepos.adapters.github_api.sign_in.credential import sign_in
 from treepos.ports.sign_in import Account, FineGrainedPat, Key
 
@@ -25,5 +25,5 @@ def own_account() -> Account:
 
 
 def test_the_token_signs_in_as_its_own_account() -> None:
-    signed = sign_in(FineGrainedPat(), keys(), Retrying())
+    signed = sign_in(FineGrainedPat(), keys(), StoppingAtLimits())
     assert signed.identity == own_account()

@@ -18,6 +18,7 @@ import pytest
 from githubkit import GitHub
 from githubkit.exception import RequestFailed
 
+from tests.support.rate_limits import STOP, StoppingAtLimits
 from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
 from treepos.adapters.github_api.api.organization import OrgData
 from treepos.adapters.github_api.githubkit_api.clients import client
@@ -26,7 +27,6 @@ from treepos.adapters.github_api.githubkit_api.organization import OrgClient
 from treepos.adapters.github_api.githubkit_api.repos import ReposClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
-from treepos.adapters.github_api.retrying import Retrying
 from treepos.adapters.memory_github.store import NEW_ORG
 from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
 from treepos.github.organization.diff import diff
@@ -50,10 +50,12 @@ MARKS = [
 
 def sandbox() -> tuple[Transport, GitHub[Any]]:
     """The adapter's transport over the sandbox, with a retry policy of its own as a run has, and a
-    client for what only a test does, which tries nothing again, as a test does its own waiting."""
+    client for what only a test does, which tries nothing again but a rate limit, as a test does its
+    own waiting; each stopping the run at a rate limit (`rate_limits.py`)."""
     refuse_unless_sandbox(ORG or "unset")
     token = TOKEN or ""
-    return Transport(client(token)), client(token, retrying=Retrying(schedule=()))
+    test_client = client(token, retrying=StoppingAtLimits(schedule=()))
+    return Transport(client(token, retrying=StoppingAtLimits())), test_client
 
 
 def refuse_unless_sandbox(org: str) -> None:
@@ -110,14 +112,18 @@ def eventually[T](read: Callable[[], T], holds: Callable[[T], bool]) -> T:
 
 def _waited(pause: float) -> float:
     """Wait `pause` seconds, and the next pause, half as long again, up to 10 seconds: quick while
-    GitHub is, sparing while it isn't."""
+    GitHub is, sparing while it isn't. Never once the run has stopped at a rate limit."""
+    STOP.refuse_if_stopped()
     time.sleep(pause)
     return min(pause * 1.5, 10.0)
 
 
 def clear_repos(transport: Transport, github: GitHub[Any], org: str) -> None:
-    """Every repo in `org` deleted, and waited for until none is listed."""
+    """Every repo in `org` deleted, and waited for until none is listed; none once the run has
+    stopped at a rate limit (`rate_limits.py`)."""
     refuse_unless_sandbox(org)
+    if STOP.stopped:
+        return
     api = ReposClient(transport)
     for repo in api.repos(org):
         try:
