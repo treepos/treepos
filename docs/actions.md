@@ -4,8 +4,8 @@ A runner repo runs treepos from two workflows of its own, copied from the templa
 package, [`src/treepos/templates`](../src/treepos/templates):
 
 - **The pointer**, `.github/workflows/treepos.yml`, from
-  [`pointer.yml`](../src/treepos/templates/pointer.yml): when to run, such as on a merge to the
-  top file's folder, on a schedule and by hand; which treepos version; [the run's
+  [`pointer.yml`](../src/treepos/templates/pointer.yml): when to run: on a merge that changes the
+  top file's folder or either workflow, on a schedule and by hand; which treepos version; [the run's
   settings](#the-runs-settings); which environment holds the credential's keys; and whether to
   apply.
 - **The jobs file**, `.github/workflows/treepos-build.yml`, from
