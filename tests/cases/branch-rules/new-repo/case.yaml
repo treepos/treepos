@@ -1,0 +1,4 @@
+# web is new, with a branch rule: its ruleset is made once web is.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: all}

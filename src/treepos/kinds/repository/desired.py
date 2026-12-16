@@ -7,7 +7,7 @@ kept in order, so the order they're written in changes nothing. Its provider set
 config's, each left as GitHub has it unless written.
 
 Its config, where it's a node of its own (`repository_config`), is the node it opens
-(`Wanted.declares`).
+(`Wanted.declares`). Each of its config's branch rules is a ruleset, declared where the config is.
 
 A config that's written but wasn't built, such as one whose file can't be read, isn't the same as no
 config: what it says isn't known, so the repo isn't whole.
@@ -25,6 +25,9 @@ from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
+from treepos.github.ruleset.object_type import RULESET_TYPE
+from treepos.kinds.branch_rule import BRANCH_RULE
+from treepos.kinds.branch_rule.ruleset import as_ruleset
 from treepos.kinds.repository.spec import RepositorySpec
 from treepos.kinds.repository_config.spec import RepositoryConfigGitHub, RepositoryConfigSpec
 
@@ -51,6 +54,12 @@ def desired(repository: Built, ctx: DesiredContext) -> Iterator[Wanted[Any]]:
         declares=None if config is None or config.node == repository.node else config.node,
         whole=config is not None or spec.config is None,
     )
+    if config is not None:
+        public = github.visibility == "public"
+        for rule in config.children:
+            if rule.built.placed.definition.kind is BRANCH_RULE:
+                ruleset = as_ruleset(rule.built.placed.spec, spec.github.name, public=public)
+                yield Wanted(RULESET_TYPE, ruleset, config.node)
 
 
 def _settings(config: Built) -> RepositoryConfigGitHub:

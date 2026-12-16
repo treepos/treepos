@@ -1,0 +1,5 @@
+# The first run's plan, applied: api has both rulesets, enforced, with no bypass actors.
+after: branch-rules/first-run
+run: [apply, --live-state, github.yaml]
+exit: 0
+about: all

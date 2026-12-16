@@ -1,7 +1,7 @@
-"""What each plan offers a repo, as GitHub's plans do (research's GitHub facts, `04-repositories`):
-a wiki or auto-merge on one that isn't public only on a paid plan, GitHub taking either write on
-GitHub Free and leaving the setting off, as the sandbox showed. A plan the account can't see is
-none."""
+"""What each plan offers a repo, as GitHub's plans do (research's GitHub facts, `04-repositories`
+and `05-branches-rulesets-and-reviews`): a wiki, auto-merge or rulesets on one that isn't public
+only on a paid plan, GitHub taking a wiki or auto-merge write on GitHub Free and leaving the setting
+off, as the sandbox showed. A plan the account can't see is none."""
 
 from treepos.github.organization.model import FREE
 from treepos.github.repository.model import Visibility

@@ -1,0 +1,42 @@
+kind: organization
+handle: acme
+spec:
+  github: {login: acme, owners: [will], members: [will]}
+  break_glass: [will]
+  people:
+    kind: people
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, handle: will, spec: {id: 1}}
+  repositories:
+    - kind: repository
+      handle: acme-runner
+      spec:
+        github: {name: acme-runner}
+    - kind: repository
+      handle: api
+      spec:
+        github: {name: api}
+        config:
+          kind: policy
+          handle: api-policy
+          spec:
+            rules:
+              - handle: config
+                match: {kind: repository_config}
+                writable: ["*"]
+              - handle: main
+                match: {kind: branch_rule, key: main}
+                writable: ["!github.allow_force_push"]
+            child:
+              kind: repository_config
+              handle: api
+              spec:
+                github:
+                  visibility: public
+                  branches:
+                    - kind: branch_rule
+                      spec: {github: {pattern: main, allow_force_push: true}}
+                    - kind: branch_rule
+                      spec: {github: {pattern: dev, allow_force_push: true}}

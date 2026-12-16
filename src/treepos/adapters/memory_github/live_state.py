@@ -36,6 +36,7 @@ from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.organization.settings import SETTINGS
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
+from treepos.github.ruleset.model import Ruleset
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
 from treepos.github.team.provider import Notification
@@ -84,6 +85,18 @@ class _Member(BaseModel):
     pending: bool = False  # invited, not yet accepted
 
 
+class _Ruleset(BaseModel):
+    """A repo's branch ruleset as GitHub shows it, given its ID when it's read."""
+
+    model_config = STRICT
+    name: str
+    include: Many[str] = ()  # the refs it covers
+    exclude: Many[str] = ()  # and those it leaves out
+    rules: Mapping[str, Mapping[str, JSON]] = {}  # by type, its parameters
+    bypass_actors: Many[JSON] = ()
+    enforcement: str = "active"
+
+
 class _RepoOwn(BaseModel):
     model_config = STRICT
     id: Annotated[int, Field(ge=1)]  # GitHub's, which marks name an owner by, so it's kept
@@ -92,6 +105,7 @@ class _RepoOwn(BaseModel):
     topics: Many[str] = ()
     archived: bool = False
     properties: Mapping[str, str | Many[str]] = {}  # its custom property values
+    rulesets: Many[_Ruleset] = ()  # its branch rulesets
 
 
 class _Repo(ProviderSettings, _RepoOwn):
@@ -184,6 +198,7 @@ def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
             github.seed_members(org, members)
             github.seed_team_members(org, in_teams)
             github.seed_repos(org, repos)
+            _seed_rulesets(github, org, settings.repos)
             defined = (
                 Definition(n, **p.model_dump()) for n, p in settings.custom_properties.items()
             )
@@ -194,6 +209,28 @@ def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
         except (ValueError, WriteRefused) as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
+
+
+def _seed_rulesets(github: MemoryGitHub, org: str, repos: Iterable[_Repo]) -> None:
+    """Each repo's rulesets, each given the next ID; two in a repo with one name GitHub never
+    holds, so they're refused."""
+    held = github.rulesets(org)
+    for repo in repos:
+        rulesets = held.setdefault(repo.id, {})
+        for each in repo.rulesets:
+            if any(r.name == each.name for r in rulesets.values()):
+                raise ValueError(f"repo {repo.name} has two rulesets named {each.name}")
+            made = github.new_ruleset_id()
+            rulesets[made] = Ruleset(
+                repo.name,
+                each.name,
+                tuple(each.include),
+                each.rules,
+                tuple(each.bypass_actors),
+                each.enforcement,
+                made,
+                tuple(each.exclude),
+            )
 
 
 def _problem(file: str, error: ErrorDetails, lines: Mapping[str, int]) -> str:
@@ -250,6 +287,17 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
                 topics=repo.topics,
                 archived=repo.archived,
                 properties=repo.properties,
+                rulesets=tuple(
+                    _Ruleset(
+                        name=r.name,
+                        include=r.include,
+                        exclude=r.exclude,
+                        rules=r.rules,
+                        bypass_actors=r.bypass,
+                        enforcement=r.enforcement,
+                    )
+                    for r in github.rulesets(org).get(repo.id or 0, {}).values()
+                ),
                 **repo.provider.model_dump(),
             )
             for repo in github.repos(org).values()

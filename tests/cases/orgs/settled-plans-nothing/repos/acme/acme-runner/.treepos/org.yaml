@@ -36,4 +36,10 @@ spec:
           kind: repository_config
           handle: docs
           spec:
-            github: {description: The docs, has_wiki: false, delete_branch_on_merge: true}
+            github:
+              description: The docs
+              has_wiki: false
+              delete_branch_on_merge: true
+              branches:
+                - kind: branch_rule
+                  spec: {github: {pattern: main, pull_request: {approvals: 1}}}

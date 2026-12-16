@@ -15,6 +15,7 @@ from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.api.team_members import TeamMemberData
+from treepos.core.json import JSON
 from treepos.github.mark_properties.model import Definition
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.provider import PRIVATE, PROFILE
@@ -27,6 +28,17 @@ from treepos.github.team_member.model import TeamMember
 ORG = "acme"
 OWNER, ALICE, BOB = OrgMember(1, "owner"), OrgMember(2, "member"), OrgMember(3, "member")
 ENG, DEVS = Team("Eng", "closed"), Team("devs", "closed", "eng")
+BODY: dict[str, JSON] = {
+    "name": "main",
+    "target": "branch",
+    "enforcement": "active",
+    "bypass_actors": [],
+    "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
+    "rules": [
+        {"type": "deletion"},
+        {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
+    ],
+}
 GIVEN = (
     Definition("team", "string"),
     Definition("tier", "single_select", ("a", "b"), values_editable_by="org_and_repo_actors"),
@@ -289,6 +301,10 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
     "update": lambda api: api.update_repo(ORG, "web", {"has_wiki": False}),
     "topics": lambda api: api.set_topics(ORG, "web", ("a",)),
     "properties": lambda api: api.set_properties(ORG, "web", VALUES),
+    "rulesets": lambda api: api.rulesets(ORG, "web"),
+    "create a ruleset": lambda api: api.create_ruleset(ORG, "web", BODY),
+    "update a ruleset": lambda api: api.update_ruleset(ORG, "web", 1, BODY),
+    "delete a ruleset": lambda api: api.delete_ruleset(ORG, "web", 1),
 }
 
 
@@ -323,6 +339,7 @@ REFUSED: dict[str, Callable[[FakeGitHubApi], object]] = {
     "moved under no such parent team": lambda api: api.update_team(
         ORG, "eng", {"parent_team_id": 99}
     ),
+    "a ruleset for no branches": lambda api: api.create_ruleset(ORG, "api", {"name": "x"}),
 }
 
 
@@ -336,6 +353,26 @@ def test_a_write_the_in_memory_github_refuses_is_a_422(
         repos=[repo("api"), repo("old", archived=True)],
     )
     assert status_of(lambda: call(api)) == 422
+
+
+def test_a_ruleset_that_isnt_there_is_a_404() -> None:
+    api = fake(repos=[repo("api")])
+    assert status_of(lambda: api.update_ruleset(ORG, "api", 99, BODY)) == 404
+    assert status_of(lambda: api.delete_ruleset(ORG, "api", 99)) == 404
+
+
+def test_a_ruleset_is_read_back_with_the_bypass_actors_and_enforcement_sent() -> None:
+    api = fake(repos=[repo("api", visibility="public")])
+    actor: JSON = {"actor_id": 5, "actor_type": "Team", "bypass_mode": "always"}
+    api.create_ruleset(ORG, "api", {**BODY, "bypass_actors": [actor], "enforcement": "evaluate"})
+    [read] = api.rulesets(ORG, "api")
+    assert (read.name, read.include, read.bypass, read.enforcement) == (
+        "main",
+        ("refs/heads/main",),
+        (actor,),
+        "evaluate",
+    )
+    assert read.rules == {"deletion": {}, "pull_request": {"required_approving_review_count": 1}}
 
 
 # --- the in-memory GitHub's rules, which the fake leaves to it ----------------------------------

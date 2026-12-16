@@ -17,6 +17,7 @@ from treepos.github.organization.model import FREE
 from treepos.github.organization.provider import TEXT
 from treepos.github.repository.address import at
 from treepos.github.repository.model import Repo
+from treepos.github.ruleset.model import Ruleset
 from treepos.github.team.model import Team
 from treepos.github.team.nesting import nests
 from treepos.github.team_member.model import Role as TeamRole
@@ -47,10 +48,13 @@ class MemoryGitHub:
         self._in_teams: dict[str, dict[tuple[int, int], TeamRole]] = {o: {} for o in self._teams}
         self._repos: dict[str, dict[int, Repo]] = {org: {} for org in self._teams}
         self._properties: dict[str, dict[str, Definition]] = {o: {} for o in self._teams}
+        # by org, each repo's rulesets by the repo's ID, each by its own
+        self._rulesets: dict[str, dict[int, dict[int, Ruleset]]] = {o: {} for o in self._teams}
         self.plans: dict[str, str | None] = dict.fromkeys(self._teams, FREE)
         self._settings: dict[str, dict[str, object]] = {o: dict(NEW_ORG) for o in self._teams}
         self._ids = count(1)
         self._repo_ids = count(1)  # GitHub numbers repos apart from teams
+        self._ruleset_ids = count(1)
 
     @property
     def orgs(self) -> tuple[str, ...]:
@@ -139,6 +143,15 @@ class MemoryGitHub:
         """The custom property definitions the org holds, by name, for its writers to change."""
         self.members(org)
         return self._properties[org]
+
+    def rulesets(self, org: str) -> dict[int, dict[int, Ruleset]]:
+        """The org's rulesets, by their repo's ID, each by its own, for its readers and writers to
+        change."""
+        self.members(org)
+        return self._rulesets[org]
+
+    def new_ruleset_id(self) -> int:
+        return next(self._ruleset_ids)
 
     def seed_repos(self, org: str, repos: Iterable[Repo]) -> None:
         """Start the org with these repos, as if made earlier, each keeping its ID or given the

@@ -1,0 +1,34 @@
+kind: organization
+handle: acme
+spec:
+  github: {login: acme, owners: [will], members: [will]}
+  break_glass: [will]
+  people:
+    kind: people
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, handle: will, spec: {id: 1}}
+  repositories:
+    - kind: repository
+      handle: acme-runner
+      spec:
+        github: {name: acme-runner}
+    - kind: repository
+      handle: api
+      spec:
+        github: {name: api2}
+        previously: [api]
+        config:
+          kind: repository_config
+          handle: api
+          spec:
+            github:
+              visibility: public
+              branches:
+                - kind: branch_rule
+                  spec:
+                    github:
+                      pattern: main
+                      pull_request: {approvals: 1, merge_methods: [squash]}
+                      status_checks: {strict: true, checks: [{context: ci}]}

@@ -1,0 +1,1 @@
+warning ruleset_undeclared acme: repo api's ruleset Protect releases isn't a branch rule any node declares, so it's deleted, and the protection it gives with it: declare it as a branch rule to keep it

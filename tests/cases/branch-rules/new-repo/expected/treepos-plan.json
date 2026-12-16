@@ -1,0 +1,80 @@
+{
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [],
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "create",
+      "target": {
+        "kind": "repository",
+        "org": "acme",
+        "name": "web"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "visibility": "public",
+        "topics": [],
+        "marks": {
+          "treepos_owner": "org",
+          "treepos_handle": "web",
+          "treepos_status": "managed",
+          "treepos_marks": "1"
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "create",
+      "target": {
+        "kind": "ruleset",
+        "org": "acme",
+        "repo": "web",
+        "name": "treepos branch: main"
+      },
+      "preconditions": {
+        "absent": true
+      },
+      "changes": {
+        "include": [
+          "refs/heads/main"
+        ],
+        "rules": {
+          "pull_request": {
+            "required_approving_review_count": 1,
+            "dismiss_stale_reviews_on_push": false,
+            "require_last_push_approval": false,
+            "required_review_thread_resolution": false,
+            "require_code_owner_review": false,
+            "allowed_merge_methods": [
+              "squash"
+            ]
+          },
+          "required_status_checks": {
+            "strict_required_status_checks_policy": true,
+            "do_not_enforce_on_create": false,
+            "required_status_checks": [
+              {
+                "context": "ci"
+              }
+            ]
+          },
+          "non_fast_forward": {},
+          "deletion": {}
+        }
+      },
+      "needs": [
+        1
+      ]
+    }
+  ]
+}
