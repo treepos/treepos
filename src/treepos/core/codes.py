@@ -202,7 +202,7 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         "the run signed in with {key}", Severity.INFO, Effect.REPORT
     ),
     Code.CREDENTIAL_KEY_UNAUTHENTICATED: CodeInfo(
-        "an earlier key didn't authenticate, so the run signed in with {key}",
+        "the run signed in with {key}, as the keys before it didn't authenticate",
         Severity.WARNING,
         Effect.REPORT,
     ),
