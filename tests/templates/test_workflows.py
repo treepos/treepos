@@ -60,6 +60,13 @@ def test_every_action_a_template_uses_is_pinned_by_sha(name: str) -> None:
     assert all(PINNED.fullmatch(u) for u in actions(name)), actions(name)
 
 
+def test_the_pointer_runs_on_a_merge_to_the_config_or_either_workflow() -> None:
+    push = load(TEMPLATES / "pointer.yml")["on"]["push"]
+    assert push["branches"] == ["main"]
+    workflows = {".github/workflows/treepos.yml", LOCAL_BUILD.removeprefix("./")}
+    assert set(push["paths"]) == {".treepos/**", *workflows}
+
+
 def test_the_pointer_calls_the_repos_own_build_with_its_secrets_and_version() -> None:
     (job,) = load(TEMPLATES / "pointer.yml")["jobs"].values()
     assert job["uses"] == LOCAL_BUILD
