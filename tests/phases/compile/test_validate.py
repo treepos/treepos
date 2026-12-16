@@ -40,7 +40,7 @@ class Label(Spec):
 CATALOGUE = Catalogue.build(
     [
         Kind(name="widget", role=Role.OBJECT, spec=Widget),
-        Kind(name="label", role=Role.ENTRY, spec=Label),
+        Kind(name="label", role=Role.ENTRY, spec=Label, key=lambda label: label.text),
     ]
 )
 

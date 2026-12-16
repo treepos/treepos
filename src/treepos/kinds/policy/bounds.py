@@ -19,7 +19,7 @@ from typing import Any
 from treepos.core.codes import Severity
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath
-from treepos.framework.bounded import Bounded, Written
+from treepos.framework.bounded import Bounded, Holding, Written
 from treepos.framework.built import Built
 from treepos.framework.kind import Role
 from treepos.framework.pass_through import Wrapping
@@ -28,7 +28,7 @@ from treepos.framework.problem import Problem
 from treepos.kinds.policy.defaults import Filled, fill, related
 from treepos.kinds.policy.evaluate.checks import applies, holds
 from treepos.kinds.policy.evaluate.matches import matches
-from treepos.kinds.policy.evaluate.target import Target
+from treepos.kinds.policy.evaluate.target import Target, target_of
 from treepos.kinds.policy.evaluate.values import effective, held_paths
 from treepos.kinds.policy.evaluate.writable import writable
 from treepos.kinds.policy.patterns.field_path import EACH, Concrete, FieldPathPattern, field_path
@@ -41,7 +41,8 @@ def bounds(chain: Sequence[Wrapping], written: Written) -> Bounded:
     placed, what = written.placed, named(written.placed)
     if placed.definition.kind.role is Role.REF:
         return Bounded(placed, tuple(_checked(chain, placed, placed, (), ())))
-    filling = fill(chain, placed, written.spec)
+    holders = written.holders
+    filling = fill(chain, placed, written.spec, holders)
     problems = list(filling.problems)
     ends, filled = placed, filling.filled
     if filled:
@@ -52,7 +53,7 @@ def bounds(chain: Sequence[Wrapping], written: Written) -> Bounded:
         else:
             ends = outcome.value
             problems += _caused(outcome.findings, filled)
-    problems += _checked(chain, placed, ends, filled, filling.blocked)
+    problems += _checked(chain, placed, ends, filled, filling.blocked, holders)
     return Bounded(ends, tuple(problems))
 
 
@@ -62,9 +63,13 @@ def _checked(
     ends: Placed[Any],
     filled: Sequence[Filled],
     blocked: Sequence[Filled],
+    holders: Sequence[Holding] = (),
 ) -> Iterator[Problem]:
-    """Steps 1 to 3 on `placed`, as its file writes it, which ends up as `ends`."""
-    policies = [(w.wrapper, spec_of(w.wrapper), Target(ends, w.depth)) for w in chain]
+    """Steps 1 to 3 on `placed`, as its file writes it, which ends up as `ends`, held by
+    `holders`."""
+    policies = [
+        (w.wrapper, spec_of(w.wrapper), target_of(ends, w.depth, holders, w.wrapper)) for w in chain
+    ]
     refused: list[Concrete] = []
     what = named(placed)
     is_ref = placed.definition.kind.role is Role.REF

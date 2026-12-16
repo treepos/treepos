@@ -29,6 +29,10 @@ class Role(Enum):
         return self in (Role.OBJECT, Role.REF, Role.PASS_THROUGH)
 
 
+def _as_written(key: str) -> str:
+    return key
+
+
 @dataclass(frozen=True, kw_only=True)
 class Kind[M: Spec](Parts):
     """A kind: its name, its role, its spec, and its parts for each phase."""
@@ -40,6 +44,11 @@ class Kind[M: Spec](Parts):
     # For a kind that's a node only sometimes, as a repository's config is: whether one is, by
     # its spec. One a ref brings in from a file of its own is a node whatever it holds.
     node_when: Callable[[Any], bool] | None = None
+    # For an entry, and only an entry: its key, from its spec, as its file writes it, and how its
+    # kind compares keys, as GitHub compares the names they are, two keys being one where
+    # `compared` gives one value.
+    key: Callable[[Any], str] | None = None
+    compared: Callable[[str], str] = _as_written
 
     @property
     def may_be_node(self) -> bool:

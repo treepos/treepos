@@ -40,11 +40,9 @@ def test_a_pattern_or_depth_research_refuses_is_refused(fields: dict[str, Any], 
         Match.model_validate(fields)
 
 
-def test_neither_a_match_nor_an_exclude_takes_a_key_while_nothing_has_one() -> None:
-    with pytest.raises(ValidationError, match=r"key\n  Extra inputs are not permitted"):
-        Match.model_validate({"kind": "team", "key": "main"})
-    with pytest.raises(ValidationError, match=r"key\n  Extra inputs are not permitted"):
-        Exclude.model_validate({"key": "main"})
+def test_a_match_and_an_exclude_each_take_one_key_or_a_list_of_them() -> None:
+    assert Match.model_validate({"kind": "branch_rule", "key": "main"}).key == ("main",)
+    assert Exclude.model_validate({"key": ["main", "dev"]}).key == ("main", "dev")
 
 
 def test_its_kinds_and_handles_are_each_held_once() -> None:

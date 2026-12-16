@@ -2,7 +2,8 @@
 depth, each a value or a list of them, any of which may match.
 
 A handle is matched by a name pattern. `exclude` is the shape of `match` with every field optional,
-and takes its matches back out. Matching an entry by its key arrives with the first kind of entry.
+and takes its matches back out. An entry is matched by its key, compared as its kind compares
+keys, and never by its handle, a label; `key` never matches an object.
 """
 
 from typing import Annotated
@@ -19,6 +20,7 @@ class _Selecting(Spec):
     """The fields `match` and `exclude` share, but for `kind`, which only `match` requires."""
 
     handle: OneOrSet[NamePatternText] | None = None
+    key: OneOrSet[str] | None = None  # an entry's, exactly: no pattern, as keys are GitHub's
     depth: Annotated[int, Field(ge=0)] | None = None  # nodes below the child; none, any depth
 
 

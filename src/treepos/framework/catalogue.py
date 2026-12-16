@@ -34,6 +34,8 @@ class Catalogue:
                 )
             if kind.name in compiled:
                 raise DefinitionError(f"{kind.name} is declared twice")
+            if (kind.role is Role.ENTRY) != (kind.key is not None):
+                raise DefinitionError(f"{kind.name}: an entry has a key, and nothing else does")
             compiled[kind.name] = compile_kind(kind)
         check_held_kinds(compiled)
         check_interfaces(compiled)
