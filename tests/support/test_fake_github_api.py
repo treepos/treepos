@@ -373,9 +373,16 @@ def test_defining_properties_defines_those_sent_and_no_other_each_as_sent(
 def test_a_definition_given_again_replaces_the_one_the_org_has() -> None:
     api = fake()
     api.define_properties(ORG, GIVEN)
-    changed = replace(GIVEN[0], required=True)
+    changed = replace(GIVEN[0], required=True, default_value="x")
     api.define_properties(ORG, (changed,))
     assert api.property_definitions(ORG) == sorted([changed, GIVEN[1]], key=lambda d: d.name)
+
+
+def test_a_required_definition_with_no_default_value_is_unprocessable() -> None:
+    api = fake()
+    with pytest.raises(ApiError) as refused:
+        api.define_properties(ORG, (replace(GIVEN[0], required=True),))
+    assert refused.value.status == 422
 
 
 def test_a_property_the_org_defines_by_name_is_a_plain_string() -> None:

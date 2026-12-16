@@ -81,6 +81,10 @@ def test_an_org_written_with_no_teams_has_none() -> None:
             "role",
         ),
         ("orgs: {acme: {members: [{id: 7}, {id: 7, role: owner}]}}", "acme: account 7 is seeded"),
+        (
+            "orgs: {acme: {custom_properties: {team: {value_type: string, required: true}}}}",
+            "acme: required with no default value: team",
+        ),
     ],
     ids=[
         "not yaml",
@@ -95,6 +99,7 @@ def test_an_org_written_with_no_teams_has_none() -> None:
         "a team member twice",
         "a team role GitHub has no",
         "an account twice",
+        "a required property with no default",
     ],
 )
 def test_a_state_github_couldnt_hold_is_refused_saying_why(text: str, says: str) -> None:

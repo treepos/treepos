@@ -17,7 +17,7 @@ from treepos.github.mark_properties.operations import (
     DefineMarkProperties,
     MarkPropertiesOperation,
 )
-from treepos.ports.github import Reader, ReadError, Writer
+from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
 TEAM = Definition("team", "string")
@@ -56,9 +56,15 @@ class MarkPropertiesContract(Settles):
 
     def test_defining_one_that_is_defined_already_replaces_it(self) -> None:
         reader, writer = self.make([TEAM, TIER])
-        replaced = replace(TEAM, required=True)
+        replaced = replace(TEAM, required=True, default_value="none")
         writer.run(self.org, DefineMarkProperties((replaced,)))  # GitHub's call creates or updates
         self.settled(lambda: self._reads(reader, [replaced, TIER]))
+
+    def test_defining_a_required_one_with_no_default_value_is_refused(self) -> None:
+        reader, writer = self.make([])
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, DefineMarkProperties((replace(TEAM, required=True),)))
+        self.settled(lambda: self._reads(reader, []))
 
     def _reads(self, reader: Reader[MarkProperties], defined: Iterable[Definition]) -> None:
         read = reader.read(self.org)

@@ -6,12 +6,13 @@ GitHub keeps them, a parent written before its children and each with its member
 them, the org's members and invitees, each by account ID, its repos, each with its ID, settings,
 provider settings and custom property values, as GitHub shows them, and the custom properties it
 defines. A repo's ID is written, since its marks name an owner by its ID; a team's isn't. Each team
-is made through the in-memory GitHub's own writer, so a state GitHub couldn't hold is refused, and
-given GitHub's next ID, as GitHub would; an account listed twice in the org or in a team, or in a
-team and not the org, is refused too, and so are two repos with one name or ID. A state is written
-back in the same form, from the same models, so applying a plan to the file it was made from leaves
-the file as GitHub would be. The text is parsed and written by the functions a caller gives, as no
-adapter imports another. The form `import` writes, objects of the kinds, replaces it."""
+is made, and the custom properties defined, through the in-memory GitHub's own writers, so a state
+GitHub couldn't hold is refused, and each team given GitHub's next ID, as GitHub would; an account
+listed twice in the org or in a team, or in a team and not the org, is refused too, and so are two
+repos with one name or ID. A state is written back in the same form, from the same models, so
+applying a plan to the file it was made from leaves the file as GitHub would be. The text is parsed
+and written by the functions a caller gives, as no adapter imports another. The form `import`
+writes, objects of the kinds, replaces it."""
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict
@@ -20,6 +21,7 @@ from typing import Annotated, Any, Protocol
 from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
+from treepos.adapters.memory_github.mark_properties import MarkPropertiesWriter
 from treepos.adapters.memory_github.store import NEW_ORG, MemoryGitHub
 from treepos.adapters.memory_github.teams import NOTIFIED, TeamsWriter
 from treepos.core.json import JSON
@@ -27,6 +29,7 @@ from treepos.core.paths import FieldPath
 from treepos.framework.many import Many
 from treepos.framework.spec import STRICT
 from treepos.github.mark_properties.model import Definition, ValueType
+from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.organization.model import FREE, Permission
 from treepos.github.organization.provider import OrgProviderSettings
@@ -181,16 +184,14 @@ def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
             github.seed_members(org, members)
             github.seed_team_members(org, in_teams)
             github.seed_repos(org, repos)
-            github.properties(org).update(
-                {
-                    name: Definition(name, **p.model_dump())
-                    for name, p in settings.custom_properties.items()
-                }
+            defined = (
+                Definition(n, **p.model_dump()) for n, p in settings.custom_properties.items()
             )
+            MarkPropertiesWriter(github).run(org, DefineMarkProperties(tuple(defined)))
             github.plans[org] = settings.plan
             written = {name: getattr(settings, name) for name in SETTINGS}
             github.settings(org).update({k: v for k, v in written.items() if v is not None})
-        except ValueError as error:
+        except (ValueError, WriteRefused) as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
 

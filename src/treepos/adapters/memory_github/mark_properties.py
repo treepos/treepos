@@ -2,7 +2,8 @@
 
 The rules are the mark properties contract's (tests/contracts/mark_properties.py): an org lists
 the definitions it holds, each as defined; defining some creates or updates each of them, as
-GitHub's call does, and no other.
+GitHub's call does, and no other. A definition that's required with no default value is
+refused, as GitHub refuses it, and none is defined.
 """
 
 from collections.abc import Mapping
@@ -30,4 +31,8 @@ class MarkPropertiesWriter:
             defined = self._github.properties(org)
         except ReadError as error:
             raise WriteRefused(str(error)) from error
+        if lacking := [
+            d.name for d in operation.definitions if d.required and d.default_value is None
+        ]:
+            raise WriteRefused(f"required with no default value: {', '.join(lacking)}")
         defined.update({d.name: d for d in operation.definitions})

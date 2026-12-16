@@ -1,12 +1,15 @@
 """The fake of GitHub's custom property definitions endpoints.
 
 It owns nothing the in-memory GitHub doesn't hold: it lists the definitions the org holds, and
-defining sets each definition sent, and only those, as GitHub's call creates or updates each, so
-an adapter sending the wrong ones is read back as defined otherwise.
+defines them through the in-memory GitHub's writer, which keeps GitHub's rules. That sets each
+definition sent, and only those, so an adapter sending the wrong ones is read back as defined
+otherwise.
 """
 
 from tests.support.fake_github_api.shared import SharedFake
+from treepos.adapters.memory_github.mark_properties import MarkPropertiesWriter
 from treepos.github.mark_properties.model import Definition
+from treepos.github.mark_properties.operations import DefineMarkProperties
 
 
 class FakeMarkPropertiesApi:
@@ -21,4 +24,5 @@ class FakeMarkPropertiesApi:
     def define_properties(self, org: str, definitions: tuple[Definition, ...]) -> None:
         self.shared.call_writing("define_properties", org, definitions)
         self.shared.known(org)
-        self.shared.github.properties(org).update({d.name: d for d in definitions})
+        writer = MarkPropertiesWriter(self.shared.github)
+        self.shared.write(lambda: writer.run(org, DefineMarkProperties(definitions)))
