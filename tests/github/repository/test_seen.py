@@ -2,7 +2,7 @@
 
 from tests.support.repo import MARKS, repo
 
-from treepos.github.repository.settings import as_seen
+from treepos.github.repository.seen import as_seen
 
 
 def test_a_repo_as_seen_is_its_id_and_settings_not_its_marks_or_whether_its_archived() -> None:

@@ -1,7 +1,7 @@
 """A repo's operations read back from the plan format, exactly as written, and nothing else."""
 
 import pytest
-from tests.support.repo_operations import BY_ID, CASES, IDS, VALUES
+from tests.support.repo_operations import BY_ID, CASES, IDS, WRITTEN
 
 from treepos.core.json import JSON
 from treepos.framework.described import Described
@@ -65,21 +65,21 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
         ),
         (
             # the shape a plan of result format 0.4.0 carries
-            Described("mark", BY_ID, {"marks": None}, {"marks": VALUES | {"treepos_tree": "1"}}),
+            Described("mark", BY_ID, {"marks": None}, {"marks": WRITTEN | {"treepos_tree": "1"}}),
             "marks are its treepos_owner",
         ),
         (
             Described(
-                "mark", BY_ID, {"marks": None}, {"marks": VALUES | {"treepos_status": "lost"}}
+                "mark", BY_ID, {"marks": None}, {"marks": WRITTEN | {"treepos_status": "lost"}}
             ),
             "marks can't be read",
         ),
         (
-            Described("mark", BY_ID, {"marks": None}, {"marks": VALUES | {"treepos_owner": None}}),
+            Described("mark", BY_ID, {"marks": None}, {"marks": WRITTEN | {"treepos_owner": None}}),
             "marks have no owner, and it names none",
         ),
         (
-            Described("mark", BY_ID, {"marks": None}, {"owner": 7, "marks": VALUES}),
+            Described("mark", BY_ID, {"marks": None}, {"owner": 7, "marks": WRITTEN}),
             "owner is a repo's name, not 7",
         ),
         (
@@ -87,7 +87,7 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
                 "archive",
                 BY_ID,
                 {"marks": None, "archived": False},
-                {"owner": "x", "marks": VALUES},
+                {"owner": "x", "marks": WRITTEN},
             ),
             "archive sets marks, not marks, owner",
         ),
@@ -95,19 +95,19 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
             Described("create", CREATE, {"absent": True}, CREATING | {"owner": "data"}),
             "marks are its treepos_owner",
         ),
-        (Described("mark", BY_ID, {}, {"marks": VALUES}), "mark expects marks"),
+        (Described("mark", BY_ID, {}, {"marks": WRITTEN}), "mark expects marks"),
         (
-            Described("archive", BY_ID, {"marks": None, "archived": "no"}, {"marks": VALUES}),
+            Described("archive", BY_ID, {"marks": None, "archived": "no"}, {"marks": WRITTEN}),
             "archived is true or false",
         ),
-        (Described("restore", BY_ID, {"archived": True}, {"marks": VALUES}), "changes nothing"),
+        (Described("restore", BY_ID, {"archived": True}, {"marks": WRITTEN}), "changes nothing"),
         (Described("delete", BY_ID, {}, {}), "delete isn't an operation"),
         (
-            Described("mark", BY_ID | {"kind": "team"}, {"marks": None}, {"marks": VALUES}),
+            Described("mark", BY_ID | {"kind": "team"}, {"marks": None}, {"marks": WRITTEN}),
             "targets a team, not a repo",
         ),
         (
-            Described("mark", BY_ID | {"repo_id": "9"}, {"marks": None}, {"marks": VALUES}),
+            Described("mark", BY_ID | {"repo_id": "9"}, {"marks": None}, {"marks": WRITTEN}),
             "repo_id, a number",
         ),
     ],

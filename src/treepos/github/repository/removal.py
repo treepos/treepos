@@ -12,8 +12,9 @@ from dataclasses import replace
 from treepos.framework.run import Run
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo
-from treepos.github.repository.operations import ArchiveRepo, RepoOperation, SetMarks
+from treepos.github.repository.operations import ArchiveRepo, RepoOperation, SetProperties
 from treepos.github.repository.owner import ORG
+from treepos.github.repository.property_values import values_of
 from treepos.github.values.marks import REMOVED
 
 
@@ -29,8 +30,9 @@ def _remove(repo: Repo) -> tuple[RepoOperation, ...]:
     if repo.archived and repo.marks == marks:
         return ()
     if repo.archived:
-        return (SetMarks(repo.name, marks, expect=marked(repo)),)
-    return (ArchiveRepo(repo.name, marks, expect=marked(repo) | {"archived": False}),)
+        return (SetProperties(repo.name, values_of(marks), expect=marked(repo)),)
+    expect = marked(repo) | {"archived": False}
+    return (ArchiveRepo(repo.name, values_of(marks), expect=expect),)
 
 
 def marked(repo: Repo) -> dict[str, object]:

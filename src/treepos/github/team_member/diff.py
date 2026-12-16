@@ -1,6 +1,6 @@
 """A team member's diff: someone not in the team is added, and a maintainer wanted as a plain
 member made one. One wanted as a maintainer is left as GitHub has them, since no write treepos
-makes promotes anyone."""
+makes promotes anyone. Someone pending is in the team already: they're left to accept."""
 
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.operations import Add, Demote, TeamMemberOperation

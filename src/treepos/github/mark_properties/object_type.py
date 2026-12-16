@@ -1,6 +1,7 @@
 """The mark properties as an object type: one set per org, defined once and never removed."""
 
 from treepos.framework.object_type import ObjectType
+from treepos.github.mark_properties.as_read import as_read
 from treepos.github.mark_properties.describe import describe
 from treepos.github.mark_properties.diff import diff, remove
 from treepos.github.mark_properties.model import ADDRESS, MarkProperties
@@ -17,6 +18,7 @@ MARK_PROPERTIES_TYPE = ObjectType[MarkProperties, MarkPropertiesOperation](
     remove=remove,
     describe=describe,
     read_back=read_back,
+    as_read=as_read,
     unmet=unmet,
     provides=provides,
 )

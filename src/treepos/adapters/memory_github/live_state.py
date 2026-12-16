@@ -4,36 +4,37 @@ Interim, and GitHub-shaped: each org by login, with its plan, GitHub Free unless
 where the account can't see it, its settings, GitHub's for a new org unless written, its teams as
 GitHub keeps them, a parent written before its children and each with its members as GitHub holds
 them, the org's members and invitees, each by account ID, its repos, each with its ID, settings,
-provider settings and marks, and the custom properties it defines. A repo's ID is written, since
-marks name an owner by its ID; a team's isn't. Each team is made through the in-memory GitHub's own
-writer, so a state GitHub couldn't hold is refused, and given GitHub's next ID, as GitHub would; an
-account listed twice in the org or in a team, or in a team and not the org, is refused too, and so
-are two repos with one name or ID. A state is written back in the same form, from the same models,
-so applying a plan to the file it was made from leaves the file as GitHub would be. The text is
-parsed and written by the functions a caller gives, as no adapter imports another. The form
-`import` writes, objects of the kinds, replaces it."""
+provider settings and custom property values, as GitHub shows them, and the custom properties it
+defines. A repo's ID is written, since its marks name an owner by its ID; a team's isn't. Each team
+is made, and the custom properties defined, through the in-memory GitHub's own writers, so a state
+GitHub couldn't hold is refused, and each team given GitHub's next ID, as GitHub would; an account
+listed twice in the org or in a team, or in a team and not the org, is refused too, and so are two
+repos with one name or ID. A state is written back in the same form, from the same models, so
+applying a plan to the file it was made from leaves the file as GitHub would be. The text is parsed
+and written by the functions a caller gives, as no adapter imports another. The form `import`
+writes, objects of the kinds, replaces it."""
 
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import asdict
 from typing import Annotated, Any, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
+from treepos.adapters.memory_github.mark_properties import MarkPropertiesWriter
 from treepos.adapters.memory_github.store import NEW_ORG, MemoryGitHub
 from treepos.adapters.memory_github.teams import NOTIFIED, TeamsWriter
 from treepos.core.json import JSON
 from treepos.core.paths import FieldPath
 from treepos.framework.many import Many
-from treepos.framework.sets import Set
 from treepos.framework.spec import STRICT
+from treepos.github.mark_properties.model import Definition, ValueType
+from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.model import OrgMember, Role
 from treepos.github.organization.model import FREE, Permission
 from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.organization.settings import SETTINGS
-from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo, Visibility
-from treepos.github.repository.owner import PATTERN as OWNER
-from treepos.github.repository.owner import parse as parse_owner
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
@@ -42,8 +43,6 @@ from treepos.github.team.slug import slug
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
 from treepos.github.values.account_id import AccountId
-from treepos.github.values.marks import OWNER as OWNER_MARK
-from treepos.github.values.marks import Status
 from treepos.ports.github import WriteRefused
 from treepos.ports.renderer import Rendered, RenderFailure
 
@@ -85,13 +84,6 @@ class _Member(BaseModel):
     pending: bool = False  # invited, not yet accepted
 
 
-class _Marks(BaseModel):
-    model_config = STRICT
-    owner: Annotated[str, Field(pattern=f"^({OWNER.pattern})$")]
-    handle: str
-    status: Status = "managed"
-
-
 class _RepoOwn(BaseModel):
     model_config = STRICT
     id: Annotated[int, Field(ge=1)]  # GitHub's, which marks name an owner by, so it's kept
@@ -99,7 +91,7 @@ class _RepoOwn(BaseModel):
     visibility: Visibility = "private"
     topics: Many[str] = ()
     archived: bool = False
-    marks: _Marks | None = None
+    properties: Mapping[str, str | Many[str]] = {}  # its custom property values
 
 
 class _Repo(ProviderSettings, _RepoOwn):
@@ -116,6 +108,18 @@ class _OrgOwn(BaseModel):
     members_can_create_private_repositories: bool | None = None
 
 
+class _Property(BaseModel):
+    """A custom property's definition as GitHub lists it, each setting left out where it's GitHub's
+    default."""
+
+    model_config = STRICT
+    value_type: ValueType
+    allowed_values: Many[str] | None = None
+    values_editable_by: str | None = "org_actors"
+    required: bool | None = False
+    default_value: str | None = None
+
+
 class _Org(OrgProviderSettings, _OrgOwn):
     """An org: its plan, its settings under GitHub's names, each left out where it's as GitHub
     gives a new org, then its teams, members, repos and custom properties."""
@@ -123,7 +127,7 @@ class _Org(OrgProviderSettings, _OrgOwn):
     teams: Many[_Team] = ()
     members: Many[_Member] = ()
     repos: Many[_Repo] = ()
-    custom_properties: Set[str] = ()  # the names the org defines, treepos's marks among them
+    custom_properties: Mapping[str, _Property] = {}  # by name, as the org defines them
 
 
 class _State(BaseModel):
@@ -171,7 +175,7 @@ def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
                 tuple(r.topics),
                 r.archived,
                 r.id,
-                None if r.marks is None else _read_marks(r.marks),
+                properties=r.properties,
                 provider=ProviderSettings(**{name: getattr(r, name) for name in PROVIDER}),
             )
             for r in settings.repos
@@ -180,11 +184,14 @@ def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
             github.seed_members(org, members)
             github.seed_team_members(org, in_teams)
             github.seed_repos(org, repos)
-            github.properties(org).update(settings.custom_properties)
+            defined = (
+                Definition(n, **p.model_dump()) for n, p in settings.custom_properties.items()
+            )
+            MarkPropertiesWriter(github).run(org, DefineMarkProperties(tuple(defined)))
             github.plans[org] = settings.plan
             written = {name: getattr(settings, name) for name in SETTINGS}
             github.settings(org).update({k: v for k, v in written.items() if v is not None})
-        except ValueError as error:
+        except (ValueError, WriteRefused) as error:
             raise LiveStateError(f"{file}: {org}: {error}") from error
     return github
 
@@ -209,7 +216,7 @@ def dump(github: MemoryGitHub, *, emit: Emit) -> str:
     and invitees, its repos and the custom properties it defines.
 
     A team's ID isn't written: loading gives each GitHub's next, in the order written. A repo's
-    is, since marks name an owner by its ID.
+    is, since a repo's marks name an owner by its ID.
     """
     state = _State(orgs={org: _org(github, org) for org in github.orgs})
     return emit(state.model_dump(mode="json", exclude_defaults=True))
@@ -242,24 +249,16 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
                 visibility=repo.visibility,
                 topics=repo.topics,
                 archived=repo.archived,
-                marks=None if repo.marks is None else _marks(repo.marks),
+                properties=repo.properties,
                 **repo.provider.model_dump(),
             )
             for repo in github.repos(org).values()
         ),
-        custom_properties=tuple(sorted(github.properties(org))),
+        custom_properties={
+            name: _Property(**{k: v for k, v in asdict(d).items() if k != "name"})
+            for name, d in sorted(github.properties(org).items())
+        },
     )
-
-
-def _read_marks(marks: _Marks) -> Marks:
-    """`marks` as the file holds them: an owner as GitHub's value."""
-    return Marks(parse_owner(marks.owner), marks.handle, marks.status)
-
-
-def _marks(marks: Marks) -> _Marks:
-    """`marks` as GitHub keeps them."""
-    values = marks.values()
-    return _Marks(owner=values[OWNER_MARK], handle=marks.handle, status=marks.status)
 
 
 def _settings_of(github: MemoryGitHub, org: str) -> dict[str, Any]:

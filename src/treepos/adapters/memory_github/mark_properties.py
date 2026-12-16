@@ -1,19 +1,16 @@
-"""The in-memory GitHub's mark properties, with GitHub's rules for them.
+"""The in-memory GitHub's custom property definitions, with GitHub's rules for them.
 
-The rules are the mark properties contract's (tests/contracts/mark_properties.py): the org defines
-all of treepos's mark properties or none, and one defined without the others is a read failure,
-never none; defining them defines every one, whichever are defined already, as GitHub's call
-creates or updates.
+The rules are the mark properties contract's (tests/contracts/mark_properties.py): an org lists
+the definitions it holds, each as defined; defining some creates or updates each of them, as
+GitHub's call does, and no other. A definition that's required with no default value is
+refused, as GitHub refuses it, and none is defined.
 """
 
 from collections.abc import Mapping
 
 from treepos.adapters.memory_github.store import MemoryGitHub
-from treepos.github.mark_properties.as_read import ChangedByHand, as_read
-from treepos.github.mark_properties.definitions import DEFINITIONS
-from treepos.github.mark_properties.model import MarkProperties
+from treepos.github.mark_properties.model import ADDRESS, MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
-from treepos.github.values.marks import PROPERTIES
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -22,11 +19,7 @@ class MarkPropertiesReader:
         self._github = github
 
     def read(self, org: str) -> Mapping[str, MarkProperties]:
-        defined = self._github.properties(org)  # by name: each is taken to be as treepos defines it
-        try:
-            return as_read(d for d in DEFINITIONS if d.name in defined)
-        except ChangedByHand as error:
-            raise ReadError(f"{org}'s {error}") from error
+        return {ADDRESS: MarkProperties(tuple(self._github.properties(org).values()))}
 
 
 class MarkPropertiesWriter:
@@ -38,4 +31,8 @@ class MarkPropertiesWriter:
             defined = self._github.properties(org)
         except ReadError as error:
             raise WriteRefused(str(error)) from error
-        defined.update(PROPERTIES)
+        if lacking := [
+            d.name for d in operation.definitions if d.required and d.default_value is None
+        ]:
+            raise WriteRefused(f"required with no default value: {', '.join(lacking)}")
+        defined.update({d.name: d for d in operation.definitions})

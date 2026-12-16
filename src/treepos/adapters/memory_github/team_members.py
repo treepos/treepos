@@ -4,9 +4,8 @@ The rules are the team members contract's (tests/contracts/team_members.py): som
 to a team that's there, adding sets them a plain member whatever they were, and someone not in the
 org is invited to it (unverified). Making someone a plain member is the same call, so it adds
 someone not in the team, and removing someone not in it leaves it as it was (unverified).
-Someone only invited to the org is read in the team, as GitHub has them pending, so a plan
-doesn't add them again. Everyone's role is read as `read_as.py` says, as the GitHub adapter reads
-it.
+Someone only invited to the org is read in the team, as GitHub has them pending. An org owner is
+listed in the role they're held in, marked as an owner, as the GitHub adapter lists them.
 """
 
 from collections.abc import Mapping
@@ -16,10 +15,8 @@ from typing import assert_never
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team_member.address import address
-from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.operations import Add, Demote, Remove, TeamMemberOperation
-from treepos.github.team_member.read_as import INVITED_AS, read_as
 from treepos.ports.github import ReadError, WriteRefused
 
 
@@ -29,10 +26,7 @@ class TeamMembersReader:
 
     def read(self, org: str) -> Mapping[str, TeamMember]:
         people = self._github.members(org)
-        members = (
-            replace(m, role=_read_as(m, people.get(m.account)))
-            for m in self._github.held_team_members(org)
-        )
+        members = (_read_as(m, people.get(m.account)) for m in self._github.held_team_members(org))
         return {address(member): member for member in members}
 
 
@@ -62,7 +56,7 @@ class TeamMembersWriter:
                 assert_never(operation)
 
 
-def _read_as(held: TeamMember, in_org: OrgMember | None) -> TeamRole:
+def _read_as(held: TeamMember, in_org: OrgMember | None) -> TeamMember:
     if in_org is not None and in_org.pending:
-        return INVITED_AS
-    return read_as(held.role, owner=in_org is not None and in_org.role == "owner")
+        return TeamMember(held.team, held.account, pending=True)
+    return replace(held, org_owner=in_org is not None and in_org.role == "owner")

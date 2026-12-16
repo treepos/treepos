@@ -1,16 +1,12 @@
-"""treepos's mark properties over GitHub's API: their definitions read, and defined.
-
-Those an org defines are read as `github/mark_properties/as_read.py` says, and a set changed by
-hand is a `ReadError`. Defining them is one call; one GitHub refuses is a `WriteRefused`.
+"""An org's mark properties over GitHub's API: the definitions it lists, as GitHub shows them, and
+defining those an operation carries. Defining is one call; one GitHub refuses is a `WriteRefused`.
 """
 
 from collections.abc import Mapping
 
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.mark_properties import MarkPropertiesApi
-from treepos.github.mark_properties.as_read import ChangedByHand, as_read
-from treepos.github.mark_properties.definitions import DEFINITIONS
-from treepos.github.mark_properties.model import MarkProperties
+from treepos.github.mark_properties.model import ADDRESS, MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.ports.github import ReadError, WriteRefused
 
@@ -24,10 +20,7 @@ class MarkPropertiesReader:
             listed = self._api.property_definitions(org)
         except ApiError as error:
             raise ReadError(f"{org}'s custom properties can't be read: {error}") from error
-        try:
-            return as_read(listed)
-        except ChangedByHand as error:
-            raise ReadError(f"{org}'s {error}") from error
+        return {ADDRESS: MarkProperties(tuple(listed))}
 
 
 class MarkPropertiesWriter:
@@ -36,6 +29,6 @@ class MarkPropertiesWriter:
 
     def run(self, org: str, operation: MarkPropertiesOperation) -> None:
         try:
-            self._api.define_properties(org, DEFINITIONS)
+            self._api.define_properties(org, operation.definitions)
         except ApiError as error:
             raise WriteRefused(f"{org}'s mark properties: {error}") from error

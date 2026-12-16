@@ -9,8 +9,7 @@ from tests.support.github_answers import (
 from tests.support.githubkit_client import quick_transport, sent
 
 from treepos.adapters.github_api.githubkit_api.mark_properties import MarkPropertiesClient
-from treepos.github.mark_properties.definitions import Definition
-from treepos.github.values.marks import FORMAT, MARKS, STATUS, STATUSES
+from treepos.github.mark_properties.model import Definition
 
 
 @pytest.fixture
@@ -24,10 +23,10 @@ def test_property_definitions_are_read_leaving_unsaid_fields_none(
 ) -> None:
     listed = [
         {
-            "property_name": STATUS,
+            "property_name": "tier",
             "value_type": "single_select",
             "required": False,
-            "allowed_values": list(STATUSES),
+            "allowed_values": ["gold", "silver"],
             "values_editable_by": "org_actors",
         },
         {"property_name": "team", "value_type": "string"},
@@ -36,7 +35,7 @@ def test_property_definitions_are_read_leaving_unsaid_fields_none(
         return_value=httpx.Response(200, json=listed)
     )
     assert api.property_definitions("acme") == [
-        Definition(STATUS, "single_select", STATUSES),
+        Definition("tier", "single_select", ("gold", "silver")),
         Definition("team", "string", values_editable_by=None, required=None),  # GitHub didn't say
     ]
 
@@ -48,15 +47,34 @@ def test_property_definitions_are_defined_as_their_definitions_say(
     defined = respx.patch(f"{API}/orgs/acme/properties/schema").mock(
         return_value=httpx.Response(200, json=[])
     )
-    api.define_properties("acme", (Definition(MARKS, "single_select", (FORMAT,)),))
+    api.define_properties("acme", (Definition("tier", "single_select", ("gold", "silver")),))
     assert sent(defined) == {
         "properties": [
             {
-                "property_name": MARKS,
+                "property_name": "tier",
                 "value_type": "single_select",
                 "required": False,
                 "values_editable_by": "org_actors",
-                "allowed_values": [FORMAT],
+                "allowed_values": ["gold", "silver"],
+            }
+        ]
+    }
+
+
+@respx.mock
+def test_a_definition_with_a_default_sends_it(api: MarkPropertiesClient) -> None:
+    defined = respx.patch(f"{API}/orgs/acme/properties/schema").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    api.define_properties("acme", (Definition("team", "string", required=True, default_value="x"),))
+    assert sent(defined) == {
+        "properties": [
+            {
+                "property_name": "team",
+                "value_type": "string",
+                "required": True,
+                "values_editable_by": "org_actors",
+                "default_value": "x",
             }
         ]
     }

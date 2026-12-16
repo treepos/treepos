@@ -1,5 +1,5 @@
 """An org's settings, its own and its provider's, by GitHub's name: what an update may change, and
-how an org is read from GitHub's answer."""
+how an org is read from GitHub's answer. What treepos does with them is each part's own."""
 
 from collections.abc import Mapping
 
@@ -22,14 +22,3 @@ def org_as_read(plan: str | None, values: Mapping[str, object]) -> Org:
     where it wasn't answered. A value the org can't hold raises pydantic's `ValidationError`."""
     own = {name: values.get(name) for name in OWN}
     return TypeAdapter(Org).validate_python({"plan": plan, **own, "provider": as_read(values)})
-
-
-def unread(desired: Org, live: Org) -> tuple[str, ...]:
-    """The settings `desired` declares that `live` doesn't hold, as the account reading it
-    couldn't see them."""
-    return tuple(n for n in SETTINGS if value(desired, n) is not None and value(live, n) is None)
-
-
-def value(org: Org, name: str) -> object:
-    """The org's setting `name`, whichever sort it is; none where it's unset or unread."""
-    return getattr(org, name) if name in OWN else getattr(org.provider, name)

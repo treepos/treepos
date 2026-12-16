@@ -2,6 +2,7 @@
 
 from treepos.framework.object_type import ObjectType
 from treepos.github.team_member.address import address
+from treepos.github.team_member.as_read import as_read
 from treepos.github.team_member.describe import describe
 from treepos.github.team_member.diff import diff
 from treepos.github.team_member.follow import follow
@@ -19,6 +20,7 @@ TEAM_MEMBER_TYPE = ObjectType[TeamMember, TeamMemberOperation](
     remove=remove,
     describe=describe,
     read_back=read_back,
+    as_read=as_read,
     unmet=unmet,
     needs=needs,
     follow=follow,

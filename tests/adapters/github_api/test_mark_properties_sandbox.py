@@ -8,12 +8,14 @@ marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; 
 sandbox workflow sets it.
 """
 
+from collections.abc import Iterable
+
 from tests.contracts.mark_properties import MarkPropertiesContract
 from tests.support.sandbox import MARKS, ORG, SettlesInSandbox, define_only, sandbox
 
 from treepos.adapters.github_api.githubkit_api.mark_properties import MarkPropertiesClient
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
-from treepos.github.mark_properties.model import MarkProperties
+from treepos.github.mark_properties.model import Definition, MarkProperties
 from treepos.github.mark_properties.operations import MarkPropertiesOperation
 from treepos.ports.github import Reader, Writer
 
@@ -24,7 +26,7 @@ class TestSandboxMarkProperties(SettlesInSandbox, MarkPropertiesContract):
     org = ORG or "unset"
 
     def make(
-        self, defined: frozenset[str]
+        self, defined: Iterable[Definition]
     ) -> tuple[Reader[MarkProperties], Writer[MarkPropertiesOperation]]:
         transport, github = sandbox()
         define_only(transport, github, self.org, defined)

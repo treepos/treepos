@@ -2,9 +2,10 @@
 
 import re
 
-from tests.support.github_data import SHA, repo_data, team_data
+from tests.support.github_data import SHA, repo_data, string_properties, team_data
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.api.teams import TeamData
+from treepos.github.mark_properties.model import Definition
 
 
 def test_a_team_is_closed_with_no_parent_and_named_and_slugged_as_given() -> None:
@@ -34,3 +35,10 @@ def test_what_a_repo_is_given_replaces_what_it_has() -> None:
 
 def test_a_sha_is_forty_hex_digits() -> None:
     assert re.fullmatch(r"[0-9a-f]{40}", SHA)
+
+
+def test_each_property_named_is_a_plain_string_property() -> None:
+    assert string_properties("a", "b") == {
+        "a": Definition("a", "string"),
+        "b": Definition("b", "string"),
+    }

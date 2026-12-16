@@ -1,52 +1,54 @@
 """What every reader and writer of an org's repos keeps: GitHub's rules for repos.
 
+A repo holds values of two custom properties the org defines, `treepos_owner` and
+`treepos_handle`, taken here as the names of any two string properties.
+
 A test marked `unverified` states a rule research doesn't record from GitHub's docs, to confirm
 against a sandbox org; the rest are rules research records.
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import replace
 
 import pytest
 
 from tests.contracts.settling import Settles
-from treepos.core.paths import NodePath
-from treepos.framework.run import Run
-from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Repo, managed
+from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
     RepoOperation,
     RestoreRepo,
-    SetMarks,
+    SetProperties,
     UpdateRepo,
 )
-from treepos.github.repository.owner import ORG as ORG_OWNED
-from treepos.github.repository.owner import PendingOwner, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
+from treepos.github.repository.repo_id import RepoId
 from treepos.github.repository.settings import value
-from treepos.github.values.marks import REMOVED as REMOVED_STATUS
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"
-MARKS = Marks(ORG_OWNED, "api")
+OWNER, HANDLE = "treepos_owner", "treepos_handle"
+DEFINED = (OWNER, HANDLE)
+VALUES = {OWNER: "org", HANDLE: "api"}
 
 
 def tree_manages(repo: Repo) -> bool:
-    """Whether `repo` is read in full: it's managed, as a contract's repos are marked."""
-    return managed(repo, Run(NodePath()))
+    """Whether `repo` is read in full: it holds property values, as a contract's repos do."""
+    return OWNER in repo.properties
 
 
-REMOVED = replace(MARKS, status=REMOVED_STATUS)
+def created(repo: Repo) -> CreateRepo:
+    """The create of `repo` as it is, its property values set in the call that makes it."""
+    return CreateRepo(repo, {k: v for k, v in repo.properties.items() if isinstance(v, str)})
 
-PRIVATE = Repo("api", marks=MARKS)
-PUBLIC = Repo("api", "public", marks=MARKS)  # so a wiki and auto-merge can be on, on GitHub Free
+
+PRIVATE = Repo("api", properties=VALUES)
+PUBLIC = Repo("api", "public", properties=VALUES)  # so a wiki and auto-merge can be on, on Free
 EACH: tuple[tuple[Repo, Mapping[str, object]], ...] = (
     (PRIVATE, {"visibility": "public"}),
     (PUBLIC, {"visibility": "private"}),
     (PRIVATE, {"topics": ("config",)}),
-    (Repo("api", topics=("config",), marks=MARKS), {"topics": ()}),
+    (Repo("api", topics=("config",), properties=VALUES), {"topics": ()}),
     (PUBLIC, {"description": "the API"}),
     (PUBLIC, {"homepage": "https://acme.test"}),
     (PUBLIC, {"has_issues": False}),
@@ -77,26 +79,26 @@ class ReposContract(Settles):
     org = ORG  # the org it's run in: a sandbox's run sets its own
 
     def make(
-        self, repos: Iterable[Repo], *, marked: bool = True
+        self, repos: Iterable[Repo], *, defined: Iterable[str] = DEFINED
     ) -> tuple[Reader[Repo], Writer[RepoOperation]]:
-        """A reader, reading in full the repos that are managed (`tree_manages`), and a writer,
-        over org `self.org`, holding exactly these repos, and defining treepos's custom
-        properties if `marked`."""
+        """A reader, reading in full the repos that hold property values (`tree_manages`), and a
+        writer, over org `self.org`, holding exactly these repos, and defining exactly these
+        custom properties, each a string."""
         raise NotImplementedError
 
     def by_name(self, reader: Reader[Repo]) -> dict[str, Repo]:
         return {repo.name: repo for repo in reader.read(self.org).values()}
 
-    def test_a_repo_is_made_with_its_settings_and_marks_and_given_an_id(self) -> None:
+    def test_a_repo_is_made_with_its_settings_and_property_values_and_given_an_id(self) -> None:
         reader, writer = self.make([])
-        writer.run(self.org, CreateRepo(Repo("api", "public", ("config",), marks=MARKS)))
+        writer.run(self.org, created(Repo("api", "public", ("config",), properties=VALUES)))
 
         def shows() -> None:
             made = self.by_name(reader)["api"]
-            assert (made.visibility, made.topics, made.marks, made.archived) == (
+            assert (made.visibility, made.topics, made.properties, made.archived) == (
                 "public",
                 ("config",),
-                MARKS,
+                VALUES,
                 False,
             )
             assert made.id is not None
@@ -105,24 +107,23 @@ class ReposContract(Settles):
 
     def test_a_repo_made_in_the_same_run_owns_one_marked_with_its_id(self) -> None:
         reader, writer = self.make([Repo("docs")])
-        writer.run(self.org, CreateRepo(Repo("api", marks=MARKS)))
-        owned = Marks(PendingOwner("api"), "web")
-        writer.run(self.org, CreateRepo(Repo("web", marks=owned)))
-        writer.run(self.org, SetMarks("docs", replace(owned, handle="docs"), expect={}))
+        writer.run(self.org, created(PRIVATE))
+        owned = {OWNER: RepoId("api"), HANDLE: "web"}
+        writer.run(self.org, CreateRepo(Repo("web"), owned))
+        writer.run(self.org, SetProperties("docs", owned | {HANDLE: "docs"}, expect={}))
 
         def shows() -> None:
             repos = self.by_name(reader)
             made = repos["api"].id
             assert made is not None
-            owner = RepoOwner(made)
-            assert repos["web"].marks == Marks(owner, "web")
-            assert repos["docs"].marks == Marks(owner, "docs")
+            assert repos["web"].properties == {OWNER: str(made), HANDLE: "web"}
+            assert repos["docs"].properties == {OWNER: str(made), HANDLE: "docs"}
 
         self.settled(shows)
 
-    def test_each_repo_is_read_under_its_name_whatever_its_marks(self) -> None:
-        other = Marks(RepoOwner(2), "web")
-        reader, _ = self.make([Repo("api", marks=MARKS), Repo("web", marks=other), Repo("Docs")])
+    def test_each_repo_is_read_under_its_name_whatever_its_property_values(self) -> None:
+        other = {OWNER: "2", HANDLE: "web"}
+        reader, _ = self.make([PRIVATE, Repo("web", properties=other), Repo("Docs")])
 
         def shows() -> None:
             live = reader.read(self.org)
@@ -195,36 +196,45 @@ class ReposContract(Settles):
 
         self.settled(shows)
 
-    def test_a_repo_is_marked_anew_where_the_org_defines_the_marks(self) -> None:
+    def test_a_repos_property_values_are_set_where_the_org_defines_the_properties(self) -> None:
         reader, writer = self.make([Repo("api")])
-        writer.run(self.org, SetMarks("api", MARKS, expect={}))
+        writer.run(self.org, SetProperties("api", VALUES, expect={}))
 
         def shows() -> None:
-            assert self.by_name(reader)["api"].marks == MARKS
+            assert self.by_name(reader)["api"].properties == VALUES
 
         self.settled(shows)
 
-    def test_an_archived_repo_is_marked_as_its_archive_says_and_kept(self) -> None:
-        reader, writer = self.make([Repo("api", marks=MARKS)])
-        writer.run(self.org, ArchiveRepo("api", REMOVED, expect={}))
+    def test_a_value_set_changes_that_property_and_no_other(self) -> None:
+        reader, writer = self.make([PRIVATE])
+        writer.run(self.org, SetProperties("api", {HANDLE: "web"}, expect={}))
+
+        def shows() -> None:
+            assert self.by_name(reader)["api"].properties == VALUES | {HANDLE: "web"}
+
+        self.settled(shows)
+
+    def test_an_archived_repo_has_the_values_its_archive_sets_and_is_kept(self) -> None:
+        reader, writer = self.make([PRIVATE])
+        writer.run(self.org, ArchiveRepo("api", {HANDLE: "web"}, expect={}))
 
         def shows() -> None:
             repo = self.by_name(reader)["api"]
-            assert (repo.archived, repo.marks) == (True, REMOVED)
+            assert (repo.archived, repo.properties) == (True, VALUES | {HANDLE: "web"})
 
         self.settled(shows)
 
-    def test_an_archived_repo_is_still_marked_anew(self) -> None:
+    def test_an_archived_repo_still_has_its_values_set(self) -> None:
         reader, writer = self.make([Repo("api", archived=True)])
-        writer.run(self.org, SetMarks("api", REMOVED, expect={}))
+        writer.run(self.org, SetProperties("api", VALUES, expect={}))
 
         def shows() -> None:
-            assert self.by_name(reader)["api"].marks == REMOVED
+            assert self.by_name(reader)["api"].properties == VALUES
 
         self.settled(shows)
 
     def test_a_restored_repo_is_unarchived_and_writable_again(self) -> None:
-        reader, writer = self.make([Repo("api", archived=True, marks=REMOVED)])
+        reader, writer = self.make([Repo("api", archived=True, properties=VALUES)])
         writer.run(self.org, RestoreRepo("api", expect={}))
         writer.run(self.org, UpdateRepo("api", changes={"visibility": "public"}, expect={}))
 
@@ -243,11 +253,11 @@ class ReposContract(Settles):
         "operation",
         [
             UpdateRepo("api", changes={"visibility": "public"}, expect={}),
-            SetMarks("api", MARKS, expect={}),
-            ArchiveRepo("api", REMOVED, expect={}),
+            SetProperties("api", VALUES, expect={}),
+            ArchiveRepo("api", VALUES, expect={}),
             RestoreRepo("api", expect={}),
         ],
-        ids=["update", "set marks", "archive", "restore"],
+        ids=["update", "set properties", "archive", "restore"],
     )
     def test_a_write_to_a_repo_that_isnt_there_is_refused(self, operation: RepoOperation) -> None:
         _, writer = self.make([])
@@ -257,7 +267,7 @@ class ReposContract(Settles):
     def test_a_repo_is_made_with_its_provider_settings(self) -> None:
         reader, writer = self.make([])
         wanted = ProviderSettings(has_issues=False, delete_branch_on_merge=True)
-        writer.run(self.org, CreateRepo(Repo("api", marks=MARKS, provider=wanted)))
+        writer.run(self.org, created(Repo("api", properties=VALUES, provider=wanted)))
 
         def shows() -> None:
             made = self.by_name(reader)["api"].provider
@@ -268,7 +278,7 @@ class ReposContract(Settles):
     def test_a_repos_provider_settings_are_changed_and_read_back_where_the_tree_marks_it(
         self,
     ) -> None:
-        reader, writer = self.make([Repo("api", marks=MARKS)])
+        reader, writer = self.make([PRIVATE])
         changes = {"has_wiki": False, "allow_squash_merge": False, "description": "the API"}
         writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
 
@@ -297,7 +307,7 @@ class ReposContract(Settles):
         self.settled(shows)
 
     def test_a_repo_with_no_description_or_homepage_reads_them_as_empty(self) -> None:
-        reader, _ = self.make([Repo("api", marks=MARKS)])
+        reader, _ = self.make([PRIVATE])
 
         def shows() -> None:
             read = self.by_name(reader)["api"].provider
@@ -306,7 +316,7 @@ class ReposContract(Settles):
         self.settled(shows)
 
     def test_a_commit_message_without_its_title_is_refused(self) -> None:
-        _, writer = self.make([Repo("api", marks=MARKS)])
+        _, writer = self.make([PRIVATE])
         with pytest.raises(WriteRefused):
             writer.run(
                 self.org, UpdateRepo("api", changes={"merge_commit_message": "PR_BODY"}, expect={})
@@ -317,7 +327,7 @@ class ReposContract(Settles):
     def test_on_github_free_a_private_repos_wiki_or_auto_merge_turned_on_is_left_off(
         self,
     ) -> None:
-        reader, writer = self.make([Repo("api", marks=MARKS)])
+        reader, writer = self.make([PRIVATE])
         # The description shows the write was taken, as a wiki left off looks the same before.
         changes = {"has_wiki": True, "allow_auto_merge": True, "description": "the API"}
         writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
@@ -333,7 +343,7 @@ class ReposContract(Settles):
     def test_on_github_free_a_private_repo_is_made_without_a_wiki_or_auto_merge(self) -> None:
         reader, writer = self.make([])
         wanted = ProviderSettings(has_wiki=True, allow_auto_merge=True, description="the API")
-        writer.run(self.org, CreateRepo(Repo("api", marks=MARKS, provider=wanted)))
+        writer.run(self.org, created(Repo("api", properties=VALUES, provider=wanted)))
 
         def shows() -> None:
             read = self.by_name(reader)["api"].provider
@@ -343,7 +353,7 @@ class ReposContract(Settles):
         self.settled(shows)
 
     def test_a_public_repos_wiki_and_auto_merge_are_turned_on_even_on_github_free(self) -> None:
-        reader, writer = self.make([Repo("api", "public", marks=MARKS)])
+        reader, writer = self.make([PUBLIC])
         changes = {"has_wiki": True, "allow_auto_merge": True}
         writer.run(self.org, UpdateRepo("api", changes=changes, expect={}))
 

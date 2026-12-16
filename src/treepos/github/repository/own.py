@@ -16,8 +16,9 @@ from dataclasses import dataclass, replace
 from treepos.framework.run import Run
 from treepos.framework.tree import Own, Wanted
 from treepos.github.repository.address import address
+from treepos.github.repository.as_read import managed
 from treepos.github.repository.marks import Marks
-from treepos.github.repository.model import Repo, managed
+from treepos.github.repository.model import Repo
 from treepos.github.repository.owner import ORG, Owner, PendingOwner, RepoOwner
 
 

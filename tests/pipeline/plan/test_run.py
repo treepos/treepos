@@ -98,6 +98,21 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
     assert run.plan.operations == ()
 
 
+def test_a_repo_whose_marks_cant_be_read_holds_the_org_saying_why(tmp_path: Path) -> None:
+    some_only = {"id": 5, "name": "api", "properties": {"treepos_owner": "org"}}
+    live = live_state(acme={"members": [OWNER], "repos": [some_only]})
+    run = planned_from_file(runner_repo(tmp_path, org=acme(teams=TEAMS), live=live))
+    [unreadable] = [f for f in run.findings if f.code is Code.LIVE_UNREADABLE]
+    assert unreadable.node == ACME
+    assert unreadable.params == {
+        "type": "repository",
+        "reason": "acme's repo api's marks can't be read: the marks are in format None, which"
+        " this engine doesn't read",
+    }
+    assert run.plan is not None
+    assert run.plan.operations == ()
+
+
 def test_the_whole_result_is_json(tmp_path: Path) -> None:
     repo = runner_repo(tmp_path, org=acme(teams=TEAMS), live=LIVE)
     run = planned_from_file(repo)

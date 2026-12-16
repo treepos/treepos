@@ -9,8 +9,8 @@ from treepos.adapters.memory_github.live_state import load
 from treepos.adapters.renderer_none.parse import parse
 from treepos.catalogue import OBJECT_TYPES
 from treepos.framework.tree import DesiredContext, Wanted
+from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.type_names import ORGANIZATION
-from treepos.github.values.marks import PROPERTIES
 from treepos.kinds.organization.desired import desired
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.runner import reconcile
@@ -40,8 +40,9 @@ def test_a_live_state_holds_each_org_settled_with_what_the_test_gives_it() -> No
 
 def test_each_org_has_the_mark_properties_defined_unless_the_test_leaves_them_out() -> None:
     github = load(
-        live_state(acme={}, other={"custom_properties": []}), file="github.yaml", parse=parse
+        live_state(acme={}, other={"custom_properties": {}}), file="github.yaml", parse=parse
     )
-    assert github.properties("acme") == set(PROPERTIES)
-    assert github.properties("other") == set()
-    assert settled_github("acme").properties("acme") == set(PROPERTIES)
+    defined = {d.name: d for d in DEFINITIONS}
+    assert github.properties("acme") == defined
+    assert github.properties("other") == {}
+    assert settled_github("acme").properties("acme") == defined
