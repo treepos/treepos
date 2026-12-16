@@ -15,8 +15,8 @@ from treepos.ports.sign_in import Account, FineGrainedPat, Key
 pytestmark = MARKS
 
 
-def keys() -> list[Key]:
-    return [Key(1, TOKEN or "", "the sandbox's token")]
+def key() -> Key:
+    return Key(1, TOKEN or "", "the sandbox's token")
 
 
 def own_account() -> Account:
@@ -25,5 +25,5 @@ def own_account() -> Account:
 
 
 def test_the_token_signs_in_as_its_own_account() -> None:
-    signed = sign_in(FineGrainedPat(), keys(), StoppingAtLimits())
+    signed = sign_in(FineGrainedPat(), key(), StoppingAtLimits())
     assert signed.identity == own_account()

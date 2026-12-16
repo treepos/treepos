@@ -11,8 +11,7 @@ package, [`src/treepos/templates`](../src/treepos/templates):
 - **The jobs file**, `.github/workflows/treepos-build.yml`, from
   [`treepos-build.yml`](../src/treepos/templates/treepos-build.yml): the jobs, which install that
   treepos version from PyPI, plan, and apply the plan when `apply` is on. It's the same in every
-  runner repo but while a key is rotated, so it's copied unchanged: all that's the repo's own is
-  in the pointer.
+  runner repo, so it's copied unchanged: all that's the repo's own is in the pointer.
 
 The pointer calls `treepos-build.yml` in the same repo with `secrets: inherit`, which hands each
 job its environment's secrets. They're copies in the runner repo, not a workflow called from this
@@ -54,30 +53,47 @@ themselves.
 |---|---|---|---|
 | The credential: `fine_grained_pat` or `app_installation` | `--credential` | `TREEPOS_CREDENTIAL` | `credential`, `fine_grained_pat` unless given |
 | The App an `app_installation` signs in as, and its installation, by their IDs | `--app-id`, `--installation-id` | `TREEPOS_APP_ID`, `TREEPOS_INSTALLATION_ID` | `app-id`, `installation-id` |
-| Where each key is: `env:<VAR>`, the variable holding it, repeated and tried in order | `--token`, or `--app-key` for an App | None | None: the jobs read `TREEPOS_TOKEN` and `TREEPOS_APP_KEY` |
+| Where each key is: `env:<VAR>`, the variable holding it, repeated and tried in order | `--token`, or `--app-key` for an App | None | None: the jobs read `TREEPOS_TOKEN_NEXT` then `TREEPOS_TOKEN`, or `TREEPOS_APP_KEY_NEXT` then `TREEPOS_APP_KEY` |
 
 A plan against live GitHub signs in with these alone, before it reads any file, then reads the
-tree once, from the top file down. The jobs pass both keys' places, `--token env:TREEPOS_TOKEN`
-and `--app-key env:TREEPOS_APP_KEY`, and only the credential's type's are read, so the other's
-secret may be missing. For an App, give the pointer `credential: app_installation`, and `app-id`
-and `installation-id` quoted, as the inputs are text, and the environment the secret
+tree once, from the top file down. The jobs pass the places of both types' keys, a `_NEXT` key's
+first, and only the credential's type's are read, so the other's secrets may be missing. A `_NEXT`
+place is passed only when its secret is set, since a place the run is given but finds unset or
+empty, as an environment secret that isn't there leaves it, stops the run rather than being
+skipped. For an App, give the pointer `credential: app_installation`, and `app-id` and
+`installation-id` quoted, as the inputs are text, and the environment the secret
 `TREEPOS_APP_KEY`.
 
-To rotate a key, add the new one second in each step that runs treepos in `treepos-build.yml`,
-such as `--token env:TREEPOS_TOKEN_NEXT`, with its secret in the step's `env` beside the first:
-it's used only if the first stops signing in. Once a run has used it, move it first, then remove
-and revoke the old one, and the jobs file is the template's again. A key's variable that's unset
-or empty, as an environment secret that isn't there leaves it, stops the run rather than being
-skipped.
+A run given more than one key says which signed in. When the first did, the run's findings say so
+(`credential_key_signed_in`, info); when it didn't authenticate and a later key did, they warn
+(`credential_key_unauthenticated`), naming that key by the variable it was read from, never its
+text.
+
+## Rotating a key
+
+GitHub never shows a secret's value back, so the old key can't be moved aside: the new key is
+added beside it, and tried first. Rotating a token or an App's private key is three steps, and
+edits no file:
+
+1. Set the new key as the environment secret `TREEPOS_TOKEN_NEXT` (`TREEPOS_APP_KEY_NEXT` for an
+   App). The next run signs in with it; if it doesn't authenticate, the old key does, and the run
+   warns with `credential_key_unauthenticated`.
+2. Once a run reports it signed in with `TREEPOS_TOKEN_NEXT` (`credential_key_signed_in`, info,
+   naming it), set `TREEPOS_TOKEN` to the new key and delete `TREEPOS_TOKEN_NEXT`.
+3. Revoke the old key.
+
+A new key that isn't a key at all, such as a private key that isn't a PEM file or a token with
+spaces in it, stops the run at sign-in, without trying the old one: delete `_NEXT`, and run
+again.
 
 ## Which treepos runs
 
 The pointer's `version` is the treepos that runs, from PyPI, and the first line of each job's log
 and the job summary name it. To upgrade, change `version` and `dependencies-as-of` together, to the
 new release's. A release whose notes say it changes the jobs also needs its `treepos-build.yml`,
-copied over yours whole, as your settings are in the pointer; mid-rotation, add the new key to it
-again. PyPI can take a few minutes to list a release it has just taken, so a run started straight
-after one is uploaded may not find it; run it again.
+copied over yours whole, as your settings are in the pointer. PyPI can take a few minutes to list
+a release it has just taken, so a run started straight after one is uploaded may not find it; run
+it again.
 
 ## The credential
 
@@ -112,10 +128,11 @@ finding says so too, by GitHub's own names: "(the call needs contents=read)".
 
 Every job runs in the environment the pointer names, which holds the credential's keys as
 environment secrets: `TREEPOS_TOKEN` for a token, or `TREEPOS_APP_KEY` for an App's private
-key, the names `treepos-build.yml` reads. In the runner repo's **Settings → Environments**, make
-it, add each key as a secret, and limit it to the `main` branch, so only what's merged can reach
-the keys. `treepos-build.yml` hands the keys to the one step that runs treepos, each in the
-variable of the same name.
+key, and while one is [rotated](#rotating-a-key) `TREEPOS_TOKEN_NEXT` or `TREEPOS_APP_KEY_NEXT`
+beside it: the four names `treepos-build.yml` reads. In the runner repo's **Settings →
+Environments**, make it, add each key as a secret, and limit it to the `main` branch, so only
+what's merged can reach the keys. `treepos-build.yml` hands the keys to the one step of each job
+that runs treepos, each in the variable of the same name.
 
 Whoever can write to the runner repo can change its workflows and the run's settings, so keep that
 to the org's owners. An org whose `base_permission` is `write` or `admin` gives it to every member:
@@ -169,7 +186,8 @@ anything else you need around it, such as another trigger or a notification, is 
 a workflow of your own, install treepos as
 [`treepos-build.yml`](../src/treepos/templates/treepos-build.yml)'s install step does, in a step
 with no secrets, and give the credential's keys, each in the variable its `--token` or `--app-key`
-names, only to the step that runs it.
+names, only to the step that runs it. Pass a `_NEXT` key first, and only when its secret is set, as
+`treepos-build.yml` does, so [rotating](#rotating-a-key) edits nothing.
 
 If you write your own, keep what `treepos-build.yml` keeps: one run at a time, every job that signs
 in in the credential's environment, and apply only to the plan the same run made.

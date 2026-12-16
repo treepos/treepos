@@ -7,8 +7,8 @@ from tests.support.github_answers import API, repository, user
 from tests.support.githubkit_client import ORG_REPOS
 from tests.support.retrying import quick
 
-from treepos.adapters.github_api.opened import signed_in, with_token
-from treepos.ports.sign_in import Account, FineGrainedPat, Key, SignInError
+from treepos.adapters.github_api.opened import signing_in, with_token
+from treepos.ports.sign_in import Account, FineGrainedPat, Key, SignInError, Unauthenticated
 
 TOKEN = "ghp_0123456789abcdef"  # shaped as a token is, to show it's never echoed
 
@@ -60,7 +60,7 @@ def test_each_repo_is_read_alone_once_for_all_that_reads_it() -> None:
 @respx.mock
 def test_a_credential_signs_in_as_its_account_with_a_reader_and_writer_of_each_type() -> None:
     respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(42, "bot")))
-    github = signed_in(FineGrainedPat(), [Key(1, TOKEN, "key 1")])
+    github = signing_in(FineGrainedPat())(Key(1, TOKEN, "key 1"))
     assert github.identity == Account(42, "bot")
     assert set(github.readers(none_managed)) == set(github.writers())
 
@@ -71,5 +71,24 @@ def test_a_credential_signs_in_retrying_as_the_policy_its_given() -> None:
         side_effect=[httpx.Response(502), httpx.Response(200, json=user(42, "bot"))]
     )
     policy = quick()
-    signed_in(FineGrainedPat(), [Key(1, TOKEN, "key 1")], retrying=policy)
+    signing_in(FineGrainedPat(), retrying=policy)(Key(1, TOKEN, "key 1"))
     assert policy.spent == pytest.approx(0.001)  # waited once, before trying again
+
+
+@respx.mock
+def test_every_key_tried_retries_within_one_budget() -> None:
+    bad = httpx.Response(401, json={"message": "Bad credentials"})
+    respx.get(f"{API}/user").mock(
+        side_effect=[
+            httpx.Response(502),
+            bad,
+            httpx.Response(502),
+            httpx.Response(200, json=user(42, "bot")),
+        ]
+    )
+    policy = quick()
+    sign_in = signing_in(FineGrainedPat(), retrying=policy)
+    with pytest.raises(Unauthenticated):
+        sign_in(Key(1, TOKEN, "key 1"))
+    sign_in(Key(2, TOKEN, "key 2"))
+    assert policy.spent == pytest.approx(0.002)  # each key's wait, from the one budget

@@ -1,5 +1,5 @@
-"""Signing in as a GitHub App's installation, the one the credential names, with the first of its
-keys that works."""
+"""Signing in as a GitHub App's installation, the one the credential names, with one of its
+keys."""
 
 from typing import Any
 
@@ -10,12 +10,9 @@ from tests.support.github_answers import API
 from tests.support.private_key import private_key
 
 from treepos.adapters.github_api.sign_in.app_installation import sign_in
-from treepos.ports.sign_in import AppInstallation, Key, SignInError
+from treepos.ports.sign_in import AppInstallation, Key, SignInError, Unauthenticated
 
-KEYS = (
-    Key(1, private_key(), "key 1's secret APP_KEY"),
-    Key(2, private_key(), "key 2's secret APP_BACKUP"),
-)
+KEY = Key(1, private_key(), "key 1's secret APP_KEY")
 APP = AppInstallation(123, 456)
 BROKEN = "\n".join(["-----BEGIN RSA PRIVATE KEY-----", "c2VjcmV0", "-----END RSA PRIVATE KEY-----"])
 EXPIRES = "2099-01-01T00:00:00Z"
@@ -33,9 +30,9 @@ def installation(*tokens: httpx.Response, reads: httpx.Response | None = None) -
 
 
 @respx.mock
-def test_the_app_takes_its_installations_token_with_a_jwt_signed_with_the_first_key() -> None:
+def test_the_app_takes_its_installations_token_with_a_jwt_signed_with_the_key() -> None:
     route = installation(TOKEN)
-    signed = sign_in(APP, KEYS)
+    signed = sign_in(APP, KEY)
     assert signed.identity is None  # an App is no account in the org
     assert route.calls.last.request.headers["Authorization"].startswith("Bearer ")
     read = respx.routes[0].calls.last.request  # the read as the installation, with its token
@@ -45,34 +42,25 @@ def test_the_app_takes_its_installations_token_with_a_jwt_signed_with_the_first_
 @respx.mock
 def test_no_org_is_asked_which_installation_the_app_has() -> None:
     installation(TOKEN)
-    sign_in(APP, KEYS)
+    sign_in(APP, KEY)
     calls: list[Any] = list(respx.calls)
     assert all("/orgs/" not in str(call.request.url) for call in calls)
 
 
 @respx.mock
-def test_the_next_key_is_tried_once_github_says_one_doesnt_authenticate() -> None:
-    route = installation(UNAUTHENTICATED, TOKEN)
-    sign_in(APP, KEYS)
-    calls: list[Any] = list(route.calls)
-    first, then = (call.request.headers["Authorization"] for call in calls)
-    assert first != then  # the next key's own JWT, never the first's again
+def test_a_key_github_refuses_as_unauthenticated_says_so() -> None:
+    installation(UNAUTHENTICATED)
+    with pytest.raises(Unauthenticated, match="key 1 doesn't authenticate as App 123"):
+        sign_in(APP, KEY)
 
 
 @respx.mock
-def test_any_other_failure_stops_the_run_never_trying_the_next_key() -> None:
-    route = installation(httpx.Response(404, json={"message": "Not Found"}))
+def test_any_other_failure_is_a_plain_sign_in_error() -> None:
+    installation(httpx.Response(404, json={"message": "Not Found"}))
     match = "key 1 can't sign in as App 123's installation 456: GitHub answered 404"
-    with pytest.raises(SignInError, match=match):
-        sign_in(APP, KEYS)
-    assert route.call_count == 1
-
-
-@respx.mock
-def test_no_key_working_stops_the_run() -> None:
-    installation(UNAUTHENTICATED, UNAUTHENTICATED)
-    with pytest.raises(SignInError, match="no key of the credential signs in as App 123"):
-        sign_in(APP, KEYS)
+    with pytest.raises(SignInError, match=match) as raised:
+        sign_in(APP, KEY)
+    assert not isinstance(raised.value, Unauthenticated)
 
 
 @respx.mock
@@ -80,7 +68,7 @@ def test_no_key_working_stops_the_run() -> None:
 def test_a_secret_holding_no_key_an_app_signs_with_stops_the_run_never_quoting_it(key: str) -> None:
     route = installation(TOKEN)
     with pytest.raises(SignInError, match="APP_KEY holds no private key an App signs") as raised:
-        sign_in(APP, [Key(1, key, "key 1's secret APP_KEY")])
+        sign_in(APP, Key(1, key, "key 1's secret APP_KEY"))
     assert "ghp_not-a-key" not in str(raised.value)
     assert "c2VjcmV0" not in str(raised.value)
     assert not route.called
@@ -91,4 +79,4 @@ def test_an_app_that_cant_read_as_its_installation_stops_the_run_at_sign_in() ->
     suspended = httpx.Response(403, json={"message": "This installation is suspended"})
     installation(TOKEN, reads=suspended)
     with pytest.raises(SignInError, match="can't sign in as App 123's installation 456: GitHub"):
-        sign_in(APP, KEYS)
+        sign_in(APP, KEY)

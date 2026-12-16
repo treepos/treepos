@@ -195,10 +195,12 @@ def test_only_the_version_and_its_date_must_be_given() -> None:
 
 
 @pytest.mark.parametrize("command", ["plan", "apply"])
-def test_each_command_is_given_both_key_places_so_either_credential_signs_in(command: str) -> None:
-    line = running(command)
-    assert "--token env:TREEPOS_TOKEN" in line
-    assert "--app-key env:TREEPOS_APP_KEY" in line
+def test_each_next_keys_place_is_given_only_when_its_own_secret_is_set(command: str) -> None:
+    guards = re.findall(r"\$\{(\w+):\+--(?:token|app-key) env:(\w+)\}", running(command))
+    assert guards == [
+        ("TREEPOS_TOKEN_NEXT", "TREEPOS_TOKEN_NEXT"),
+        ("TREEPOS_APP_KEY_NEXT", "TREEPOS_APP_KEY_NEXT"),
+    ]
 
 
 def test_the_jobs_files_defaults_sign_in_with_the_token_though_both_key_places_are_given() -> None:
@@ -213,11 +215,76 @@ def test_the_jobs_files_defaults_sign_in_with_the_token_though_both_key_places_a
     assert options.live_source(arguments) == LiveGitHub(fine_grained_pat(["TREEPOS_TOKEN"]))
 
 
+@pytest.mark.parametrize("command", ["plan", "apply"])
+def test_each_command_is_given_a_next_keys_place_before_the_one_it_replaces(command: str) -> None:
+    line = running(command)
+    assert re.findall(r"--token env:\w+", line) == [
+        "--token env:TREEPOS_TOKEN_NEXT",
+        "--token env:TREEPOS_TOKEN",
+    ]
+    assert re.findall(r"--app-key env:\w+", line) == [
+        "--app-key env:TREEPOS_APP_KEY_NEXT",
+        "--app-key env:TREEPOS_APP_KEY",
+    ]
+
+
+def test_the_step_running_treepos_has_all_four_keys_secrets_in_its_env() -> None:
+    names = {"TREEPOS_TOKEN", "TREEPOS_TOKEN_NEXT", "TREEPOS_APP_KEY", "TREEPOS_APP_KEY_NEXT"}
+    for job in build_jobs():
+        (runs,) = steps_where(job, "secrets.")
+        assert runs["env"] == {name: f"${{{{ secrets.{name} }}}}" for name in names}
+
+
+def keys_passed(command: str, tmp_path: Path, **next_keys: str) -> dict[str, list[str]]:
+    """Each key flag's places in the `treepos` call the job's step makes when bash runs it, with
+    the `_NEXT` secrets as `next_keys` gives them, empty as Actions leaves a secret that isn't
+    set."""
+    (step,) = steps_where(load(TEMPLATES / JOBS)["jobs"][command], "secrets.")
+    outputs = {name: str(tmp_path / name) for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY")}
+    workflow = {"GITHUB_REPOSITORY_ID": "1", "GITHUB_RUN_ID": "2", **outputs}
+    given = {"TREEPOS_TOKEN_NEXT": "", "TREEPOS_APP_KEY_NEXT": "", **next_keys}
+    ran = subprocess.run(
+        ["bash", "-e", "-c", "treepos() { printf '%s\\n' \"$@\"; }\n" + step["run"]],
+        env={**os.environ, **workflow, **given},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    words = ran.stdout.split("\n")
+    return {
+        flag: [words[i + 1] for i, word in enumerate(words) if word == flag]
+        for flag in ("--token", "--app-key")
+    }
+
+
+@runs_bash
+@pytest.mark.parametrize("command", ["plan", "apply"])
+def test_bash_passes_a_next_key_that_is_set_before_the_one_it_replaces(
+    command: str, tmp_path: Path
+) -> None:
+    passed = keys_passed(command, tmp_path, TREEPOS_TOKEN_NEXT="n", TREEPOS_APP_KEY_NEXT="n")
+    assert passed == {
+        "--token": ["env:TREEPOS_TOKEN_NEXT", "env:TREEPOS_TOKEN"],
+        "--app-key": ["env:TREEPOS_APP_KEY_NEXT", "env:TREEPOS_APP_KEY"],
+    }
+
+
+@runs_bash
+@pytest.mark.parametrize("command", ["plan", "apply"])
+def test_bash_passes_no_next_key_that_isnt_set(command: str, tmp_path: Path) -> None:
+    assert keys_passed(command, tmp_path) == {
+        "--token": ["env:TREEPOS_TOKEN"],
+        "--app-key": ["env:TREEPOS_APP_KEY"],
+    }
+
+
 def parse_plan(line: str, environ: dict[str, str]) -> argparse.Namespace:
-    """The jobs file's `treepos plan` line as the CLI parses it, its settings read from `environ`,
-    each workflow variable it names given a value."""
+    """The jobs file's `treepos plan` line as the CLI parses it when no `_NEXT` secret is set, so
+    each `${..._NEXT:+<flags>}` is nothing, its settings read from `environ`, each workflow
+    variable it names given a value. Bash's own expansion is tested where bash runs."""
     workflow = {"GITHUB_REPOSITORY_ID": "1", "GITHUB_RUN_ID": "2", "GITHUB_OUTPUT": "o"}
-    command = line.split("||")[0].replace("\\\n", " ")
+    expanded = re.sub(r"\$\{\w+_NEXT:\+[^}]*\}", "", line)
+    command = expanded.split("||")[0].replace("\\\n", " ")
     argv = [workflow.get(word.removeprefix("$"), word) for word in shlex.split(command)[2:]]
     parser = argparse.ArgumentParser()
     plan.add(parser.add_subparsers())

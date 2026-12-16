@@ -3,13 +3,12 @@
 Live state is read from a live-state file, the in-memory GitHub's, whose snapshot the plan records
 so apply can tell it's applied to that file; or from live GitHub, signed in first with the
 credential the run's settings give, the runner's or a raw token, which needs no file of the tree.
-Then the tree is read once, from the top file down: the top file, and every file a ref reads from
-its folder, from disk, the checkout the runner runs in, so reading it makes no preview; every other
-repo a ref points into from GitHub. A top file that doesn't hold an org has its findings for the
-result. The run is told the runner repo's ID, as `--runner-repo-id` gives it, and the account live
-state is read as, which their types spare (`github/repository/spare.py`,
-`github/org_member/spare.py`).
-"""
+Signing in's findings, which key signed in, come first. Then the tree is read once, from the top
+file down: the top file, and every file a ref reads from its folder, from disk, the checkout the
+runner runs in, so reading it makes no preview; every other repo a ref points into from GitHub. A
+top file that doesn't hold an org has its findings for the result. The run is told the runner repo's
+ID, as `--runner-repo-id` gives it, and the account live state is read as, which their types spare
+(`github/repository/spare.py`, `github/org_member/spare.py`)."""
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -59,7 +58,7 @@ def run_plan(
     compiled = compile_top(file, state.source)
     tree, reasons = compiled.value, preview(state.preview)
     unplanned = PlanRun(
-        compiled.findings,
+        (*state.findings, *compiled.findings),
         None,
         reasons,
         snapshot=state.snapshot,
@@ -70,7 +69,7 @@ def run_plan(
         return unplanned
     run = Run(tree.node, runner_repo_id, None if state.account is None else state.account.id)
     observed = observe(login(tree), state.read(run), run=run)
-    found = (*compiled.findings, *observed.findings)
+    found = (*state.findings, *compiled.findings, *observed.findings)
     wanted = desired(tree, run)
     reconciled = reconcile(
         wanted.wanted,

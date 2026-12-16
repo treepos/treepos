@@ -8,10 +8,10 @@ state: as the account it names. Whenever applying changed a live-state
 file, even partway through, it's written back over the file, so the next plan reads what's there;
 a refused plan, or one whose every operation was skipped, leaves the file as it was. The result
 reports apply's own findings, about the root, since a plan names no node: the tree's were the
-plan's.
+plan's. They start with which key signed in, where it was given more than one.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from treepos.adapters.memory_github.tables import writers
@@ -65,6 +65,7 @@ def _to_github(plan: Path, state: Live) -> Applying:
     applying = read_plan(plan, snapshot=None, identity=None if account is None else account.id)
     run = Run(NodePath())
     applied = apply(applying.plan, OBJECT_TYPES, state.read(run), state.write(), run=run)
+    applied = replace(applied, findings=(*state.findings, *applied.findings))
     return applied, applying, account
 
 

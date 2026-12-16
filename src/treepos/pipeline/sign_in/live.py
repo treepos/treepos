@@ -16,12 +16,14 @@ from typing import Any, Protocol
 
 from treepos.adapters.github_api.opened import GitHub, with_token
 from treepos.adapters.memory_github.tables import writers
+from treepos.core.findings import Finding
 from treepos.framework.run import Run
 from treepos.pipeline import memory_github
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.managed import as_read, managed_by
 from treepos.pipeline.preview import RAW_TOKEN
 from treepos.pipeline.sign_in.credential import RawToken, RunnerCredential, read_token
+from treepos.pipeline.sign_in.key_findings import key_findings
 from treepos.pipeline.sign_in.runner_credential import signed_in
 from treepos.ports.github import Reader, Writer
 from treepos.ports.secrets import Secrets
@@ -52,6 +54,8 @@ class Live:
     account: Account | None = None  # the account it's read as, where it's read as one
     # Where other repos' files are read, each named `owner/name`, where it's signed in to GitHub.
     source: Source | None = None
+    # What signing in found, about the root: which of the runner's credential's keys signed in.
+    findings: tuple[Finding, ...] = ()
 
 
 class Opener(Protocol):
@@ -87,8 +91,11 @@ def _github(credential: RunnerCredential | RawToken, secrets: Secrets) -> Live:
     """Live GitHub, signed in with `credential`, the runner's or a raw token."""
     match credential:
         case RunnerCredential():
-            github = signed_in(credential, secrets)
-            return Live(_reads(github), github.writers, None, (), github.identity, github.source)
+            github, key = signed_in(credential, secrets)
+            found = key_findings(key, len(credential.keys))
+            return Live(
+                _reads(github), github.writers, None, (), github.identity, github.source, found
+            )
         case _:
             token = read_token(credential, secrets=secrets)
             try:

@@ -11,6 +11,8 @@ from tests.support.repo import MARKS, VALUES
 
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.catalogue import OBJECT_TYPES
+from treepos.core.codes import Code
+from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.github.organization.model import ADDRESS
@@ -132,3 +134,53 @@ def test_a_raw_token_that_isnt_one_stops_the_run_before_any_request_never_echoin
         open_live(LiveGitHub(TokenVariable("T")), secrets=secrets)
     said = (raised.value, raised.value.__cause__, raised.value.__context__)
     assert all("ghp_abc" not in repr(each) for each in said)
+
+
+def answering(*, first_key_refused: bool) -> None:
+    """GitHub's answer for the account, 401 for the first key if it's refused."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.headers["Authorization"].endswith("k1-secret") and first_key_refused:
+            return httpx.Response(401, json={"message": "Bad credentials"})
+        return httpx.Response(200, json={"id": 42, "login": "acme-treepos"})
+
+    respx.get(f"{API}/user").mock(side_effect=answer)
+
+
+KEYS = fine_grained_pat(["TREEPOS_KEY", "TREEPOS_KEY_2"])
+KEY_VARIABLES = HostSecrets(environ={"TREEPOS_KEY": "k1-secret", "TREEPOS_KEY_2": "k2-secret"})
+
+
+@respx.mock
+def test_a_run_given_more_than_one_key_says_the_first_signed_in() -> None:
+    answering(first_key_refused=False)
+    live = open_live(LiveGitHub(KEYS), secrets=KEY_VARIABLES)
+    assert live.findings == (
+        Finding(Code.CREDENTIAL_KEY_SIGNED_IN, NodePath(), {"key": "key 1's variable TREEPOS_KEY"}),
+    )
+
+
+@respx.mock
+def test_a_run_whose_first_key_didnt_authenticate_says_which_later_one_did() -> None:
+    answering(first_key_refused=True)
+    live = open_live(LiveGitHub(KEYS), secrets=KEY_VARIABLES)
+    assert live.findings == (
+        Finding(
+            Code.CREDENTIAL_KEY_UNAUTHENTICATED,
+            NodePath(),
+            {"key": "key 2's variable TREEPOS_KEY_2"},
+        ),
+    )
+    assert live.account == Account(42, "acme-treepos")
+
+
+@respx.mock
+def test_a_run_given_one_key_or_a_raw_token_has_no_finding_of_which_signed_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TREEPOS_KEY", "k-secret")
+    monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json={"id": 7, "login": "bot"}))
+    one = open_live(LiveGitHub(PAT), secrets=HostSecrets())
+    raw = open_live(LiveGitHub(TokenVariable("TREEPOS_TEST_TOKEN")), secrets=HostSecrets())
+    assert (one.findings, raw.findings) == ((), ())

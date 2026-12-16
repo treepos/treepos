@@ -4,16 +4,17 @@ import pytest
 
 from treepos.core.codes import Code, Effect, Severity
 
-WARNINGS = [code for code in Code if code.info.severity is Severity.WARNING]
+ERRORS = [code for code in Code if code.info.severity is Severity.ERROR]
+NOT_ERRORS = [code for code in Code if code not in ERRORS]
 
 
-@pytest.mark.parametrize("code", [code for code in Code if code not in WARNINGS])
+@pytest.mark.parametrize("code", ERRORS)
 def test_an_error_does_more_than_report(code: Code) -> None:
     assert code.info.effect is not Effect.REPORT
 
 
-@pytest.mark.parametrize("code", WARNINGS)
-def test_a_warning_only_reports(code: Code) -> None:
+@pytest.mark.parametrize("code", NOT_ERRORS)
+def test_a_warning_or_info_only_reports(code: Code) -> None:
     assert code.info.effect is Effect.REPORT
 
 
