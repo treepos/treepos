@@ -17,6 +17,7 @@ from typing import Any
 
 from treepos.framework.built import Built
 from treepos.framework.tree import Barred, DesiredContext, OnlyHere, Wanted
+from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.mark_properties.model import MarkProperties
 from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.key import key
@@ -36,7 +37,7 @@ def desired(org: Built, ctx: DesiredContext) -> Iterator[Wanted[Any] | Barred | 
     yield OnlyHere(ORG_MEMBER_TYPE)
     yield from (Barred(key(account)) for account in barred(org))
     yield Wanted(ORG_TYPE, _org(spec), org.node)
-    yield Wanted(MARK_PROPERTIES_TYPE, MarkProperties(), org.node)
+    yield Wanted(MARK_PROPERTIES_TYPE, MarkProperties(DEFINITIONS), org.node)
     names = org_registry(org)
     if names is None:
         return

@@ -48,7 +48,7 @@ TEXT = (
 )
 """The text settings, each read as the empty string where it's empty."""
 
-PRIVATE = ("billing_email",)  # seen only by the org's owners, so never copied into a plan file
+PRIVATE = ("billing_email",)  # seen only by the org's owners
 PROFILE = tuple(name for name in TEXT if name not in PRIVATE)  # anyone may see these
 
 

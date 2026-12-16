@@ -13,7 +13,7 @@ empty (I6).
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from treepos.github.repository.owner import Owner, parse, value_of
+from treepos.github.repository.owner import Owner, parse
 from treepos.github.values.marks import (
     FORMAT,
     HANDLE,
@@ -37,35 +37,26 @@ class Marks:
     handle: str
     status: Status = MANAGED
 
-    def values(self) -> dict[str, str]:
-        """The marks as GitHub's custom property values, or a `ValueError` while their owner is
-        pending or isn't worked out, which has none."""
-        return {
-            OWNER: value_of(self._owner()),
-            HANDLE: self.handle,
-            STATUS: self.status,
-            MARKS: FORMAT,
-        }
 
-    def _owner(self) -> Owner:
-        if self.owner is None:
-            raise ValueError(f"repo {self.handle}'s owner isn't worked out yet")
-        return self.owner
-
-
-def marks_of(values: Mapping[str, str]) -> Marks | None:
-    """A repo's marks from its custom property values: none if it has none of them, and an
-    `UnreadableMarks` if it has some it can't read at its format."""
-    if not any(p in values for p in PROPERTIES):
+def marks_of(values: Mapping[str, str | tuple[str, ...]]) -> Marks | None:
+    """A repo's marks from its custom property values, which may hold others: none if it has
+    none of them, and an `UnreadableMarks` if it has some it can't read at its format."""
+    marked = {k: v for k, v in values.items() if k in PROPERTIES}
+    if not marked:
         return None
-    if (written := values.get(MARKS)) != FORMAT:
+    if several := sorted(k for k, v in marked.items() if not isinstance(v, str)):
+        raise UnreadableMarks(f"{', '.join(several)} hold several values")
+    if (written := marked.get(MARKS)) != FORMAT:
         raise UnreadableMarks(
             f"the marks are in format {written!r}, which this engine doesn't read"
         )
-    owner, handle = (values.get(p) for p in (OWNER, HANDLE))
-    written_status = values.get(STATUS)
+    owner, handle = (marked.get(p) for p in (OWNER, HANDLE))
+    written_status = marked.get(STATUS)
     status: Status | None = next((s for s in STATUSES if s == written_status), None)
-    if not (owner and handle) or status is None:
+    if (
+        not (isinstance(owner, str) and isinstance(handle, str) and owner and handle)
+        or status is None
+    ):
         raise UnreadableMarks("the marks are missing a value, or hold one they can't")
     try:
         return Marks(parse(owner), handle, status)

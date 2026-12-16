@@ -6,6 +6,7 @@ keep is settled here too, with no test changed."""
 
 import json
 from collections.abc import Mapping
+from dataclasses import asdict
 from functools import cache
 from typing import Any
 
@@ -15,10 +16,11 @@ from tests.support.repo import RUN
 from tests.support.walk import built
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.framework.tree import DesiredContext, Wanted
+from treepos.github.mark_properties.definitions import DEFINITIONS
 from treepos.github.organization.model import Org
 from treepos.github.organization.object_type import ORG_TYPE
-from treepos.github.organization.settings import SETTINGS, value
-from treepos.github.values.marks import PROPERTIES
+from treepos.github.organization.settings import SETTINGS
+from treepos.github.organization.value import value
 from treepos.kinds.organization.desired import desired
 
 OWNER: dict[str, Any] = {"id": WILL, "role": "owner"}  # `will`, as a live org's owner
@@ -38,11 +40,16 @@ def settled() -> dict[str, object]:
     return {name: v for name in SETTINGS if (v := value(wanted, name)) is not None}
 
 
+def _definitions() -> dict[str, dict[str, Any]]:
+    """treepos's mark properties as a live-state file defines them, by name."""
+    return {d.name: {k: v for k, v in asdict(d).items() if k != "name"} for d in DEFINITIONS}
+
+
 def live_state(**orgs: Mapping[str, Any]) -> str:
     """A live-state file's text: each org named, settled, holding what the test gives it, such as
     its `members` or `teams`, which may also unsettle a setting or leave the properties undefined
-    (`custom_properties=[]`)."""
-    settled_org = settled() | {"custom_properties": sorted(PROPERTIES)}
+    (`custom_properties={}`)."""
+    settled_org = settled() | {"custom_properties": _definitions()}
     state = {"orgs": {name: settled_org | dict(held) for name, held in orgs.items()}}
     return json.dumps(state, indent=2) + "\n"  # JSON, which a live-state file reads as YAML
 
@@ -52,5 +59,5 @@ def settled_github(*orgs: str) -> MemoryGitHub:
     github = MemoryGitHub(orgs=orgs)
     for each in orgs:
         github.settings(each).update(settled())
-        github.properties(each).update(PROPERTIES)
+        github.properties(each).update({d.name: d for d in DEFINITIONS})
     return github

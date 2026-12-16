@@ -6,7 +6,7 @@ import httpx
 import respx
 from tests.support.github_answers import API, repository
 from tests.support.githubkit_client import ORG_REPOS, quick_transport
-from tests.support.repo import MARKS
+from tests.support.repo import VALUES
 
 from treepos.adapters.github_api.repos import AloneReads
 from treepos.adapters.github_api.tables import readers, writers
@@ -33,7 +33,7 @@ def test_only_a_repo_the_tree_manages_is_read_alone_for_its_every_setting() -> N
             200, json=[repository(9, "api", topics=[]), repository(10, "web", topics=[])]
         )
     )
-    marked = [{"property_name": name, "value": value} for name, value in MARKS.values().items()]
+    marked = [{"property_name": name, "value": value} for name, value in VALUES.items()]
     respx.get(f"{API}/orgs/acme/properties/values").mock(
         return_value=httpx.Response(
             200,

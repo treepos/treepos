@@ -7,8 +7,9 @@ or a former name, is the reconciler's, and removing one nobody declares is in `o
 
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, TeamOperation, UpdateTeam
+from treepos.github.team.own import OWN
 from treepos.github.team.provider import PROVIDER
-from treepos.github.team.settings import OWN, as_seen
+from treepos.github.team.seen import as_seen
 
 
 def diff(desired: Team, live: Team | None) -> tuple[TeamOperation, ...]:

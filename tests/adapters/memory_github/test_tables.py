@@ -4,7 +4,8 @@ Its repos reader reads in full only the repos it's told the tree manages."""
 
 from collections.abc import Mapping
 
-from tests.support.repo import MARKS, repo
+from tests.support.github_data import string_properties
+from tests.support.repo import VALUES, repo
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.tables import readers, writers
@@ -12,7 +13,6 @@ from treepos.catalogue import OBJECT_TYPES
 from treepos.github.repository.model import Repo
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.type_names import REPOSITORY
-from treepos.github.values.marks import PROPERTIES
 
 UNLISTED = ProviderSettings(delete_branch_on_merge=True)  # only the repo read alone holds it
 
@@ -30,9 +30,9 @@ def test_it_reads_and_writes_each_object_type_the_catalogue_holds_and_no_other()
 
 def test_only_a_repo_the_tree_manages_is_read_in_full() -> None:
     github = MemoryGitHub(orgs=["acme"])
-    repos = [repo("api", marks=MARKS, provider=UNLISTED), repo("web", provider=UNLISTED)]
+    repos = [repo("api", properties=VALUES, provider=UNLISTED), repo("web", provider=UNLISTED)]
     github.seed_repos("acme", repos)
-    github.properties("acme").update(PROPERTIES)
+    github.properties("acme").update(string_properties(*VALUES))
     read: Mapping[str, Repo] = readers(github, managed=managed)[REPOSITORY].read("acme")
     settings = {at: each.provider.delete_branch_on_merge for at, each in read.items()}
     assert settings == {"api": True, "web": None}

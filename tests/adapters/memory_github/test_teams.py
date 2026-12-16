@@ -29,12 +29,14 @@ def test_a_team_created_as_an_account_has_that_account_as_its_maintainer_as_on_g
     assert TeamMembersReader(github).read(ORG) == {"devs/7": TeamMember("devs", 7, "maintainer")}
 
 
-def test_a_team_created_as_an_org_owner_holds_them_as_its_maintainer_read_as_a_member() -> None:
+def test_a_team_created_as_an_org_owner_holds_them_as_its_maintainer_listed_as_an_owner() -> None:
     github = MemoryGitHub(orgs=[ORG], creator=7)
     github.seed_members(ORG, [OrgMember(7, "owner")])
     TeamsWriter(github).run(ORG, CreateTeam(Team(name="devs", privacy="closed")))
     assert github.held_team_members(ORG) == [TeamMember("devs", 7, "maintainer")]
-    assert TeamMembersReader(github).read(ORG) == {"devs/7": TeamMember("devs", 7)}
+    assert TeamMembersReader(github).read(ORG) == {
+        "devs/7": TeamMember("devs", 7, "maintainer", org_owner=True)
+    }
 
 
 def test_a_team_created_as_no_account_has_no_one_in_it() -> None:

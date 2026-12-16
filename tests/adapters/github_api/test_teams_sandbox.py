@@ -18,11 +18,8 @@ remove, and that accept their invitations, which the sandbox doesn't have yet.
 import re
 from collections.abc import Iterable, Iterator
 from functools import partial
-from typing import Any
 
 import pytest
-from githubkit import GitHub
-from githubkit.exception import RequestFailed
 from tests.contracts.teams import TeamsContract
 from tests.support.rate_limits import STOP
 from tests.support.sandbox import (
@@ -100,30 +97,17 @@ class TestSandboxTeams(SettlesInSandbox, TeamsContract):
 
 
 def test_github_makes_the_account_that_creates_a_team_its_maintainer() -> None:
-    transport, github = sandbox()
+    transport, _ = sandbox()
     api = TeamsClient(transport)
     clear(api, ORG or "unset")
     TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name="made-by", privacy="closed")))
     creator = SessionClient(transport).identity()
-    # Asked of GitHub itself, as the reader reads an org owner, as this account is, otherwise.
-    role = eventually(partial(_role, github, "made-by", creator.login), "maintainer".__eq__)
-    assert role == "maintainer"
-    plain = {f"made-by/{creator.id}": TeamMember("made-by", creator.id, "member")}
+    # As the reader gives it: GitHub's role, and that the account owns the org, as the sandbox's
+    # must. The type, not the adapter, reads an owner as a plain member (`team_member/as_read.py`).
+    made = TeamMember("made-by", creator.id, "maintainer", org_owner=True)
     members = TeamMembersReader(TeamMembersClient(transport))
-    read = eventually(lambda: members.read(ORG or "unset"), plain.__eq__)
-    assert read == plain
-
-
-def _role(github: GitHub[Any], team: str, login: str) -> str | None:
-    """`login`'s role in `team`, as GitHub's membership answer gives it; none before it's in it,
-    as GitHub answers 404."""
-    try:
-        answer = github.rest.teams.get_membership_for_user_in_org(ORG or "unset", team, login)
-    except RequestFailed as failed:
-        if failed.response.status_code == 404:
-            return None
-        raise
-    return answer.parsed_data.role
+    read = eventually(lambda: members.read(ORG or "unset"), {f"made-by/{creator.id}": made}.__eq__)
+    assert read == {f"made-by/{creator.id}": made}
 
 
 @pytest.fixture

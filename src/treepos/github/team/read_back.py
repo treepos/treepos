@@ -18,8 +18,9 @@ from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.own import OWN
 from treepos.github.team.provider import PROVIDER
-from treepos.github.team.settings import OWN, SETTINGS
+from treepos.github.team.settings import SETTINGS
 from treepos.github.type_names import TEAM as TYPE_NAME
 
 _BY_ID = {"kind", "team_id", "slug"}

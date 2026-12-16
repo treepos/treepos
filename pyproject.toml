@@ -163,6 +163,66 @@ An adapter translates between a port and the outside world; config is the kinds'
 adapter needs through the port's own types, passed in by the pipeline."""
 
 [[tool.importlinter.contracts]]
+name = "An adapter imports nothing of what treepos means by a GitHub value"
+type = "forbidden"
+# An adapter, and each module it may import. Each of those imports only others of them: the list
+# below is the same as the modules `ignore_imports` names, and is kept in step with it.
+source_modules = [
+    "treepos.adapters",
+    "treepos.github.*.model",
+    "treepos.github.*.operations",
+    "treepos.github.*.address",
+    "treepos.github.type_names",
+    "treepos.github.org_member.key",
+    "treepos.github.organization.provider",
+    "treepos.github.organization.settings",
+    "treepos.github.repository.provider",
+    "treepos.github.repository.settings",
+    "treepos.github.repository.repo_id",
+    "treepos.github.repository.offers",
+    "treepos.github.team.provider",
+    "treepos.github.team.settings",
+    "treepos.github.team.slug",
+    "treepos.github.team.nesting",
+    "treepos.github.values.account_id",
+    "treepos.github.values.full_name",
+]
+# Each of github's modules by name, since a contract never holds a module to a package it's in.
+forbidden_modules = ["treepos.github.*", "treepos.github.*.*"]
+ignore_imports = [
+    # Each is a shape GitHub gives or a rule GitHub keeps, and nothing treepos wants of a value.
+    "treepos.** -> treepos.github.*.model",
+    "treepos.** -> treepos.github.*.operations",
+    "treepos.** -> treepos.github.*.address",
+    "treepos.** -> treepos.github.type_names",
+    "treepos.** -> treepos.github.org_member.key",
+    "treepos.** -> treepos.github.organization.provider",
+    "treepos.** -> treepos.github.organization.settings",
+    "treepos.** -> treepos.github.repository.provider",
+    "treepos.** -> treepos.github.repository.settings",
+    "treepos.** -> treepos.github.repository.repo_id",
+    "treepos.** -> treepos.github.repository.offers",
+    "treepos.** -> treepos.github.team.provider",
+    "treepos.** -> treepos.github.team.settings",
+    "treepos.** -> treepos.github.team.slug",
+    "treepos.** -> treepos.github.team.nesting",
+    "treepos.** -> treepos.github.values.account_id",
+    "treepos.** -> treepos.github.values.full_name",
+    # Today's exception, which only shrinks: a repo holds treepos's reading of its values as a
+    # field, which the type fills (`as_read.py`). That an adapter never sets it is review's to see,
+    # as no import shows it.
+    "treepos.github.repository.model -> treepos.github.repository.marks",
+]
+broken_contract_guidance = """
+An adapter is told what to do and does it, and gives back what GitHub holds as GitHub shows it. It
+never knows what a value means to treepos: which properties are treepos's, which a repo's marks
+are, which settings are required or valid. That is the object type's, through its `as_read`, its
+diff and its operations (docs/architecture.md, "How a GitHub object is written"), and such a
+module is not on the list above, so importing it, from an adapter or from a module on the list, is
+refused. To allow another module, add it to the list and say which it is: a shape GitHub gives, or
+a rule GitHub keeps that the plan needs too, written once in `github/` and called."""
+
+[[tool.importlinter.contracts]]
 name = "No adapter imports another"
 type = "independence"
 modules = ["treepos.adapters.*"]

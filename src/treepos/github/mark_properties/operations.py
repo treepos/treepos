@@ -2,10 +2,14 @@
 
 from dataclasses import dataclass
 
+from treepos.github.mark_properties.model import Definition
+
 
 @dataclass(frozen=True)
 class DefineMarkProperties:
-    """Every mark property defined, in an org that defines none."""
+    """Each of these defined, in an org that defines none of treepos's."""
+
+    definitions: tuple[Definition, ...]
 
 
 type MarkPropertiesOperation = DefineMarkProperties

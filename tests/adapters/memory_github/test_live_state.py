@@ -5,22 +5,22 @@ from contextlib import suppress
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from tests.support.github_data import string_properties
+from tests.support.repo import VALUES
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
+from treepos.github.mark_properties.model import Definition
 from treepos.github.org_member.model import ROLES, OrgMember
-from treepos.github.repository.marks import Marks
 from treepos.github.repository.model import Repo, Visibility
-from treepos.github.repository.owner import ORG, RepoOwner
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.github.team_member.model import ROLES as TEAM_ROLES
 from treepos.github.team_member.model import TeamMember
-from treepos.github.values.marks import PROPERTIES, STATUSES
 from treepos.ports.github import WriteRefused
 
 STATE = """orgs:
@@ -81,6 +81,10 @@ def test_an_org_written_with_no_teams_has_none() -> None:
             "role",
         ),
         ("orgs: {acme: {members: [{id: 7}, {id: 7, role: owner}]}}", "acme: account 7 is seeded"),
+        (
+            "orgs: {acme: {custom_properties: {team: {value_type: string, required: true}}}}",
+            "acme: required with no default value: team",
+        ),
     ],
     ids=[
         "not yaml",
@@ -95,6 +99,7 @@ def test_an_org_written_with_no_teams_has_none() -> None:
         "a team member twice",
         "a team role GitHub has no",
         "an account twice",
+        "a required property with no default",
     ],
 )
 def test_a_state_github_couldnt_hold_is_refused_saying_why(text: str, says: str) -> None:
@@ -184,7 +189,7 @@ def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
 
 
 NAMES = st.text(st.characters(codec="utf-8"), min_size=1, max_size=12)
-OWNERS = st.just(ORG) | st.integers(1, 2**40).map(RepoOwner)
+VALUES_OF_A_PROPERTY = NAMES | st.lists(NAMES, max_size=3).map(tuple)
 PRIVACIES: list[Privacy] = ["secret", "closed"]
 
 
@@ -217,13 +222,15 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
             in_teams = [TeamMember(t, a, draw(st.sampled_from(TEAM_ROLES))) for t, a in chosen]
             github.seed_team_members(org, in_teams)
         names = draw(st.lists(REPO_NAMES, max_size=4, unique_by=str.lower))
-        marks = st.none() | st.builds(Marks, OWNERS, NAMES, st.sampled_from(STATUSES))
+        properties = st.dictionaries(NAMES, VALUES_OF_A_PROPERTY, max_size=3)
         repos = [
-            Repo(n, draw(st.sampled_from(VISIBILITIES)), id=None, marks=draw(marks)) for n in names
+            Repo(n, draw(st.sampled_from(VISIBILITIES)), properties=draw(properties)) for n in names
         ]
         github.seed_repos(org, repos)
         if draw(st.booleans()):
-            github.properties(org).update(PROPERTIES)
+            github.properties(org).update(
+                string_properties(*{k for repo in repos for k in repo.properties})
+            )
     return github
 
 
@@ -240,24 +247,34 @@ def test_any_state_github_could_hold_reads_back_as_it_was_written(github: Memory
 
 REPOS = """orgs:
   acme:
-    custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status]
+    custom_properties:
+      treepos_handle: {value_type: string}
+      treepos_marks: {value_type: single_select, allowed_values: ["1"]}
+      treepos_owner: {value_type: string, values_editable_by: org_and_repo_actors}
+      treepos_status:
+        {value_type: single_select, allowed_values: [managed, removed],
+         required: true, default_value: managed}
     repos:
       - {id: 812044, name: acme-runner}
       - id: 9
         name: api
         visibility: public
         topics: [config]
-        marks: {owner: org, handle: api}
+        properties:
+          treepos_owner: org
+          treepos_handle: api
+          treepos_status: managed
+          treepos_marks: "1"
 """
 
 
-def test_each_orgs_repos_keep_their_ids_settings_and_marks() -> None:
+def test_each_orgs_repos_keep_their_ids_settings_and_property_values() -> None:
     repo = load(REPOS, file="github.yaml", parse=parse).repos("acme")[9]
-    assert (repo.name, repo.visibility, repo.topics, repo.marks) == (
+    assert (repo.name, repo.visibility, repo.topics, repo.properties) == (
         "api",
         "public",
         ("config",),
-        Marks(ORG, "api"),
+        VALUES,
     )
 
 
@@ -266,8 +283,21 @@ def test_each_orgs_repos_read_back_as_they_were_written() -> None:
     assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
-def test_an_org_with_marked_repos_defines_the_mark_properties() -> None:
-    assert load(REPOS, file="github.yaml", parse=parse).properties("acme") == set(PROPERTIES)
+def test_an_org_defines_the_custom_properties_it_lists_each_as_listed() -> None:
+    assert load(REPOS, file="github.yaml", parse=parse).properties("acme") == {
+        "treepos_handle": Definition("treepos_handle", "string"),
+        "treepos_marks": Definition("treepos_marks", "single_select", ("1",)),
+        "treepos_owner": Definition("treepos_owner", "string", None, "org_and_repo_actors"),
+        "treepos_status": Definition(
+            "treepos_status", "single_select", ("managed", "removed"), "org_actors", True, "managed"
+        ),
+    }
+
+
+def test_a_custom_property_of_a_type_github_has_none_of_is_refused() -> None:
+    state = "orgs: {acme: {custom_properties: {team: {value_type: number}}}}"
+    with pytest.raises(LiveStateError, match="value_type"):
+        load(state, file="github.yaml", parse=parse)
 
 
 def test_a_new_repo_is_never_given_a_seeded_ones_id() -> None:

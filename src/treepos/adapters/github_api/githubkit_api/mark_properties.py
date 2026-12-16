@@ -5,7 +5,7 @@ from typing import Any
 
 from treepos.adapters.github_api.githubkit_api.answers import given, strings
 from treepos.adapters.github_api.githubkit_api.transport import Transport
-from treepos.github.mark_properties.definitions import Definition
+from treepos.github.mark_properties.model import Definition
 
 
 class MarkPropertiesClient:
@@ -44,6 +44,7 @@ class MarkPropertiesClient:
                     else {"values_editable_by": d.values_editable_by}
                 ),
                 **({"allowed_values": list(d.allowed_values)} if d.allowed_values else {}),
+                **({} if d.default_value is None else {"default_value": d.default_value}),
             }
             for d in definitions
         ]

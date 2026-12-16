@@ -19,7 +19,7 @@ from treepos.adapters.memory_github.tables import writers
 from treepos.framework.run import Run
 from treepos.pipeline import memory_github
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.managed import managed_by
+from treepos.pipeline.managed import as_read, managed_by
 from treepos.pipeline.preview import RAW_TOKEN
 from treepos.pipeline.sign_in.credential import RawToken, RunnerCredential, read_token
 from treepos.pipeline.sign_in.runner_credential import signed_in
@@ -101,4 +101,4 @@ def _github(credential: RunnerCredential | RawToken, secrets: Secrets) -> Live:
 
 def _reads(github: GitHub) -> Callable[[Run], Mapping[str, Reader[Any]]]:
     """`github`'s readers, for the tree a run plans."""
-    return lambda run: github.readers(managed_by(run))
+    return lambda run: as_read(github.readers(managed_by(run)))

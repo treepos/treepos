@@ -18,6 +18,7 @@ from treepos.adapters.memory_github.repos import ReposWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
+from treepos.github.repository.as_read import as_read
 from treepos.github.repository.model import Repo
 from treepos.github.repository.operations import CreateRepo, RepoOperation, UpdateRepo
 from treepos.pipeline.apply.run import run_apply
@@ -78,8 +79,8 @@ class OrgFiles:
 
     @property
     def repos(self) -> dict[str, Repo]:
-        """Each live repo, by its name."""
-        return {each.name: each for each in self._github().repos("acme").values()}
+        """Each live repo, by its name, as a run reads it: its marks read from its values."""
+        return {each.name: as_read(each) for each in self._github().repos("acme").values()}
 
     @property
     def ids(self) -> dict[str, int | None]:

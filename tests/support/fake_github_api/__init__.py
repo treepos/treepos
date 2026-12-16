@@ -5,11 +5,10 @@ members, team members, repos, mark properties and the org), each over one `Share
 `FakeGitHubApi`, a facade over all six, fills every protocol at once, for a test that spans kinds.
 The adapter's real readers and writers run against them with no HTTP. They keep their state in the
 in-memory GitHub (`SharedFake.github`), and what GitHub's rules say is that GitHub's: every write
-but defining custom properties goes through its writers (an archive through `ArchiveRepo`, so a
-marked repo's archive is refused where the org doesn't define the marks, a state GitHub can't be
-in), and where its readers say who is in the org, who is in a team and which teams there are, the
-fakes read them there, so a rule changed in the in-memory GitHub is felt by every contract run over
-them.
+but defining custom properties goes through its writers (a value of a property the org doesn't
+define is refused, as GitHub refuses it), and where its readers say who is in the org, who is in a
+team and which teams there are, the fakes read them there, so a rule changed in the in-memory GitHub
+is felt by every contract run over them.
 
 What the fakes own is how GitHub's REST API shows what the in-memory GitHub holds, which the
 in-memory GitHub, a model of GitHub's state and rules, has no place for. Each module's docstring

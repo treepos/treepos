@@ -1,0 +1,5 @@
+# An org that defines treepos's mark properties otherwise (here treepos_owner is required, as
+# someone changed it by hand): its mark properties can't be read, so nothing in the org is planned.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml]
+exit: 1
+about: {operations: all, findings: [live_unreadable]}

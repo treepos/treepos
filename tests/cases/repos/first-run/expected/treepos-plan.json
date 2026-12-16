@@ -42,7 +42,47 @@
       "preconditions": {
         "absent": true
       },
-      "changes": {},
+      "changes": {
+        "definitions": [
+          {
+            "name": "treepos_owner",
+            "value_type": "string",
+            "allowed_values": null,
+            "values_editable_by": "org_actors",
+            "required": false,
+            "default_value": null
+          },
+          {
+            "name": "treepos_handle",
+            "value_type": "string",
+            "allowed_values": null,
+            "values_editable_by": "org_actors",
+            "required": false,
+            "default_value": null
+          },
+          {
+            "name": "treepos_status",
+            "value_type": "single_select",
+            "allowed_values": [
+              "managed",
+              "removed"
+            ],
+            "values_editable_by": "org_actors",
+            "required": false,
+            "default_value": null
+          },
+          {
+            "name": "treepos_marks",
+            "value_type": "single_select",
+            "allowed_values": [
+              "1"
+            ],
+            "values_editable_by": "org_actors",
+            "required": false,
+            "default_value": null
+          }
+        ]
+      },
       "needs": []
     },
     {

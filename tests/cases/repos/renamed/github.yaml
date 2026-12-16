@@ -6,8 +6,8 @@ orgs:
     members_can_create_private_repositories: false
     members:
       - {id: 1, role: owner}
-    custom_properties: [treepos_handle, treepos_marks, treepos_owner, treepos_status]
+    custom_properties: {treepos_handle: {value_type: string}, treepos_marks: {value_type: single_select, allowed_values: ["1"]}, treepos_owner: {value_type: string}, treepos_status: {value_type: single_select, allowed_values: [managed, removed]}}
     repos:
-      - {id: 812044, name: acme-runner, marks: {owner: org, handle: acme-runner}}
-      - {id: 30, name: old-docs, marks: {owner: org, handle: docs}}
-      - {id: 31, name: elsewhere, marks: {owner: org, handle: api}}
+      - {id: 812044, name: acme-runner, properties: {treepos_owner: org, treepos_handle: acme-runner, treepos_status: managed, treepos_marks: "1"}}
+      - {id: 30, name: old-docs, properties: {treepos_owner: org, treepos_handle: docs, treepos_status: managed, treepos_marks: "1"}}
+      - {id: 31, name: elsewhere, properties: {treepos_owner: org, treepos_handle: api, treepos_status: managed, treepos_marks: "1"}}

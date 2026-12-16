@@ -10,8 +10,8 @@ from collections.abc import Mapping
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.own import OWN
 from treepos.github.team.provider import PROVIDER
-from treepos.github.team.settings import OWN
 from treepos.github.type_names import TEAM as TYPE_NAME
 
 

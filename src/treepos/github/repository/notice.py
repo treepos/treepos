@@ -8,7 +8,8 @@ from collections.abc import Sequence
 from treepos.core.codes import Code
 from treepos.framework.notice import Notice
 from treepos.framework.run import Run
-from treepos.github.repository.model import Repo, managed
+from treepos.github.repository.as_read import managed
+from treepos.github.repository.model import Repo
 
 
 def notice(
