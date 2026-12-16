@@ -36,10 +36,6 @@ def test_a_run_given_one_key_has_nothing_to_say_of_which_signed_in() -> None:
     assert key_findings(key(1), 1) == ()
 
 
-def test_signing_in_with_no_key_has_nothing_to_say() -> None:
-    assert key_findings(None, 2) == ()
-
-
 @pytest.mark.parametrize("number", [1, 2])
 def test_a_finding_names_where_the_key_was_read_never_the_key(number: int) -> None:
     (found,) = key_findings(key(number), 2)

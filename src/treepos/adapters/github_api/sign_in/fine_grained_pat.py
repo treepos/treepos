@@ -1,11 +1,11 @@
-"""Signing in with a fine-grained PAT: the first of its keys that authenticates, as the account
-it belongs to, which holding the key is the authority to act as.
+"""Signing in with one of a fine-grained PAT's keys, as the account it belongs to, which holding
+the key is the authority to act as.
 
-The next key is tried only after GitHub refuses one as unauthenticated, never after any other
-failure, such as a 403 or a 404, which another key wouldn't mend, so a run signs in as one account.
+GitHub refusing the key as unauthenticated is an `Unauthenticated`, which another key may mend; any
+other failure, such as a 403 or a 404, is a `SignInError`, which another key wouldn't.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from typing import Any
 
 from githubkit import GitHub
@@ -16,22 +16,20 @@ from treepos.adapters.github_api.githubkit_api.session import SessionClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.adapters.github_api.sign_in.signed_in import SignedIn
 from treepos.adapters.github_api.sign_in.token import token
-from treepos.ports.sign_in import FineGrainedPat, Key, SignInError
+from treepos.ports.sign_in import FineGrainedPat, Key, SignInError, Unauthenticated
 
 
 def sign_in(
     credential: FineGrainedPat,
-    keys: Iterable[Key],
+    key: Key,
     *,
     connect: Callable[[str], GitHub[Any]] = client,
 ) -> SignedIn:
-    for key in keys:
-        transport = Transport(connect(token(key.text, key.where)))
-        try:
-            account = SessionClient(transport).identity()
-        except ApiError as error:
-            if error.status == UNAUTHENTICATED:
-                continue
-            raise SignInError(f"key {key.number} can't sign in: {error}") from error
-        return SignedIn(transport, account, key)
-    raise SignInError("no key of the credential signs in")
+    transport = Transport(connect(token(key.text, key.where)))
+    try:
+        account = SessionClient(transport).identity()
+    except ApiError as error:
+        if error.status == UNAUTHENTICATED:
+            raise Unauthenticated(f"key {key.number} doesn't authenticate") from error
+        raise SignInError(f"key {key.number} can't sign in: {error}") from error
+    return SignedIn(transport, account)

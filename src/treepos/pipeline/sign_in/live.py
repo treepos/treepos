@@ -91,8 +91,8 @@ def _github(credential: RunnerCredential | RawToken, secrets: Secrets) -> Live:
     """Live GitHub, signed in with `credential`, the runner's or a raw token."""
     match credential:
         case RunnerCredential():
-            github = signed_in(credential, secrets)
-            found = key_findings(github.key, len(credential.keys))
+            github, key = signed_in(credential, secrets)
+            found = key_findings(key, len(credential.keys))
             return Live(
                 _reads(github), github.writers, None, (), github.identity, github.source, found
             )

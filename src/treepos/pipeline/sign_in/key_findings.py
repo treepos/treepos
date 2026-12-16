@@ -9,10 +9,10 @@ from treepos.core.paths import NodePath
 from treepos.ports.sign_in import Key
 
 
-def key_findings(key: Key | None, given: int) -> tuple[Finding, ...]:
+def key_findings(key: Key, given: int) -> tuple[Finding, ...]:
     """The finding for `key`, the one that signed in of the `given` keys; none where only one was
-    given, or `key` is none, as signing in with a raw token has no key."""
-    if key is None or given < 2:
+    given."""
+    if given < 2:
         return ()
     code = Code.CREDENTIAL_KEY_SIGNED_IN if key.number == 1 else Code.CREDENTIAL_KEY_UNAUTHENTICATED
     return (Finding(code, NodePath(), {"key": key.where}),)

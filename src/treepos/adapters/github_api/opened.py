@@ -7,7 +7,7 @@ as one `Retrying` says, so one budget covers what's opened, and its readers and 
 read of each repo alone.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,16 +36,22 @@ class GitHub:
     readers: Callable[[Managed], Mapping[str, Reader[Any]]]
     writers: Callable[[], Mapping[str, Writer[Any]]]  # a writer for each object type
     source: Source  # the files of GitHub's repos, each named `owner/name`
-    key: Key | None = None  # the key that signed in, where a credential's keys did
 
 
-def signed_in(
-    credential: Credential, keys: Iterable[Key], *, retrying: Retrying | None = None
-) -> GitHub:
-    """GitHub signed in to with `credential`, with the first of `keys` that works; a
-    `SignInError` if none can. A test passes a quicker `retrying`."""
-    signed = sign_in(credential, keys, retrying or Retrying())
-    return _opened(signed.transport, signed.identity, signed.key)
+def signing_in(
+    credential: Credential, *, retrying: Retrying | None = None
+) -> Callable[[Key], GitHub]:
+    """What signs in to GitHub with one of `credential`'s keys: GitHub signed in to, an
+    `Unauthenticated` if GitHub refuses the key as such, and a `SignInError` for any other
+    failure. Every key it's given retries within one budget, the run's; a test passes a quicker
+    `retrying`."""
+    shared = retrying or Retrying()
+
+    def signed_in(key: Key) -> GitHub:
+        signed = sign_in(credential, key, shared)
+        return _opened(signed.transport, signed.identity)
+
+    return signed_in
 
 
 def with_token(text: str, where: str, *, retrying: Retrying | None = None) -> GitHub:
@@ -59,12 +65,11 @@ def with_token(text: str, where: str, *, retrying: Retrying | None = None) -> Gi
     return _opened(transport, account)
 
 
-def _opened(transport: Transport, identity: Account | None, key: Key | None = None) -> GitHub:
+def _opened(transport: Transport, identity: Account | None) -> GitHub:
     alone = AloneReads()  # one read of each repo alone, for all that's opened
     return GitHub(
         identity,
         lambda managed: readers(transport, managed=managed, alone=alone),
         lambda: writers(transport, alone=alone),
         GitHubSource(SourceClient(transport)),
-        key,
     )
