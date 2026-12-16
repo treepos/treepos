@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 from itertools import count
 
+from treepos.github.mark_properties.model import Definition
 from treepos.github.org_member.model import OrgMember
 from treepos.github.organization.model import FREE
 from treepos.github.organization.provider import TEXT
@@ -45,7 +46,7 @@ class MemoryGitHub:
         self._members: dict[str, dict[int, OrgMember]] = {org: {} for org in self._teams}
         self._in_teams: dict[str, dict[tuple[int, int], TeamRole]] = {o: {} for o in self._teams}
         self._repos: dict[str, dict[int, Repo]] = {org: {} for org in self._teams}
-        self._properties: dict[str, set[str]] = {org: set() for org in self._teams}
+        self._properties: dict[str, dict[str, Definition]] = {o: {} for o in self._teams}
         self.plans: dict[str, str | None] = dict.fromkeys(self._teams, FREE)
         self._settings: dict[str, dict[str, object]] = {o: dict(NEW_ORG) for o in self._teams}
         self._ids = count(1)
@@ -134,15 +135,15 @@ class MemoryGitHub:
         self.members(org)
         return self._settings[org]
 
-    def properties(self, org: str) -> set[str]:
-        """The custom properties the org defines, by name, for its writers to add to."""
+    def properties(self, org: str) -> dict[str, Definition]:
+        """The custom property definitions the org holds, by name, for its writers to change."""
         self.members(org)
         return self._properties[org]
 
     def seed_repos(self, org: str, repos: Iterable[Repo]) -> None:
         """Start the org with these repos, as if made earlier, each keeping its ID or given the
         next. Two with one name, ignoring case, or one ID, is a mistake in the test, so it's
-        refused. The custom properties a marked repo needs are the org's to define apart."""
+        refused. The custom properties a repo holds values of are the org's to define apart."""
         seeded = self.repos(org)
         for repo in repos:
             if any(at(r.name) == at(repo.name) for r in seeded.values()):

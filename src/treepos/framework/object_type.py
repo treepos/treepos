@@ -26,6 +26,10 @@ where nothing it's within is removed too.
 it: a parent team has to be closed. One whose last child the plan removes or moves out, or whose
 child's node is held, is still a parent in that plan, so a later run makes it what's wanted.
 
+`as_read` is a live object as the model has it, read from what its adapter read of GitHub as GitHub
+shows it: a repo's marks from its custom property values. An `Unreadable` says it can't be read as
+the model, which is never an absence (I6).
+
 `remove`, `managed` and `notice` are given the run (`run.py`), such as the runner repo a removal
 spares.
 
@@ -65,6 +69,11 @@ from treepos.framework.run import Run
 if TYPE_CHECKING:  # what's wanted names its type, so it's named here only for types
     from treepos.framework.tree import Wanted
 
+
+class Unreadable(Exception):
+    """A live object that can't be read as the model, which is never read as absent."""
+
+
 type Key = tuple[str, str]  # an object type's name, and a key within it
 type Renames = Mapping[str, Mapping[str, str]]  # by object type, each old address to its new
 
@@ -79,6 +88,10 @@ def _as_is[M](live: M, renames: Renames) -> M:
 
 def _no_different[M](desired: M) -> M:
     return desired
+
+
+def _as_found[M](live: M) -> M:
+    return live
 
 
 def _nowhere(live: object) -> tuple[Key, ...]:
@@ -135,6 +148,7 @@ class ObjectType[M, Op]:
     describe: Callable[[Op, str], Described]  # an operation in the org, as the plan writes it
     read_back: Callable[[Described, str], Op]
     unmet: Callable[[Op, Mapping[str, M]], str | None]
+    as_read: Callable[[M], M] = _as_found
     needs: Callable[[Op], tuple[Key, ...]] = _nothing
     provides: Callable[[Op], tuple[Key, ...]] = _nothing
     follow: Callable[[M, Renames], M] = _as_is

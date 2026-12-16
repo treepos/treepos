@@ -26,9 +26,10 @@ from treepos.github.repository.operations import (
     CreateRepo,
     RepoOperation,
     RestoreRepo,
-    SetMarks,
+    SetProperties,
     UpdateRepo,
 )
+from treepos.github.repository.property_values import values_of
 from treepos.github.repository.provider import PROVIDER, ProviderSettings
 from treepos.github.repository.settings import SETTINGS
 from treepos.github.type_names import REPOSITORY as TYPE_NAME
@@ -56,10 +57,10 @@ def read_back(described: Described, org: str) -> RepoOperation:
             name, expect = _by_id(described, _EXPECTS[op])
             named = {"owner"} if op == "mark" else set[str]()
             _keys(f"a repo's {op} sets", described.changes, {"marks"}, named)
-            marks = _set_marks(described.changes)
+            properties = values_of(_set_marks(described.changes))
             if op == "mark":
-                return SetMarks(name, marks, expect=expect)
-            return ArchiveRepo(name, marks, expect=expect)
+                return SetProperties(name, properties, expect=expect)
+            return ArchiveRepo(name, properties, expect=expect)
         case "restore":
             name, expect = _by_id(described, _EXPECTS["restore"])
             if described.changes:
@@ -84,15 +85,13 @@ def _create(described: Described, org: str) -> CreateRepo:
         {"name": target["name"], **{k: changes[k] for k in ("visibility", "topics")}}
     )
     marks = _set_marks(changes) if {"marks", "owner"} & set(changes) else None
-    return CreateRepo(
-        Repo(
-            name=str(settings["name"]),
-            visibility=_visibility(settings["visibility"]),
-            topics=tuple(str(t) for t in _topics(settings["topics"])),
-            marks=marks,
-            provider=_provider({k: v for k, v in changes.items() if k in PROVIDER}),
-        )
+    repo = Repo(
+        name=str(settings["name"]),
+        visibility=_visibility(settings["visibility"]),
+        topics=tuple(str(t) for t in _topics(settings["topics"])),
+        provider=_provider({k: v for k, v in changes.items() if k in PROVIDER}),
     )
+    return CreateRepo(repo, values_of(marks))
 
 
 def _by_id(

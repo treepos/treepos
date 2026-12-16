@@ -13,6 +13,7 @@ from tests.support.walk import written
 
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.core.codes import Code
+from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 from treepos.github.org_member.model import OrgMember
 from treepos.pipeline.apply.result import apply_result
@@ -169,3 +170,13 @@ def test_an_orgs_settings_planned_against_github_are_applied_as_the_runners_acco
     run = run_apply(made.plan, to=PAT, services=services)
     assert run.applied.complete is True
     assert github.settings("acme")["default_repository_permission"] == "none"
+
+
+def test_what_signing_in_found_starts_an_applys_findings(tmp_path: Path) -> None:
+    made = signing_in(tmp_path)
+    signed = Finding(Code.CREDENTIAL_KEY_UNAUTHENTICATED, NodePath(), {"key": "key 2"})
+    services = signed_in_as(github_with_bot(), BOT, findings=(signed,))
+    plan_against(made, services)
+    run = run_apply(made.plan, to=PAT, services=services)
+    assert [f.code for f in run.findings] == [Code.CREDENTIAL_KEY_UNAUTHENTICATED]
+    assert run.applied.complete

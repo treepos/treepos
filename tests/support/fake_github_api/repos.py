@@ -11,20 +11,19 @@ What GitHub holds of a repo that the in-memory GitHub can't, a test says: `lists
 
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any, cast
+from typing import Any
 
-from tests.support.api_errors import not_found, unprocessable
+from tests.support.api_errors import not_found
 from tests.support.fake_github_api.shared import SharedFake
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.memory_github.repos import ReposWriter
 from treepos.github.repository.address import at
-from treepos.github.repository.marks import Marks, UnreadableMarks, marks_of
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
     RestoreRepo,
-    SetMarks,
+    SetProperties,
     UpdateRepo,
 )
 from treepos.github.repository.provider import LISTED, TEXT
@@ -42,7 +41,7 @@ class FakeReposApi:
         self._repo_as.setdefault((org, at(name)), {}).update(fields)
 
     def values_of(self, org: str, repo: str, values: Mapping[str, str | tuple[str, ...]]) -> None:
-        """GitHub holds exactly these custom property values for the repo, its marks or not."""
+        """GitHub holds exactly these custom property values for the repo."""
         found = next(r for r in self.shared.github.repos(org).values() if r.name == repo)
         assert found.id is not None
         self._values[(org, found.id)] = dict(values)
@@ -73,8 +72,8 @@ class FakeReposApi:
     ) -> int:
         self.shared.call_writing("create_repo", org, name, visibility, dict(properties))
         self.shared.known(org)
-        repo = Repo(name, visibility, marks=self._marks(properties))
-        self.shared.write(lambda: ReposWriter(self.shared.github).run(org, CreateRepo(repo)))
+        create = CreateRepo(Repo(name, visibility), properties)
+        self.shared.write(lambda: ReposWriter(self.shared.github).run(org, create))
         return self._repo(org, name).id or 0
 
     def update_repo(self, org: str, name: str, changes: Mapping[str, object]) -> None:
@@ -88,8 +87,8 @@ class FakeReposApi:
             now = self._repo(org, str(rest.get("name", name)))
             if changes["archived"]:
                 # GitHub's call changes no property, so the in-memory GitHub archives the repo
-                # with the marks it has, or none where it has none
-                archive = ArchiveRepo(now.name, cast("Marks", now.marks), expect={})
+                # setting none
+                archive = ArchiveRepo(now.name, {}, expect={})
                 self.shared.write(lambda: ReposWriter(self.shared.github).run(org, archive))
             else:
                 restore = RestoreRepo(now.name, expect={})
@@ -104,22 +103,21 @@ class FakeReposApi:
     def set_properties(self, org: str, name: str, values: Mapping[str, str]) -> None:
         self.shared.call_writing("set_properties", org, name, dict(values))
         repo = self._repo(org, name)
-        marks = self._marks(values)
-        if marks is not None:
+        if values:
             self._values.pop((org, repo.id or 0), None)
-            set_marks = SetMarks(name, marks, expect={})
-            self.shared.write(lambda: ReposWriter(self.shared.github).run(org, set_marks))
+            update = SetProperties(name, values, expect={})
+            self.shared.write(lambda: ReposWriter(self.shared.github).run(org, update))
 
     def _held(self, org: str, repo: Repo) -> dict[str, str | tuple[str, ...]] | None:
         """`repo`'s custom property values, none where it holds none."""
         assert repo.id is not None
         if (org, repo.id) in self._values:
             return self._values[(org, repo.id)]
-        if repo.marks is None:
+        if not repo.properties:
             return None
         # GitHub holds no value of a property not defined
         defined = self.shared.github.properties(org)
-        return {k: v for k, v in repo.marks.values().items() if k in defined}
+        return {k: v for k, v in repo.properties.items() if k in defined}
 
     def _repo(self, org: str, name: str) -> Repo:
         self.shared.known(org)
@@ -127,12 +125,6 @@ class FakeReposApi:
             if at(repo.name) == at(name):
                 return repo
         raise not_found()
-
-    def _marks(self, values: Mapping[str, str]) -> Marks | None:
-        try:
-            return marks_of(values) if values else None
-        except UnreadableMarks as unreadable:
-            raise unprocessable(str(unreadable)) from unreadable
 
     def _listed(self, org: str, repo: Repo) -> RepoData:
         provider = repo.provider.model_dump()

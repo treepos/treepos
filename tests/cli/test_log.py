@@ -62,3 +62,24 @@ def test_each_finding_is_a_line_on_stderr_and_nothing_goes_to_stdout(
 def test_a_finding_a_command_line_option_answers_says_which() -> None:
     unnamed = line_of(Finding(Code.RUNNER_REPO_UNNAMED, NodePath(("acme",))))
     assert unnamed.endswith(": name one with --runner-repo-id")
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (
+            Code.CREDENTIAL_KEY_SIGNED_IN,
+            "info credential_key_signed_in (root): the run signed in with key 2's variable"
+            " TREEPOS_TOKEN",
+        ),
+        (
+            Code.CREDENTIAL_KEY_UNAUTHENTICATED,
+            "warning credential_key_unauthenticated (root): the run signed in with key 2's variable"
+            " TREEPOS_TOKEN, as the keys before it didn't authenticate",
+        ),
+    ],
+)
+def test_the_key_a_run_signed_in_with_is_logged_by_where_it_was_read(
+    code: Code, expected: str
+) -> None:
+    assert line_of(Finding(code, NodePath(), {"key": "key 2's variable TREEPOS_TOKEN"})) == expected

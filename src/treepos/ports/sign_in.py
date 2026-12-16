@@ -1,7 +1,8 @@
 """Signing in to GitHub, which a run does before it reads or writes: the credential it signs in
 as, each of its keys, the account it's then signed in as, and why it can't.
 
-A credential's keys are tried in order; no message ever quotes one.
+A credential's keys are tried in order, the next only after GitHub refuses one as
+`Unauthenticated`; no message ever quotes one.
 """
 
 from dataclasses import dataclass
@@ -44,3 +45,8 @@ class Key:
 
 class SignInError(Exception):
     """Why a run can't sign in, so can't start."""
+
+
+class Unauthenticated(SignInError):
+    """GitHub refused a key as unauthenticated: the one failure another of the credential's keys
+    may mend."""

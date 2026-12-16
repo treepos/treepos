@@ -1,61 +1,27 @@
-"""treepos's mark properties over GitHub's API: the reader and writer, run over a fake of the
+"""An org's mark properties over GitHub's API: the reader and writer, run over a fake of the
 client protocol, against the mark properties contract and for what's particular to GitHub's API."""
 
-from dataclasses import replace
+from collections.abc import Iterable
 
 import pytest
-from tests.contracts.mark_properties import ORG, MarkPropertiesContract
+from tests.contracts.mark_properties import ORG, TEAM, TIER, MarkPropertiesContract
 from tests.support.api_errors import bad_gateway, forbidden
 from tests.support.fake_github_api.mark_properties import FakeMarkPropertiesApi
 from tests.support.fake_github_api.shared import SharedFake
 
 from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, MarkPropertiesWriter
-from treepos.github.mark_properties.definitions import DEFINITIONS, Definition
-from treepos.github.mark_properties.model import ADDRESS, MarkProperties
+from treepos.github.mark_properties.model import Definition, MarkProperties
 from treepos.github.mark_properties.operations import DefineMarkProperties, MarkPropertiesOperation
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
-
-NODE, HANDLE, STATUS, FORMAT = DEFINITIONS
 
 
 class TestApiMarkProperties(MarkPropertiesContract):
     def make(
-        self, defined: frozenset[str]
+        self, defined: Iterable[Definition]
     ) -> tuple[Reader[MarkProperties], Writer[MarkPropertiesOperation]]:
         api = FakeMarkPropertiesApi(SharedFake(ORG))
-        api.shared.github.properties(ORG).update(defined)
+        api.shared.github.properties(ORG).update({d.name: d for d in defined})
         return MarkPropertiesReader(api), MarkPropertiesWriter(api)
-
-
-def defined_by_hand(*definitions: Definition) -> FakeMarkPropertiesApi:
-    """The org with exactly these definitions, as someone may have set them."""
-    api = FakeMarkPropertiesApi(SharedFake(ORG))
-    for each in definitions:
-        api.defined_as(ORG, each)
-    return api
-
-
-@pytest.mark.parametrize(
-    "defined",
-    [
-        (NODE, HANDLE),
-        (NODE, HANDLE, STATUS, replace(FORMAT, allowed_values=("1", "2"))),
-        (replace(NODE, values_editable_by="org_and_repo_actors"), HANDLE, STATUS, FORMAT),
-        (replace(NODE, required=None), HANDLE, STATUS, FORMAT),
-    ],
-    ids=["some missing", "a select's values changed", "repo actors may set one", "one unsaid"],
-)
-def test_a_definition_missing_or_changed_by_hand_is_a_read_error_never_none(
-    defined: tuple[Definition, ...],
-) -> None:
-    with pytest.raises(ReadError, match="missing or defined otherwise"):
-        MarkPropertiesReader(defined_by_hand(*defined)).read(ORG)
-
-
-def test_another_property_the_org_defines_is_no_matter_to_reading_them_all() -> None:
-    other = Definition("team", "string", values_editable_by="org_and_repo_actors")
-    api = defined_by_hand(other, *DEFINITIONS)
-    assert MarkPropertiesReader(api).read(ORG) == {ADDRESS: MarkProperties()}
 
 
 def test_a_read_that_fails_is_a_read_error() -> None:
@@ -65,8 +31,14 @@ def test_a_read_that_fails_is_a_read_error() -> None:
         MarkPropertiesReader(api).read(ORG)
 
 
+def test_it_writes_exactly_the_definitions_the_operation_carries() -> None:
+    api = FakeMarkPropertiesApi(SharedFake(ORG))
+    MarkPropertiesWriter(api).run(ORG, DefineMarkProperties((TIER, TEAM)))
+    assert api.shared.writes == [("define_properties", ORG, (TIER, TEAM))]
+
+
 def test_a_refused_definition_is_a_write_refused() -> None:
     api = FakeMarkPropertiesApi(SharedFake(ORG))
     api.shared.fail(forbidden())
     with pytest.raises(WriteRefused, match="403"):
-        MarkPropertiesWriter(api).run(ORG, DefineMarkProperties())
+        MarkPropertiesWriter(api).run(ORG, DefineMarkProperties((TEAM,)))

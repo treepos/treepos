@@ -5,7 +5,7 @@ from dataclasses import replace
 from treepos.github.team.diff import diff
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
-from treepos.github.team.settings import as_seen
+from treepos.github.team.seen import as_seen
 
 LIVE = Team(name="devs", privacy="closed", parent="engineering", id=7)
 DESIRED = replace(LIVE, id=None)  # a desired team has no ID: GitHub gives it one

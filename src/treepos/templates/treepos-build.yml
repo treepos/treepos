@@ -82,13 +82,19 @@ jobs:
       - id: plan
         env:
           # The credential's keys, to this step alone: only its type's are read, so the other's
-          # secret may be missing.
+          # secret may be missing. A _NEXT key, the new one being rotated in, is given only when
+          # its secret is set, and before the key it replaces, so the run signs in with it first.
           TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }}
+          TREEPOS_TOKEN_NEXT: ${{ secrets.TREEPOS_TOKEN_NEXT }}
           TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}
+          TREEPOS_APP_KEY_NEXT: ${{ secrets.TREEPOS_APP_KEY_NEXT }}
         run: |
           set -euo pipefail
           code=0
-          treepos plan .treepos/base.yaml --token env:TREEPOS_TOKEN --app-key env:TREEPOS_APP_KEY \
+          treepos plan .treepos/base.yaml \
+            ${TREEPOS_TOKEN_NEXT:+--token env:TREEPOS_TOKEN_NEXT} --token env:TREEPOS_TOKEN \
+            ${TREEPOS_APP_KEY_NEXT:+--app-key env:TREEPOS_APP_KEY_NEXT} \
+            --app-key env:TREEPOS_APP_KEY \
             --out treepos-plan.json \
             --runner-repo-id "$GITHUB_REPOSITORY_ID" --run-id "$GITHUB_RUN_ID" \
             --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY" || code=$?
@@ -136,10 +142,16 @@ jobs:
       - name: apply
         env:
           # The credential's keys, to this step alone: only its type's are read, so the other's
-          # secret may be missing.
+          # secret may be missing. A _NEXT key, the new one being rotated in, is given only when
+          # its secret is set, and before the key it replaces, so the run signs in with it first.
           TREEPOS_TOKEN: ${{ secrets.TREEPOS_TOKEN }}
+          TREEPOS_TOKEN_NEXT: ${{ secrets.TREEPOS_TOKEN_NEXT }}
           TREEPOS_APP_KEY: ${{ secrets.TREEPOS_APP_KEY }}
+          TREEPOS_APP_KEY_NEXT: ${{ secrets.TREEPOS_APP_KEY_NEXT }}
         run: |
-          treepos apply --token env:TREEPOS_TOKEN --app-key env:TREEPOS_APP_KEY \
+          treepos apply \
+            ${TREEPOS_TOKEN_NEXT:+--token env:TREEPOS_TOKEN_NEXT} --token env:TREEPOS_TOKEN \
+            ${TREEPOS_APP_KEY_NEXT:+--app-key env:TREEPOS_APP_KEY_NEXT} \
+            --app-key env:TREEPOS_APP_KEY \
             --plan treepos-plan.json \
             --summary "$GITHUB_STEP_SUMMARY"

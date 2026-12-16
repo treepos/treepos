@@ -18,7 +18,7 @@ from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.api.teams import TeamData
-from treepos.github.mark_properties.definitions import Definition
+from treepos.github.mark_properties.model import Definition
 from treepos.github.repository.model import Visibility
 from treepos.github.team.model import Privacy
 
@@ -126,9 +126,6 @@ class FakeGitHubApi:
 
     def set_properties(self, org: str, name: str, values: Mapping[str, str]) -> None:
         self._repos_fake.set_properties(org, name, values)
-
-    def defined_as(self, org: str, definition: Definition) -> None:
-        self._mark_properties_fake.defined_as(org, definition)
 
     def property_definitions(self, org: str) -> list[Definition]:
         return self._mark_properties_fake.property_definitions(org)

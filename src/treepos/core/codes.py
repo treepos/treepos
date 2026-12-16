@@ -67,6 +67,8 @@ class Code(StrEnum):
     POLICY_VIOLATION = "policy_violation"
     BREAK_GLASS_SUSPENDED = "break_glass_suspended"
     BASE_PERMISSION_GRANTS_RUNNER_REPO_WRITE = "base_permission_grants_runner_repo_write"
+    CREDENTIAL_KEY_SIGNED_IN = "credential_key_signed_in"
+    CREDENTIAL_KEY_UNAUTHENTICATED = "credential_key_unauthenticated"
 
     @property
     def info(self) -> CodeInfo:
@@ -195,5 +197,13 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
         " {cap} files, fewer where each nests its refs deeply",
         Severity.ERROR,
         Effect.NODE,
+    ),
+    Code.CREDENTIAL_KEY_SIGNED_IN: CodeInfo(
+        "the run signed in with {key}", Severity.INFO, Effect.REPORT
+    ),
+    Code.CREDENTIAL_KEY_UNAUTHENTICATED: CodeInfo(
+        "the run signed in with {key}, as the keys before it didn't authenticate",
+        Severity.WARNING,
+        Effect.REPORT,
     ),
 }

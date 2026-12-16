@@ -7,7 +7,7 @@ as one `Retrying` says, so one budget covers what's opened, and its readers and 
 read of each repo alone.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -38,13 +38,20 @@ class GitHub:
     source: Source  # the files of GitHub's repos, each named `owner/name`
 
 
-def signed_in(
-    credential: Credential, keys: Iterable[Key], *, retrying: Retrying | None = None
-) -> GitHub:
-    """GitHub signed in to with `credential`, with the first of `keys` that works; a
-    `SignInError` if none can. A test passes a quicker `retrying`."""
-    signed = sign_in(credential, keys, retrying or Retrying())
-    return _opened(signed.transport, signed.identity)
+def signing_in(
+    credential: Credential, *, retrying: Retrying | None = None
+) -> Callable[[Key], GitHub]:
+    """What signs in to GitHub with one of `credential`'s keys: GitHub signed in to, an
+    `Unauthenticated` if GitHub refuses the key as such, and a `SignInError` for any other
+    failure. Every key it's given retries within one budget, the run's; a test passes a quicker
+    `retrying`."""
+    shared = retrying or Retrying()
+
+    def signed_in(key: Key) -> GitHub:
+        signed = sign_in(credential, key, shared)
+        return _opened(signed.transport, signed.identity)
+
+    return signed_in
 
 
 def with_token(text: str, where: str, *, retrying: Retrying | None = None) -> GitHub:

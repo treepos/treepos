@@ -15,20 +15,23 @@ from treepos.github.repository.operations import (
     CreateRepo,
     RepoOperation,
     RestoreRepo,
-    SetMarks,
+    SetProperties,
     UpdateRepo,
 )
+from treepos.github.repository.property_values import values_of
 from treepos.github.repository.provider import PAIRED, PROVIDER
 from treepos.github.repository.removal import marked
-from treepos.github.repository.settings import SETTINGS, as_seen, value
+from treepos.github.repository.seen import as_seen
+from treepos.github.repository.settings import SETTINGS, value
 
 
 def diff(desired: Repo, live: Repo | None) -> tuple[RepoOperation, ...]:
     if live is None:
-        return (CreateRepo(replace(desired, archived=False, id=None)),)
+        made = replace(desired, marks=None, archived=False, id=None)
+        return (CreateRepo(made, values_of(desired.marks)),)
     operations: list[RepoOperation] = []
     if desired.marks is not None and live.marks != desired.marks:
-        operations.append(SetMarks(live.name, desired.marks, expect=marked(live)))
+        operations.append(SetProperties(live.name, values_of(desired.marks), expect=marked(live)))
     if live.archived:
         operations.append(RestoreRepo(live.name, expect={"id": live.id, "archived": True}))
     changes = {f: getattr(desired, f) for f in SETTINGS if getattr(desired, f) != getattr(live, f)}

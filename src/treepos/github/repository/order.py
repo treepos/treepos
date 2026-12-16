@@ -10,17 +10,19 @@ from treepos.github.repository.operations import (
     ArchiveRepo,
     CreateRepo,
     RepoOperation,
-    SetMarks,
+    SetProperties,
 )
 from treepos.github.type_names import REPOSITORY as TYPE_NAME
 
 
 def needs(operation: RepoOperation) -> tuple[Key, ...]:
     match operation:
-        case CreateRepo(repo=repo) if repo.marks is not None:
-            return (DEFINED, *waits_for(repo.marks))
-        case SetMarks(marks=marks) | ArchiveRepo(marks=marks):
-            return (DEFINED, *waits_for(marks))
+        case (
+            CreateRepo(properties=values)
+            | SetProperties(properties=values)
+            | ArchiveRepo(properties=values)
+        ) if values:
+            return (DEFINED, *waits_for(values))
         case _:
             return ()
 

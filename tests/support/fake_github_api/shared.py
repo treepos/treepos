@@ -27,7 +27,6 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsReader
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.model import Role as OrgRole
-from treepos.github.repository.marks import UnreadableMarks
 from treepos.ports.github import WriteRefused
 
 ROLES: Mapping[str, OrgRole] = {"admin": "owner", "member": "member", "direct_member": "member"}
@@ -177,7 +176,7 @@ class SharedFake:
     def write(self, write: Callable[[], None]) -> None:
         try:
             write()
-        except (WriteRefused, UnreadableMarks) as refused:
+        except WriteRefused as refused:
             raise unprocessable(str(refused)) from refused
 
     def org_members(self, org: str) -> dict[int, OrgMember]:

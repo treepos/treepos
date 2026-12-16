@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from tests.support.github_state import OWNER, live_state, settled_github
@@ -14,6 +15,7 @@ from treepos.adapters.memory_source import MemorySource
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.codes import Code
 from treepos.core.files import Branch
+from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
 from treepos.github.org_member.model import OrgMember
 from treepos.github.team.operations import CreateTeam
@@ -55,7 +57,7 @@ def test_the_tree_is_planned_against_the_live_state_and_its_refs_beside_the_runn
     assert run.preview == ()
     assert run.plan is not None
     assert run.plan.org == "acme"
-    result = plan_result(run)
+    result: Any = plan_result(run)
     assert operation(result, "create", "team", "devs")["changes"]["parent"] == "engineering"
     # Removing old expects it as read, which another change to it since makes apply skip.
     assert operation(result, "delete", "team", "old")["preconditions"]["privacy"] == "secret"
@@ -92,6 +94,21 @@ def test_an_org_the_live_state_lacks_is_unreadable_so_holds_the_org(tmp_path: Pa
     assert {f.node for f in unreadable} == {ACME}
     assert {f.params["type"] for f in unreadable} == set(OBJECT_TYPES)
     assert [f.node for f in run.findings if f.code is Code.NODE_HELD] == [ACME]
+    assert run.plan is not None
+    assert run.plan.operations == ()
+
+
+def test_a_repo_whose_marks_cant_be_read_holds_the_org_saying_why(tmp_path: Path) -> None:
+    some_only = {"id": 5, "name": "api", "properties": {"treepos_owner": "org"}}
+    live = live_state(acme={"members": [OWNER], "repos": [some_only]})
+    run = planned_from_file(runner_repo(tmp_path, org=acme(teams=TEAMS), live=live))
+    [unreadable] = [f for f in run.findings if f.code is Code.LIVE_UNREADABLE]
+    assert unreadable.node == ACME
+    assert unreadable.params == {
+        "type": "repository",
+        "reason": "acme's repo api's marks can't be read: the marks are in format None, which"
+        " this engine doesn't read",
+    }
     assert run.plan is not None
     assert run.plan.operations == ()
 
@@ -155,3 +172,29 @@ def test_a_ref_into_another_repo_is_read_once_the_run_has_signed_in(tmp_path: Pa
         p.operation.team.name for p in run.plan.operations if isinstance(p.operation, CreateTeam)
     }
     assert made == {"devs", "Engineering", "ops"}
+
+
+def test_what_signing_in_found_starts_the_findings_even_where_no_plan_is_made(
+    tmp_path: Path,
+) -> None:
+    signed = Finding(Code.CREDENTIAL_KEY_UNAUTHENTICATED, NodePath(), {"key": "key 2"})
+    services = signed_in_as(settled_github("acme"), Account(99, "bot"), findings=(signed,))
+    unplanned = run_plan(
+        runner_repo(tmp_path, org=BROKEN).top, live=LiveGitHub(PAT), services=services
+    )
+    assert [f.code for f in unplanned.findings] == [
+        Code.CREDENTIAL_KEY_UNAUTHENTICATED,
+        Code.RENDER_ERROR,
+    ]
+
+
+def test_what_signing_in_found_is_in_a_plans_result(tmp_path: Path) -> None:
+    signed = Finding(Code.CREDENTIAL_KEY_SIGNED_IN, NodePath(), {"key": "key 1"})
+    github = settled_github("acme")
+    github.seed_members("acme", [OrgMember(1, "owner")])
+    services = signed_in_as(github, Account(1, "will"), findings=(signed,))
+    run = run_plan(runner_repo(tmp_path, org=acme()).top, live=LiveGitHub(PAT), services=services)
+    result: Any = plan_result(run)
+    assert [(f["code"], f["level"]) for f in result["findings"]] == [
+        ("credential_key_signed_in", "info")
+    ]

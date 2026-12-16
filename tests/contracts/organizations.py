@@ -11,7 +11,8 @@ import pytest
 from tests.contracts.settling import Settles
 from treepos.github.organization.model import ADDRESS, Org
 from treepos.github.organization.operations import UpdateOrg
-from treepos.github.organization.settings import CREATING, value
+from treepos.github.organization.settings import CREATING
+from treepos.github.organization.value import value
 from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
 
 ORG = "acme"

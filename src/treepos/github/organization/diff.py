@@ -9,7 +9,8 @@ from treepos.framework.run import Run
 from treepos.github.organization.model import Org
 from treepos.github.organization.operations import OrgOperation, UpdateOrg
 from treepos.github.organization.provider import PRIVATE
-from treepos.github.organization.settings import SETTINGS, value
+from treepos.github.organization.settings import SETTINGS
+from treepos.github.organization.value import value
 
 
 def diff(desired: Org, live: Org | None) -> tuple[OrgOperation, ...]:

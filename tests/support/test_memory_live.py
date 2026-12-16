@@ -9,7 +9,10 @@ from tests.support.repo import RUN
 from treepos.adapters.host.secrets import HostSecrets
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_source import MemorySource
+from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt
+from treepos.core.findings import Finding
+from treepos.core.paths import NodePath
 from treepos.pipeline.sign_in.credential import fine_grained_pat
 from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile
 from treepos.ports.sign_in import Account
@@ -52,3 +55,9 @@ def test_other_repos_are_read_from_the_source_given() -> None:
         .source
         is None
     )
+
+
+def test_what_signing_in_found_is_the_findings_given() -> None:
+    found = Finding(Code.CREDENTIAL_KEY_SIGNED_IN, NodePath(), {"key": "key 1"})
+    services = signed_in_as(MemoryGitHub(orgs=["acme"]), BOT, findings=(found,))
+    assert services.open_live(LiveGitHub(PAT), secrets=HostSecrets()).findings == (found,)

@@ -3,10 +3,11 @@ diffed, ordered, limited by the org's plan, removed by archiving, and the runner
 
 from treepos.framework.object_type import ObjectType
 from treepos.github.repository.address import address
+from treepos.github.repository.as_read import as_read, managed
 from treepos.github.repository.describe import describe
 from treepos.github.repository.diff import diff
 from treepos.github.repository.limits import limits
-from treepos.github.repository.model import Repo, managed
+from treepos.github.repository.model import Repo
 from treepos.github.repository.notice import notice
 from treepos.github.repository.operations import RepoOperation
 from treepos.github.repository.order import needs, provides
@@ -20,6 +21,7 @@ from treepos.github.type_names import REPOSITORY as TYPE_NAME
 REPOSITORY_TYPE = ObjectType[Repo, RepoOperation](
     name=TYPE_NAME,
     address=address,
+    as_read=as_read,
     diff=diff,
     remove=remove,
     describe=describe,
