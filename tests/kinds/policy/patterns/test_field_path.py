@@ -3,7 +3,13 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from treepos.kinds.policy.patterns.field_path import Concrete, FieldPathText, field_path
+from treepos.kinds.policy.patterns.field_path import (
+    CheckPathText,
+    Concrete,
+    PlainPathText,
+    allowed,
+    field_path,
+)
 
 COLLABORATOR_ID = ("github", "access", "collaborators", 2, "id")
 
@@ -42,7 +48,35 @@ def test_an_index_is_an_integer_never_a_boolean() -> None:
 
 
 def test_a_spec_field_takes_a_field_path_as_text() -> None:
-    adapter = TypeAdapter[str](FieldPathText)
-    assert adapter.validate_python("github.*") == "github.*"
+    adapter = TypeAdapter[str](CheckPathText)
+    assert adapter.validate_python("github.access[].id") == "github.access[].id"
     with pytest.raises(ValidationError, match="isn't a field path"):
         adapter.validate_python("github..name")
+
+
+@pytest.mark.parametrize(
+    ("path", "elements", "opened", "refused"),
+    [
+        ("a.*", True, True, None),
+        ("a[].b", True, False, None),
+        ("a[].b", False, True, "can't step into a list's elements"),
+        ("a.*", True, False, "names many fields"),
+        ("*", False, False, "names many fields"),
+    ],
+)
+def test_each_use_takes_only_the_forms_it_allows(
+    path: str, elements: bool, opened: bool, refused: str | None
+) -> None:
+    if refused is None:
+        assert allowed(path, elements=elements, opened=opened) == path
+    else:
+        with pytest.raises(ValueError, match=refused):
+            allowed(path, elements=elements, opened=opened)
+
+
+def test_a_plain_path_takes_neither_elements_nor_a_star() -> None:
+    adapter = TypeAdapter[str](PlainPathText)
+    assert adapter.validate_python("github.name") == "github.name"
+    for path in ("github[]", "github.*"):
+        with pytest.raises(ValidationError):
+            adapter.validate_python(path)

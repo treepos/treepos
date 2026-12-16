@@ -4,17 +4,35 @@ values as it ends up, a write that isn't writable left as the default.
 A field is written when the object's content sets it; a nested model's own fields are written as
 its content sets them; anything else, a list or a held object among them, is written whole. A
 path its kind doesn't have holds no value, and a field with no default holds none unwritten.
+
+A check reads an object held in a field only by its `kind`, and never steps into a list of them:
+each object's own fields are checked by the rules on its kind.
 """
 
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from functools import cache
 from typing import Any, cast
 
 from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 
+from treepos.framework.holds import holding_fields
 from treepos.kinds.policy.patterns.field_path import EACH, Concrete, FieldPathPattern
 
 MISSING = object()  # no value at a path
+
+
+@dataclass(frozen=True)
+class HeldObject:
+    """An object held in a field, as a check reads it: its kind, and nothing else."""
+
+    kind: object
+
+
+@dataclass(frozen=True)
+class HeldList:
+    """A list of objects held in a field, which a check never steps into."""
 
 
 def written(spec: BaseModel) -> tuple[Concrete, ...]:
@@ -35,8 +53,35 @@ def _written(model: BaseModel, prefix: Concrete) -> Iterator[Concrete]:
 
 
 def dumped(spec: BaseModel) -> dict[str, Any]:
-    """`spec`'s values, as config writes them, every field's whether written or not."""
-    return spec.model_dump(by_alias=True, mode="json")
+    """`spec`'s values, as config writes them, every field's whether written or not, and an object
+    held in a field as a check reads it."""
+    return _opaque(spec.model_dump(by_alias=True, mode="json"), type(spec))
+
+
+def _opaque(values: dict[str, Any], spec_type: type[BaseModel]) -> dict[str, Any]:
+    for path in _held_paths(spec_type):
+        holder: object = values
+        *steps, last = path
+        for step in steps:
+            holder = inner(holder, step)
+        if isinstance(holder, dict):
+            fields = cast(dict[str, object], holder)
+            value = fields.get(last)
+            if isinstance(value, list):
+                fields[last] = HeldList()
+            elif isinstance(value, dict):
+                fields[last] = HeldObject(cast(dict[str, object], value).get("kind"))
+    return values
+
+
+def held_paths(spec: BaseModel) -> tuple[tuple[str, ...], ...]:
+    """Each path of `spec`'s kind that holds objects, as its field names."""
+    return _held_paths(type(spec))
+
+
+@cache
+def _held_paths(spec_type: type[BaseModel]) -> tuple[tuple[str, ...], ...]:
+    return tuple(tuple(path.split(".")) for path in holding_fields(spec_type))
 
 
 def default_at(spec_type: type[BaseModel], path: Concrete) -> object:
@@ -62,7 +107,7 @@ def default_at(spec_type: type[BaseModel], path: Concrete) -> object:
             )
             model = None
         else:
-            value = _step(value, step)
+            value = inner(value, step)
             if value is MISSING:
                 return MISSING
     return MISSING if model is not None else _json(value)
@@ -70,10 +115,10 @@ def default_at(spec_type: type[BaseModel], path: Concrete) -> object:
 
 def effective(spec: BaseModel, refused: Iterable[Concrete]) -> dict[str, Any]:
     """`spec`'s values as it ends up: each refused path back to its field's default."""
-    values = dumped(spec)
+    values = spec.model_dump(by_alias=True, mode="json")
     for path in refused:
         _reset(values, path, default_at(type(spec), path))
-    return values
+    return _opaque(values, type(spec))
 
 
 def at(values: object, pattern: FieldPathPattern) -> list[object] | None:
@@ -87,15 +132,18 @@ def at(values: object, pattern: FieldPathPattern) -> list[object] | None:
                     return None
                 stepped.extend(cast(list[object], value))
             else:
-                inner = _step(value, segment)
-                if inner is MISSING:
+                found_in = inner(value, segment)
+                if found_in is MISSING:
                     return None
-                stepped.append(inner)
+                stepped.append(found_in)
         found = stepped
     return found
 
 
-def _step(value: object, step: str | int) -> object:
+def inner(value: object, step: str | int) -> object:
+    """What `value` holds at `step`, or `MISSING`."""
+    if isinstance(value, HeldObject):
+        return value.kind if step == "kind" else MISSING
     if isinstance(value, dict) and isinstance(step, str):
         return cast(dict[str, object], value).get(step, MISSING)
     if isinstance(value, list) and isinstance(step, int):
@@ -107,7 +155,7 @@ def _step(value: object, step: str | int) -> object:
 def _reset(values: dict[str, Any], path: Concrete, default: object) -> None:
     holder: object = values
     for step in path[:-1]:
-        holder = _step(holder, step)
+        holder = inner(holder, step)
         if holder is MISSING:
             return
     last = path[-1]

@@ -1,0 +1,4 @@
+kind: repository_config
+handle: data
+spec:
+  github: {has_issues: true}

@@ -1,7 +1,8 @@
 """Walking a file's object and every object written inside it, a pass-through's child in its
 place."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
+from copy import deepcopy
 from functools import partial
 from typing import Annotated, Any
 
@@ -11,13 +12,13 @@ from tests.support.walk import written
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
+from treepos.framework.bounded import Bounded, Written
 from treepos.framework.built import Built
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
 from treepos.framework.pass_through import Wrapping
-from treepos.framework.placed import Placed
 from treepos.framework.problem import Problem
 from treepos.framework.spec import Spec
 from treepos.phases.compile.walk import build, object_node
@@ -42,17 +43,27 @@ class Widget(Spec):
 
 
 class Wrap(Spec):
-    """A pass-through, as a policy is, that refuses what's below it with the handle it's told to."""
+    """A pass-through, as a policy is, that refuses what's below it with the handle it's told to,
+    and fills a widget's size where its file writes none."""
 
     note: str = ""
     refuses: str | None = None
+    fills: int | None = None
     child: Held
 
 
-def refusing(chain: Sequence[Wrapping], placed: Placed[Any]) -> Iterator[Problem]:
-    for wrapping in chain:
-        if wrapping.wrapper.placed.spec.refuses == placed.handle:
-            yield Problem(Code.POLICY_VIOLATION, {"problem": f"no {placed.handle} here"})
+def refusing(chain: Sequence[Wrapping], written: Written) -> Bounded:
+    placed = written.placed
+    refused = [w for w in chain if w.wrapper.placed.spec.refuses == placed.handle]
+    problems = tuple(
+        Problem(Code.POLICY_VIOLATION, {"problem": f"no {placed.handle} here"}) for _ in refused
+    )
+    sizes = [w.wrapper.placed.spec.fills for w in chain if w.wrapper.placed.spec.fills is not None]
+    if placed.definition.name == "widget" and sizes and "size" not in written.spec:
+        filled = written.revalidate(written.spec | {"size": sizes[-1]}).value
+        assert filled is not None
+        return Bounded(filled, problems)
+    return Bounded(placed, problems)
 
 
 CATALOGUE = Catalogue.build(
@@ -306,3 +317,19 @@ def test_an_implementation_of_a_contract_the_field_doesnt_hold_is_refused() -> N
 def test_a_contract_is_never_written_as_an_object() -> None:
     _, findings = built_club(written("source"))
     assert findings == ["source is an interface: write one of source/group, source/list"]
+
+
+def test_a_pass_through_fills_what_an_objects_file_leaves_unwritten_and_changes_no_file() -> None:
+    document = realm(
+        "acme",
+        widgets=[
+            wrap("w", child=widget("w"), fills=9),
+            wrap("v", child=widget("v", size=3), fills=9),
+        ],
+    )
+    before = deepcopy(document)
+    top, findings = walked(document)
+    assert top is not None
+    assert findings == []
+    assert [c.built.placed.spec.size for c in top.children] == [9, 3]
+    assert document == before

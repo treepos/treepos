@@ -1,0 +1,6 @@
+# The org's policy around data's config fills has_wiki where data.yaml writes nothing, and fixes
+# allow_merge_commit, a path it keeps closed; data.yaml's own has_issues stands. The plan creates
+# data with all three.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: all, findings: []}

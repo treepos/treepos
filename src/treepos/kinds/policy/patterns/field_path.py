@@ -5,10 +5,14 @@ what's under `github`; `*` covers every field. `[]` after a name steps into each
 so `github.access.collaborators[].id` is each element's `id`. A concrete path, a field's place in
 a value, names a list's element by its index, which `[]` covers. There's no index or key in a
 pattern: an entry's own fields are reached through rules on the entry's kind.
+
+Each form is allowed only where it means something, and refused when the policy is read anywhere
+else: `*` only in `writable`, which grants many fields, and `[]` only in a check's path.
 """
 
 import re
 from dataclasses import dataclass
+from functools import partial
 from typing import Annotated
 
 from pydantic import AfterValidator
@@ -55,9 +59,18 @@ def field_path(text: str) -> FieldPathPattern:
     return FieldPathPattern(text, tuple(segments), open=False)
 
 
-def _parsed(text: str) -> str:
-    field_path(text)
+def allowed(text: str, *, elements: bool, opened: bool) -> str:
+    """`text`, if it's a field path with only the forms allowed; a `ValueError` if not."""
+    pattern = field_path(text)
+    if EACH in pattern.segments and not elements:
+        raise ValueError(f"{text!r} can't step into a list's elements here: [] is only for checks")
+    if pattern.open and not opened:
+        raise ValueError(f"{text!r} names many fields, and only writable takes * in a path")
     return text
 
 
-type FieldPathText = Annotated[str, AfterValidator(_parsed)]
+type CheckPathText = Annotated[str, AfterValidator(partial(allowed, elements=True, opened=False))]
+"""A check's or a `distinct`'s path, which reads one value, or each element's with `[]`."""
+
+type PlainPathText = Annotated[str, AfterValidator(partial(allowed, elements=False, opened=False))]
+"""A path to one value: a `when`'s, which reads it whole, and a default's, which fills it."""

@@ -78,8 +78,9 @@ To run it as a runner, in a runner repo's GitHub Actions:
 
 GitHub can't limit a permission to a name prefix, and creating a repo needs a permission that
 reaches every repo in the org. treepos makes delegation real: a parent wraps the part it hands
-over in a **policy** that says what may be written below and what values must satisfy. treepos
-checks every write against every policy above it before anything changes.
+over in a **policy** that says what may be written below, what values must satisfy, and what
+they are where nothing below writes them. treepos checks every write against every policy above it
+before anything changes.
 
 ## Contributing
 

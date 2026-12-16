@@ -55,3 +55,43 @@ def test_a_rule_that_denies_what_it_matches_may_validate_and_require_it_too() ->
 def test_its_writable_entries_are_each_held_once() -> None:
     written = {"handle": "teams", "match": {"kind": "team"}, "writable": ["*", "!a", "*"]}
     assert Rule.model_validate(written, context=READ_ONCE).writable == ("*", "!a")
+
+
+@pytest.mark.parametrize("entry", ["github.access[]", "!github.access[].id"])
+def test_writable_never_steps_into_a_lists_elements_since_a_list_is_written_whole(
+    entry: str,
+) -> None:
+    with pytest.raises(ValidationError, match="can't step into a list's elements"):
+        rule(writable=[entry])
+
+
+def test_a_distinct_path_names_one_value_never_many_fields() -> None:
+    with pytest.raises(ValidationError, match="names many fields"):
+        rule(distinct={"path": "github.*", "max": 1})
+
+
+def test_a_default_is_a_path_and_any_value_with_an_optional_when() -> None:
+    written = rule(
+        defaults=[
+            {"path": "github.privacy", "value": "closed"},
+            {"path": "github.topics", "value": ["a"], "when": [{"path": "x", "const": 1}]},
+        ]
+    )
+    assert [(d.path, d.value, len(d.when)) for d in written.defaults] == [
+        ("github.privacy", "closed", 0),
+        ("github.topics", ["a"], 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("default", "refused"),
+    [
+        ({"path": "github.*", "value": 1}, "names many fields"),
+        ({"path": "github.topics[]", "value": 1}, "can't step into a list's elements"),
+        ({"path": "github.name"}, "Field required"),
+        ({"path": "a", "value": 1, "when": [{"path": "b[]", "const": 1}]}, "can't step into"),
+    ],
+)
+def test_a_default_names_one_path_and_a_value(default: dict[str, Any], refused: str) -> None:
+    with pytest.raises(ValidationError, match=refused):
+        rule(defaults=[default])

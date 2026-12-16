@@ -7,7 +7,8 @@ it stands, and what its file holds is checked as if it had been written there. A
 such as a policy, is checked as itself, then its child as if written in its place, which keeps
 the position, wrapped; one standing as a file's object is unwrapped the same way, so whatever
 holds the file takes its child. Each object, a pass-through or a ref among them, is put to every
-pass-through above it once it's validated, and a ref one refuses brings nothing in.
+pass-through above it once it's validated as written, and is what they give back, filled where
+its file writes nothing; a ref one refuses brings nothing in.
 """
 
 from collections.abc import Callable, Generator, Iterator
@@ -21,6 +22,7 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import FieldPath, NodePath
+from treepos.framework.bounded import Written
 from treepos.framework.built import Built, Child
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds, held_in
@@ -90,7 +92,7 @@ class _Walk:
         is_node = _is_node(placed.definition, placed.spec, entry)
         node = within.child(cast(str, placed.handle)) if is_node else within
         if not self.in_ref:  # what's written in a ref is the ref's, put to them as one
-            self._bounded(placed, node, at)
+            placed = self._bounded(placed, cast(Held, document), node, at)
         children: list[Child] = []
         for inner, field, holds, held in held_in(placed.spec):
             child = self.held(
@@ -203,7 +205,7 @@ class _Walk:
         finally:
             self.in_ref = False
         if ref is not None:
-            self._bounded(ref.placed, ref.node, at)
+            self._bounded(ref.placed, document, ref.node, at)
         if ref is None or len(self.findings) > before:
             return None  # a ref written wrongly, or refused, points nowhere, as its findings say
         if self.resolve is None:
@@ -232,18 +234,35 @@ class _Walk:
             return False
         return self._takes(holds, target.placed.definition, at, node)
 
-    def _bounded(self, placed: Placed[Any], node: NodePath, at: FieldPath) -> None:
-        """`placed`, in `node` and written at `at`, put to every pass-through above it, each kind
-        with its own; each problem a finding."""
+    def _bounded(
+        self, placed: Placed[Any], document: Held, node: NodePath, at: FieldPath
+    ) -> Placed[Any]:
+        """`placed`, validated from `document`, in `node` and written at `at`, put to every
+        pass-through above it, each kind with its own, each given it as its file writes it; as it
+        ends up, filled by the kind that fills it, a policy, the only one that does; each problem a
+        finding."""
+        spec = document.get("spec")
+        written = cast(Held, spec) if isinstance(spec, dict) else {}
+
+        def revalidate(filled: Held) -> Outcome[Placed[Any] | None]:
+            return validate(
+                document | {"spec": filled}, catalogue=self.catalogue, node=self.file_node
+            )
+
         kinds = {w.placed.definition.kind.name: w.placed.definition.kind for w, _ in self.above}
+        ends = placed
         for kind in kinds.values():
             if kind.bounds is None:
                 continue
             own = wrappings(self.above, kind, len(node.handles))
-            for problem in kind.bounds(own, placed):
+            bounded = kind.bounds(own, Written(placed, written, revalidate))
+            for problem in bounded.problems:
                 self.findings.append(
                     Finding(problem.code, self.file_node, problem.params, at / problem.at)
                 )
+            if bounded.placed is not placed:
+                ends = bounded.placed
+        return ends
 
     def _takes(self, holds: Holds, definition: KindDef[Any], at: FieldPath, node: NodePath) -> bool:
         """Whether a field that `holds` says takes the kind; if not, it's an error of `node`'s."""
