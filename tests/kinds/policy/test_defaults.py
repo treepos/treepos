@@ -263,3 +263,41 @@ def test_a_refused_write_names_no_default_that_wouldnt_fill_its_path() -> None:
     )
     _, [(_, summary)] = a_team(policy("p", team("devs", privacy="secret"), fixed))
     assert summary == "team devs's github.privacy isn't writable here: policy p doesn't allow it"
+
+
+def test_a_default_with_brackets_fills_each_element_that_leaves_it_unwritten() -> None:
+    kept = {"handle": "kept", "match": {"kind": "team"}, "deny": False}
+    filling = {
+        "handle": "policies",
+        "match": {"kind": "policy"},
+        "writable": ["*"],
+        "defaults": [{"path": "rules[].deny", "value": True}],
+    }
+    inner = policy("inner", team("devs"), TEAMS, kept)
+    _, found = read(organization(teams=[policy("outer", inner, TEAMS, filling)]))
+    assert found == [  # rule teams is filled, and rule kept keeps what it writes
+        (
+            "spec.teams[0].spec.child.spec.child",
+            "rule teams of policy inner, by acme, denies team devs",
+        )
+    ]
+
+
+def test_a_default_with_brackets_fills_nothing_where_there_is_no_list() -> None:
+    rule = defaulted({"path": "previously[].x", "value": 1})
+    assert a_team(policy("p", team("devs"), rule))[1] == []
+
+
+def test_a_default_steps_into_each_element_of_each_nested_list() -> None:
+    named = TEAMS | {"validate": [{"path": "github.name", "glob": ["*"]}]}
+    filling = {
+        "handle": "policies",
+        "match": {"kind": "policy"},
+        "writable": ["*"],
+        "defaults": [{"path": "rules[].validate[].const", "value": "ops"}],
+    }
+    inner = policy("inner", team("devs"), named)
+    _, found = read(organization(teams=[policy("outer", inner, TEAMS, filling)]))
+    assert [summary for _, summary in found] == [
+        "team devs's github.name fails rule teams of policy inner, by acme"
+    ]

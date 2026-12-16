@@ -57,17 +57,13 @@ def test_its_writable_entries_are_each_held_once() -> None:
     assert Rule.model_validate(written, context=READ_ONCE).writable == ("*", "!a")
 
 
-@pytest.mark.parametrize("entry", ["github.access[]", "!github.access[].id"])
-def test_writable_never_steps_into_a_lists_elements_since_a_list_is_written_whole(
-    entry: str,
-) -> None:
-    with pytest.raises(ValidationError, match="can't step into a list's elements"):
-        rule(writable=[entry])
+@pytest.mark.parametrize("entry", ["github.access[]", "!github.access[].id", "!github.*", "!*"])
+def test_writable_takes_a_path_in_any_form(entry: str) -> None:
+    assert rule(writable=[entry]).writable == (entry,)
 
 
-def test_a_distinct_path_names_one_value_never_many_fields() -> None:
-    with pytest.raises(ValidationError, match="names many fields"):
-        rule(distinct={"path": "github.*", "max": 1})
+def test_a_distinct_path_takes_any_form() -> None:
+    assert rule(distinct={"path": "github.*", "max": 1}).distinct is not None
 
 
 def test_a_default_is_a_path_and_any_value_with_an_optional_when() -> None:
@@ -86,12 +82,16 @@ def test_a_default_is_a_path_and_any_value_with_an_optional_when() -> None:
 @pytest.mark.parametrize(
     ("default", "refused"),
     [
-        ({"path": "github.*", "value": 1}, "names many fields"),
-        ({"path": "github.topics[]", "value": 1}, "can't step into a list's elements"),
+        ({"path": "github.*", "value": 1}, "which a default can't fill"),
+        ({"path": "*", "value": 1}, "which a default can't fill"),
         ({"path": "github.name"}, "Field required"),
-        ({"path": "a", "value": 1, "when": [{"path": "b[]", "const": 1}]}, "can't step into"),
     ],
 )
 def test_a_default_names_one_path_and_a_value(default: dict[str, Any], refused: str) -> None:
     with pytest.raises(ValidationError, match=refused):
         rule(defaults=[default])
+
+
+def test_a_default_fills_in_each_element_and_its_when_takes_any_form() -> None:
+    default = {"path": "a[].b", "value": 1, "when": [{"path": "c.*", "const": 1}]}
+    assert rule(defaults=[default]).defaults[0].path == "a[].b"

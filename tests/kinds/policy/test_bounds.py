@@ -293,3 +293,89 @@ def test_a_ref_in_a_node_written_below_the_policys_child_is_at_that_nodes_depth(
 def test_a_refs_own_fields_are_never_refused_as_not_writable_since_its_field_governs_it() -> None:
     wrapped = wrap("p", child=file_ref("docs", "widgets/docs.yaml"))  # no rules: nothing writable
     assert read({BASE: realm("acme", widgets=[wrapped]), DOCS: widget("docs")}) == []
+
+
+def test_a_bang_reaches_only_what_its_own_rule_matches() -> None:
+    rules = (
+        TEAMS | {"writable": ["*"]},
+        {
+            "handle": "ops",
+            "match": {"kind": "team", "handle": "ops"},
+            "writable": ["!github.privacy"],
+        },
+    )
+    assert verdict(policy("p", team("devs", privacy="closed"), *rules)) == []
+    found = verdict(policy("p", team("ops", privacy="closed"), *rules))
+    assert found == [
+        (
+            "spec.teams[0].spec.child.spec.github.privacy",
+            "team ops's github.privacy isn't writable here: policy p doesn't allow it",
+        )
+    ]
+
+
+def test_a_list_nothing_in_which_is_writable_is_refused_once() -> None:
+    found = verdict(
+        policy("p", team("devs", previously=["a", "b"]), TEAMS | {"writable": ["github.*"]})
+    )
+    assert found == [
+        (
+            "spec.teams[0].spec.child.spec.previously",
+            "team devs's previously isn't writable here: policy p doesn't allow it",
+        )
+    ]
+
+
+def test_each_element_may_be_writable_while_the_list_written_empty_isnt() -> None:
+    elements = TEAMS | {"writable": ["github.*", "previously[]"]}
+    assert verdict(policy("p", team("devs", previously=["a"]), elements)) == []
+    found = verdict(policy("p", team("devs", previously=[]), elements))
+    assert [summary for _, summary in found] == [
+        "team devs's previously isn't writable here: policy p doesn't allow it"
+    ]
+
+
+def test_a_writable_path_reaching_into_a_field_holding_objects_is_refused() -> None:
+    reaching = TEAMS | {"writable": ["*", "!github.members.spec"]}
+    found = verdict(policy("p", team("devs"), reaching))
+    assert [summary for _, summary in found] == [
+        "rule teams of policy p, by acme, writes !github.members.spec, which reaches into"
+        " github.members, a field holding objects: a rule on their own kind says what's writable"
+        " on them"
+    ]
+
+
+def test_a_bang_rule_takes_out_nothing_from_what_it_excludes() -> None:
+    rules = (
+        TEAMS | {"writable": ["*"]},
+        TEAMS | {"handle": "closed", "exclude": {"handle": "ops"}, "writable": ["!github.privacy"]},
+    )
+    assert verdict(policy("p", team("ops", privacy="closed"), *rules)) == []
+    assert len(verdict(policy("p", team("devs", privacy="closed"), *rules))) == 1
+
+
+def test_a_refused_field_of_an_element_is_named_by_its_place() -> None:
+    inner = policy("inner", team("devs"), TEAMS | {"writable": ["*"]})
+    policies = {
+        "handle": "policies",
+        "match": {"kind": "policy"},
+        "writable": ["child", "rules[].handle", "rules[].match"],
+    }
+    found = verdict(policy("outer", inner, TEAMS | {"writable": ["*"]}, policies))
+    assert (
+        "spec.teams[0].spec.child.spec.rules[0].writable",
+        "policy inner's rules[0].writable isn't writable here: policy outer doesn't allow it",
+    ) in found
+
+
+@pytest.mark.parametrize("entry", ["!github.members.*", "github.members.spec"])
+def test_any_step_under_a_field_holding_objects_is_refused(entry: str) -> None:
+    found = verdict(policy("p", team("devs"), TEAMS | {"writable": ["*", entry]}))
+    assert [s for _, s in found if "reaches into github.members" in s] != []
+
+
+def test_a_field_holding_objects_may_itself_be_writable() -> None:
+    assert (
+        verdict(policy("p", team("devs"), TEAMS | {"writable": ["github.*", "github.members"]}))
+        == []
+    )
