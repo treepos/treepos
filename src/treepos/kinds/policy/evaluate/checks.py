@@ -1,5 +1,6 @@
 """Whether a check holds on an object's values: its `when` first, then every keyword on the value
-at its path, on each element where the path has `[]`. A path with no value fails every keyword.
+at its path, on each element where the path has `[]`, and on each field present under it where it
+ends in `*`. A path with no value fails every keyword.
 `some` holds where one element of the list meets every one of its conditions.
 
 Values compare by type as well as value, so `true` is never `1`.
@@ -21,9 +22,6 @@ def applies(check: Check, values: object) -> bool:
 def holds(condition: Element, values: object) -> bool:
     found = at(values, field_path(condition.path))
     if found is None:
-        return False
-    each_element = "[]" in condition.path
-    if not each_element and len(found) != 1:
         return False
     return all(_keywords(condition, value) for value in found)
 

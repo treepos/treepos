@@ -14,11 +14,6 @@ def matches(rule: Rule, target: Target) -> bool:
     )
 
 
-def matches_kind(rule: Rule, kind: str) -> bool:
-    """Whether the rule's `match.kind` takes `kind`, whatever else it matches by."""
-    return any(kind_pattern(each).matches(kind) for each in rule.match.kind)
-
-
 def _selects(selector: Match | Exclude, target: Target, *, empty: bool = True) -> bool:
     """Whether every field `selector` gives matches; one giving none matches only if `empty`."""
     given = [f for f in (selector.kind, selector.handle, selector.depth) if f is not None]

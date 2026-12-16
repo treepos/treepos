@@ -20,6 +20,7 @@ from treepos.core.codes import Severity
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath
 from treepos.framework.bounded import Bounded, Written
+from treepos.framework.built import Built
 from treepos.framework.kind import Role
 from treepos.framework.pass_through import Wrapping
 from treepos.framework.placed import Placed
@@ -28,10 +29,12 @@ from treepos.kinds.policy.defaults import Filled, fill, related
 from treepos.kinds.policy.evaluate.checks import applies, holds
 from treepos.kinds.policy.evaluate.matches import matches
 from treepos.kinds.policy.evaluate.target import Target
-from treepos.kinds.policy.evaluate.values import effective
+from treepos.kinds.policy.evaluate.values import effective, held_paths
 from treepos.kinds.policy.evaluate.writable import writable
-from treepos.kinds.policy.patterns.field_path import EACH, Concrete, field_path
+from treepos.kinds.policy.patterns.field_path import EACH, Concrete, FieldPathPattern, field_path
+from treepos.kinds.policy.patterns.field_path import names as field_names
 from treepos.kinds.policy.problems import named, spec_of, violation
+from treepos.kinds.policy.rule import DENIED
 
 
 def bounds(chain: Sequence[Wrapping], written: Written) -> Bounded:
@@ -65,29 +68,43 @@ def _checked(
     refused: list[Concrete] = []
     what = named(placed)
     is_ref = placed.definition.kind.role is Role.REF
-    for path in () if is_ref else Target(placed, 0).written():
-        nearest = next((w for w, s, t in reversed(policies) if not writable(s, t, path)), None)
-        if nearest is not None:
+    written = () if is_ref else Target(placed, 0).written()
+    nearest: dict[Concrete, Built] = {}
+    for path in written:
+        refusing = next((w for w, s, t in reversed(policies) if not writable(s, t, path)), None)
+        if refusing is not None:
+            nearest[path] = refusing
             refused.append(path)
-            written = ".".join(map(str, path))
-            problem = (
-                f"{what}'s {written} isn't writable here: policy {nearest.placed.handle} doesn't"
-                f" allow it{_fixed(blocked, path)}"
-            )
-            yield violation(problem, FieldPath(("spec", *path)))
-    values = effective(ends.spec, refused)
+    reported = _reported(refused, written)
+    for path, first in reported.items():
+        problem = (
+            f"{what}'s {FieldPath(path)} isn't writable here: policy"
+            f" {nearest[first].placed.handle} doesn't allow it{_fixed(blocked, path)}"
+        )
+        yield violation(problem, FieldPath(("spec", *path)))
+    values = effective(ends.spec, reported)
+    held = held_paths(ends.spec)
     for wrapper, spec, target in policies:
         for rule in spec.rules:
             if not matches(rule, target):
                 continue
             owner = str(wrapper.node)
+            for entry in rule.writable:
+                reached = _through(field_path(entry.removeprefix(DENIED)), held)
+                if reached is not None:
+                    problem = (
+                        f"rule {rule.handle} of policy {wrapper.placed.handle}, by {owner},"
+                        f" writes {entry}, which reaches into {'.'.join(reached)}, a field holding"
+                        " objects: a rule on their own kind says what's writable on them"
+                    )
+                    yield violation(problem)
             if rule.deny:
                 policy = wrapper.placed.handle
                 problem = f"rule {rule.handle} of policy {policy}, by {owner}, denies {what}"
                 yield violation(problem)
             for check in rule.validate_:
                 if applies(check, values) and not holds(check, values):
-                    names = [s for s in field_path(check.path).segments if s != EACH]
+                    names = field_path(check.path).segments
                     behind = "".join(
                         f"; the value is {f.named()}" for f in filled if related(f.path, names)
                     )
@@ -98,10 +115,53 @@ def _checked(
                     yield violation(problem, FieldPath(("spec", *check.path.split("."))))
 
 
+def _reported(refused: Sequence[Concrete], written: Sequence[Concrete]) -> dict[Concrete, Concrete]:
+    """The refused writes to report, each with the first refused write it stands for: the
+    outermost list, at any depth, nothing written in which is writable, once, and otherwise each
+    write."""
+    refusing = set(refused)
+    holding_writable = {  # each list something writable is written in
+        w[:index]
+        for w in written
+        if w not in refusing
+        for index, step in enumerate(w)
+        if type(step) is int
+    }
+    reported: dict[Concrete, Concrete] = {}
+    for path in refused:
+        lists = (path[:index] for index, step in enumerate(path) if type(step) is int)
+        reported.setdefault(next((p for p in lists if p not in holding_writable), path), path)
+    return reported
+
+
+def _through(pattern: FieldPathPattern, held: Sequence[Sequence[str]]) -> tuple[str, ...] | None:
+    """The field holding objects that a `writable` path steps into, if it does: an element of it,
+    or anything under it, but not the field itself."""
+    for path in held:
+        rest = _past(pattern.segments, tuple(path))
+        if rest is not None and (rest or pattern.open):
+            return tuple(path)
+    return None
+
+
+def _past(segments: Sequence[str], field: Sequence[str]) -> tuple[str, ...] | None:
+    """What `segments` names past `field`, any `[]` on the way to it skipped; none if it doesn't
+    name `field`."""
+    steps = 0
+    for index, segment in enumerate(segments):
+        if steps == len(field):
+            return tuple(segments[index:])
+        if segment == EACH:
+            continue
+        if segment != field[steps]:
+            return None
+        steps += 1
+    return () if steps == len(field) else None
+
+
 def _fixed(blocked: Sequence[Filled], path: Concrete) -> str:
     """What a refused write's message adds: the default that would fill its path unwritten."""
-    names = [str(step) for step in path]
-    first = next((f for f in blocked if related(f.path, names)), None)
+    first = next((f for f in blocked if related(f.path, field_names(path))), None)
     return "" if first is None else f", and unwritten it's {first.named()}"
 
 
@@ -117,7 +177,7 @@ def _caused(found: Sequence[Finding], filled: Sequence[Filled]) -> Iterator[Prob
 def _names(finding: Finding) -> list[str]:
     """The field names of a finding's place in the object's `spec`."""
     at = finding.at or FieldPath()
-    return [part for part in at.parts[1:] if isinstance(part, str)]
+    return list(field_names(at.parts[1:]))
 
 
 def _misfits(found: Sequence[Finding], filled: Sequence[Filled], what: str) -> Iterator[Problem]:

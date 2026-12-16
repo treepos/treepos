@@ -71,3 +71,18 @@ def test_some_fails_on_an_empty_list_where_every_element_passes() -> None:
     assert not holds(check("checks", some=[{"path": "app_id", "min": 1}]), {"checks": []})
     assert holds(check("checks[].app_id", min=1), {"checks": []})
     assert not holds(check("checks", some=[{"path": "app_id", "min": 1}]), {"checks": "x"})
+
+
+def test_a_star_checks_each_field_present_and_holds_nothing_under_a_list() -> None:
+    fields = {"a": "x", "b": "x"}
+    assert holds(check("*", const="x"), fields)
+    assert not holds(check("*", const="x"), fields | {"c": "y"})
+    assert not holds(check("branches.*", const="main"), VALUES)
+
+
+def test_a_when_with_brackets_needs_every_element_and_holds_on_an_empty_list() -> None:
+    guarded = check("approvals", min=3, when=[{"path": "people[].role", "const": "write"}])
+    assert applies(guarded, VALUES | {"people": [{"role": "write"}]})
+    assert not applies(guarded, VALUES)
+    nobody: dict[str, Any] = VALUES | {"people": []}
+    assert applies(guarded, nobody)

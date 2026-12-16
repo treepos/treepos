@@ -6,8 +6,8 @@ so `github.access.collaborators[].id` is each element's `id`. A concrete path, a
 a value, names a list's element by its index, which `[]` covers. There's no index or key in a
 pattern: an entry's own fields are reached through rules on the entry's kind.
 
-Each form is allowed only where it means something, and refused when the policy is read anywhere
-else: `*` only in `writable`, which grants many fields, and `[]` only in a check's path.
+A form is allowed wherever it can be read without the kind's schema, so a path is checked by its
+syntax alone: only a default refuses `*`, as which fields it would fill is the kind's to say.
 """
 
 import re
@@ -59,18 +59,25 @@ def field_path(text: str) -> FieldPathPattern:
     return FieldPathPattern(text, tuple(segments), open=False)
 
 
-def allowed(text: str, *, elements: bool, opened: bool) -> str:
-    """`text`, if it's a field path with only the forms allowed; a `ValueError` if not."""
+def names(path: Concrete) -> tuple[str, ...]:
+    """A field's place as a pattern names it: each list element's index as `[]`."""
+    return tuple(EACH if type(step) is int else str(step) for step in path)
+
+
+def allowed(text: str, *, opened: bool) -> str:
+    """`text`, if it's a field path, and names one field unless `opened`; a `ValueError` if not."""
     pattern = field_path(text)
-    if EACH in pattern.segments and not elements:
-        raise ValueError(f"{text!r} can't step into a list's elements here: [] is only for checks")
     if pattern.open and not opened:
-        raise ValueError(f"{text!r} names many fields, and only writable takes * in a path")
+        raise ValueError(
+            f"{text!r} names many fields, which a default can't fill: which fields there are is"
+            " the kind's to say"
+        )
     return text
 
 
-type CheckPathText = Annotated[str, AfterValidator(partial(allowed, elements=True, opened=False))]
-"""A check's or a `distinct`'s path, which reads one value, or each element's with `[]`."""
+type PathText = Annotated[str, AfterValidator(partial(allowed, opened=True))]
+"""A path in any form: a check's, a `when`'s or a `distinct`'s, which reads one value, each
+element's with `[]`, or each field's under it with `*`."""
 
-type PlainPathText = Annotated[str, AfterValidator(partial(allowed, elements=False, opened=False))]
-"""A path to one value: a `when`'s, which reads it whole, and a default's, which fills it."""
+type DefaultPathText = Annotated[str, AfterValidator(partial(allowed, opened=False))]
+"""A default's path, which fills one value, or one in each element with `[]`."""
