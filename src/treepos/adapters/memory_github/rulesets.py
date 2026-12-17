@@ -4,8 +4,9 @@ The rules are the rulesets contract's (tests/contracts/rulesets.py): each manage
 rulesets, and no others, are listed as written, each with the ID it was made with, but on a repo the
 org's plan offers none (`repository/offers.py`), where GitHub neither lists nor makes them; one is
 made only on a repo that's there, covering no ref it leaves out, and no two in a repo share a name;
-a make or a change sets all of it, whole, as given; changing or deleting one that isn't there is
-refused. A ruleset is kept by its repo's ID, so it stays with a renamed repo.
+a make or a change sets all of it, whole, as given, but an org admin's bypass actor is kept with no
+ID; changing or deleting one that isn't there is refused. A ruleset is kept by its repo's ID, so it
+stays with a renamed repo.
 """
 
 from collections.abc import Callable, Mapping
@@ -13,6 +14,7 @@ from dataclasses import replace
 from typing import assert_never
 
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.core.json import JSON
 from treepos.github.repository.address import at
 from treepos.github.repository.model import Repo
 from treepos.github.repository.offers import offered
@@ -67,13 +69,24 @@ class RulesetsWriter:
                 if any(r.name == ruleset.name for r in rulesets.values()):
                     raise WriteRefused(f"{repo.name} has a ruleset named {ruleset.name} already")
                 made = self._github.new_ruleset_id()
-                rulesets[made] = replace(ruleset, repo=repo.name, id=made)
+                rulesets[made] = _kept(replace(ruleset, repo=repo.name, id=made))
             case UpdateRuleset(ruleset=ruleset, id=ruleset_id):
                 if ruleset_id not in rulesets:
                     raise WriteRefused(f"{repo.name} has no ruleset {ruleset_id}")
-                rulesets[ruleset_id] = replace(ruleset, repo=repo.name, id=ruleset_id)
+                rulesets[ruleset_id] = _kept(replace(ruleset, repo=repo.name, id=ruleset_id))
             case DeleteRuleset(id=ruleset_id):
                 if rulesets.pop(ruleset_id, None) is None:
                     raise WriteRefused(f"{repo.name} has no ruleset {ruleset_id}")
             case _:
                 assert_never(operation)
+
+
+def _kept(ruleset: Ruleset) -> Ruleset:
+    """`ruleset` as GitHub keeps it: an org admin's bypass actor with no ID, whatever was sent."""
+    return replace(ruleset, bypass=tuple(_actor(a) for a in ruleset.bypass))
+
+
+def _actor(actor: JSON) -> JSON:
+    if isinstance(actor, dict) and actor.get("actor_type") == "OrganizationAdmin":
+        return {**actor, "actor_id": None}
+    return actor

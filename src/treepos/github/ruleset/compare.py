@@ -3,7 +3,8 @@ gives a rule's parameters treepos never sends, such as newer ones or those a rul
 has, so only those treepos writes are compared, and a pull request rule with no
 `allowed_merge_methods` allows all three; required status checks and refs are each a set, and
 bypass actors are compared in any order, each by its ID, type and mode, `always` where it names
-none, as GitHub's default.
+none, as GitHub's default; one GitHub gives back with no ID, as it does an org admin's, matches by
+its type and mode alone.
 Its target and enforcement are compared exactly."""
 
 from collections.abc import Mapping
@@ -66,14 +67,25 @@ def _check(check: JSON) -> tuple[object, object]:
     return (check.get("context"), check.get("integration_id"))
 
 
-def _alike(one: list[tuple[object, ...]], other: list[tuple[object, ...]]) -> bool:
-    """Whether `one` and `other` hold equal items, in any order, as many times each."""
-    rest = list(other)
-    for item in one:
-        if item not in rest:
+def _alike(live: list[tuple[object, ...]], desired: list[tuple[object, ...]]) -> bool:
+    """Whether the `live` actors are the `desired` ones, in any order, as many times each: those
+    equal first, then each live one with no ID taking a desired one of its type and mode."""
+    rest, unmatched = list(desired), list[tuple[object, ...]]()
+    for actor in live:
+        if actor in rest:
+            rest.remove(actor)
+        else:
+            unmatched.append(actor)
+    for actor in unmatched:
+        like = next((d for d in rest if _idless(actor) and actor[1:] == d[1:]), None)
+        if like is None:
             return False
-        rest.remove(item)
+        rest.remove(like)
     return not rest
+
+
+def _idless(actor: tuple[object, ...]) -> bool:
+    return len(actor) == 3 and actor[0] is None
 
 
 def _actor(actor: JSON) -> tuple[object, ...]:

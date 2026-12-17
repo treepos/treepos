@@ -53,6 +53,8 @@ DEFAULT = Ruleset(REPO, "default", ("~DEFAULT_BRANCH",), {"required_linear_histo
 
 
 ADMIN: JSON = {"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+ADMIN_AS_READ: JSON = {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+"""ADMIN as GitHub reads it back: an org admin with no ID, whatever ID was sent."""
 TAMPERED = replace(MAIN, bypass=(ADMIN,), enforcement="disabled", exclude=("refs/heads/old",))
 """MAIN with a bypass actor, not enforced, leaving a branch out, as config or a hand may set it."""
 
@@ -90,16 +92,15 @@ class RulesetsContract(Settles):
         writer.run(self.org, created(both))
         self.settled(lambda: self._reads(reader, [both]))
 
-    @pytest.mark.unverified
     def test_a_ruleset_is_made_with_its_bypass_actors_refs_left_out_and_enforcement(self) -> None:
         reader, _ = self.make([TAMPERED])
-        self.settled(lambda: self._reads(reader, [TAMPERED]))
+        self.settled(lambda: self._reads(reader, [replace(TAMPERED, bypass=(ADMIN_AS_READ,))]))
 
     def test_a_change_sets_bypass_actors_refs_left_out_and_enforcement_as_given(self) -> None:
         reader, writer = self.make([MAIN])
         made = self._ids(reader)[MAIN.name]
         writer.run(self.org, UpdateRuleset(TAMPERED, made))
-        self.settled(lambda: self._reads(reader, [TAMPERED]))
+        self.settled(lambda: self._reads(reader, [replace(TAMPERED, bypass=(ADMIN_AS_READ,))]))
 
     def test_a_change_clears_bypass_actors_and_refs_left_out_and_enforces_it(self) -> None:
         reader, writer = self.make([TAMPERED])

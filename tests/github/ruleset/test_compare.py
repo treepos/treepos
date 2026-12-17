@@ -121,3 +121,12 @@ def test_bypass_actors_holding_mappings_or_no_mapping_are_compared_in_any_order(
 
 def test_another_target_isnt_the_same() -> None:
     assert not same(DESIRED, replace(DESIRED, target="tag"))
+
+
+def test_a_bypass_actor_github_gives_back_with_no_id_matches_by_its_type_and_mode() -> None:
+    read: JSON = {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+    assert same(replace(DESIRED, bypass=(ADMIN,)), replace(DESIRED, bypass=(read,)))
+    assert not same(replace(DESIRED, bypass=(TEAM,)), replace(DESIRED, bypass=(read,)))
+    two: JSON = {"actor_id": 2, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+    live = replace(DESIRED, bypass=(read, ADMIN))
+    assert same(replace(DESIRED, bypass=(two, ADMIN)), live)  # the exact match is taken first
