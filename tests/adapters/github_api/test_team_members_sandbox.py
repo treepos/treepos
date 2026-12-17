@@ -19,6 +19,7 @@ from tests.support.sandbox import (
     ORG,
     SettlesInSandbox,
     clear_teams,
+    eventually,
     refuse_unless_sandbox,
     sandbox,
 )
@@ -60,8 +61,15 @@ class TestSandboxTeamMembers(SettlesInSandbox, TeamMembersContract):
         transport, github = sandbox()
         them, made, held, seeded = people(), list(teams), list(in_teams), list(members)
         seed(self.org, seeded)
-        for team in made:
-            TeamsWriter(TeamsClient(transport)).run(self.org, CreateTeam(team))
+        teams_client = TeamsClient(transport)
+        for team in made:  # parents first, each shown before a child names it
+            TeamsWriter(teams_client).run(self.org, CreateTeam(team))
+            shown = eventually(
+                lambda: {t.slug for t in teams_client.teams(self.org)},
+                lambda slugs, slug=team.slug: slug in slugs,
+            )
+            if team.slug not in shown:
+                raise AssertionError(f"{self.org}'s team {team.slug} never showed")
         login = {them.owner.id: them.owner.login, them.member.id: them.member.login}
         slugs = {team.name: team.slug for team in made}
         teams_api = github.rest.teams

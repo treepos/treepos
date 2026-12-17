@@ -66,6 +66,11 @@ class OrgMembersContract(Settles):
         writer.run(self.org, SetRole(self.alice, "owner", expect={}))
         self.reads(reader, OrgMember(self.alice, "owner"))
 
+    def test_an_owner_is_made_a_member(self) -> None:
+        reader, writer = self.members(OrgMember(self.alice, "owner"))
+        writer.run(self.org, SetRole(self.alice, "member", expect={}))
+        self.reads(reader, OrgMember(self.alice, "member"))
+
     def test_a_member_is_removed(self) -> None:
         reader, writer = self.members(OrgMember(self.alice, "member"))
         writer.run(self.org, Remove(self.alice, expect={}))

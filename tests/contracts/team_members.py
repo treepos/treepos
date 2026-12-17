@@ -80,6 +80,21 @@ class TeamMembersContract(Settles):
         writer.run(self.org, Add("devs", self.carol))
         self.reads(reader, TeamMember("devs", self.carol, pending=True))
 
+    @pytest.mark.unverified
+    def test_removing_someone_pending_in_a_team_cancels_their_invitation_to_it(self) -> None:
+        reader, writer = self.make((DEVS,), (), ())
+        writer.run(self.org, Add("devs", self.carol))
+        self.reads(reader, TeamMember("devs", self.carol, pending=True))
+        writer.run(self.org, Remove("devs", self.carol, expect={}))
+        self.reads(reader)
+
+    @pytest.mark.unverified
+    def test_someone_in_a_team_only_through_its_child_team_isnt_read_in_it(self) -> None:
+        eng, devs = Team("eng", "closed"), Team("devs", "closed", parent="eng")
+        member = OrgMember(self.alice, "member")
+        reader, _ = self.make((eng, devs), (member,), (TeamMember("devs", self.alice),))
+        self.reads(reader, TeamMember("devs", self.alice))
+
     def test_adding_a_maintainer_makes_them_a_plain_member_as_adding_sets_the_role(self) -> None:
         reader, writer = self.devs(TeamMember("devs", self.alice, "maintainer"))
         writer.run(self.org, Add("devs", self.alice))
