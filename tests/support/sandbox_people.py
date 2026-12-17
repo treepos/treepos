@@ -85,7 +85,8 @@ def _took(call: Callable[[], object]) -> bool:
 def join(org: str) -> None:
     """The member accepts its invitation to `org`, waited for until GitHub holds it a member."""
     refuse_unless_sandbox(org)
-    accept = _member_client().rest.orgs.update_membership_for_authenticated_user
+    member = _member_client()  # held: githubkit's namespaces hold their client only weakly
+    accept = member.rest.orgs.update_membership_for_authenticated_user
     taken(partial(accept, org, data={"state": "active"}))
     if eventually(lambda: _membership(org), lambda state: state == "active") != "active":
         raise AssertionError(f"the member never joined {org} in {SETTLES_WITHIN}s")
@@ -115,7 +116,8 @@ def leave(org: str) -> None:
         return
     them = people()
     try:
-        sandbox()[1].rest.orgs.remove_membership_for_user(org, them.member.login)
+        _, github = sandbox()  # held, as above
+        github.rest.orgs.remove_membership_for_user(org, them.member.login)
     except RequestFailed as failed:
         if failed.response.status_code != NOT_FOUND:
             raise
@@ -126,7 +128,8 @@ def leave(org: str) -> None:
 def _membership(org: str) -> str | None:
     """The member's membership of `org`, as the owner reads it: `active`, `pending`, or none."""
     try:
-        answer = sandbox()[1].rest.orgs.get_membership_for_user(org, people().member.login).json()
+        _, github = sandbox()  # held, as in `join`
+        answer = github.rest.orgs.get_membership_for_user(org, people().member.login).json()
     except RequestFailed as failed:
         if failed.response.status_code == NOT_FOUND:
             return None
