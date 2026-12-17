@@ -15,7 +15,8 @@ desired    the built tree -> the GitHub objects it describes, each with its node
 observe    GitHub -> each object type's live objects, by address, the org itself among them; a type
            it couldn't read is unknown
 reconcile  desired + observed -> plan limits, holds, linking, diff, order -> the plan
-apply      the plan -> each operation re-checked, then written
+verify     the plan + GitHub, read once -> why each operation may not be written now, if it may not
+apply      the plan, as verified -> each operation written, with no read between
 ```
 
 - **Every phase returns an `Outcome`**: its value and the findings it made on the way. A finding
@@ -30,9 +31,15 @@ apply      the plan -> each operation re-checked, then written
 - **A renderer is the one place config is parsed**: a scope of files in, one JSON value out, so
   the engine reads only JSON. The `none` renderer, which executes nothing, is an adapter behind
   the renderer port; the `renderer/none` kind is how a ref names it.
-- **Only reading files and secrets, observing GitHub and applying reach outside**, through the
-  ports. Everything else is pure, and a test runs it on plain values. Every adapter of a port, an
-  in-memory one for tests included, runs the port's contract tests
+- **Verify reads GitHub once, and apply then only writes.** Verify checks each operation the plan
+  marks verified against that one read; the plan marks an operation unverified where its object, as
+  the plan leaves it, comes from an earlier operation of the plan, moved by a rename or made by
+  GitHub alongside a write, whose being applied is the evidence. Apply writes in order, skipping an
+  operation verify refused or whose need wasn't applied. A write tried again and then refused is
+  read back by its writer, as part of that write, to tell whether the first try was made.
+- **Only reading files and secrets, observing GitHub, verifying and applying reach outside**,
+  through the ports. Everything else is pure, and a test runs it on plain values. Every adapter of a
+  port, an in-memory one for tests included, runs the port's contract tests
   ([testing](contributing/testing.md#ports-fakes-and-contract-tests)).
 
 ## How a kind is written
@@ -119,17 +126,19 @@ team or a team's member, has a package in `github/` holding pure parts, each in 
   lists, or an org owner as a plain member of a team, whatever role GitHub lists them in. A live
   one that can't be read is an `Unreadable`, which is never read as absent.
 - **Its diff**: from a desired model and the live one, or its absence, the operations that make
-  GitHub match, each carrying the live values it read, so apply can check nothing changed since.
+  GitHub match, each carrying the live values it read, so verify can check nothing changed since.
 - **Its operations**: what a plan holds, such as `CreateTeam` or `UpdateTeam`, as data.
 - **Its order**: what each operation needs and provides, keys naming their type such as a parent
   team's `("team", slug)`, so the plan makes a parent before its children, or a team before its
   members, and how the live objects nobody declares are removed. What it's **within**, such as a
   child team's parent, is what GitHub removes it with, so the phase removes only the outermost.
 - **What it has to be as a parent**, while another of its type is within it: a parent team is closed.
-- **How a plan writes each operation**: its `op`, its target as GitHub names it, what apply checks
-  is still live first, and what it changes, so the plan format names no type.
+- **How a plan writes each operation**: its `op`, its target as GitHub names it, what verify checks
+  is still live, and what it changes, so the plan format names no type.
 - **How apply reads each one back**, refusing one that isn't the type's, and **its precondition**:
-  why it can't be written against the live objects now, re-checked just before each write.
+  why it can't be written against the live objects now, checked once, before any write, by verify.
+  An operation's `expect` comes from the live object as the plan read it, never from what an earlier
+  operation of the plan leaves, so the plan's starting state is what it's checked against.
 - **What GitHub changes on its own** when the plan renames something of any type, such as a child
   team that follows its parent's rename, so the diff plans no change GitHub has already made.
 - **Whether a live one is managed**, some object's of the tree already, such as a repo the tree
@@ -154,7 +163,7 @@ protocols in `ports/github.py` that each type fills in with its own models and o
 phase names only the generic protocols, never a team, as the layers require.
 
 - **Each adapter builds them, one of each type in its `tables.py`, and the pipeline hands each
-  phase only what it may use**: observe and apply's re-reads get readers, each wrapped so it gives
+  phase only what it may use**: observe and verify get readers, each wrapped so it gives
   its objects as their type reads them (`pipeline/managed.py`), and only apply gets writers.
   Planning holds no writer, so it can't write, and a plan is data before anything runs it.
 - **Each type's reader and writer have two implementations**, in `adapters/`: the real one, over

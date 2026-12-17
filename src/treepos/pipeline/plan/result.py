@@ -63,4 +63,5 @@ def _operation(plan: Plan, index: int, types: Mapping[str, ObjectType[Any, Any]]
         "preconditions": dict(described.preconditions),
         "changes": dict(described.changes),
         "needs": [operation_id(need) for need in planned.needs],
+        "verify": planned.verified,
     }

@@ -25,7 +25,8 @@
         "notification_setting": "notifications_enabled"
       },
       "changes": {},
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

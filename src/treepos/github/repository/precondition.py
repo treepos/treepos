@@ -1,8 +1,8 @@
-"""A repo operation's precondition, re-checked against the live repos just before it's written.
+"""A repo operation's precondition, against the live repos.
 
-A create needs its name free, as GitHub compares names; a change needs the repo its plan saw, its
-ID and every value it read, so a repo deleted and made again under the name, or changed since, is
-left alone.
+A create needs its name free, as GitHub compares names; a change needs the repo its plan saw, its ID
+and every value it read, so a repo deleted and made again under the name, or changed since, doesn't
+meet it.
 """
 
 from collections.abc import Mapping

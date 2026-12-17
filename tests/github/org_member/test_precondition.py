@@ -1,4 +1,4 @@
-"""An org member operation's precondition, re-checked against the org's members before writing."""
+"""An org member operation's precondition, checked against the org's members before apply writes."""
 
 from treepos.github.org_member.diff import seen
 from treepos.github.org_member.model import OrgMember

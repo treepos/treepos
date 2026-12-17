@@ -22,7 +22,8 @@
         "pending": false
       },
       "changes": {},
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

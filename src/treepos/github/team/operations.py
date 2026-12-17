@@ -1,7 +1,6 @@
 """What a plan holds for a team: one operation each, as data.
 
-Each operation names the live values its plan read, `expect`, so they can be re-read and nothing is
-written if they've changed since.
+Each operation names the live values its plan read, `expect`, so a change since can be found.
 """
 
 from collections.abc import Mapping

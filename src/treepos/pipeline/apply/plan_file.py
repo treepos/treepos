@@ -5,8 +5,8 @@ live-state file only to the one whose snapshot it names, and live GitHub only if
 against live GitHub, which a snapshot doesn't name. Either way it names the account it's applied
 as, as the plan format's rules say: none, for a GitHub App, which signs in as no account. It's read
 back with its ID and its org, which it's applied to. Each operation is read back by its object
-type, and needs only ones before it. Whatever isn't in the plan format's shape is refused, saying
-why, never applied in part.
+type, needs only ones before it, and says whether `verify` checks it. Whatever isn't in the plan
+format's shape is refused, saying why, never applied in part.
 """
 
 import json
@@ -111,6 +111,9 @@ def _planned(operation: dict[str, JSON], position: int, org: str) -> Planned:
     needs = operation.get("needs", [])
     if not isinstance(needs, list) or not all(_earlier(n, position) for n in needs):
         raise BootstrapError(f"{where}: needs only the ids of operations before it")
+    verified = operation.get("verify")
+    if not isinstance(verified, bool):
+        raise BootstrapError(f"{where}: says whether apply verifies it, as true or false")
     target, preconditions, changes = (
         _field(operation, field) for field in ("target", "preconditions", "changes")
     )
@@ -123,7 +126,7 @@ def _planned(operation: dict[str, JSON], position: int, org: str) -> Planned:
         read = OBJECT_TYPES[kind].read_back(described, org)
     except PlanError as error:
         raise BootstrapError(f"{where}: {error}") from error
-    return Planned(kind, read, needs=tuple(cast(int, n) - 1 for n in needs))
+    return Planned(kind, read, needs=tuple(cast(int, n) - 1 for n in needs), verified=verified)
 
 
 def _earlier(need: JSON, position: int) -> bool:

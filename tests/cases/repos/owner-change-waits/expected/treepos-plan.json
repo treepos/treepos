@@ -76,7 +76,8 @@
           "treepos_marks": "1"
         }
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

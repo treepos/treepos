@@ -1,9 +1,10 @@
 """`treepos apply`: a plan applied, the result to `--out`: to the `--live-state` file it was made
-from, or else to live GitHub, signed in with the runner's credential, which `--credential` and
-the options beside it give, never a raw token, to the org the plan names, reading nothing of the
-tree. A plan that can't be applied is refused, writing nothing: exit 2. Otherwise each operation's
-status is the result, with its summary to `--summary`; a write GitHub refused exits 1, and one
-skipped because its precondition changed doesn't, since the next plan plans it again.
+from, or else to live GitHub, signed in with the runner's credential, which `--credential` and the
+options beside it give, never a raw token, to the org the plan names, reading nothing of the tree.
+GitHub is first verified to be in the state the plan was made from, unless `--no-verify` says to
+write as planned. A plan that can't be applied is refused, writing nothing: exit 2. Otherwise each
+operation's status is the result, with its summary to `--summary`; a write GitHub refused exits 1,
+and one skipped because its precondition changed doesn't, since the next plan plans it again.
 """
 
 import argparse
@@ -28,6 +29,13 @@ def add(commands: Any) -> None:  # argparse's subparsers action, which it doesn'
     parser.add_argument(
         "--plan", type=Path, default=Path(options.result_file("plan")), help="the plan to apply"
     )
+    parser.add_argument(
+        "--no-verify",
+        action="store_false",
+        dest="verifying",
+        help="write each operation as planned, assuming GitHub hasn't changed since the plan:"
+        " no read first, so a change made since is written over",
+    )
     options.credential(parser)
     options.live_state(parser)
     options.summary(parser)
@@ -41,6 +49,7 @@ def run(arguments: argparse.Namespace, services: Services) -> int:
             arguments.plan,
             to=options.applied_to(arguments),
             services=services,
+            verifying=arguments.verifying,
         )
     except (BootstrapError, options.SettingError) as error:
         print(f"treepos apply: {error}", file=sys.stderr)

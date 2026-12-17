@@ -1,4 +1,4 @@
-"""A team operation's precondition, re-checked against live teams before apply writes it."""
+"""A team operation's precondition, checked against live teams before apply writes it."""
 
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam

@@ -24,7 +24,8 @@
         "blog": "https://acme.test",
         "web_commit_signoff_required": true
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

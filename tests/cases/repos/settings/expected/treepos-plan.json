@@ -32,7 +32,8 @@
         "merge_commit_message": "PR_BODY",
         "merge_commit_title": "PR_TITLE"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     },
     {
       "id": 2,
@@ -57,7 +58,8 @@
           "treepos_marks": "1"
         }
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

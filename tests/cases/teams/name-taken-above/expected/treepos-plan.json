@@ -57,7 +57,8 @@
       "changes": {
         "description": "Engineering"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

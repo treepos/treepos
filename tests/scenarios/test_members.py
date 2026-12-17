@@ -1,7 +1,7 @@
 """Reconciling teams, org members and team members together against the in-memory GitHub, with
 only their three types in the catalogue.
 
-Each plan is applied by the apply phase, which re-checks each operation's precondition first; it
+Each plan is verified, each operation's precondition checked, and applied by the apply phase; it
 applies every operation, and a second reconcile plans nothing.
 """
 
@@ -31,6 +31,7 @@ from treepos.phases.apply.runner import apply
 from treepos.phases.observe.runner import observe
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
+from treepos.phases.verify.runner import verify
 from treepos.pipeline.memory_github import readers
 from treepos.ports.github import Reader
 
@@ -148,6 +149,7 @@ def test_a_team_created_as_an_account_that_isnt_in_it_is_left_by_that_account() 
     plan = plan_for(github, wanted, account=7)
     assert plan.operations[-1].operation == RemoveFromTeam("devs", 7, expect={"role": "maintainer"})
     assert 0 in plan.operations[-1].needs  # after the team's create
+    assert plan.operations[-1].verified is False  # GitHub makes it with the team: none to check
     assert apply_all(github, plan)
     assert plan_for(github, wanted, account=7).operations == ()
 
@@ -160,6 +162,7 @@ def test_a_team_created_as_an_account_in_it_makes_that_account_a_plain_member() 
         Demote("devs", 7, expect={"role": "maintainer"})
     ]
     assert plan.operations[1].needs == (0,)
+    assert plan.operations[1].verified is False
     assert apply_all(github, plan)
     assert plan_for(github, wanted, account=7).operations == ()
 
@@ -174,7 +177,7 @@ def test_a_team_created_by_an_owner_in_it_needs_nothing_more_as_owners_read_as_p
 
 
 def apply_all(github: MemoryGitHub, plan: Plan) -> bool:
-    outcome = apply(plan, TYPES, readers_of(github), writers(github), run=RUN)
+    outcome = apply(plan, verify(plan, TYPES, readers_of(github)), writers(github), run=RUN)
     assert outcome.findings == ()
     return outcome.value.complete
 

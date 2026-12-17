@@ -76,10 +76,12 @@ def reconcile(
     ready = [w for w in known if w.whole and not is_held(w.declares or w.node, holds)]
     leaving = left(ready, live, settled=settled, run=run)
     planning = leaving.planning
-    followed = _followed(live, types, _renames(planning, live))
+    followed, shifted = _followed(live, types, _renames(planning, live))
     if run.account is not None:
         diffs, _ = operations(planning, _pair(planning, followed), followed, live)
-        followed = made(planning, diffs, run.account, followed, types)
+        grown = made(planning, diffs, run.account, followed, types)
+        shifted |= _born(grown, followed)
+        followed = grown
     paired = _pair(planning, followed)
     unwanted = _unwanted(live, meant, spared)
     limited = [
@@ -97,10 +99,14 @@ def reconcile(
     ]
     diffs, waiting = operations(planning, paired, followed, live)
     out = barred - spared
-    chains = [[step(types[each.type], each)] for each in remove_barred(followed, out, types, run)]
+    barring = remove_barred(followed, out, types, run, shifted)
+    chains = [[step(types[each.type], each)] for each in barring]
     chains += [
-        [step(w.type, Planned(w.type.name, op)) for op in ops]
-        for w, ops in zip(planning, diffs, strict=True)
+        [
+            step(w.type, Planned(w.type.name, op, verified=(w.type.name, at) not in shifted))
+            for op in ops
+        ]
+        for w, ops, at in zip(planning, diffs, paired, strict=True)
     ]
     kept = {(w.type.name, at) for w, at in zip(planning, paired, strict=True)}
     changes = in_order(chains)
@@ -112,7 +118,7 @@ def reconcile(
         for name, found in followed.items()
         if settled or (name in alone and node_settled(name, alone[name], wanted, planning, holds))
     }
-    removals = remove_unwanted(removable, staying, out, types, run)
+    removals = remove_unwanted(removable, staying, out, types, run, shifted)
     told = [
         Finding(notice.code, run.root, notice.params)
         for r in removals
@@ -178,10 +184,14 @@ def _unwanted(
     }
 
 
-def _followed(live: Live, types: Mapping[str, ObjectType[Any, Any]], renames: Renames) -> Live:
+def _followed(
+    live: Live, types: Mapping[str, ObjectType[Any, Any]], renames: Renames
+) -> tuple[Live, set[Key]]:
     """Each type's live objects as they'll be once the plan's renames have run, by the address
-    each will have then."""
+    each will have then, and the keys, by then, of those the renames change: what the plan's
+    starting state doesn't hold as the plan will find it."""
     followed: dict[str, dict[str, Any]] = {}
+    shifted: set[Key] = set()
     for name, found in live.items():
         type, at = types[name], followed.setdefault(name, {})
         for address, each in found.items():
@@ -190,7 +200,14 @@ def _followed(live: Live, types: Mapping[str, ObjectType[Any, Any]], renames: Re
                 # Following never makes two live objects one: that's a bug in the type.
                 raise ValueError(f"{name}s {address} and another would both be at {moved}")
             at[moved] = after
-    return followed
+            if after != each:
+                shifted.add((name, moved))
+    return followed, shifted
+
+
+def _born(grown: Live, followed: Live) -> set[Key]:
+    """The keys of what GitHub makes by itself as the plan runs: in `grown`, not in `followed`."""
+    return {(name, at) for name, found in grown.items() for at in found if at not in followed[name]}
 
 
 def _renames(planning: Sequence[Wanted[Any]], live: Live) -> Renames:
