@@ -13,12 +13,11 @@ public has no rulesets to list or make.
 
 from collections.abc import Iterable, Mapping
 from functools import partial
-from typing import Any
 
 import pytest
 from tests.contracts.repos import DEFINED, VALUES, tree_manages
 from tests.contracts.repos import created as made
-from tests.contracts.rulesets import MAIN, REPO, RulesetsContract, as_body, created
+from tests.contracts.rulesets import MAIN, REPO, RulesetsContract, created
 from tests.support.github_data import string_properties
 from tests.support.sandbox import (
     MARKS,
@@ -66,13 +65,10 @@ class TestSandboxRulesets(SettlesInSandbox, RulesetsContract):
 
     def make(self, rulesets: Iterable[Ruleset]) -> tuple[Reader[Ruleset], Writer[RulesetOperation]]:
         transport = with_repo(self.org)
-        _, github = sandbox()
+        writer = RulesetsWriter(RulesetsClient(transport), alone=AloneReads())
         for ruleset in rulesets:
-            body: Any = as_body(ruleset)
-            github.rest.repos.create_repo_ruleset(self.org, REPO, data=body)
-        return _ReadingAfresh(transport), RulesetsWriter(
-            RulesetsClient(transport), alone=AloneReads()
-        )
+            writer.run(self.org, created(ruleset))
+        return _ReadingAfresh(transport), writer
 
 
 class _ReadingAfresh:

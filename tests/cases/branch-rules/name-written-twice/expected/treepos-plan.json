@@ -49,7 +49,7 @@
         "repo": ".treepos",
         "revision": "local",
         "file": "org.yaml",
-        "line": 34
+        "line": 35
       },
       "params": {
         "path": "spec.repositories[1].spec.config.spec.github.branches[1]",

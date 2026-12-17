@@ -28,6 +28,7 @@ spec:
                 - kind: branch_rule
                   spec:
                     github:
-                      pattern: main
+                      name: main
+                      patterns: [main]
                       pull_request: {approvals: 1, merge_methods: [squash]}
                       status_checks: {strict: true, checks: [{context: ci}]}

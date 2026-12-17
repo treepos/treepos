@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 from tests.contracts.repos import DEFINED, VALUES, tree_manages
-from tests.contracts.rulesets import MAIN, ORG, REPO, RulesetsContract, as_body, created
+from tests.contracts.rulesets import ADMIN, MAIN, ORG, REPO, TAMPERED, RulesetsContract, created
 from tests.support.api_errors import bad_gateway, retried
 from tests.support.fake_github_api.repos import FakeReposApi
 from tests.support.fake_github_api.rulesets import FakeRulesetsApi
@@ -39,7 +39,7 @@ def adapters(
     api, alone = FakeRulesetsApi(shared), AloneReads() if alone is None else alone
     writer = RulesetsWriter(api, alone=alone)
     for ruleset in rulesets:
-        api.create_ruleset(ORG, REPO, as_body(ruleset))
+        writer.run(ORG, created(ruleset))
     repos = ReposReader(FakeReposApi(shared), tree_manages, alone)
     reader = RulesetsReader(
         api, repos.read, tree_manages, lambda org: shared.github.plans.get(org), alone
@@ -163,3 +163,13 @@ def test_a_ruleset_whose_bypass_actors_github_doesnt_give_is_a_read_error() -> N
 
 def _free(org: str) -> str:
     return FREE
+
+
+def test_a_ruleset_is_sent_with_all_it_declares() -> None:
+    api, _, writer = adapters()
+    writer.run(ORG, created(TAMPERED))
+    body = api.shared.writes[-1][-1]
+    assert isinstance(body, dict)
+    assert (body["enforcement"], body["bypass_actors"]) == ("disabled", [ADMIN])
+    refs = {"include": ["refs/heads/main"], "exclude": ["refs/heads/main"]}
+    assert body["conditions"] == {"ref_name": refs}

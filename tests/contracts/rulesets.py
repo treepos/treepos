@@ -54,24 +54,11 @@ DEFAULT = Ruleset(REPO, "default", ("~DEFAULT_BRANCH",), {"required_linear_histo
 
 ADMIN: JSON = {"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
 TAMPERED = replace(MAIN, bypass=(ADMIN,), enforcement="disabled", exclude=("refs/heads/main",))
-"""MAIN, as someone might change it by hand: with a bypass actor, not enforced, leaving main out."""
+"""MAIN with a bypass actor, not enforced, and leaving main out, as config or a hand may set it."""
 
 
 def created(ruleset: Ruleset) -> CreateRuleset:
-    return CreateRuleset(ruleset.repo, ruleset.name, ruleset.include, ruleset.rules)
-
-
-def as_body(ruleset: Ruleset) -> dict[str, JSON]:
-    """`ruleset`, as a body GitHub takes, with all it has: how a test makes one by hand."""
-    refs: JSON = {"include": list(ruleset.include), "exclude": list(ruleset.exclude)}
-    return {
-        "name": ruleset.name,
-        "target": "branch",
-        "enforcement": ruleset.enforcement,
-        "bypass_actors": list(ruleset.bypass),
-        "conditions": {"ref_name": refs},
-        "rules": [{"type": kind, "parameters": dict(p)} for kind, p in ruleset.rules.items()],
-    }
+    return CreateRuleset(ruleset)
 
 
 class RulesetsContract(Settles):
@@ -79,7 +66,7 @@ class RulesetsContract(Settles):
 
     def make(self, rulesets: Iterable[Ruleset]) -> tuple[Reader[Ruleset], Writer[RulesetOperation]]:
         """A reader and a writer over org `self.org`, whose repo `api` has these rulesets, each
-        with all it has, as if made by hand."""
+        made with all it has."""
         raise NotImplementedError
 
     def test_a_repo_with_none_reads_as_having_none(self) -> None:
@@ -106,23 +93,20 @@ class RulesetsContract(Settles):
         self.settled(lambda: self._reads(reader, [both]))
 
     @pytest.mark.unverified
-    def test_a_ruleset_is_read_with_its_bypass_actors_refs_left_out_and_enforcement(self) -> None:
+    def test_a_ruleset_is_made_with_its_bypass_actors_refs_left_out_and_enforcement(self) -> None:
         reader, _ = self.make([TAMPERED])
+        self.settled(lambda: self._reads(reader, [TAMPERED]))
 
-        def read() -> None:
-            [found] = reader.read(self.org).values()
-            assert (found.bypass, found.exclude, found.enforcement) == (
-                (ADMIN,),
-                ("refs/heads/main",),
-                "disabled",
-            )
-
-        self.settled(read)
+    def test_a_change_sets_bypass_actors_refs_left_out_and_enforcement_as_given(self) -> None:
+        reader, writer = self.make([MAIN])
+        made = self._ids(reader)[MAIN.name]
+        writer.run(self.org, UpdateRuleset(TAMPERED, made))
+        self.settled(lambda: self._reads(reader, [TAMPERED]))
 
     def test_a_change_clears_bypass_actors_and_refs_left_out_and_enforces_it(self) -> None:
         reader, writer = self.make([TAMPERED])
         made = self._ids(reader)[MAIN.name]
-        writer.run(self.org, UpdateRuleset(REPO, MAIN.name, made, MAIN.include, MAIN.rules))
+        writer.run(self.org, UpdateRuleset(MAIN, made))
         self.settled(lambda: self._reads(reader, [MAIN]))
 
     def test_an_org_that_cant_be_read_is_a_read_error(self) -> None:
@@ -144,9 +128,7 @@ class RulesetsContract(Settles):
         reader, writer = self.make([MAIN])
         made = self._ids(reader)[MAIN.name]
         changed = replace(RELEASES, name="renamed")
-        writer.run(self.org, UpdateRuleset(REPO, MAIN.name, made, changed.include, changed.rules))
-        # the name is the operation's, so a second change renames it
-        writer.run(self.org, UpdateRuleset(REPO, "renamed", made, changed.include, changed.rules))
+        writer.run(self.org, UpdateRuleset(changed, made))
 
         def replaced() -> None:
             self._reads(reader, [changed])
@@ -176,7 +158,7 @@ class RulesetsContract(Settles):
         reader, writer = self.make([MAIN])
         missing = self._ids(reader)[MAIN.name] + 1_000_000
         with pytest.raises(WriteRefused):
-            writer.run(self.org, UpdateRuleset(REPO, "x", missing, MAIN.include, MAIN.rules))
+            writer.run(self.org, UpdateRuleset(replace(MAIN, name="x"), missing))
         with pytest.raises(WriteRefused):
             writer.run(self.org, DeleteRuleset(REPO, "x", missing))
         self.settled(lambda: self._reads(reader, [MAIN]))
@@ -193,21 +175,21 @@ class RulesetsContract(Settles):
         return found
 
     def _reads(self, reader: Reader[Ruleset], rulesets: Iterable[Ruleset]) -> None:
-        """The repo has these rulesets and no other, each enforced with no bypass actors, and with
-        its refs and rules, each with every parameter as written: GitHub may give one a parameter
-        it wasn't sent (unverified)."""
+        """The repo has these rulesets and no other, each with its target, refs, enforcement and
+        bypass actors, and its rules, each with every parameter as written: GitHub may give one a
+        parameter it wasn't sent (unverified)."""
         read = {r.name: r for r in reader.read(self.org).values()}
         wanted = {r.name: r for r in rulesets}
         assert set(read) == set(wanted)
         for name, ruleset in wanted.items():
             found = read[name]
-            assert (found.repo, found.include, found.exclude, found.bypass, found.enforcement) == (
+            assert (found.repo, found.target, found.include, found.exclude) == (
                 ruleset.repo,
+                ruleset.target,
                 ruleset.include,
-                (),
-                (),
-                "active",
+                ruleset.exclude,
             )
+            assert (found.bypass, found.enforcement) == (ruleset.bypass, ruleset.enforcement)
             assert set(found.rules) == set(ruleset.rules)
             for kind, parameters in ruleset.rules.items():
                 assert {k: found.rules[kind].get(k) for k in parameters} == parameters

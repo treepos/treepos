@@ -1,10 +1,12 @@
-"""A ruleset's operations as the plan format writes them, and read back exactly."""
+"""A ruleset's operations as the plan format writes them, all of the ruleset, and read back
+exactly."""
 
 import pytest
 
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.github.ruleset.describe import describe
+from treepos.github.ruleset.model import Ruleset
 from treepos.github.ruleset.operations import (
     CreateRuleset,
     DeleteRuleset,
@@ -19,17 +21,31 @@ RULES: dict[str, dict[str, JSON]] = {
     "pull_request": {"required_approving_review_count": 1},
     "deletion": {},
 }
+ADMIN: JSON = {"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+RULESET = Ruleset(
+    "api",
+    NAME,
+    ("refs/heads/main",),
+    RULES,
+    (ADMIN,),
+    "evaluate",
+    exclude=("refs/heads/old",),
+)
 CHANGES: dict[str, JSON] = {
+    "target": "branch",
     "include": ["refs/heads/main"],
+    "exclude": ["refs/heads/old"],
+    "enforcement": "evaluate",
+    "bypass_actors": [ADMIN],
     "rules": {"pull_request": {"required_approving_review_count": 1}, "deletion": {}},
 }
 EACH: dict[str, tuple[RulesetOperation, Described]] = {
     "create": (
-        CreateRuleset("api", NAME, ("refs/heads/main",), RULES),
+        CreateRuleset(RULESET),
         Described("create", TARGET, {"absent": True}, CHANGES),
     ),
     "update": (
-        UpdateRuleset("api", NAME, 7, ("refs/heads/main",), RULES),
+        UpdateRuleset(RULESET, 7),
         Described("update", TARGET | {"ruleset_id": 7}, {}, CHANGES),
     ),
     "delete": (

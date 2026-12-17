@@ -1,11 +1,13 @@
-"""A branch rule as the ruleset GitHub keeps it: named `treepos branch: ` and its pattern,
-covering the branches the pattern matches, `~DEFAULT_BRANCH` and `~ALL` being GitHub's own, with a
-rule for each requirement, by GitHub's names. Nothing is checked of what's written: what the rule
-requires is the config's to say, and what GitHub refuses, it refuses."""
+"""A branch rule as the ruleset GitHub keeps it: named `treepos branch: ` and its name, covering the
+branches its patterns match but those it leaves out, `~DEFAULT_BRANCH` and `~ALL` being GitHub's
+own, with a rule for each requirement, by GitHub's names. Nothing is checked of what's written:
+what the rule requires is the config's to say, and what GitHub refuses, it refuses."""
 
 from treepos.core.json import JSON
-from treepos.github.ruleset.model import PREFIX, Ruleset
+from treepos.github.ruleset.model import Ruleset
 from treepos.kinds.branch_rule.spec import MERGE_METHODS, BranchRuleSpec
+
+PREFIX = "treepos branch: "  # each branch rule's ruleset is named its name after this
 
 
 def as_ruleset(rule: BranchRuleSpec, repo: str, *, public: bool) -> Ruleset:
@@ -35,8 +37,8 @@ def as_ruleset(rule: BranchRuleSpec, repo: str, *, public: bool) -> Ruleset:
         rules["deletion"] = {}
     if github.linear_history:
         rules["required_linear_history"] = {}
-    name, ref = PREFIX + github.pattern, _ref(github.pattern)
-    return Ruleset(repo, name, (ref,), rules, public=public)
+    include, exclude = tuple(map(_ref, github.patterns)), tuple(map(_ref, github.exclude))
+    return Ruleset(repo, PREFIX + github.name, include, rules, exclude=exclude, public=public)
 
 
 def _check(context: str, app_id: int | None) -> JSON:

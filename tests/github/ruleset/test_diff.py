@@ -11,9 +11,7 @@ DESIRED = Ruleset("api", "treepos branch: main", ("refs/heads/main",), {"deletio
 
 
 def test_one_not_there_is_made() -> None:
-    assert diff(DESIRED, None) == (
-        CreateRuleset("api", "treepos branch: main", ("refs/heads/main",), {"deletion": {}}),
-    )
+    assert diff(DESIRED, None) == (CreateRuleset(DESIRED),)
 
 
 def test_one_as_declared_needs_nothing() -> None:
@@ -22,6 +20,4 @@ def test_one_as_declared_needs_nothing() -> None:
 
 def test_one_otherwise_is_replaced_whole_by_its_id() -> None:
     live = replace(DESIRED, rules={"deletion": {}, "creation": {}}, bypass=({"a": 1},), id=7)
-    assert diff(DESIRED, live) == (
-        UpdateRuleset("api", "treepos branch: main", 7, ("refs/heads/main",), {"deletion": {}}),
-    )
+    assert diff(DESIRED, live) == (UpdateRuleset(DESIRED, 7),)

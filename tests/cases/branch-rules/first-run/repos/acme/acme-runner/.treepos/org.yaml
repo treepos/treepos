@@ -28,8 +28,9 @@ spec:
                 - kind: branch_rule
                   spec:
                     github:
-                      pattern: main
+                      name: main
+                      patterns: [main]
                       pull_request: {approvals: 1, merge_methods: [squash]}
                       status_checks: {strict: true, checks: [{context: ci}]}
                 - kind: branch_rule
-                  spec: {github: {pattern: release/*, allow_deletion: true}}
+                  spec: {github: {name: releases, patterns: [release/*, hotfix/*], exclude: [release/old], allow_deletion: true}}

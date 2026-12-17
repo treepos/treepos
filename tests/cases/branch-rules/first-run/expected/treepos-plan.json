@@ -22,9 +22,13 @@
         "absent": true
       },
       "changes": {
+        "target": "branch",
         "include": [
           "refs/heads/main"
         ],
+        "exclude": [],
+        "enforcement": "active",
+        "bypass_actors": [],
         "rules": {
           "pull_request": {
             "required_approving_review_count": 1,
@@ -58,15 +62,22 @@
         "kind": "ruleset",
         "org": "acme",
         "repo": "api",
-        "name": "treepos branch: release/*"
+        "name": "treepos branch: releases"
       },
       "preconditions": {
         "absent": true
       },
       "changes": {
+        "target": "branch",
         "include": [
-          "refs/heads/release/*"
+          "refs/heads/release/*",
+          "refs/heads/hotfix/*"
         ],
+        "exclude": [
+          "refs/heads/release/old"
+        ],
+        "enforcement": "active",
+        "bypass_actors": [],
         "rules": {
           "non_fast_forward": {}
         }

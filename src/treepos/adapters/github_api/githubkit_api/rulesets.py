@@ -36,7 +36,9 @@ class RulesetsClient:
                     ).json()
                 ),
             )
-            each = cast(list[JSON], answer) if isinstance(answer, list) else []
+            if not isinstance(answer, list):
+                raise ApiError(f"GitHub's answer for {repo}'s rulesets isn't a list")
+            each = cast(list[JSON], answer)
             listed += each
             if len(each) < PER_PAGE:
                 break
@@ -59,12 +61,16 @@ class RulesetsClient:
         found: Mapping[str, JSON] = (
             cast(Mapping[str, JSON], answer) if isinstance(answer, dict) else {}
         )
-        if not isinstance(found.get("name"), str):
-            raise ApiError(f"GitHub's answer for {repo}'s ruleset {ruleset_id} lacks its name")
+        for needed in ("name", "target", "enforcement"):
+            if not isinstance(found.get(needed), str):
+                raise ApiError(
+                    f"GitHub's answer for {repo}'s ruleset {ruleset_id} lacks its {needed}"
+                )
         return RulesetData(
             ruleset_id,
             cast(str, found["name"]),
-            _text(found.get("enforcement")),
+            cast(str, found["target"]),
+            cast(str, found["enforcement"]),
             _refs(found.get("conditions"), "include"),
             _refs(found.get("conditions"), "exclude"),
             _rules(found.get("rules")),
@@ -90,10 +96,6 @@ class RulesetsClient:
 
 def _bypass(value: JSON | None) -> tuple[JSON, ...] | None:
     return tuple(cast(list[JSON], value)) if isinstance(value, list) else None
-
-
-def _text(value: JSON | None) -> str | None:
-    return value if isinstance(value, str) else None
 
 
 def _refs(conditions: JSON | None, which: str) -> tuple[str, ...]:

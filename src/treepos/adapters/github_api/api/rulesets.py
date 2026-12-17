@@ -1,4 +1,4 @@
-"""A repo's branch rulesets, as GitHub's REST API lists, reads and changes them."""
+"""A repo's rulesets, as GitHub's REST API lists, reads and changes them."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -9,11 +9,12 @@ from treepos.core.json import JSON
 
 @dataclass(frozen=True)
 class RulesetData:
-    """A branch ruleset as GitHub's REST API gives it."""
+    """A ruleset as GitHub's REST API gives it."""
 
     id: int
     name: str
-    enforcement: str | None
+    target: str
+    enforcement: str
     include: tuple[str, ...]  # its `conditions.ref_name.include`
     exclude: tuple[str, ...]  # and `exclude`
     rules: Mapping[str, Mapping[str, JSON]]  # by type, its parameters

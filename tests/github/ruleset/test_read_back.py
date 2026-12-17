@@ -11,7 +11,14 @@ from treepos.framework.plan_error import PlanError
 from treepos.github.ruleset.read_back import read_back
 
 TARGET = {"kind": "ruleset", "org": "acme", "repo": "api", "name": "treepos branch: main"}
-CHANGES: dict[str, JSON] = {"include": ["refs/heads/main"], "rules": {"deletion": {}}}
+CHANGES: dict[str, JSON] = {
+    "target": "branch",
+    "include": ["refs/heads/main"],
+    "exclude": [],
+    "enforcement": "active",
+    "bypass_actors": [],
+    "rules": {"deletion": {}},
+}
 UPDATE = Described("update", TARGET | {"ruleset_id": 7}, {}, CHANGES)
 WRONG = {
     "another op": replace(UPDATE, op="rename"),
@@ -26,8 +33,18 @@ WRONG = {
     "an ID that's no number": replace(UPDATE, target={**TARGET, "ruleset_id": "7"}),
     "an ID that's a bool": replace(UPDATE, target={**TARGET, "ruleset_id": True}),
     "an ID below one": replace(UPDATE, target={**TARGET, "ruleset_id": 0}),
-    "no rules": replace(UPDATE, changes={"include": ["refs/heads/main"]}),
+    "no rules": replace(UPDATE, changes={k: v for k, v in CHANGES.items() if k != "rules"}),
+    "more than a ruleset sets": replace(UPDATE, changes={**CHANGES, "id": 1}),
     "refs that aren't text": replace(UPDATE, changes={**CHANGES, "include": [1]}),
+    "refs that aren't a list": replace(UPDATE, changes={**CHANGES, "include": "refs/heads/main"}),
+    "refs that are a mapping": replace(UPDATE, changes={**CHANGES, "include": {}}),
+    "refs left out that aren't text": replace(UPDATE, changes={**CHANGES, "exclude": [1]}),
+    "a target that's no name": replace(UPDATE, changes={**CHANGES, "target": 1}),
+    "an enforcement that's no name": replace(UPDATE, changes={**CHANGES, "enforcement": None}),
+    "bypass actors that aren't a list": replace(UPDATE, changes={**CHANGES, "bypass_actors": {}}),
+    "a bypass actor that isn't a mapping": replace(
+        UPDATE, changes={**CHANGES, "bypass_actors": [1]}
+    ),
     "a rule that isn't a mapping": replace(UPDATE, changes={**CHANGES, "rules": {"deletion": 1}}),
     "a delete changing something": Described("delete", UPDATE.target, {}, CHANGES),
 }

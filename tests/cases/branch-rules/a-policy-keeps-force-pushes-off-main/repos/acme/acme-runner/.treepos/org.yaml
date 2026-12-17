@@ -37,6 +37,6 @@ spec:
                   visibility: public
                   branches:
                     - kind: branch_rule
-                      spec: {github: {pattern: main, allow_force_push: true}}
+                      spec: {github: {name: main, patterns: [main], allow_force_push: true}}
                     - kind: branch_rule
-                      spec: {github: {pattern: dev, allow_force_push: true}}
+                      spec: {github: {name: dev, patterns: [dev], allow_force_push: true}}

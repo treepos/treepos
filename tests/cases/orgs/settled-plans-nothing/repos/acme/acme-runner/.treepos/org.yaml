@@ -42,4 +42,4 @@ spec:
               delete_branch_on_merge: true
               branches:
                 - kind: branch_rule
-                  spec: {github: {pattern: main, pull_request: {approvals: 1}}}
+                  spec: {github: {name: main, patterns: [main], pull_request: {approvals: 1}}}

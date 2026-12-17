@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from treepos.core.json import JSON
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
-from treepos.github.ruleset.model import Rules
+from treepos.github.ruleset.model import Ruleset
 from treepos.github.ruleset.operations import (
     CreateRuleset,
     DeleteRuleset,
@@ -26,13 +26,11 @@ def read_back(described: Described, org: str) -> RulesetOperation:
             repo, name = _target(target, org, NAMED)
             if dict(described.preconditions) != {"absent": True}:
                 raise PlanError("making a ruleset expects none of its name")
-            include, rules = _changes(described.changes)
-            return CreateRuleset(repo, name, include, rules)
+            return CreateRuleset(_ruleset(repo, name, described.changes))
         case "update":
             repo, name = _target(target, org, {*NAMED, "ruleset_id"})
             _expects_nothing(described)
-            include, rules = _changes(described.changes)
-            return UpdateRuleset(repo, name, _id(target), include, rules)
+            return UpdateRuleset(_ruleset(repo, name, described.changes), _id(target))
         case "delete":
             repo, name = _target(target, org, {*NAMED, "ruleset_id"})
             _expects_nothing(described)
@@ -68,14 +66,35 @@ def _id(target: Mapping[str, JSON]) -> int:
     return ruleset_id
 
 
-def _changes(changes: Mapping[str, JSON]) -> tuple[tuple[str, ...], Rules]:
-    include, rules = changes.get("include"), changes.get("rules")
-    if set(changes) != {"include", "rules"}:
-        raise PlanError("a ruleset's write sets the refs it covers and its rules")
-    if not isinstance(include, list) or not all(isinstance(i, str) for i in include):
-        raise PlanError("a ruleset covers a list of refs")
+CHANGES = {"target", "include", "exclude", "enforcement", "bypass_actors", "rules"}
+
+
+def _ruleset(repo: str, name: str, changes: Mapping[str, JSON]) -> Ruleset:
+    if set(changes) != CHANGES:
+        raise PlanError(f"a ruleset's write sets its {', '.join(sorted(CHANGES))}")
+    target, enforcement = changes["target"], changes["enforcement"]
+    include, exclude = changes["include"], changes["exclude"]
+    bypass, rules = changes["bypass_actors"], changes["rules"]
+    if not isinstance(target, str) or not isinstance(enforcement, str):
+        raise PlanError("a ruleset's target and enforcement are each a name")
+
+    if not isinstance(bypass, list) or not all(isinstance(a, dict) for a in bypass):
+        raise PlanError("a ruleset's bypass actors are a list, each a mapping")
     if not isinstance(rules, dict) or not all(isinstance(p, dict) for p in rules.values()):
         raise PlanError("a ruleset's rules are each a type and its parameters")
-    return tuple(str(i) for i in include), {
-        k: dict(p) for k, p in rules.items() if isinstance(p, dict)
-    }
+    return Ruleset(
+        repo,
+        name,
+        _refs(include),
+        {k: dict(p) for k, p in rules.items() if isinstance(p, dict)},
+        tuple(bypass),
+        enforcement,
+        exclude=_refs(exclude),
+        target=target,
+    )
+
+
+def _refs(refs: JSON) -> tuple[str, ...]:
+    if not isinstance(refs, list) or not all(isinstance(r, str) for r in refs):
+        raise PlanError("a ruleset covers, and leaves out, a list of refs")
+    return tuple(str(r) for r in refs)

@@ -1,6 +1,6 @@
-"""What of a ruleset is compared: only the parameters treepos writes, a pull request rule with no
-merge methods allowing all three, status checks as a set; and never one with bypass actors or not
-enforced."""
+"""What of a ruleset is compared: only the rule parameters treepos writes, a pull request rule with
+no merge methods allowing all three, status checks, refs and bypass actors as sets, a bypass actor
+by its ID, type and mode; and its target and enforcement as declared."""
 
 from dataclasses import replace
 
@@ -72,3 +72,52 @@ def test_one_leaving_refs_out_isnt_the_same() -> None:
 def test_one_with_bypass_actors_or_not_enforced_isnt_the_same() -> None:
     assert not same(DESIRED, replace(DESIRED, bypass=({"actor_id": 1},)))
     assert not same(DESIRED, replace(DESIRED, enforcement="evaluate"))
+
+
+ADMIN: JSON = {"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+TEAM: JSON = {"actor_id": 5, "actor_type": "Team", "bypass_mode": "pull_request"}
+DECLARED = replace(
+    DESIRED,
+    bypass=(ADMIN, TEAM),
+    enforcement="disabled",
+    exclude=("refs/heads/a", "refs/heads/b"),
+)
+
+
+def test_what_a_rule_declares_beyond_the_defaults_is_the_same_live() -> None:
+    assert same(DECLARED, replace(DECLARED, id=7))
+
+
+def test_refs_left_out_and_bypass_actors_are_compared_in_any_order() -> None:
+    live = replace(DECLARED, bypass=(TEAM, ADMIN), exclude=("refs/heads/b", "refs/heads/a"))
+    assert same(DECLARED, live)
+
+
+def test_a_bypass_actor_is_compared_by_its_id_type_and_mode_alone() -> None:
+    shown: JSON = {
+        "actor_id": 1,
+        "actor_type": "OrganizationAdmin",
+        "bypass_mode": "always",
+        "x": 1,
+    }
+    assert same(replace(DESIRED, bypass=(ADMIN,)), replace(DESIRED, bypass=(shown,)))
+    assert not same(replace(DESIRED, bypass=(ADMIN,)), replace(DESIRED, bypass=(TEAM,)))
+
+
+def test_a_bypass_actor_naming_no_mode_is_githubs_always() -> None:
+    unnamed: JSON = {"actor_id": 1, "actor_type": "OrganizationAdmin"}
+    null: JSON = {"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": None}
+    assert same(replace(DESIRED, bypass=(unnamed,)), replace(DESIRED, bypass=(ADMIN,)))
+    assert same(replace(DESIRED, bypass=(null,)), replace(DESIRED, bypass=(ADMIN,)))
+
+
+def test_bypass_actors_holding_mappings_or_no_mapping_are_compared_in_any_order() -> None:
+    one: JSON = {"actor_id": {"a": 1, "b": 2}, "actor_type": "Team"}
+    other: JSON = {"actor_id": {"a": 1, "c": 0}, "actor_type": "Team"}
+    reordered: JSON = {"actor_id": {"b": 2, "a": 1}, "actor_type": "Team"}
+    desired = replace(DESIRED, bypass=(one, other, "odd"))
+    assert same(desired, replace(DESIRED, bypass=("odd", other, reordered)))
+
+
+def test_another_target_isnt_the_same() -> None:
+    assert not same(DESIRED, replace(DESIRED, target="tag"))

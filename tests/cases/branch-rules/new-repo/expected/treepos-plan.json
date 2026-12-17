@@ -45,9 +45,13 @@
         "absent": true
       },
       "changes": {
+        "target": "branch",
         "include": [
           "refs/heads/main"
         ],
+        "exclude": [],
+        "enforcement": "active",
+        "bypass_actors": [],
         "rules": {
           "pull_request": {
             "required_approving_review_count": 1,

@@ -86,10 +86,11 @@ class _Member(BaseModel):
 
 
 class _Ruleset(BaseModel):
-    """A repo's branch ruleset as GitHub shows it, given its ID when it's read."""
+    """A repo's ruleset as GitHub shows it, given its ID when it's read."""
 
     model_config = STRICT
     name: str
+    target: str = "branch"
     include: Many[str] = ()  # the refs it covers
     exclude: Many[str] = ()  # and those it leaves out
     rules: Mapping[str, Mapping[str, JSON]] = {}  # by type, its parameters
@@ -230,6 +231,7 @@ def _seed_rulesets(github: MemoryGitHub, org: str, repos: Iterable[_Repo]) -> No
                 each.enforcement,
                 made,
                 tuple(each.exclude),
+                each.target,
             )
 
 
@@ -290,6 +292,7 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
                 rulesets=tuple(
                     _Ruleset(
                         name=r.name,
+                        target=r.target,
                         include=r.include,
                         exclude=r.exclude,
                         rules=r.rules,

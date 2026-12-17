@@ -13,7 +13,7 @@ NAME = "treepos branch: main"
 
 
 def test_it_needs_and_is_within_its_repo_whatever_the_case() -> None:
-    assert needs(CreateRuleset("API", NAME, (), {})) == (("repository", "api"),)
+    assert needs(CreateRuleset(Ruleset("API", NAME))) == (("repository", "api"),)
     assert within(Ruleset("API", NAME)) == (("repository", "api"),)
 
 

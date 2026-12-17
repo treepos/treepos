@@ -71,7 +71,11 @@ EXAMPLES: dict[str, Document] = {
     "member_source/list": described(member_list(["will"]) | {"handle": "devs-members"}, "Members"),
     # an entry, labelled so a ref can name it, its identity its pattern
     "branch_rule": described(
-        written("branch_rule", "main", github={"pattern": "main", "signed_commits": True}),
+        written(
+            "branch_rule",
+            "main",
+            github={"name": "main", "patterns": ["main"], "signed_commits": True},
+        ),
         "A branch rule",
     ),
 }

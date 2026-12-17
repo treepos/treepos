@@ -1,4 +1,4 @@
 error name_claimed_twice acme: ruleset api/treepos branch: main is claimed by more than one entry here, as its name or one it still has: one must go
 error name_claimed_twice acme: ruleset api/treepos branch: main is claimed by more than one entry here, as its name or one it still has: one must go
 warning node_held acme: held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: duplicate_entry, name_claimed_twice
-error duplicate_entry acme: branch_rule main is written twice here (.treepos@local:org.yaml:34, spec.repositories[1].spec.config.spec.github.branches[1])
+error duplicate_entry acme: branch_rule main is written twice here (.treepos@local:org.yaml:35, spec.repositories[1].spec.config.spec.github.branches[1])

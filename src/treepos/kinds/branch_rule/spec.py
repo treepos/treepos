@@ -1,4 +1,5 @@
-"""`branch_rule`: the branches it covers, its pattern, and what merging and pushing to them need.
+"""`branch_rule`: its name, the branches it covers and leaves out, by pattern, and what merging and
+pushing to them need.
 
 A pull request rule, required status checks, signed commits and linear history are each on where
 written, and force pushes and deletion are each refused unless allowed. Its other rules, required
@@ -38,7 +39,9 @@ class StatusChecks(Spec):
 
 
 class BranchRuleGitHub(Spec):
-    pattern: Annotated[str, Field(min_length=1)]  # GitHub's branch pattern: `main`, `release/*`
+    name: Annotated[str, Field(min_length=1)]  # the key, and its ruleset's name after the prefix
+    patterns: Many[str]  # GitHub's branch patterns it covers: `main`, `release/*`, `~ALL`
+    exclude: Many[str] = ()  # and those it leaves out
     pull_request: PullRequest | None = None
     status_checks: StatusChecks | None = None
     signed_commits: bool = False

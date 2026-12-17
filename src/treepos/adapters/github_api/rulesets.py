@@ -1,14 +1,14 @@
 """A repo's branch rulesets over GitHub's API: each managed repo's read as GitHub gives them, and
 each operation written.
 
-Only the repos the tree manages are read, and of those only where the org's plan offers rulesets,
-as `repository/offers.py` says: a repo that isn't public has none on GitHub Free, where GitHub
-refuses to list them, nor where the plan can't be seen, so it's never asked. The org's repos are
-listed once, kept until a repo is written, and each repo's rulesets read once, kept until a write
-to them (`AloneReads`), as apply reads a type again before each of its operations. A
-ruleset is written whole: the refs and rules the operation names, enforced, with no bypass
-actors. Any call failing is a `ReadError`, never a repo with no rulesets, and so is a ruleset
-whose bypass actors GitHub doesn't give, as to an account that isn't an admin (I6).
+Only the repos the tree manages are read, and of those only where the org's plan offers rulesets, as
+`repository/offers.py` says: a repo that isn't public has none on GitHub Free, where GitHub refuses
+to list them, nor where the plan can't be seen, so it's never asked. The org's repos are listed
+once, kept until a repo is written, and each repo's rulesets read once, kept until a write to them
+(`AloneReads`), as apply reads a type again before each of its operations. A ruleset is written
+whole, as its operation carries it. Any call failing is a `ReadError`, never a repo with no
+rulesets, and so is a ruleset whose bypass actors GitHub doesn't give, as to an account that isn't
+an admin (I6).
 """
 
 from collections.abc import Callable, Mapping
@@ -22,7 +22,7 @@ from treepos.core.json import JSON
 from treepos.github.repository.model import Repo
 from treepos.github.repository.offers import offered
 from treepos.github.ruleset.address import address
-from treepos.github.ruleset.model import Rules, Ruleset
+from treepos.github.ruleset.model import Ruleset
 from treepos.github.ruleset.operations import (
     CreateRuleset,
     DeleteRuleset,
@@ -69,11 +69,11 @@ class RulesetsWriter:
         repo = operation.repo
         try:
             match operation:
-                case CreateRuleset(name=name, include=include, rules=rules):
-                    body = _body(name, include, rules)
+                case CreateRuleset(ruleset=ruleset):
+                    body = _body(ruleset)
                     write(what, lambda: self._api.create_ruleset(org, repo, body))
-                case UpdateRuleset(id=ruleset_id, name=name, include=include, rules=rules):
-                    body = _body(name, include, rules)
+                case UpdateRuleset(ruleset=ruleset, id=ruleset_id):
+                    body = _body(ruleset)
                     write(what, lambda: self._api.update_ruleset(org, repo, ruleset_id, body))
                 case DeleteRuleset(id=ruleset_id):
                     delete = lambda: self._api.delete_ruleset(org, repo, ruleset_id)  # noqa: E731
@@ -87,28 +87,29 @@ class RulesetsWriter:
 def _ruleset(repo: str, data: RulesetData) -> Ruleset:
     if data.bypass is None:
         raise ReadError(f"{repo}'s ruleset {data.name}'s bypass actors can't be read")
-    enforcement = data.enforcement or ""
     return Ruleset(
         repo,
         data.name,
         data.include,
         data.rules,
         data.bypass,
-        enforcement,
+        data.enforcement,
         data.id,
         data.exclude,
+        data.target,
     )
 
 
-def _body(name: str, include: tuple[str, ...], rules: Rules) -> dict[str, JSON]:
+def _body(ruleset: Ruleset) -> dict[str, JSON]:
+    refs: JSON = {"include": list(ruleset.include), "exclude": list(ruleset.exclude)}
     return {
-        "name": name,
-        "target": "branch",
-        "enforcement": "active",
-        "bypass_actors": [],
-        "conditions": {"ref_name": {"include": list(include), "exclude": []}},
+        "name": ruleset.name,
+        "target": ruleset.target,
+        "enforcement": ruleset.enforcement,
+        "bypass_actors": list(ruleset.bypass),
+        "conditions": {"ref_name": refs},
         "rules": [
             {"type": kind, "parameters": dict(parameters)} if parameters else {"type": kind}
-            for kind, parameters in rules.items()
+            for kind, parameters in ruleset.rules.items()
         ],
     }

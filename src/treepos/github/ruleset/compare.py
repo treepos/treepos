@@ -1,13 +1,17 @@
 """What of a ruleset treepos compares: what it writes, read as GitHub may give it back. GitHub
 gives a rule's parameters treepos never sends, such as newer ones or those a rule made by hand
 has, so only those treepos writes are compared, and a pull request rule with no
-`allowed_merge_methods` allows all three; required status checks are a set. A ruleset with bypass
-actors, refs it leaves out, or not enforced, is never the one declared, which has none of them."""
+`allowed_merge_methods` allows all three; required status checks and refs are each a set, and
+bypass actors are compared in any order, each by its ID, type and mode, `always` where it names
+none, as GitHub's default.
+Its target and enforcement are compared exactly."""
 
 from collections.abc import Mapping
 
 from treepos.core.json import JSON
-from treepos.github.ruleset.model import ACTIVE, Rules, Ruleset
+from treepos.github.ruleset.model import Rules, Ruleset
+
+ALWAYS = "always"  # GitHub's bypass mode where an actor names none
 
 MERGE_METHODS = ["merge", "squash", "rebase"]
 PULL_REQUEST = (
@@ -23,10 +27,11 @@ STATUS_CHECKS = ("strict_required_status_checks_policy", "do_not_enforce_on_crea
 def same(desired: Ruleset, live: Ruleset) -> bool:
     """Whether `live` is the ruleset `desired` declares."""
     return (
-        live.bypass == ()
-        and live.exclude == ()
-        and live.enforcement == ACTIVE
+        live.target == desired.target
+        and live.enforcement == desired.enforcement
         and set(live.include) == set(desired.include)
+        and set(live.exclude) == set(desired.exclude)
+        and _alike([_actor(a) for a in live.bypass], [_actor(a) for a in desired.bypass])
         and compared(live.rules) == compared(desired.rules)
     )
 
@@ -59,3 +64,20 @@ def _check(check: JSON) -> tuple[object, object]:
     if not isinstance(check, dict):
         return (None, None)
     return (check.get("context"), check.get("integration_id"))
+
+
+def _alike(one: list[tuple[object, ...]], other: list[tuple[object, ...]]) -> bool:
+    """Whether `one` and `other` hold equal items, in any order, as many times each."""
+    rest = list(other)
+    for item in one:
+        if item not in rest:
+            return False
+        rest.remove(item)
+    return not rest
+
+
+def _actor(actor: JSON) -> tuple[object, ...]:
+    if not isinstance(actor, dict):
+        return (actor,)
+    mode = actor.get("bypass_mode") or ALWAYS
+    return (actor.get("actor_id"), actor.get("actor_type"), mode)

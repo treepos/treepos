@@ -1,5 +1,5 @@
-"""A branch rule as its ruleset: named after its pattern, covering it, with a rule for each
-requirement by GitHub's names, nothing checked of what's written."""
+"""A branch rule as its ruleset: named after its name, covering its patterns but those it leaves
+out, with a rule for each requirement by GitHub's names, nothing checked of what's written."""
 
 from treepos.github.ruleset.model import Ruleset
 from treepos.kinds.branch_rule.ruleset import as_ruleset
@@ -7,7 +7,9 @@ from treepos.kinds.branch_rule.spec import BranchRuleSpec
 
 
 def rule(**github: object) -> BranchRuleSpec:
-    return BranchRuleSpec.model_validate({"github": {"pattern": "main", **github}})
+    return BranchRuleSpec.model_validate(
+        {"github": {"name": "main", "patterns": ["main"], **github}}
+    )
 
 
 def test_a_rule_requiring_nothing_stops_force_pushes_and_deletion() -> None:
@@ -26,12 +28,14 @@ def test_a_rule_allowing_force_pushes_and_deletion_requiring_nothing_has_no_rule
 
 
 def test_githubs_own_patterns_are_passed_through_and_the_rest_are_branches() -> None:
-    assert as_ruleset(rule(pattern="~DEFAULT_BRANCH"), "api", public=True).include == (
-        "~DEFAULT_BRANCH",
+    made = as_ruleset(
+        rule(name="releases", patterns=["~DEFAULT_BRANCH", "release/*"], exclude=["release/old"]),
+        "api",
+        public=True,
     )
-    assert as_ruleset(rule(pattern="release/*"), "api", public=True).include == (
-        "refs/heads/release/*",
-    )
+    assert made.name == "treepos branch: releases"
+    assert made.include == ("~DEFAULT_BRANCH", "refs/heads/release/*")
+    assert made.exclude == ("refs/heads/release/old",)
 
 
 def test_each_requirement_is_its_rule() -> None:
