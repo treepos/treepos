@@ -56,10 +56,13 @@ class OrgMembersContract(Settles):
         with pytest.raises(WriteRefused):
             writer.run(self.org, Invite(self.alice, "member"))
 
-    def test_someone_invited_already_isnt_invited_again(self) -> None:
-        _, writer = self.members(OrgMember(self.carol, "member", pending=True))
-        with pytest.raises(WriteRefused):
-            writer.run(self.org, Invite(self.carol, "member"))
+    @pytest.mark.unverified
+    def test_inviting_someone_invited_already_leaves_them_invited_once_in_that_role(
+        self,
+    ) -> None:
+        reader, writer = self.members(OrgMember(self.carol, "member", pending=True))
+        writer.run(self.org, Invite(self.carol, "owner"))
+        self.reads(reader, OrgMember(self.carol, "owner", pending=True))
 
     def test_a_members_role_is_set(self) -> None:
         reader, writer = self.members(OrgMember(self.alice, "member"))
@@ -81,19 +84,16 @@ class OrgMembersContract(Settles):
         writer.run(self.org, Remove(self.carol, expect={}))
         self.reads(reader)
 
-    @pytest.mark.unverified
     def test_setting_the_role_of_someone_not_in_the_org_invites_them_in_it(self) -> None:
         reader, writer = self.members()
         writer.run(self.org, SetRole(self.carol, "owner", expect={}))
         self.reads(reader, OrgMember(self.carol, "owner", pending=True))
 
     @pytest.mark.unverified
-    def test_setting_the_role_of_someone_only_invited_is_refused(self) -> None:
-        invited = OrgMember(self.carol, "member", pending=True)
-        reader, writer = self.members(invited)
-        with pytest.raises(WriteRefused):
-            writer.run(self.org, SetRole(self.carol, "owner", expect={}))
-        self.reads(reader, invited)
+    def test_setting_the_role_of_someone_only_invited_leaves_them_invited_in_it(self) -> None:
+        reader, writer = self.members(OrgMember(self.carol, "member", pending=True))
+        writer.run(self.org, SetRole(self.carol, "owner", expect={}))
+        self.reads(reader, OrgMember(self.carol, "owner", pending=True))
 
     def test_removing_someone_not_in_the_org_is_refused(self) -> None:
         _, writer = self.members()
