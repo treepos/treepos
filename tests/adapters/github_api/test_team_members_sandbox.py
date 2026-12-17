@@ -4,9 +4,10 @@ It runs only where `tests/support/sandbox_people.py` finds the sandbox's spare a
 token, beside the sandbox's own. The contract's people are the sandbox's two: Alice, and Carol who
 isn't in the org, are the spare account, and the owner is the sandbox token's own account, which
 GitHub makes a maintainer of each team it creates, so a team that isn't to hold it has it removed.
-Each test starts and ends with the spare account out of the org and no teams. It's marked `sandbox`,
-and skipped wherever the sandbox or the spare account's token is unset, as in CI's checks; the
-nightly sandbox workflow sets them.
+Each test starts and ends with no teams, its setup makes the spare account's membership what the
+test wants, inviting it only where it has to, and it's out of the org once the tests are done. It's
+marked `sandbox`, and skipped wherever the sandbox or the spare account's token is unset, as in CI's
+checks; the nightly sandbox workflow sets them.
 """
 
 from collections.abc import Iterable, Iterator, Mapping
@@ -39,19 +40,25 @@ from treepos.ports.github import Reader, Writer
 pytestmark = MEMBER_MARKS
 
 
+@pytest.fixture(scope="module")
+def member_out_after() -> Iterator[None]:
+    """The spare account out of the org once the module's tests are done, whether they passed or
+    not; between them, each test's `seed` makes its membership what the test wants."""
+    yield
+    leave(ORG or "unset")
+
+
 class TestSandboxTeamMembers(SettlesInSandbox, TeamMembersContract):
     org = ORG or "unset"
 
     @pytest.fixture(autouse=True)
-    def two_people(self) -> Iterator[None]:
+    def two_people(self, member_out_after: None) -> Iterator[None]:
         them = people()
         self.alice = self.carol = them.member.id
         self.owner = them.owner.id
         teams = TeamsClient(sandbox()[0])
-        leave(self.org)
         clear_teams(teams, self.org)
         yield
-        leave(self.org)
         clear_teams(teams, self.org)
 
     def make(

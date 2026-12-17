@@ -143,8 +143,8 @@ The environment deploys only from `main`, and holds three values:
   hasn't joined. Such a token reaches every org the account is in, so the account belongs to no
   org but the sandbox's. Where the org requires two-factor authentication, the account has it
   too, or it can't join. GitHub lets an org's owners send 50 invitations a day (500 once the org is
-  a month old, or on a paid plan), and a run sends about 20, so a few runs in one day can reach
-  the limit.
+  a month old, or on a paid plan), and a run sends about a dozen, as the tests keep the account's
+  membership where they can, so four runs in a day can reach the limit.
 
 In **Settings → Environments**, make `sandbox-ci-testing`, set *Deployment branches and tags* to
 the branch `main`, and add the variable and the secrets.

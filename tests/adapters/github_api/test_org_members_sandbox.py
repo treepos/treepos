@@ -3,10 +3,10 @@
 It runs only where `tests/support/sandbox_people.py` finds the sandbox's spare account and its
 token, beside the sandbox's own. The contract's people are the sandbox's two: Alice, and Carol whom
 a test invites, are the spare account, and the owner is the sandbox token's own account, which every
-read leaves out unless a test seeded it, as the org always holds it. Each test starts and ends with
-the spare account out of the org, invitation and all. It's marked `sandbox`, and skipped wherever
-the sandbox or the spare account's token is unset, as in CI's checks; the nightly sandbox workflow
-sets them.
+read leaves out unless a test seeded it, as the org always holds it. Each test's setup makes the
+spare account's membership what the test wants, inviting it only where it has to, and it's out of
+the org once the tests are done. It's marked `sandbox`, and skipped wherever the sandbox or the
+spare account's token is unset, as in CI's checks; the nightly sandbox workflow sets them.
 """
 
 from collections.abc import Iterable, Iterator, Mapping
@@ -25,17 +25,22 @@ from treepos.ports.github import Reader, Writer
 pytestmark = MEMBER_MARKS
 
 
+@pytest.fixture(scope="module")
+def member_out_after() -> Iterator[None]:
+    """The spare account out of the org once the module's tests are done, whether they passed or
+    not; between them, each test's `seed` makes its membership what the test wants."""
+    yield
+    leave(ORG or "unset")
+
+
 class TestSandboxOrgMembers(SettlesInSandbox, OrgMembersContract):
     org = ORG or "unset"
 
     @pytest.fixture(autouse=True)
-    def two_people(self) -> Iterator[None]:
+    def two_people(self, member_out_after: None) -> None:
         them = people()
         self.alice = self.carol = them.member.id
         self.owner = them.owner.id
-        leave(self.org)
-        yield
-        leave(self.org)
 
     def make(
         self, members: Iterable[OrgMember]
