@@ -53,8 +53,8 @@ DEFAULT = Ruleset(REPO, "default", ("~DEFAULT_BRANCH",), {"required_linear_histo
 
 
 ADMIN: JSON = {"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
-TAMPERED = replace(MAIN, bypass=(ADMIN,), enforcement="disabled", exclude=("refs/heads/main",))
-"""MAIN with a bypass actor, not enforced, and leaving main out, as config or a hand may set it."""
+TAMPERED = replace(MAIN, bypass=(ADMIN,), enforcement="disabled", exclude=("refs/heads/old",))
+"""MAIN with a bypass actor, not enforced, leaving a branch out, as config or a hand may set it."""
 
 
 def created(ruleset: Ruleset) -> CreateRuleset:
@@ -77,13 +77,11 @@ class RulesetsContract(Settles):
         reader, _ = self.make([MAIN, RELEASES, DEFAULT])
         self.settled(lambda: self._reads(reader, [MAIN, RELEASES, DEFAULT]))
 
-    @pytest.mark.unverified
     def test_a_ruleset_with_no_rules_is_made(self) -> None:
         reader, writer = self.make([])
         writer.run(self.org, created(replace(RELEASES, rules={})))
         self.settled(lambda: self._reads(reader, [replace(RELEASES, rules={})]))
 
-    @pytest.mark.unverified
     def test_linear_history_is_taken_with_merge_commits_allowed(self) -> None:
         reader, writer = self.make([])
         both = replace(MAIN, rules={**MAIN.rules, "required_linear_history": {}})
@@ -141,11 +139,19 @@ class RulesetsContract(Settles):
         writer.run(self.org, DeleteRuleset(REPO, MAIN.name, self._ids(reader)[MAIN.name]))
         self.settled(lambda: self._reads(reader, [RELEASES]))
 
-    @pytest.mark.unverified
     def test_creating_one_named_as_another_in_the_repo_is_refused(self) -> None:
         reader, writer = self.make([MAIN])
         with pytest.raises(WriteRefused):
             writer.run(self.org, created(replace(RELEASES, name=MAIN.name)))
+        self.settled(lambda: self._reads(reader, [MAIN]))
+
+    def test_one_covering_and_leaving_out_the_same_ref_is_refused(self) -> None:
+        reader, writer = self.make([MAIN])
+        both = replace(MAIN, exclude=MAIN.include)
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, created(replace(both, name="other")))
+        with pytest.raises(WriteRefused):
+            writer.run(self.org, UpdateRuleset(both, self._ids(reader)[MAIN.name]))
         self.settled(lambda: self._reads(reader, [MAIN]))
 
     def test_creating_one_on_a_repo_that_isnt_there_is_refused(self) -> None:

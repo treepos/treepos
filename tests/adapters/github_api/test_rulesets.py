@@ -171,5 +171,5 @@ def test_a_ruleset_is_sent_with_all_it_declares() -> None:
     body = api.shared.writes[-1][-1]
     assert isinstance(body, dict)
     assert (body["enforcement"], body["bypass_actors"]) == ("disabled", [ADMIN])
-    refs = {"include": ["refs/heads/main"], "exclude": ["refs/heads/main"]}
+    refs = {"include": ["refs/heads/main"], "exclude": ["refs/heads/old"]}
     assert body["conditions"] == {"ref_name": refs}

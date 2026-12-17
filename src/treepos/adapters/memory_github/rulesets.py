@@ -3,9 +3,9 @@
 The rules are the rulesets contract's (tests/contracts/rulesets.py): each managed repo's branch
 rulesets, and no others, are listed as written, each with the ID it was made with, but on a repo the
 org's plan offers none (`repository/offers.py`), where GitHub neither lists nor makes them; one is
-made only on a repo that's there, and no two in a repo share a name (unverified); a make or a change
-sets all of it, whole, as given; changing or deleting one that isn't there is refused. A ruleset is
-kept by its repo's ID, so it stays with a renamed repo.
+made only on a repo that's there, covering no ref it leaves out, and no two in a repo share a name;
+a make or a change sets all of it, whole, as given; changing or deleting one that isn't there is
+refused. A ruleset is kept by its repo's ID, so it stays with a renamed repo.
 """
 
 from collections.abc import Callable, Mapping
@@ -58,6 +58,10 @@ class RulesetsWriter:
         if not offered(self._github.plans.get(org), repo.visibility):
             raise WriteRefused(f"{repo.name} can't have rulesets on the org's plan")
         rulesets = held.setdefault(repo.id, {})
+        if isinstance(operation, CreateRuleset | UpdateRuleset):
+            both = set(operation.ruleset.include) & set(operation.ruleset.exclude)
+            if both:
+                raise WriteRefused(f"{repo.name}'s ruleset covers and leaves out {sorted(both)}")
         match operation:
             case CreateRuleset(ruleset=ruleset):
                 if any(r.name == ruleset.name for r in rulesets.values()):
