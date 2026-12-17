@@ -22,7 +22,7 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import FieldPath, NodePath
-from treepos.framework.bounded import Written
+from treepos.framework.bounded import Holding, Written
 from treepos.framework.built import Built, Child
 from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds, held_in
@@ -81,7 +81,13 @@ class _Walk:
         self.findings: list[Finding] = []
 
     def object(
-        self, document: object, *, within: NodePath, at: FieldPath, entry: bool = False
+        self,
+        document: object,
+        *,
+        within: NodePath,
+        at: FieldPath,
+        entry: bool = False,
+        holders: tuple[Holding, ...] = (),
     ) -> Built | None:
         outcome = validate(document, catalogue=self.catalogue, node=self.file_node)
         self.findings.extend(_under(at, outcome.findings))
@@ -92,11 +98,14 @@ class _Walk:
         is_node = _is_node(placed.definition, placed.spec, entry)
         node = within.child(cast(str, placed.handle)) if is_node else within
         if not self.in_ref:  # what's written in a ref is the ref's, put to them as one
-            placed = self._bounded(placed, cast(Held, document), node, at)
+            placed = self._bounded(placed, cast(Held, document), node, at, holders)
         children: list[Child] = []
+        above = tuple(wrapper for wrapper, _ in self.above)
+        outer = holders if placed.definition.kind.key is not None else ()
         for inner, field, holds, held in held_in(placed.spec):
+            holding = (*outer, Holding(placed, tuple(field.split(".")), above))
             child = self.held(
-                placed, held, field, holds, within=node, at=at / FieldPath(("spec",)) / inner
+                holding, held, holds, within=node, at=at / FieldPath(("spec",)) / inner
             )
             if child is not None:
                 children.append(Child(inner, child))
@@ -152,42 +161,40 @@ class _Walk:
 
     def held(
         self,
-        holder: Placed[Any],
+        holders: tuple[Holding, ...],
         document: Held,
-        field: str,
         holds: Holds,
         *,
         within: NodePath,
         at: FieldPath,
     ) -> Built | None:
-        """A held object, once it's a kind its holder takes in `field`."""
+        """A held object, once it's a kind its holder takes in its field, the last of `holders`."""
         definition = _declared(self.catalogue, document)
         if definition is not None and definition.kind.role is Role.REF:
             return self.ref(document, holds, within=within, at=at)
         if definition is not None and definition.kind.role is Role.PASS_THROUGH:
-            return self.pass_through(holder, document, field, holds, within=within, at=at)
+            return self.pass_through(holders, document, holds, within=within, at=at)
         if definition is not None and not self._takes(holds, definition, at, self.file_node):
             return None
-        return self.object(document, within=within, at=at)
+        return self.object(document, within=within, at=at, holders=holders)
 
     def pass_through(
         self,
-        holder: Placed[Any],
+        holders: tuple[Holding, ...],
         document: Held,
-        field: str,
         holds: Holds,
         *,
         within: NodePath,
         at: FieldPath,
     ) -> Built | None:
-        """The child a pass-through stands in place of, held as `field` takes it, and wrapped."""
+        """The child a pass-through stands in place of, held as `holds` takes it, and wrapped."""
         wrapper = self.object(document, within=within, at=at)
         child = None if wrapper is None else self._child(wrapper, at)
         if wrapper is None or child is None:
             return None
         inner_at = at / FieldPath(("spec", CHILD))
         with self._inside(wrapper, child, within, holds, False):
-            inner = self.held(holder, child, field, holds, within=within, at=inner_at)
+            inner = self.held(holders, child, holds, within=within, at=inner_at)
         return None if inner is None else replace(inner, wrapped_by=(wrapper, *inner.wrapped_by))
 
     def ref(self, document: Held, holds: Holds, *, within: NodePath, at: FieldPath) -> Built | None:
@@ -235,7 +242,12 @@ class _Walk:
         return self._takes(holds, target.placed.definition, at, node)
 
     def _bounded(
-        self, placed: Placed[Any], document: Held, node: NodePath, at: FieldPath
+        self,
+        placed: Placed[Any],
+        document: Held,
+        node: NodePath,
+        at: FieldPath,
+        holders: tuple[Holding, ...] = (),
     ) -> Placed[Any]:
         """`placed`, validated from `document`, in `node` and written at `at`, put to every
         pass-through above it, each kind with its own, each given it as its file writes it; as it
@@ -255,7 +267,7 @@ class _Walk:
             if kind.bounds is None:
                 continue
             own = wrappings(self.above, kind, len(node.handles))
-            bounded = kind.bounds(own, Written(placed, written, revalidate))
+            bounded = kind.bounds(own, Written(placed, written, revalidate, holders))
             for problem in bounded.problems:
                 self.findings.append(
                     Finding(problem.code, self.file_node, problem.params, at / problem.at)

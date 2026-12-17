@@ -19,9 +19,11 @@ def spec_of(policy: Built) -> PolicySpec:
 
 
 def named(placed: Placed[Any]) -> str:
-    """An object as a finding names it: its kind, and its handle where it has one."""
-    kind, handle = placed.definition.name, placed.handle
-    return kind if handle is None else f"{kind} {handle}"
+    """An object as a finding names it: its kind, and its handle where it has one, or an entry's
+    key."""
+    kind = placed.definition.kind
+    name = placed.handle if kind.key is None else kind.key(placed.spec)
+    return kind.name if name is None else f"{kind.name} {name}"
 
 
 def violation(problem: str, at: FieldPath = WHOLE) -> Problem:

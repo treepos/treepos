@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from treepos.core.paths import FieldPath
+from treepos.framework.bounded import Holding
 from treepos.framework.built import Built
 from treepos.framework.holds import Held
 from treepos.framework.pass_through import Wrapping
@@ -23,7 +24,7 @@ from treepos.framework.placed import Placed
 from treepos.framework.problem import Problem
 from treepos.kinds.policy.evaluate.checks import holds
 from treepos.kinds.policy.evaluate.matches import matches
-from treepos.kinds.policy.evaluate.target import Target
+from treepos.kinds.policy.evaluate.target import Target, target_of
 from treepos.kinds.policy.evaluate.values import MISSING, dumped, held_paths, inner
 from treepos.kinds.policy.evaluate.writable import writable
 from treepos.kinds.policy.patterns.field_path import EACH, Concrete, field_path
@@ -60,8 +61,14 @@ class Filling:
     problems: tuple[Problem, ...]
 
 
-def fill(chain: Sequence[Wrapping], placed: Placed[Any], written: Held) -> Filling:
-    """What the defaults of `chain`, outermost first, fill on `placed`, written as `written`."""
+def fill(
+    chain: Sequence[Wrapping],
+    placed: Placed[Any],
+    written: Held,
+    holders: Sequence[Holding] = (),
+) -> Filling:
+    """What the defaults of `chain`, outermost first, fill on `placed`, written as `written`, held
+    by `holders`."""
     spec, values, what = written, dumped(placed.spec), named(placed)
     held = held_paths(placed.spec)
     filled: list[Filled] = []
@@ -75,7 +82,9 @@ def fill(chain: Sequence[Wrapping], placed: Placed[Any], written: Held) -> Filli
                 (
                     w.wrapper
                     for w in reversed(chain[:index])
-                    if not writable(spec_of(w.wrapper), Target(placed, w.depth), path)
+                    if not writable(
+                        spec_of(w.wrapper), target_of(placed, w.depth, holders, w.wrapper), path
+                    )
                 ),
                 None,
             )

@@ -7,7 +7,9 @@ from treepos.framework.kind import Kind, Role
 from treepos.framework.placed import Placed
 from treepos.framework.spec import Spec
 
-THING = Catalogue.build([Kind(name="thing", role=Role.ENTRY, spec=Spec)]).definition("thing")
+THING = Catalogue.build([Kind(name="thing", role=Role.ENTRY, spec=Spec, key=str)]).definition(
+    "thing"
+)
 
 
 def thing(*children: Child) -> Built:
