@@ -129,7 +129,7 @@ gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/relea
 [github-api-sandbox-tests.yml](../../.github/workflows/github-api-sandbox-tests.yml) runs the
 sandbox tests nightly and by hand, in the environment `sandbox-ci-testing`, against a GitHub org
 made for nothing else, which every run may wipe: never an org anyone uses, nor one a runner runs in.
-The environment deploys only from `main`, and holds two values:
+The environment deploys only from `main`, and holds three values:
 
 - `TREEPOS_SANDBOX_ORG`, a variable: the org's name.
 - `TREEPOS_SANDBOX_TOKEN`, a secret: a fine-grained personal access token whose resource owner is
@@ -137,9 +137,17 @@ The environment deploys only from `main`, and holds two values:
   [actions.md](../actions.md#the-credential) lists, but *Contents* read and write, since a test
   writes a file. The tests read the token's account, so it's a person's token, not an App's. Note
   when it expires: the run fails from then until it's replaced.
+- `TREEPOS_SANDBOX_MEMBER_TOKEN`, a secret: a token of a spare machine account, which the member
+  tests invite, add to teams and remove, and which accepts its own invitations. A classic token,
+  with only `write:org` and `repo:invite`: an invitee can't make a fine-grained token for an org it
+  hasn't joined. Such a token reaches every org the account is in, so the account belongs to no
+  org but the sandbox's. Where the org requires two-factor authentication, the account has it
+  too, or it can't join. GitHub lets an org's owners send 50 invitations a day (500 once the org is
+  a month old, or on a paid plan), and a run sends about 20, so a few runs in one day can reach
+  the limit.
 
 In **Settings → Environments**, make `sandbox-ci-testing`, set *Deployment branches and tags* to
-the branch `main`, and add the variable and the secret.
+the branch `main`, and add the variable and the secrets.
 
 ## Merging a pull request
 

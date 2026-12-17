@@ -10,8 +10,7 @@ each name at the edge of what treepos takes, and each name treepos refuses GitHu
 blank, and one too long, which GitHub refuses or doesn't keep as sent. Those tests delete every
 team again after, whether they pass or not.
 
-The org members contract isn't run here yet: it needs test accounts the sandbox may invite and
-remove, and that accept their invitations, which the sandbox doesn't have yet.
+The team members contract runs in `test_team_members_sandbox.py`, with the sandbox's spare account.
 """
 
 import re
@@ -20,19 +19,16 @@ from functools import partial
 
 import pytest
 from tests.contracts.teams import TeamsContract
-from tests.support.rate_limits import STOP
 from tests.support.sandbox import (
     MARKS,
     ORG,
-    SETTLES_WITHIN,
     SettlesInSandbox,
+    clear_teams,
     eventually,
-    refuse_unless_sandbox,
     refused,
     sandbox,
 )
 
-from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.githubkit_api.session import SessionClient
 from treepos.adapters.github_api.githubkit_api.team_members import TeamMembersClient
@@ -49,42 +45,13 @@ from treepos.ports.github import Reader, Writer
 pytestmark = MARKS
 
 
-def clear(api: TeamsClient, org: str) -> None:
-    """Every team in `org` deleted, as GitHub lists them, so an org the reader refuses, such as two
-    teams treepos would know as one, is cleared too: children first, since GitHub may still be
-    deleting a parent's children after it answers, and then waited for until none is listed; none
-    once the run has stopped at a rate limit (`rate_limits.py`)."""
-    refuse_unless_sandbox(org)
-    if STOP.stopped:
-        return
-    teams = api.teams(org)
-    names = {team.name: team for team in teams}
-    depth = {team.slug: _depth(team, names) for team in teams}
-    for team in sorted(teams, key=lambda team: depth[team.slug], reverse=True):
-        try:
-            api.delete_team(org, team.slug)
-        except ApiError as error:
-            if error.status != 404:  # anything but one already gone with its parent
-                raise
-    if eventually(lambda: api.teams(org), lambda left: not left):
-        raise AssertionError(f"{org}'s teams are still listed {SETTLES_WITHIN}s after deletion")
-
-
-def _depth(team: TeamData, names: dict[str, TeamData]) -> int:
-    seen: set[str] = set()
-    while team.parent is not None and team.parent in names and team.name not in seen:
-        seen.add(team.name)
-        team = names[team.parent]
-    return len(seen)
-
-
 class TestSandboxTeams(SettlesInSandbox, TeamsContract):
     org = ORG or "unset"
 
     def make(self, teams: Iterable[Team]) -> tuple[Reader[Team], Writer[TeamOperation]]:
         api = TeamsClient(sandbox()[0])
         reader, writer = TeamsReader(api), TeamsWriter(api)
-        clear(api, self.org)
+        clear_teams(api, self.org)
         made = [team.slug for team in teams]
         for team in teams:
             writer.run(self.org, CreateTeam(team))
@@ -98,7 +65,7 @@ class TestSandboxTeams(SettlesInSandbox, TeamsContract):
 def test_github_makes_the_account_that_creates_a_team_its_maintainer() -> None:
     transport, _ = sandbox()
     api = TeamsClient(transport)
-    clear(api, ORG or "unset")
+    clear_teams(api, ORG or "unset")
     TeamsWriter(api).run(ORG or "unset", CreateTeam(Team(name="made-by", privacy="closed")))
     creator = SessionClient(transport).identity()
     # As the reader gives it: GitHub's role, and that the account owns the org, as the sandbox's
@@ -114,9 +81,9 @@ def no_teams() -> Iterator[TeamsClient]:
     """The teams client, the org with no teams before the test and after it, whether it passed or
     not."""
     api = TeamsClient(sandbox()[0])
-    clear(api, ORG or "unset")
+    clear_teams(api, ORG or "unset")
     yield api
-    clear(api, ORG or "unset")
+    clear_teams(api, ORG or "unset")
 
 
 def _create(api: TeamsClient, name: str) -> None:

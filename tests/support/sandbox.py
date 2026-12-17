@@ -1,8 +1,8 @@
 """What every sandbox test shares: the org and token it runs with, the marks that skip it where
 they're unset, a client that refuses an org not named as a sandbox, waiting for GitHub to finish
 what a write set off, with a contract's `settled` for the sandbox (`SettlesInSandbox`), telling a
-write GitHub refused from one it took, and giving the org no repos, only the custom properties a
-test wants, or a new org's settings.
+write GitHub refused from one it took, and giving the org no repos or teams, only the custom
+properties a test wants, or a new org's settings.
 
 A sandbox test deletes what it finds in the org, so it refuses an org without `sandbox` in its
 name, which a mistyped name of a real org won't have.
@@ -21,10 +21,12 @@ from githubkit.exception import RequestFailed
 from tests.support.rate_limits import STOP, StoppingAtLimits
 from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError
 from treepos.adapters.github_api.api.organization import OrgData
+from treepos.adapters.github_api.api.teams import TeamData
 from treepos.adapters.github_api.githubkit_api.clients import client
 from treepos.adapters.github_api.githubkit_api.mark_properties import MarkPropertiesClient
 from treepos.adapters.github_api.githubkit_api.organization import OrgClient
 from treepos.adapters.github_api.githubkit_api.repos import ReposClient
+from treepos.adapters.github_api.githubkit_api.teams import TeamsClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.memory_github.store import NEW_ORG
@@ -146,6 +148,35 @@ def _delete(github: GitHub[Any], org: str, name: str) -> None:
         raise ApiError(
             f"GitHub answered {status}: {failed.response.text}", status=status
         ) from failed
+
+
+def clear_teams(api: TeamsClient, org: str) -> None:
+    """Every team in `org` deleted, as GitHub lists them, so an org the reader refuses, such as two
+    teams treepos would know as one, is cleared too: children first, since GitHub may still be
+    deleting a parent's children after it answers, and then waited for until none is listed; none
+    once the run has stopped at a rate limit (`rate_limits.py`)."""
+    refuse_unless_sandbox(org)
+    if STOP.stopped:
+        return
+    teams = api.teams(org)
+    names = {team.name: team for team in teams}
+    depth = {team.slug: _depth(team, names) for team in teams}
+    for team in sorted(teams, key=lambda team: depth[team.slug], reverse=True):
+        try:
+            api.delete_team(org, team.slug)
+        except ApiError as error:
+            if error.status != 404:  # anything but one already gone with its parent
+                raise
+    if eventually(lambda: api.teams(org), lambda left: not left):
+        raise AssertionError(f"{org}'s teams are still listed {SETTLES_WITHIN}s after deletion")
+
+
+def _depth(team: TeamData, names: dict[str, TeamData]) -> int:
+    seen: set[str] = set()
+    while team.parent is not None and team.parent in names and team.name not in seen:
+        seen.add(team.name)
+        team = names[team.parent]
+    return len(seen)
 
 
 class SettlesInSandbox:
