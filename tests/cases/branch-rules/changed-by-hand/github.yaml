@@ -1,0 +1,13 @@
+orgs:
+  acme:
+    plan: free
+    default_repository_permission: none
+    members_can_create_repositories: false
+    members_can_create_public_repositories: false
+    members_can_create_private_repositories: false
+    members:
+      - {id: 1, role: owner}
+    custom_properties: {treepos_handle: {value_type: string}, treepos_marks: {value_type: single_select, allowed_values: ["1"]}, treepos_owner: {value_type: string}, treepos_status: {value_type: single_select, allowed_values: [managed, removed]}}
+    repos:
+      - {id: 812044, name: acme-runner, properties: {treepos_owner: org, treepos_handle: acme-runner, treepos_status: managed, treepos_marks: "1"}}
+      - {id: 812045, name: api, visibility: public, properties: {treepos_owner: org, treepos_handle: api, treepos_status: managed, treepos_marks: "1"}, rulesets: [{name: "treepos branch: main", enforcement: evaluate, exclude: [refs/heads/old], bypass_actors: [{actor_id: 5, actor_type: Team, bypass_mode: always}], include: [refs/heads/main], rules: {pull_request: {required_approving_review_count: 1, dismiss_stale_reviews_on_push: false, require_last_push_approval: false, required_review_thread_resolution: false, require_code_owner_review: false, allowed_merge_methods: [squash]}, required_status_checks: {strict_required_status_checks_policy: true, do_not_enforce_on_create: false, required_status_checks: [{context: ci}]}, non_fast_forward: {}, deletion: {}}}, {name: Protect releases, include: ["refs/heads/release/*"], rules: {deletion: {}}}]}

@@ -32,4 +32,11 @@ def test_marks_whose_owner_the_plan_makes_wait_for_it_and_a_create_provides_its_
     assert provides(CreateRepo(repo("Data"), VALUES)) == (("repository", "data"),)
     assert needs(CreateRepo(repo("etl"), owned)) == (DEFINED, ("repository", "data"))
     assert needs(SetProperties("etl", owned, {"id": 9})) == (DEFINED, ("repository", "data"))
-    assert provides(UpdateRepo("Data", {"name": "b"}, {"id": 9})) == ()
+    assert provides(UpdateRepo("Data", {"has_wiki": True}, {"id": 9})) == ()
+
+
+def test_a_rename_a_change_of_visibility_a_restore_and_marks_written_provide_the_repo() -> None:
+    assert provides(UpdateRepo("Data", {"name": "B"}, {"id": 9})) == (("repository", "b"),)
+    assert provides(UpdateRepo("Data", {"visibility": "public"}, {})) == (("repository", "data"),)
+    assert provides(RestoreRepo("Data", {"id": 9})) == (("repository", "data"),)
+    assert provides(SetProperties("Data", VALUES, {"id": 9})) == (("repository", "data"),)

@@ -1,0 +1,25 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "plan_limitation",
+      "level": "error",
+      "node": "acme",
+      "summary": "ruleset api: treepos branch: main isn't planned: a repo that isn't public can't have rulesets on GitHub Free: make it public",
+      "location": null,
+      "params": {
+        "type": "ruleset",
+        "name": "api: treepos branch: main",
+        "problem": "a repo that isn't public can't have rulesets on GitHub Free: make it public"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [],
+  "operations": []
+}

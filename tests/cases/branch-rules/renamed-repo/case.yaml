@@ -1,0 +1,5 @@
+# api is renamed api2: its ruleset stays with it, as GitHub keeps it, so nothing is planned for it
+# and nothing is warned of.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: all

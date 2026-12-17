@@ -1,0 +1,6 @@
+# api's main ruleset was given a bypass actor, set to evaluate only and made to leave a branch out,
+# all by hand, and a ruleset no branch rule declares was made: main's is replaced as declared, and the
+# other deleted, with a warning that its protection goes with it.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: [ruleset], findings: [ruleset_undeclared]}

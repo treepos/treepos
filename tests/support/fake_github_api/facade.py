@@ -9,6 +9,7 @@ from tests.support.fake_github_api.mark_properties import FakeMarkPropertiesApi
 from tests.support.fake_github_api.org_members import FakeOrgMembersApi
 from tests.support.fake_github_api.organization import FakeOrgApi
 from tests.support.fake_github_api.repos import FakeReposApi
+from tests.support.fake_github_api.rulesets import FakeRulesetsApi
 from tests.support.fake_github_api.shared import SharedFake
 from tests.support.fake_github_api.team_members import FakeTeamMembersApi
 from tests.support.fake_github_api.teams import FakeTeamsApi
@@ -16,8 +17,10 @@ from treepos.adapters.github_api.api.organization import OrgData
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
+from treepos.adapters.github_api.api.rulesets import RulesetData
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.api.teams import TeamData
+from treepos.core.json import JSON
 from treepos.github.mark_properties.model import Definition
 from treepos.github.repository.model import Visibility
 from treepos.github.team.model import Privacy
@@ -37,6 +40,7 @@ class FakeGitHubApi:
         self._repos_fake = FakeReposApi(self.shared)
         self._mark_properties_fake = FakeMarkPropertiesApi(self.shared)
         self._org_fake = FakeOrgApi(self.shared)
+        self._rulesets_fake = FakeRulesetsApi(self.shared)
 
     def teams(self, org: str) -> list[TeamData]:
         return self.shared.teams(org)
@@ -138,3 +142,17 @@ class FakeGitHubApi:
 
     def update_org(self, org: str, changes: Mapping[str, object]) -> None:
         self._org_fake.update_org(org, changes)
+
+    def rulesets(self, org: str, repo: str) -> list[RulesetData]:
+        return self._rulesets_fake.rulesets(org, repo)
+
+    def create_ruleset(self, org: str, repo: str, body: Mapping[str, JSON]) -> None:
+        self._rulesets_fake.create_ruleset(org, repo, body)
+
+    def update_ruleset(
+        self, org: str, repo: str, ruleset_id: int, body: Mapping[str, JSON]
+    ) -> None:
+        self._rulesets_fake.update_ruleset(org, repo, ruleset_id, body)
+
+    def delete_ruleset(self, org: str, repo: str, ruleset_id: int) -> None:
+        self._rulesets_fake.delete_ruleset(org, repo, ruleset_id)

@@ -1,0 +1,5 @@
+# api isn't public, and the org is on GitHub Free, which gives such a repo no rulesets: its branch
+# rule isn't planned, an error.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [plan_limitation]}

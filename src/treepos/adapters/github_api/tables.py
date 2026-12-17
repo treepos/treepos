@@ -8,6 +8,7 @@ from treepos.adapters.github_api.githubkit_api.mark_properties import MarkProper
 from treepos.adapters.github_api.githubkit_api.org_members import OrgMembersClient
 from treepos.adapters.github_api.githubkit_api.organization import OrgClient
 from treepos.adapters.github_api.githubkit_api.repos import ReposClient
+from treepos.adapters.github_api.githubkit_api.rulesets import RulesetsClient
 from treepos.adapters.github_api.githubkit_api.team_members import TeamMembersClient
 from treepos.adapters.github_api.githubkit_api.teams import TeamsClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
@@ -15,6 +16,7 @@ from treepos.adapters.github_api.mark_properties import MarkPropertiesReader, Ma
 from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
+from treepos.adapters.github_api.rulesets import RulesetsReader, RulesetsWriter
 from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
 from treepos.github.type_names import (
@@ -22,6 +24,7 @@ from treepos.github.type_names import (
     ORG_MEMBER,
     ORGANIZATION,
     REPOSITORY,
+    RULESET,
     TEAM,
     TEAM_MEMBER,
 )
@@ -33,12 +36,19 @@ def readers(
 ) -> Mapping[str, Reader[Any]]:
     """A reader for each object type, reading in full each repo `managed` says the tree manages,
     and each repo read alone once for all of `alone`'s readers and writers."""
+    repos = ReposReader(ReposClient(transport), lambda repo: managed(REPOSITORY, repo), alone)
+    rulesets = RulesetsReader(
+        RulesetsClient(transport),
+        repos.read,
+        lambda repo: managed(REPOSITORY, repo),
+        lambda org: OrgClient(transport).org(org).plan,
+        alone,
+    )
     return {
         MARK_PROPERTIES: MarkPropertiesReader(MarkPropertiesClient(transport)),
         ORGANIZATION: OrgReader(OrgClient(transport)),
-        REPOSITORY: ReposReader(
-            ReposClient(transport), lambda repo: managed(REPOSITORY, repo), alone
-        ),
+        REPOSITORY: repos,
+        RULESET: rulesets,
         TEAM: TeamsReader(TeamsClient(transport)),
         ORG_MEMBER: OrgMembersReader(OrgMembersClient(transport)),
         TEAM_MEMBER: TeamMembersReader(TeamMembersClient(transport)),
@@ -51,6 +61,7 @@ def writers(transport: Transport, *, alone: AloneReads) -> Mapping[str, Writer[A
         MARK_PROPERTIES: MarkPropertiesWriter(MarkPropertiesClient(transport)),
         ORGANIZATION: OrgWriter(OrgClient(transport)),
         REPOSITORY: ReposWriter(ReposClient(transport), alone=alone),
+        RULESET: RulesetsWriter(RulesetsClient(transport), alone=alone),
         TEAM: TeamsWriter(TeamsClient(transport)),
         ORG_MEMBER: OrgMembersWriter(OrgMembersClient(transport)),
         TEAM_MEMBER: TeamMembersWriter(TeamMembersClient(transport)),

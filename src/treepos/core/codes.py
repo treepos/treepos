@@ -54,6 +54,7 @@ class Code(StrEnum):
     REPO_REPLACED = "repo_replaced"
     RUNNER_REPO_UNNAMED = "runner_repo_unnamed"
     RUNNER_REPO_UNDECLARED = "runner_repo_undeclared"
+    RULESET_UNDECLARED = "ruleset_undeclared"
     SETTING_UNREAD = "setting_unread"
     NODE_HELD = "node_held"
     PRECONDITION_FAILED = "precondition_failed"
@@ -143,6 +144,12 @@ _CATALOGUE: Mapping[Code, CodeInfo] = {
     Code.RUNNER_REPO_UNDECLARED: CodeInfo(
         "repo {name} is kept as the runner repo though no node declares it, so treepos neither"
         " manages nor checks its settings: declare it",
+        Severity.WARNING,
+        Effect.REPORT,
+    ),
+    Code.RULESET_UNDECLARED: CodeInfo(
+        "repo {repo}'s ruleset {name} isn't a branch rule any node declares, so it's deleted, and"
+        " the protection it gives with it: declare it as a branch rule to keep it",
         Severity.WARNING,
         Effect.REPORT,
     ),

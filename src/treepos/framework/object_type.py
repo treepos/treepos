@@ -39,6 +39,10 @@ managed: taking it over from that object waits while anything is held.
 `notice` is what a wanted object's pairing is worth telling whoever reads the plan, such as a claim,
 given the live ones of its type nobody wants, such as one it may have been renamed from.
 
+`removing` is what a removal the plan holds is worth telling whoever reads it, such as protection
+it takes away: only what the plan removes, never what's held, kept or removed with what it's
+within.
+
 `limits` is what the org doesn't offer a wanted object, given every live object by type, as
 `alongside` is: a notice for each setting, such as a wiki on a private repo on GitHub Free, whose
 plan is the org's live object's, none if the org offers all it asks for. Its notices are errors, so
@@ -127,6 +131,10 @@ def _nothing_to_say(
     return ()
 
 
+def _nothing_to_tell(operation: object) -> tuple[Notice, ...]:
+    return ()
+
+
 type Seen = Mapping[str, Mapping[str, object]]  # the live objects of each type, by address
 
 
@@ -156,6 +164,7 @@ class ObjectType[M, Op]:
     as_parent: Callable[[M], M] = _no_different
     managed: Callable[[M, Run], bool] = _nobodys
     notice: Callable[[M, M | None, Sequence[M], Run], tuple[Notice, ...]] = _nothing_to_say
+    removing: Callable[[Op], tuple[Notice, ...]] = _nothing_to_tell
     limits: Callable[[M, Seen], tuple[Notice, ...]] = _no_limits
     alongside: Callable[[Op, int, Seen], tuple[tuple[str, object], ...]] = _nothing_made
     own: Callable[

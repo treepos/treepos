@@ -1,0 +1,44 @@
+"""What a plan holds for a ruleset, one operation each, as data: one is made, replaced whole by
+the one declared, or deleted. A make or a change carries the ruleset as it's to be, all of it; a
+change or a deletion names the ruleset by the ID its plan saw."""
+
+from dataclasses import dataclass
+
+from treepos.github.ruleset.model import Ruleset
+
+
+@dataclass(frozen=True)
+class CreateRuleset:
+    ruleset: Ruleset
+
+    @property
+    def repo(self) -> str:
+        return self.ruleset.repo
+
+    @property
+    def name(self) -> str:
+        return self.ruleset.name
+
+
+@dataclass(frozen=True)
+class UpdateRuleset:
+    ruleset: Ruleset
+    id: int
+
+    @property
+    def repo(self) -> str:
+        return self.ruleset.repo
+
+    @property
+    def name(self) -> str:
+        return self.ruleset.name
+
+
+@dataclass(frozen=True)
+class DeleteRuleset:
+    repo: str
+    name: str
+    id: int
+
+
+type RulesetOperation = CreateRuleset | UpdateRuleset | DeleteRuleset

@@ -8,6 +8,8 @@ from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.operations import Invite
 from treepos.github.organization.operations import UpdateOrg
 from treepos.github.repository.operations import ArchiveRepo
+from treepos.github.ruleset.model import Ruleset
+from treepos.github.ruleset.operations import CreateRuleset
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam
 from treepos.github.team_member.operations import Add
@@ -20,6 +22,7 @@ OPERATIONS: dict[str, Any] = {
     "team": CreateTeam(Team(name="devs", privacy="closed")),
     "org_member": Invite(7, "member"),
     "team_member": Add("devs", 7),
+    "ruleset": CreateRuleset(Ruleset("docs", "treepos branch: main", ("refs/heads/main",))),
 }
 
 

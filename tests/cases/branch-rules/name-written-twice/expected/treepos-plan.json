@@ -1,0 +1,71 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 3,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "name_claimed_twice",
+      "level": "error",
+      "node": "acme",
+      "summary": "ruleset api/treepos branch: main is claimed by more than one entry here, as its name or one it still has: one must go",
+      "location": null,
+      "params": {
+        "type": "ruleset",
+        "address": "api/treepos branch: main",
+        "problem": "is claimed by more than one entry here, as its name or one it still has: one must go"
+      }
+    },
+    {
+      "code": "name_claimed_twice",
+      "level": "error",
+      "node": "acme",
+      "summary": "ruleset api/treepos branch: main is claimed by more than one entry here, as its name or one it still has: one must go",
+      "location": null,
+      "params": {
+        "type": "ruleset",
+        "address": "api/treepos branch: main",
+        "problem": "is claimed by more than one entry here, as its name or one it still has: one must go"
+      }
+    },
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: duplicate_entry, name_claimed_twice",
+      "location": null,
+      "params": {
+        "codes": "duplicate_entry, name_claimed_twice"
+      }
+    },
+    {
+      "code": "duplicate_entry",
+      "level": "error",
+      "node": "acme",
+      "summary": "branch_rule main is written twice here",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "org.yaml",
+        "line": 35
+      },
+      "params": {
+        "path": "spec.repositories[1].spec.config.spec.github.branches[1]",
+        "problem": "branch_rule main is written twice here"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme",
+      "codes": [
+        "duplicate_entry",
+        "name_claimed_twice"
+      ]
+    }
+  ],
+  "operations": []
+}

@@ -60,7 +60,7 @@ EXAMPLES: dict[str, Document] = {
         written(
             "repository_config",
             "demo",
-            github={"description": "A demo"},
+            github={"description": "A demo", "branches": []},
             teams=[team("qa", "will")],
             repositories=[],
         ),
@@ -69,6 +69,15 @@ EXAMPLES: dict[str, Document] = {
     "people": described(people(), "Everyone"),
     "account": described(account("carol", 4, display_name="Carol"), "An account"),
     "member_source/list": described(member_list(["will"]) | {"handle": "devs-members"}, "Members"),
+    # an entry, labelled so a ref can name it, its identity its pattern
+    "branch_rule": described(
+        written(
+            "branch_rule",
+            "main",
+            github={"name": "main", "patterns": ["main"], "signed_commits": True},
+        ),
+        "A branch rule",
+    ),
 }
 
 # Where each holder kind stands in an org that compiles, given the holder as written.

@@ -1,0 +1,5 @@
+# api is unmarked, and its config declares a branch rule: api is claimed, and then its ruleset made,
+# once its rulesets are read as a managed repo's.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: all, findings: [repo_claimed]}

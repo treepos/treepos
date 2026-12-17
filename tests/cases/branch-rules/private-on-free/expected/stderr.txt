@@ -1,0 +1,1 @@
+error plan_limitation acme: ruleset api: treepos branch: main isn't planned: a repo that isn't public can't have rulesets on GitHub Free: make it public

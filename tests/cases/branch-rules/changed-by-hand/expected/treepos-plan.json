@@ -1,0 +1,86 @@
+{
+  "ok": true,
+  "counts": {
+    "error": 0,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "ruleset_undeclared",
+      "level": "warning",
+      "node": "acme",
+      "summary": "repo api's ruleset Protect releases isn't a branch rule any node declares, so it's deleted, and the protection it gives with it: declare it as a branch rule to keep it",
+      "location": null,
+      "params": {
+        "repo": "api",
+        "name": "Protect releases"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [],
+  "operations": [
+    {
+      "id": 1,
+      "op": "update",
+      "target": {
+        "kind": "ruleset",
+        "org": "acme",
+        "repo": "api",
+        "name": "treepos branch: main",
+        "ruleset_id": 1
+      },
+      "preconditions": {},
+      "changes": {
+        "target": "branch",
+        "include": [
+          "refs/heads/main"
+        ],
+        "exclude": [],
+        "enforcement": "active",
+        "bypass_actors": [],
+        "rules": {
+          "pull_request": {
+            "required_approving_review_count": 1,
+            "dismiss_stale_reviews_on_push": false,
+            "require_last_push_approval": false,
+            "required_review_thread_resolution": false,
+            "require_code_owner_review": false,
+            "allowed_merge_methods": [
+              "squash"
+            ]
+          },
+          "required_status_checks": {
+            "strict_required_status_checks_policy": true,
+            "do_not_enforce_on_create": false,
+            "required_status_checks": [
+              {
+                "context": "ci"
+              }
+            ]
+          },
+          "non_fast_forward": {},
+          "deletion": {}
+        }
+      },
+      "needs": []
+    },
+    {
+      "id": 2,
+      "op": "delete",
+      "target": {
+        "kind": "ruleset",
+        "org": "acme",
+        "repo": "api",
+        "name": "Protect releases",
+        "ruleset_id": 2
+      },
+      "preconditions": {},
+      "changes": {},
+      "needs": [
+        1
+      ]
+    }
+  ]
+}

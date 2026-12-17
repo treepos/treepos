@@ -113,6 +113,11 @@ def reconcile(
         if settled or (name in alone and node_settled(name, alone[name], wanted, planning, holds))
     }
     removals = remove_unwanted(removable, staying, out, types, run)
+    told = [
+        Finding(notice.code, run.root, notice.params)
+        for r in removals
+        for notice in types[r.type].removing(r.operation)
+    ]
     plan = Plan(snapshot.org, (*changes, *(replace(r, needs=everything) for r in removals)), holds)
     return Outcome(
         plan,
@@ -123,6 +128,7 @@ def reconcile(
             *limited,
             *waiting,
             *notices,
+            *told,
             *reported(holds),
         ),
     )

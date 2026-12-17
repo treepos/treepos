@@ -5,7 +5,8 @@ A repo's property values are read as they are, for the whole org in one listing.
 settings are those the org's listing holds, and for a repo the reader is told to read in full, the
 rest too, read from the repo alone: one call each, so a repo it isn't told to read in full costs
 none. A reader and writer that share `AloneReads` read each repo alone once, until the writer writes
-it, as apply reads the org before each operation. A value treepos doesn't know is a `ReadError`, as
+it, as apply reads the org before each operation; it keeps the org's list of repos and its plan
+too, for the readers of what's in the repos. A value treepos doesn't know is a `ReadError`, as
 is a listing that doesn't finish: never fewer repos or none (I6).
 
 A new repo is made with its property values in the call that makes it, whose answer holds the ID
@@ -27,6 +28,7 @@ from pydantic import ValidationError
 
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.repos import RepoData, ReposApi
+from treepos.adapters.github_api.api.rulesets import RulesetData
 from treepos.adapters.github_api.writing import Done, write
 from treepos.github.repository.address import at, by_address
 from treepos.github.repository.model import Repo, Visibility
@@ -46,10 +48,16 @@ _VISIBILITIES: dict[str, Visibility] = {v: v for v in get_args(Visibility.__valu
 
 
 class AloneReads:
-    """Each repo read alone, kept until a write to it: one read per repo per run."""
+    """What a run reads of GitHub more than once, read once and kept until a write changes it: each
+    repo read alone, and its rulesets, until a write to the repo; the org's list of repos, for the
+    readers of what's in them, until a write to any repo; and the org's plan, which no run
+    changes."""
 
     def __init__(self) -> None:
         self._read: dict[tuple[str, str], RepoData] = {}
+        self._rulesets: dict[tuple[str, str], list[RulesetData]] = {}
+        self._listed: dict[str, Mapping[str, Repo]] = {}
+        self._plans: dict[str, str | None] = {}
 
     def get(self, api: ReposApi, org: str, name: str) -> RepoData:
         key = (org, at(name))
@@ -57,8 +65,36 @@ class AloneReads:
             self._read[key] = api.repo(org, name)
         return self._read[key]
 
+    def rulesets(
+        self, read: Callable[[], list[RulesetData]], org: str, name: str
+    ) -> list[RulesetData]:
+        """The repo's rulesets, as `read` reads them, once until a write to the repo."""
+        key = (org, at(name))
+        if key not in self._rulesets:
+            self._rulesets[key] = read()
+        return self._rulesets[key]
+
+    def listed(self, read: Callable[[str], Mapping[str, Repo]], org: str) -> Mapping[str, Repo]:
+        """The org's repos, as `read` reads them, once until a write to any of them."""
+        if org not in self._listed:
+            self._listed[org] = read(org)
+        return self._listed[org]
+
+    def plan(self, read: Callable[[str], str | None], org: str) -> str | None:
+        """The org's plan, as `read` reads it, once for all who share this, as a run's do."""
+        if org not in self._plans:
+            self._plans[org] = read(org)
+        return self._plans[org]
+
     def forget(self, org: str, name: str) -> None:
+        """All that's kept of the repo, and the org's list of repos, as a write to the repo can
+        change its name, visibility or marks there."""
         self._read.pop((org, at(name)), None)
+        self.forget_rulesets(org, name)
+        self._listed.pop(org, None)
+
+    def forget_rulesets(self, org: str, name: str) -> None:
+        self._rulesets.pop((org, at(name)), None)
 
 
 class ReposReader:

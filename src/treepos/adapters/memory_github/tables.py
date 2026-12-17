@@ -11,6 +11,7 @@ from treepos.adapters.memory_github.mark_properties import (
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.organization import OrgReader, OrgWriter
 from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
+from treepos.adapters.memory_github.rulesets import RulesetsReader, RulesetsWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
@@ -19,6 +20,7 @@ from treepos.github.type_names import (
     ORG_MEMBER,
     ORGANIZATION,
     REPOSITORY,
+    RULESET,
     TEAM,
     TEAM_MEMBER,
 )
@@ -32,6 +34,7 @@ def readers(github: MemoryGitHub, *, managed: Managed) -> Mapping[str, Reader[An
         MARK_PROPERTIES: MarkPropertiesReader(github),
         ORGANIZATION: OrgReader(github),
         REPOSITORY: ReposReader(github, lambda repo: managed(REPOSITORY, repo)),
+        RULESET: RulesetsReader(github, lambda repo: managed(REPOSITORY, repo)),
         TEAM: TeamsReader(github),
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),
@@ -44,6 +47,7 @@ def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
         MARK_PROPERTIES: MarkPropertiesWriter(github),
         ORGANIZATION: OrgWriter(github),
         REPOSITORY: ReposWriter(github),
+        RULESET: RulesetsWriter(github),
         TEAM: TeamsWriter(github),
         ORG_MEMBER: OrgMembersWriter(github),
         TEAM_MEMBER: TeamMembersWriter(github),

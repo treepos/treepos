@@ -1,0 +1,6 @@
+# api's config declares two branch rules, which GitHub has no ruleset for yet: each is made, named
+# after its name, main's needing a reviewed pull request and passing checks, and releases' covering
+# release and hotfix branches but release/old, each deletable.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: [ruleset]}

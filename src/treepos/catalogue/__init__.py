@@ -9,9 +9,11 @@ from treepos.github.mark_properties.object_type import MARK_PROPERTIES_TYPE
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.repository.object_type import REPOSITORY_TYPE
+from treepos.github.ruleset.object_type import RULESET_TYPE
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
 from treepos.kinds.account import ACCOUNT
+from treepos.kinds.branch_rule import BRANCH_RULE
 from treepos.kinds.member_source import MEMBER_SOURCE
 from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
 from treepos.kinds.organization import ORGANIZATION
@@ -32,6 +34,7 @@ from treepos.kinds.team import TEAM
 CATALOGUE = Catalogue.build(
     [
         ACCOUNT,
+        BRANCH_RULE,
         MEMBER_SOURCE,
         MEMBER_SOURCE_LIST,
         ORGANIZATION,
@@ -57,6 +60,7 @@ OBJECT_TYPES: Mapping[str, ObjectType[Any, Any]] = {
         MARK_PROPERTIES_TYPE,
         ORG_TYPE,
         REPOSITORY_TYPE,
+        RULESET_TYPE,
         TEAM_TYPE,
         ORG_MEMBER_TYPE,
         TEAM_MEMBER_TYPE,
