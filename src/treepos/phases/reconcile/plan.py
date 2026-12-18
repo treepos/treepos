@@ -12,7 +12,7 @@ from treepos.core.paths import NodePath
 class Planned:
     type: str  # the object type's name
     operation: Any  # one of that type's operations
-    # The earlier operations in the plan it waits for, by position: one that fails skips it.
+    # The earlier operations in the plan it waits for, by position.
     needs: tuple[int, ...] = ()
 
 

@@ -5,8 +5,8 @@ with. GitHub refusing it as unauthenticated is an `Unauthenticated`, which anoth
 other failure is a `SignInError`, which another key wouldn't. A key that isn't a private key a JWT
 can be signed with is refused before it's used, and no message quotes it. The App must sign in as
 its installation, taking its token, before it's used. Which org the installation is on is GitHub's
-to say: what it can't reach, GitHub refuses. The App is no account in the org, so there's no account
-a plan must keep.
+to say: what it can't reach, GitHub refuses. The App is no account in the org, so it signs in as
+none.
 """
 
 from collections.abc import Callable

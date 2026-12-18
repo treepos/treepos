@@ -4,8 +4,7 @@ keeps it.
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its repos, their rulesets and its custom properties. Each test starts by deleting every repo in
 the org, defining the custom properties a managed repo holds, and making the public repo `api`,
-waiting until it takes a change. It's marked `sandbox`, and skipped wherever the sandbox is unset,
-as in CI's checks; the nightly sandbox workflow sets it.
+waiting until it takes a change. It's marked `sandbox`, and skipped wherever the sandbox is unset.
 
 It also shows what GitHub does that the contract doesn't say: on GitHub Free a repo that isn't
 public has no rulesets to list or make.

@@ -1,9 +1,9 @@
 """Keep the workflow templates' action pins in line with this repo's own workflows.
 
 Dependabot updates the pins in .github/workflows, but it can't reach the templates a runner repo
-is given (src/treepos/templates). So the release checks them (.github/workflows/release.yml),
-and `sync` brings them in line in one command. A pin is the `<sha> # <version>` after an
-action's name in a `uses:` line.
+is given (src/treepos/templates). So `check` finds the ones that fall behind, and `sync` brings
+them in line in one command. A pin is the `<sha> # <version>` after an action's name in a
+`uses:` line.
 
 An action a template uses that no workflow here uses is left as it is, and isn't a failure. If
 the workflows pin one action two ways, they disagree with each other: `check` fails and `sync`

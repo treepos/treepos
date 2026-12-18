@@ -1,5 +1,5 @@
-"""What org members and team members both read of the org's people: its members in a role, an
-account's ID by its login and its login by its ID, and the invitation data both list."""
+"""What more than one object type reads of the org's people: its members in a role, an account's
+ID by its login and its login by its ID, and the invitation data they list."""
 
 from dataclasses import dataclass
 from typing import Protocol

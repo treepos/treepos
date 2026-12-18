@@ -1,5 +1,5 @@
-"""A repo's marks as GitHub's custom property values, which a plan's operations carry and an
-adapter writes as they are."""
+"""A repo's marks as GitHub's custom property values, which a plan's operations carry, written
+as they are."""
 
 from treepos.github.repository.marks import Marks
 from treepos.github.repository.owner import Owner, PendingOwner, RepoOwner, value_of

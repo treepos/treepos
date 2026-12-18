@@ -5,7 +5,7 @@ to a team that's there, adding sets them a plain member whatever they were, and 
 org is invited to it (unverified). Making someone a plain member is the same call, so it adds
 someone not in the team, and removing someone not in it leaves it as it was (unverified).
 Someone only invited to the org is read in the team, as GitHub has them pending. An org owner is
-listed in the role they're held in, marked as an owner, as the GitHub adapter lists them.
+listed in the role they're held in, marked as an owner.
 """
 
 from collections.abc import Mapping

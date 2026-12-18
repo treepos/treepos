@@ -1,8 +1,6 @@
 """Check commit messages and branch names against the repo's conventions.
 
-The conventions are in docs/contributing/git.md. This file is their only machine-readable
-copy: the git hooks (.pre-commit-config.yaml) and CI (.github/workflows/ci.yml) both run it,
-so changing a rule here changes it everywhere.
+The conventions are in docs/contributing/git.md. This file is their only machine-readable copy.
 
 Usage:
     python scripts/conventions.py commit-msg <file>     # a commit-msg hook

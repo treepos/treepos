@@ -1,10 +1,10 @@
 """The in-memory GitHub's store: each org's plan, teams, members, team members, repos and custom
 property definitions, and the IDs GitHub would give. An org is on GitHub Free, as a new one is,
 unless it's given another plan, or none, as for an account that can't see it, and has GitHub's
-settings for a new org unless given others. A team keeps its
-members by its ID, so a renamed team keeps them and a deleted one's are gone; someone who leaves the
-org leaves its teams. It's written to as `creator`, the account GitHub makes a maintainer of each
-team it creates, or as none, as by an App's installation, or when loading a live-state file.
+settings for a new org unless given others. A team keeps its members by its ID, so a renamed team
+keeps them and a deleted one's are gone; someone who leaves the org leaves its teams. It's written
+to as `creator`, the account GitHub makes a maintainer of each team it creates, or as none, as by
+an App's installation.
 """
 
 from collections.abc import Iterable
@@ -61,20 +61,20 @@ class MemoryGitHub:
         return tuple(self._teams)
 
     def teams(self, org: str) -> dict[str, Team]:
-        """The org's teams by slug, for its readers and writers to change."""
+        """The org's teams by slug: the store's own, changed in place."""
         if org not in self._teams:
             raise ReadError(f"there's no org {org}")
         return self._teams[org]
 
     def members(self, org: str) -> dict[int, OrgMember]:
-        """The org's members and invitees by account ID, for its readers and writers to change."""
+        """The org's members and invitees by account ID: the store's own, changed in place."""
         if org not in self._members:
             raise ReadError(f"there's no org {org}")
         return self._members[org]
 
     def seed_members(self, org: str, members: Iterable[OrgMember]) -> None:
         """Start the org with these members and invitees, as if added earlier; an account twice is
-        a mistake in the test, so it's refused."""
+        refused."""
         seeded = self.members(org)
         for member in members:
             if member.account in seeded:
@@ -89,8 +89,8 @@ class MemoryGitHub:
             del memberships[key]
 
     def team_members(self, org: str) -> dict[tuple[int, int], TeamRole]:
-        """Each team's members, by team ID and account ID, for its readers and writers to change.
-        A deleted team's are kept, but no team has its ID."""
+        """Each team's members, by team ID and account ID: the store's own, changed in place. A
+        deleted team's are kept, but no team has its ID."""
         self.members(org)  # an org there's none of is a read error
         return self._in_teams[org]
 
@@ -106,7 +106,7 @@ class MemoryGitHub:
 
     def seed_team_members(self, org: str, members: Iterable[TeamMember]) -> None:
         """Start the org's teams with these members, as if added earlier; one in no team, not in
-        the org, or in a team twice, is a mistake in the test, so it's refused."""
+        the org, or in a team twice, is refused."""
         teams, in_org = self.teams(org), self.members(org)
         for member in members:
             if member.team not in teams:
@@ -125,7 +125,7 @@ class MemoryGitHub:
         members[account] = replace(members[account], pending=False)
 
     def repos(self, org: str) -> dict[int, Repo]:
-        """The org's repos by ID, archived ones too, for its readers and writers to change."""
+        """The org's repos by ID, archived ones too: the store's own, changed in place."""
         self.members(org)  # an org there's none of is a read error
         return self._repos[org]
 
@@ -135,18 +135,19 @@ class MemoryGitHub:
         return self.plans[org]
 
     def settings(self, org: str) -> dict[str, object]:
-        """The org's settings by GitHub's name, for its readers and writers to change."""
+        """The org's settings by GitHub's name: the store's own, changed in place."""
         self.members(org)
         return self._settings[org]
 
     def properties(self, org: str) -> dict[str, Definition]:
-        """The custom property definitions the org holds, by name, for its writers to change."""
+        """The custom property definitions the org holds, by name: the store's own, changed in
+        place."""
         self.members(org)
         return self._properties[org]
 
     def rulesets(self, org: str) -> dict[int, dict[int, Ruleset]]:
-        """The org's rulesets, by their repo's ID, each by its own, for its readers and writers to
-        change."""
+        """The org's rulesets, by their repo's ID, each by its own: the store's own, changed in
+        place."""
         self.members(org)
         return self._rulesets[org]
 
@@ -155,8 +156,8 @@ class MemoryGitHub:
 
     def seed_repos(self, org: str, repos: Iterable[Repo]) -> None:
         """Start the org with these repos, as if made earlier, each keeping its ID or given the
-        next. Two with one name, ignoring case, or one ID, is a mistake in the test, so it's
-        refused. The custom properties a repo holds values of are the org's to define apart."""
+        next. Two with one name, ignoring case, or one ID, are refused. The custom properties a repo
+        holds values of are the org's to define apart."""
         seeded = self.repos(org)
         for repo in repos:
             if any(at(r.name) == at(repo.name) for r in seeded.values()):
@@ -180,7 +181,7 @@ class MemoryGitHub:
 
     def seed_teams(self, org: str, teams: Iterable[Team]) -> None:
         """Start the org with these teams, as if made earlier, each given an ID. A starting state
-        GitHub couldn't hold is a mistake in the test, so it's refused."""
+        GitHub couldn't hold is refused."""
         seeded = self.teams(org)
         for team in teams:
             if team.slug in seeded:

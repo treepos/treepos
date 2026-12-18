@@ -1,8 +1,8 @@
 """A GitHub team's diff: from the desired team and the live one, the operations to make them match.
 
-Pure: it reads nothing and writes nothing. A provider setting is changed only where it's declared
-and differs from what was read. Which live team a desired one is paired with, by slug
-or a former name, is the reconciler's, and removing one nobody declares is in `order`.
+Pure: it reads nothing and writes nothing, and takes the live team as given, however it was paired
+with the desired one. A provider setting is changed only where it's declared and differs from what
+was read. Removing a team nobody declares is in `order`.
 """
 
 from treepos.github.team.model import Team

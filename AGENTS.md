@@ -45,8 +45,9 @@ contributing pages for the part it changes, and this brief:
 > Review this staged change to a repo whose rules are in CONTRIBUTING.md and the pages it links.
 > Report only specific concerns, each naming the file, the line and the rule or principle at
 > stake: a mistake or a case it mishandles; a fact, rule or value stated in a second place; a doc
-> the change made false; a commit that isn't one logical change; a decision that should have
-> gone to the user. Don't restyle code or rewrite prose. If you have no concerns, say so.
+> the change made false; a docstring or comment that breaks docs/contributing/comments.md; a
+> commit that isn't one logical change; a decision that should have gone to the user. Don't
+> restyle code or rewrite prose. If you have no concerns, say so.
 
 Apply or reject each concern as you judge best, then commit. At the end of the turn, tell the
 user what the reviewer raised, what you applied, and what you rejected and why.

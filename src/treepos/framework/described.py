@@ -12,5 +12,5 @@ from treepos.core.json import JSON
 class Described:
     op: str  # such as create, update or delete
     target: Mapping[str, JSON]  # its kind, and how GitHub names the object
-    preconditions: Mapping[str, JSON]  # what apply checks is still live before it writes
+    preconditions: Mapping[str, JSON]  # what must still be live for it to be written
     changes: Mapping[str, JSON]

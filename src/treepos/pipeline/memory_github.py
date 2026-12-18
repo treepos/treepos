@@ -42,5 +42,5 @@ def written(github: MemoryGitHub) -> str:
 
 
 def readers(github: MemoryGitHub, run: Run) -> Mapping[str, Reader[Any]]:
-    """The in-memory GitHub's readers, its repos as the tree `run` plans reads them."""
+    """The in-memory GitHub's readers, told what the tree `run` plans manages."""
     return as_read(tables.readers(github, managed=managed_by(run)))

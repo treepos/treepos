@@ -2,8 +2,7 @@
 structure of its own, under GitHub's names (research's GitHub facts, `03-organizations`): its
 description and whether its members are notified when it's mentioned. A setting that's none is
 left as GitHub has it: in a declaration, it's unmanaged. GitHub writes an empty description as
-null, which is read as the empty string, as a declaration writes it. A team kind's spec builds on
-these settings, so one added here is one more optional field there.
+null, which is read as the empty string, as a declaration writes it.
 """
 
 from typing import Literal

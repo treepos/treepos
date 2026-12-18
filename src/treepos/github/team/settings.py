@@ -1,4 +1,4 @@
-"""A team's settings, the ones config sets."""
+"""A team's settings, by field name."""
 
 from dataclasses import fields
 

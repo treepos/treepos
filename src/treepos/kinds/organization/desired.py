@@ -1,7 +1,7 @@
 """What an org wants of GitHub: the org itself, with its base permission, who may create repos, in
-every visibility at once, and its provider settings; treepos's mark properties, defined on its
-first apply; and its members, each an owner or a plain member. Who it bars (`barred.py`) is removed
-whatever else is wrong in its tree.
+every visibility at once, and its provider settings; treepos's mark properties; and its members,
+each an owner or a plain member. Who it bars (`barred.py`) is known whatever else is wrong in its
+tree.
 
 Only its node can want an org member: no other kind declares one, and a team's lists name only the
 org's members, so no other file can be what lists one. Only the top file holds an org, so no

@@ -1,5 +1,5 @@
 """A reader and a writer for each object type, over one in-memory GitHub: the adapter's whole
-offer, which the catalogue's types are tested against."""
+offer."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -42,7 +42,7 @@ def readers(github: MemoryGitHub, *, managed: Managed) -> Mapping[str, Reader[An
 
 
 def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
-    """A writer for each object type; only apply is given them."""
+    """A writer for each object type."""
     return {
         MARK_PROPERTIES: MarkPropertiesWriter(github),
         ORGANIZATION: OrgWriter(github),

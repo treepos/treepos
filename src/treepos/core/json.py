@@ -1,3 +1,3 @@
-"""A JSON value: what a renderer returns, and what the engine reads config as."""
+"""A JSON value."""
 
 type JSON = dict[str, JSON] | list[JSON] | str | int | float | bool | None

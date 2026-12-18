@@ -1,10 +1,10 @@
 """Teams in the in-memory GitHub, with GitHub's rules for them.
 
-The rules are the teams contract's (tests/contracts/teams.py), which this keeps for tests and the
-dry run: a slug names one team, a parent exists and never leads back, a nested team is closed and
-so is its parent, a rename keeps the team, and deleting a team deletes its children. The account a
-team is created as is made its maintainer. A team made with no description has an empty one, and
-one made with no notification setting is notified, as GitHub makes them.
+The rules are the teams contract's (tests/contracts/teams.py): a slug names one team, a parent
+exists and never leads back, a nested team is closed and so is its parent, a rename keeps the
+team, and deleting a team deletes its children. The account a team is created as is made its
+maintainer. A team made with no description has an empty one, and one made with no notification
+setting is notified, as GitHub makes them.
 """
 
 from collections.abc import Mapping, Sequence

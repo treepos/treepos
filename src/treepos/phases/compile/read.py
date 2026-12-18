@@ -149,7 +149,7 @@ def _written(built: Built, at: FileAt, rendered: Rendered) -> Built:
 
 def _unreadable(error: SourceError, at: FileAt, node: NodePath) -> Finding:
     """Why `at` can't be read: its repo isn't there, which may be one the tree is to make; it isn't
-    a file, which a ref/file shares; or some other reason, which the source says."""
+    a file; or some other reason, which the source says."""
     params = {"file": str(at), "problem": str(error)}
     match error:
         case NoRepo():

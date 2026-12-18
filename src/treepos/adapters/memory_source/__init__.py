@@ -1,5 +1,5 @@
-"""A source held in memory: files by repo, revision and path, for tests and previews. A path
-that's a folder of the files it holds isn't a file."""
+"""A source held in memory: files by repo, revision and path. A path that's a folder of the files
+it holds isn't a file."""
 
 from collections.abc import Mapping
 

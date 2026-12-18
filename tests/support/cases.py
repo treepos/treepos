@@ -1,7 +1,7 @@
 """What a test case compares of the files its run writes: what its run decides that it's about
 (`scoped`), with what changes for no reason of its own masked (`masked`).
 
-docs/contributing/testing.md says which, and why; `tests/test_cases.py` runs the cases."""
+docs/contributing/testing.md says which, and why."""
 
 import hashlib
 import json

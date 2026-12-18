@@ -1,8 +1,8 @@
 """Who the org keeps out whatever else is wrong in its tree: every suspended account but a
 break-glass owner's, who is never removed (I12, T5).
 
-Their removal waits for no broken file, so it's read from what was built, even a registry with
-mistakes in it. Only who could be break-glass has to be known, and there a mistake keeps someone in:
+It's read from what was built, even a registry with mistakes in it, so it's known even where a file
+is broken. Only who could be break-glass has to be known, and there a mistake keeps someone in:
 every account a break-glass handle names is one, retired or named so twice, and while one names no
 account, any suspended one could be that owner's, so nobody is barred.
 """

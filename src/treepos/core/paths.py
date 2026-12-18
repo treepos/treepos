@@ -36,7 +36,7 @@ class FieldPath:
 
     @property
     def pointer(self) -> str:
-        """As a JSON Pointer, the key a renderer records each value's line by."""
+        """As a JSON Pointer."""
         return "".join(f"/{pointer_token(str(part))}" for part in self.parts)
 
     def __str__(self) -> str:

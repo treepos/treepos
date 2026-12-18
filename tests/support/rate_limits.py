@@ -4,10 +4,10 @@ kept being hit (https://docs.github.com/en/rest/using-the-rest-api/rate-limits-f
 Every client a sandbox test builds tries GitHub again by `StoppingAtLimits`: the run's own policy,
 but the run's first rate limit is waited out if it resets within `SHORT`, and any other stops the
 run, kept in `STOP`. That's the one module-level value the tests change, on purpose, since it's
-what makes one test's limit stop the rest: `tests/conftest.py` fails the test that hit it, saying
-which limit and when it resets, and skips every later sandbox test with the same line, and the
-support's loops and cleanup ask GitHub nothing more. The next run's setup clears what this one
-made.
+what makes one test's limit stop the rest: `STOP.after` fails the test that hit it, saying which
+limit and when it resets, and `STOP.before` skips every later sandbox test with the same line,
+and the support's loops and cleanup ask GitHub nothing more. The next run's setup clears what
+this one made.
 """
 
 from dataclasses import dataclass, field

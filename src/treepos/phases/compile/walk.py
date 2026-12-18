@@ -1,14 +1,14 @@
 """Walk a file's object and every object written inside it, into the built tree.
 
-Each object is validated against its own kind, and each held object against the kinds the field
-it's written in holds. Every finding is about the node whose file
-holds the object, since that node's writers are the ones who can fix it. A ref is resolved where
-it stands, and what its file holds is checked as if it had been written there. A pass-through,
-such as a policy, is checked as itself, then its child as if written in its place, which keeps
-the position, wrapped; one standing as a file's object is unwrapped the same way, so whatever
-holds the file takes its child. Each object, a pass-through or a ref among them, is put to every
-pass-through above it once it's validated as written, and is what they give back, filled where
-its file writes nothing; a ref one refuses brings nothing in.
+Each object is validated against its own kind, and each held object against the kinds the field it's
+written in holds. Every finding is about the node whose file holds the object, since that node's
+writers are the ones who can fix it. A ref is resolved where it stands, and what its file holds is
+checked as if it had been written there. A pass-through, such as a policy, is checked as itself,
+then its child as if written in its place, which keeps the position, wrapped; one standing as a
+file's object is unwrapped the same way, so whatever holds the file takes its child. Each object, a
+pass-through or a ref among them, is put to every pass-through above it once it's validated as
+written, and is what they give back, filled where its file writes nothing; a ref one refuses brings
+nothing in.
 """
 
 from collections.abc import Callable, Generator, Iterator
@@ -251,8 +251,7 @@ class _Walk:
     ) -> Placed[Any]:
         """`placed`, validated from `document`, in `node` and written at `at`, put to every
         pass-through above it, each kind with its own, each given it as its file writes it; as it
-        ends up, filled by the kind that fills it, a policy, the only one that does; each problem a
-        finding."""
+        ends up, filled by the kind that fills it; each problem a finding."""
         spec = document.get("spec")
         written = cast(Held, spec) if isinstance(spec, dict) else {}
 

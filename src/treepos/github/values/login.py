@@ -2,7 +2,7 @@
 
 An org's login goes as it's written into the path of every request about it, so it's kept to what
 can't change that path: treepos's own rule, not GitHub's, which may be narrower. A login GitHub
-has no account for fails at plan, when it's first read.
+has no account for fails when it's first read.
 """
 
 import re

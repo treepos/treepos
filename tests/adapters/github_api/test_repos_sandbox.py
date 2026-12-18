@@ -5,8 +5,7 @@ its repos and custom properties. Each test starts by giving the org GitHub's set
 one, as what a repo has can follow from its org's, and deleting every repo in it and every custom
 property definition the test doesn't want, waiting until each is gone. It waits for each repo it
 makes to accept a change, and for GitHub to take, and then show, an archive or a restore of one it
-just made. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
-nightly sandbox workflow sets it.
+just made. It's marked `sandbox`, and skipped wherever the sandbox is unset.
 
 It also shows GitHub holds the form treepos checks a repo's name and topics to
 (`github/repository/repo_name.py`, `topic.py`, and the most topics, in `model.py`): it makes each

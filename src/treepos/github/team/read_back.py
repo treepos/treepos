@@ -3,8 +3,8 @@
 A create names its org and team, sets the team's other settings, and expects it absent. An update
 or a delete names the team by ID and slug, and expects every setting as its plan saw it, as the
 plan format's row for teams requires; an update changes at least one. Each value is checked
-against the `Team` model. Whatever else is written, or another org named, is a `PlanError`, so
-apply never runs an operation it can't account for.
+against the `Team` model. Whatever else is written, or another org named, is a `PlanError`, so no
+operation it can't account for is run.
 """
 
 from collections.abc import Mapping, Set

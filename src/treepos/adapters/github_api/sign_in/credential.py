@@ -1,5 +1,5 @@
-"""Signing in with a credential, as its kind says. Every client it builds retries as the run's
-`Retrying` says, so one budget covers the run."""
+"""Signing in with a credential, as its kind says. Every client it builds retries as the `Retrying`
+it's given says, so one budget covers them all."""
 
 from functools import partial
 

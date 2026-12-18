@@ -1,6 +1,6 @@
-"""A plan's stamp: its ID, a random UUID drawn afresh by every plan run, which apply's result names
-the plan by; when it was planned, in UTC to the second, for people to read; and the workflow run
-that planned it, where one did."""
+"""A plan's stamp: its ID, a random UUID drawn afresh each time, which names the plan; when it was
+planned, in UTC to the second, for people to read; and the workflow run that planned it, where one
+did."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime

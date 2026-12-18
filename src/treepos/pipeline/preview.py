@@ -1,7 +1,7 @@
 """Why a result is a preview, from the result format's fixed set, in its order.
 
-A preview can't stand for the runner's result, so it's never applied. The format's other reasons
-come with what makes them.
+A preview can't stand for the runner's result. The format's other reasons come with what makes
+them.
 """
 
 from collections.abc import Iterable

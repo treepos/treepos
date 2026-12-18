@@ -4,11 +4,11 @@ The rules are the repos contract's (tests/contracts/repos.py), which a sandbox r
 GitHub but for those it marks unverified: a name names one repo, compared ignoring case; a rename
 keeps the repo and its ID; an archived repo is read-only, so changing one is refused, though its
 property values are still set; and a repo has values only of properties the org defines. Archiving
-sets the property values it's given, as treepos's removal does both, and restoring one unarchives
-it. A repo the reader isn't told to read in full is read as GitHub's listing of the org's repos
-shows it, without the provider settings only the repo read alone holds; an empty description or
-homepage reads as GitHub's does. A commit message is set only with its title. On GitHub Free,
-turning a wiki or auto-merge on for a repo that isn't public is taken and ignored.
+sets the property values it's given too, and restoring one unarchives it. A repo the reader isn't
+told to read in full is read as GitHub's listing of the org's repos shows it, without the provider
+settings only the repo read alone holds; an empty description or homepage reads as GitHub's does.
+A commit message is set only with its title. On GitHub Free, turning a wiki or auto-merge on for a
+repo that isn't public is taken and ignored.
 """
 
 from collections.abc import Callable, Mapping

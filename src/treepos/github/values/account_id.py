@@ -1,6 +1,6 @@
 """An account ID: GitHub's numeric `id` for a user, unique on GitHub and never reused.
 
-Bindings are by ID, so a recycled username can't inherit anything.
+Naming an account by ID means a recycled username can't inherit anything.
 """
 
 from typing import Annotated

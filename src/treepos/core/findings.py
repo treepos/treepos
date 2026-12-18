@@ -1,6 +1,6 @@
-"""A finding: what a phase found, about which node, and where in the object.
+"""A finding: what was found, about which node, and where in the object.
 
-A phase never sets a finding's level: its code says the default, and the run's `checks` may
+A finding doesn't set its own level: its code says the default, and the run's `checks` may
 change it later.
 """
 
@@ -14,7 +14,7 @@ from treepos.core.paths import FieldPath, NodePath
 
 @dataclass(frozen=True)
 class Finding:
-    """What a phase found. Its summary never gives the field's path: `at` holds it."""
+    """What was found. Its summary never gives the field's path: `at` holds it."""
 
     code: Code
     node: NodePath

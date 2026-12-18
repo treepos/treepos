@@ -1,7 +1,7 @@
 """The catalogue: every kind, compiled and checked once when it's built.
 
-It's the one holder the phases read definitions from. It's immutable, and a test builds its own
-from whichever kinds it needs.
+It's the one holder of the compiled definitions. It's immutable, and holds whichever kinds it's
+built from.
 """
 
 import re

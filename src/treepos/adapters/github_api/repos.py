@@ -5,9 +5,9 @@ A repo's property values are read as they are, for the whole org in one listing.
 settings are those the org's listing holds, and for a repo the reader is told to read in full, the
 rest too, read from the repo alone: one call each, so a repo it isn't told to read in full costs
 none. A reader and writer that share `AloneReads` read each repo alone once, until the writer writes
-it, as apply reads the org before each operation; it keeps the org's list of repos and its plan
-too, for the readers of what's in the repos. A value treepos doesn't know is a `ReadError`, as
-is a listing that doesn't finish: never fewer repos or none (I6).
+it; it keeps the org's list of repos and its plan too, for the readers of what's in the repos. A
+value treepos doesn't know is a `ReadError`, as is a listing that doesn't finish: never fewer
+repos or none (I6).
 
 A new repo is made with its property values in the call that makes it, whose answer holds the ID
 that the values of those it owns name it by: GitHub can list a repo some time after it's made. It's

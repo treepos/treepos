@@ -20,7 +20,7 @@ from treepos.ports.github import Reader, ReadError
 
 @dataclass(frozen=True)
 class Snapshot:
-    org: str  # read from, so a snapshot is never planned against another org's tree
+    org: str  # the org read from
     live: Mapping[str, Mapping[str, Any] | Unknown]  # by object type, then by address
 
 

@@ -4,8 +4,7 @@ GitHub itself keeps it.
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its repos and custom properties. Each test starts by deleting every repo in the org, and every
 custom property definition it doesn't want, treepos's or not, waiting until each is gone. It's
-marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the nightly
-sandbox workflow sets it.
+marked `sandbox`, and skipped wherever the sandbox is unset.
 """
 
 from collections.abc import Iterable

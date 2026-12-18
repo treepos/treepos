@@ -1,6 +1,4 @@
-"""A policy's rule on itself, which the validator's static pass checks: its handle is unique among
-the policies of the node it stands in.
-"""
+"""A policy's rule on itself: its handle is unique among the policies of the node it stands in."""
 
 from collections.abc import Iterator
 

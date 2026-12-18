@@ -5,6 +5,6 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Unknown:
-    """Live state a read couldn't get, and why. Nothing is planned from it, removals least."""
+    """Live state a read couldn't get, and why: never the same as none."""
 
     reason: str

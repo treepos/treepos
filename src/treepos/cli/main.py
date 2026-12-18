@@ -21,9 +21,9 @@ def main(
     services: Services = REAL,
     environ: Mapping[str, str] | None = None,
 ) -> int:
-    """The command `argv` names, run with `services`: the real ones, or a test's. The run's
-    settings a flag doesn't give are read from `environ`, the process's environment unless a test
-    gives its own; a credential's keys and a raw token are read through `services`."""
+    """The command `argv` names, run with `services`: the real ones, or stand-ins. The run's
+    settings a flag doesn't give are read from `environ`, the process's environment unless given its
+    own; a credential's keys and a raw token are read through `services`."""
     parser = argparse.ArgumentParser(
         prog="treepos", description="Plan and apply a GitHub org from a tree."
     )

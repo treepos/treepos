@@ -2,7 +2,7 @@
 refused saying the permissions GitHub says it needs, from `X-Accepted-GitHub-Permissions`.
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token, and is skipped
-wherever the sandbox is unset, as in CI's checks.
+wherever the sandbox is unset.
 """
 
 import pytest

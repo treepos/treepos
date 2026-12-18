@@ -1,5 +1,5 @@
 """A reader and a writer for each object type, built over one transport: the adapter's whole
-offer, which the catalogue's types are tested against."""
+offer."""
 
 from collections.abc import Mapping
 from typing import Any

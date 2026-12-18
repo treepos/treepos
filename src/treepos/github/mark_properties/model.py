@@ -1,6 +1,6 @@
 """treepos's mark properties, as an org defines them: the definitions it lists.
 
-As an adapter reads them they're every definition the org lists, as GitHub shows each. Read as the
+As GitHub lists them, they're every definition the org has, each as GitHub shows it. Read as the
 type says (`as_read`), they're none, or exactly the ones treepos wants, so an org that defines
 some of them, or otherwise, is never read as defining none.
 

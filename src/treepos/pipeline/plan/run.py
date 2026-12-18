@@ -1,14 +1,13 @@
 """Running `plan`: the tree read from the top file, then planned against live state.
 
 Live state is read from a live-state file, the in-memory GitHub's, whose snapshot the plan records
-so apply can tell it's applied to that file; or from live GitHub, signed in first with the
-credential the run's settings give, the runner's or a raw token, which needs no file of the tree.
-Signing in's findings, which key signed in, come first. Then the tree is read once, from the top
-file down: the top file, and every file a ref reads from its folder, from disk, the checkout the
-runner runs in, so reading it makes no preview; every other repo a ref points into from GitHub. A
-top file that doesn't hold an org has its findings for the result. The run is told the runner repo's
-ID, as `--runner-repo-id` gives it, and the account live state is read as, which their types spare
-(`github/repository/spare.py`, `github/org_member/spare.py`)."""
+to name the file it was planned against; or from live GitHub, signed in first with the credential
+the run's settings give, the runner's or a raw token, which needs no file of the tree. Signing in's
+findings, which key signed in, come first. Then the tree is read once, from the top file down: the
+top file, and every file a ref reads from its folder, from disk, the checkout the runner runs in,
+so reading it makes no preview; every other repo a ref points into from GitHub. A top file that
+doesn't hold an org has its findings for the result. The run is told the runner repo's ID and the
+account live state is read as, which their types spare."""
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path

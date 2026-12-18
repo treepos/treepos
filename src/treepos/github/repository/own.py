@@ -2,12 +2,12 @@
 handle in its marks, whatever its name is now.
 
 The org owns the repos its config declares, and a repo owns those its own config declares;
-reconcile says which repo declares which. An owner owns the live repos whose marks name it: by the
-ID of its own repo, or as the org. Each live repo it owns is the own repo of the declared one its
-handle names, or, where none it owns is live for that one, of the one declaring its name: that's a
-handle that changed. A repo comes before those it declares, so owners are worked out from the org
-down, and what a repo owns is sure only where its own repo is sure too. A repo is marked with its
-owner (`owner.py`): pending where the plan has yet to make it.
+`with_owners` is given which repo declares which. An owner owns the live repos whose marks name it:
+by the ID of its own repo, or as the org. Each live repo it owns is the own repo of the declared
+one its handle names, or, where none it owns is live for that one, of the one declaring its name:
+that's a handle that changed. A repo comes before those it declares, so owners are worked out from
+the org down, and what a repo owns is sure only where its own repo is sure too. A repo is marked
+with its owner (`owner.py`): pending where the plan has yet to make it.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -83,7 +83,7 @@ def _id(live: Repo) -> int:
 
 
 def _own(declared: Sequence[Wanted[Repo]], theirs: Iterable[Repo]) -> list[Repo | None]:
-    """Each declared repo's own, of `theirs`, the live ones its owner owns. Where an apply that
+    """Each declared repo's own, of `theirs`, the live ones its owner owns. Where a write that
     stopped left two with one handle, it's the one under the declared name, or a former one."""
     left = {address(repo): repo for repo in theirs}
     own: list[Repo | None] = []

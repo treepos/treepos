@@ -2,9 +2,8 @@
 
 An operation is skipped when one it needs wasn't applied, when its object type's live state can't
 be read, or when its precondition no longer holds, a `precondition_failed` warning; nothing is
-written blind. One GitHub refuses fails, an `apply_error`, and the rest still run. Each step, its
-status and its reason, is what apply's result reports for its operation; only a changed
-precondition and a refusal are findings too. Only this phase is given writers.
+written blind. One GitHub refuses fails, an `apply_error`, and the rest still run. Each operation
+gets a step, its status and its reason; only a changed precondition and a refusal are findings too.
 """
 
 from collections.abc import Mapping

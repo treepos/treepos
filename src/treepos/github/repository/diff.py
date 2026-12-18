@@ -1,11 +1,11 @@
 """A repo's diff: from the declared repo and the live one, the operations to make them match.
 
-Pure: it reads nothing and writes nothing. Which live repo a declared one is paired with, by its
-name or a former one, is the reconciler's. The repo is marked as declared, which claims it if it
-wasn't, unarchived if it's archived, and then renamed or changed, in that order: a claim sets the
-marks, then the settings.
-A provider setting is changed only where it's declared and differs from what was read, and a
-commit message with its title, as GitHub takes them; the change expects each value read, if one was.
+Pure: it reads nothing and writes nothing, and takes the live repo as given, however it was paired
+with the declared one. The repo is marked as declared, which claims it if it wasn't, unarchived if
+it's archived, and then renamed or changed, in that order: a claim sets the marks, then the
+settings. A provider setting is changed only where it's declared and differs from what was read,
+and a commit message with its title, as GitHub takes them; the change expects each value read, if
+one was.
 """
 
 from dataclasses import replace

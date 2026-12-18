@@ -15,8 +15,8 @@ type Run = Callable[..., subprocess.CompletedProcess[str]]
 
 @dataclass(frozen=True, repr=False)  # a repr would print the environment, and every secret in it
 class HostSecrets:
-    """The host's secrets, read from `environ`, `stdin` and what `run` runs, which a test
-    replaces."""
+    """The host's secrets, read from `environ`, `stdin` and what `run` runs, each of which may be
+    given in the host's place."""
 
     environ: Mapping[str, str] = field(default_factory=lambda: os.environ)
     stdin: TextIO = field(default_factory=lambda: sys.stdin)

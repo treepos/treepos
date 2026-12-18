@@ -2,10 +2,9 @@
 
 Its parent is a team its own node or a node above declares, never a sibling's or a descendant's: the
 direction rule. Nor is it one that doesn't nest, by what it writes or by GitHub's default
-(`github/team/nesting.py`). One that doesn't is the same error as one
-that isn't there, on the team naming it: whoever writes that team can't tell which, and never holds
-the node above by naming its team as a parent. The tree is one org for now,
-so teams are looked for across it.
+(`github/team/nesting.py`). One that doesn't is the same error as one that isn't there, on the team
+naming it: whoever writes that team can't tell which, and never holds the node above by naming its
+team as a parent. The tree is one org for now, so teams are looked for across it.
 """
 
 from collections.abc import Iterator

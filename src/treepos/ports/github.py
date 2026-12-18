@@ -1,7 +1,7 @@
 """The GitHub ports: a reader and a writer for each object type, filled in with its own types.
 
 `Reader[Team]` reads an org's teams, and `Writer[TeamOperation]` runs one team operation, so a
-phase names only these, never a team. Only apply is given writers.
+phase names only these, never a team. Only a writer changes GitHub.
 """
 
 from collections.abc import Callable, Mapping
@@ -29,7 +29,7 @@ class Reader[M](Protocol):
 
 class Writer[Op](Protocol):
     def run(self, org: str, operation: Op) -> None:
-        """Make one change on GitHub; a `WriteRefused` says why GitHub wouldn't. A writer doesn't
-        check an operation's `expect`: apply re-reads and compares before it runs one. Nor does it
-        check again what the plan file's read-back did, such as a setting's value."""
+        """Make one change on GitHub; a `WriteRefused` says why GitHub wouldn't. A writer makes the
+        change as given: it doesn't check an operation's `expect`, and takes its values as already
+        checked."""
         ...

@@ -3,4 +3,4 @@ read."""
 
 
 class BootstrapError(Exception):
-    """The run can't start, so nothing is planned or written; the CLI exits 2."""
+    """The run can't start, so nothing is planned or written."""

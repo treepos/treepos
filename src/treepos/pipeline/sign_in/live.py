@@ -3,8 +3,8 @@
 A live-state file is the in-memory GitHub's, and its snapshot is the file's digest. Live GitHub is
 read through the GitHub adapter, signed in with the credential the run's settings give: the
 runner's, or a raw token, which makes the result a preview. It's read as the account signed in as,
-which comes with it, and written through the same adapter, by apply only, which opens it only with
-the runner's credential. Other repos' files are read through the same credential.
+which comes with it, and written through the same adapter. Other repos' files are read through the
+same credential.
 
 Repos are read for the tree the run's settings name, by its ID.
 """
@@ -47,7 +47,6 @@ type LiveSource = LiveStateFile | LiveGitHub
 @dataclass(frozen=True)
 class Live:
     read: Callable[[Run], Mapping[str, Reader[Any]]]  # its readers, for the tree a run plans
-    # Its writers, which only apply asks for, only with the runner's credential.
     write: Callable[[], Mapping[str, Writer[Any]]]
     snapshot: str | None  # the live state's digest, where one is taken
     preview: tuple[str, ...]  # the reasons reading it makes a result a preview
@@ -59,7 +58,7 @@ class Live:
 
 
 class Opener(Protocol):
-    """How a run opens live state: `open_live`, or a test's stand-in."""
+    """How a run opens live state: `open_live`, or a stand-in."""
 
     def __call__(
         self,
