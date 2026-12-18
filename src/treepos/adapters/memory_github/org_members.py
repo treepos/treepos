@@ -3,8 +3,8 @@
 The rules are the org members contract's (tests/contracts/org_members.py): someone is invited
 only if they're not a member, an invitation stays pending until accepted, and removing someone
 only invited cancels the invitation, as removing a member takes them out of every team too.
-Setting the role of someone not in the org invites them in it. Inviting someone invited already,
-or setting their role, as GitHub takes either, leaves them invited once, in the role last given
+Setting the role of someone not in the org invites them in it; inviting someone invited already,
+which GitHub takes, leaves their invitation as it was; and setting their role changes it
 (unverified).
 """
 
@@ -40,7 +40,7 @@ class OrgMembersWriter:
             case Invite(account=account, role=role):
                 if account in members and not members[account].pending:
                     raise WriteRefused(f"account {account} is a member already")
-                members[account] = OrgMember(account, role, pending=True)
+                members.setdefault(account, OrgMember(account, role, pending=True))
             case SetRole(account=account, role=role):
                 if account not in members:  # GitHub invites them
                     members[account] = OrgMember(account, role, pending=True)

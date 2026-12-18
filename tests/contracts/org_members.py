@@ -57,12 +57,10 @@ class OrgMembersContract(Settles):
             writer.run(self.org, Invite(self.alice, "member"))
 
     @pytest.mark.unverified
-    def test_inviting_someone_invited_already_leaves_them_invited_once_in_that_role(
-        self,
-    ) -> None:
+    def test_inviting_someone_invited_already_leaves_their_invitation_as_it_was(self) -> None:
         reader, writer = self.members(OrgMember(self.carol, "member", pending=True))
         writer.run(self.org, Invite(self.carol, "owner"))
-        self.reads(reader, OrgMember(self.carol, "owner", pending=True))
+        self.reads(reader, OrgMember(self.carol, "member", pending=True))
 
     def test_a_members_role_is_set(self) -> None:
         reader, writer = self.members(OrgMember(self.alice, "member"))
@@ -84,6 +82,7 @@ class OrgMembersContract(Settles):
         writer.run(self.org, Remove(self.carol, expect={}))
         self.reads(reader)
 
+    @pytest.mark.unverified
     def test_setting_the_role_of_someone_not_in_the_org_invites_them_in_it(self) -> None:
         reader, writer = self.members()
         writer.run(self.org, SetRole(self.carol, "owner", expect={}))
