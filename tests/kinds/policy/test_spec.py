@@ -46,6 +46,7 @@ def test_research_example_reads_as_written() -> None:
                 "kind": "repository_config",
                 "when": [{"path": "github.visibility", "const": "internal"}],
             },
+            "exclude": {"when": [{"path": "github.topics", "includes": ["docs"]}]},
             "validate": [{"path": "github.has_wiki", "const": False}],
         },
         {"handle": "keep-api", "match": {"kind": "repository", "handle": "api"}, "required": True},
@@ -57,6 +58,8 @@ def test_research_example_reads_as_written() -> None:
     assert configs.validate_[0].in_ == ("private", "internal")
     assert collaborators.distinct is not None
     assert wiki.match.when[0].const == "internal"
+    assert wiki.exclude is not None
+    assert wiki.exclude.when[0].includes == ("docs",)
     assert (keep.required, deny.deny) == (True, True)
 
 

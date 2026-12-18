@@ -23,7 +23,7 @@ class _Selecting(Spec):
     """The fields `match` and `exclude` share, but for `kind`, which only `match` requires."""
 
     handle: OneOrSet[NamePatternText] | None = None
-    key: OneOrSet[str] | None = None  # an entry's, exactly: no pattern, as keys are GitHub's
+    key: OneOrSet[str] | None = None  # an entry's, exactly: a pattern is a `when` with `glob`
     depth: Annotated[int, Field(ge=0)] | None = None  # nodes below the child; none, any depth
     when: Many[Check] = ()  # each must hold on the object
 
