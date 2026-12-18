@@ -12,11 +12,11 @@ point down.
   can't say it. Neither walks through how the code works.
 - **It names only what its code may know**: its own code, the layers below, and the world it
   reaches. Under `src/`, that's its layer's *May know* in
-  [the layers](../architecture.md#the-layers) and what the layers below it hold, and an example,
-  such as "an org's members", is drawn from there too. It never names which code uses it, nor a
-  sibling it doesn't import. Where its layer's *May know* names its users in general, as a port
-  knows what a phase asks of the world, it may too, never which one does what. Ask whether the
-  sentence would stay true if every caller changed.
+  [the layers](../architecture.md#the-layers), and what the layers below it hold. An example may
+  be any object of GitHub's or of config's, such as "an org's members", since it names no code.
+  It never names which code uses it, nor a sibling it doesn't import. Where its layer's *May know*
+  names its users in general, as a port knows what a phase asks of the world, it may too, never
+  which one does what. Ask whether the sentence would stay true if every caller changed.
 - **A caller's need is said as this code's promise:**
 
   ```python
