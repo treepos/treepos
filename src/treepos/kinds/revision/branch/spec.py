@@ -1,7 +1,7 @@
-"""`revision/branch`: the commit a branch points at when the build reads it.
+"""`revision/branch`: the commit a branch points at when the tree is built.
 
-The branch is named, never matched, and only read, so a name that's no branch fails at plan with
-GitHub's own error.
+The branch is named, never matched, and only read, so a name that's no branch fails with GitHub's
+own error when it's read.
 """
 
 from treepos.core.files import Branch, Revision

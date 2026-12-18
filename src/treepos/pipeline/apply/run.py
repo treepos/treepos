@@ -4,11 +4,11 @@ token.
 
 It signs in with what the run's settings give, and applies the plan to the org it names, reading
 nothing of the tree. The plan is refused, a `BootstrapError`, unless it may be applied to that
-state: as the account it names. Whenever applying changed a live-state
-file, even partway through, it's written back over the file, so the next plan reads what's there;
-a refused plan, or one whose every operation was skipped, leaves the file as it was. The result
-reports apply's own findings, about the root, since a plan names no node: the tree's were the
-plan's. They start with which key signed in, where it was given more than one.
+state: as the account it names. Whenever applying changed a live-state file, even partway through,
+it's written back over the file, so the file holds what was applied; a refused plan, or one whose
+every operation was skipped, leaves the file as it was. The result reports apply's own findings,
+about the root, since a plan names no node: the tree's were the plan's. They start with which key
+signed in, where it was given more than one.
 """
 
 from dataclasses import dataclass, replace
@@ -35,7 +35,7 @@ class ApplyRun:
     findings: tuple[Finding, ...]
     applied: Applied
     preview: tuple[str, ...]
-    plan_id: str  # the plan's, which the result names it by
+    plan_id: str  # the plan's
     operations: tuple[JSON, ...]  # the plan's, as its file holds them
     identity: Account | None = None
 

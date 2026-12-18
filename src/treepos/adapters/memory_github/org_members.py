@@ -5,7 +5,7 @@ only if they're neither a member nor invited, an invitation stays pending until 
 removing someone only invited cancels the invitation, as removing a member takes them out of
 every team too. Setting the role of someone not in the org invites them in it (unverified).
 What GitHub does setting the role of someone only invited isn't recorded, so the store refuses
-it: apply's precondition keeps it from being sent.
+it.
 """
 
 from collections.abc import Mapping

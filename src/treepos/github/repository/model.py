@@ -1,8 +1,8 @@
 """A repo as GitHub keeps it: its name, its visibility and topics, its provider settings, whether
 it's archived, its ID once it exists, its custom property values, and its marks, if it has any.
 
-The property values are as GitHub shows them, which an adapter reads and writes as they are; the
-marks are treepos's reading of them (`as_read.py`), or what a declared repo is marked with."""
+The property values are as GitHub shows them; the marks are treepos's reading of them
+(`as_read.py`), or what a declared repo is marked with."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field

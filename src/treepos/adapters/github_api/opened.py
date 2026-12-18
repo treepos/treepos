@@ -1,4 +1,4 @@
-"""Live GitHub, signed in: the GitHub adapter's one entry, through which the pipeline opens it.
+"""Live GitHub, signed in: the GitHub adapter's one entry.
 
 How GitHub is signed in to is the adapter's: the client, its retries, and checking a raw token is
 one before any HTTP library can quote it. What's opened is the account it's signed in as, a reader
@@ -43,8 +43,7 @@ def signing_in(
 ) -> Callable[[Key], GitHub]:
     """What signs in to GitHub with one of `credential`'s keys: GitHub signed in to, an
     `Unauthenticated` if GitHub refuses the key as such, and a `SignInError` for any other
-    failure. Every key it's given retries within one budget, the run's; a test passes a quicker
-    `retrying`."""
+    failure. Every key it's given retries within one budget: `retrying`'s, or a new `Retrying`'s."""
     shared = retrying or Retrying()
 
     def signed_in(key: Key) -> GitHub:

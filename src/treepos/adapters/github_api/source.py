@@ -1,17 +1,16 @@
 """A source read from GitHub: a file in a repo, at a branch or a commit, through the contents API.
 
 A repo is named in full, `owner/name`. A path is read as a repo path, its case exact, as GitHub has
-it. Only a file is read: a folder, a symlink or a submodule is refused, as the local source refuses
-a link, and so is a file over GitHub's 1 MB, which the API sends no content for. A branch is named
-to GitHub in full, `refs/heads/<name>`, so neither a tag nor a commit of the same name is read in
-its place, as the contents API takes it (seen in a sandbox run); a working copy is never on GitHub.
-A pinned commit is read only where it's on a branch of the repo it names, its ancestor or its head,
-as the compare API says: a fork shares its network's commits, so one pushed only to a fork would
-otherwise be read as the repo's own (T34). The default branch is tried first, which a pin is nearly
-always on, and the others only if it isn't there. Each repo and commit is checked once. A path is
-sent as written, and GitHub's case-sensitive on it (unverified). Any call failing is a
-`SourceError`, never an empty file: a `NoRepo` for a repo GitHub says isn't there, and a `NotAFile`
-for anything but a file.
+it. Only a file is read: a folder, a symlink or a submodule is refused, and so is a file over
+GitHub's 1 MB, which the API sends no content for. A branch is named to GitHub in full,
+`refs/heads/<name>`, so neither a tag nor a commit of the same name is read in its place, as the
+contents API takes it (seen in a sandbox run); a working copy is never on GitHub. A pinned commit is
+read only where it's on a branch of the repo it names, its ancestor or its head, as the compare API
+says: a fork shares its network's commits, so one pushed only to a fork would otherwise be read as
+the repo's own (T34). The default branch is tried first, which a pin is nearly always on, and the
+others only if it isn't there. Each repo and commit is checked once. A path is sent as written, and
+GitHub's case-sensitive on it (unverified). Any call failing is a `SourceError`, never an empty
+file: a `NoRepo` for a repo GitHub says isn't there, and a `NotAFile` for anything but a file.
 """
 
 from treepos.adapters.github_api.api.errors import NOT_FOUND, ApiError

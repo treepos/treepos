@@ -1,6 +1,5 @@
-"""What two kinds read, one client's: the org's teams, which teams and team members read; its
-members in a role, and an account's ID and login, which org members and team members read; and a
-repo read by its name, which repos and the source read."""
+"""What more than one client reads, one client's: the org's teams; its members in a role, and an
+account's ID and login; and a repo read by its name."""
 
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.roles import MemberRole
@@ -10,7 +9,7 @@ from treepos.adapters.github_api.githubkit_api.transport import PER_PAGE, Transp
 
 
 class SharedClient:
-    """GitHub's endpoints two kinds' clients call, which each holds one of."""
+    """GitHub's endpoints more than one client calls."""
 
     def __init__(self, transport: Transport) -> None:
         self._t = transport

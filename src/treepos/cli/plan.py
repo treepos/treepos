@@ -3,10 +3,10 @@
 Live state is read from GitHub, signed in with what `--credential` names, the runner's credential
 or a raw token, or from the in-memory GitHub a `--live-state` file holds. The runner repo, named by
 `--runner-repo-id`, is never removed.
-Findings are logged, then the result is written, even with error findings, so they can be read,
-then its summary to `--summary`, then `changes` to `--github-output`: whether there's an operation
-to apply. If the summary can't be written, `changes` isn't, so nothing is applied. A run that
-can't start writes nothing, and says why.
+Findings are logged, then the result is written, even with error findings, so they can be read, then
+its summary to `--summary`, then `changes` to `--github-output`: whether there's an operation to
+apply. If the summary can't be written, `changes` isn't, and no `changes` means nothing to apply. A
+run that can't start writes nothing, and says why.
 """
 
 import argparse

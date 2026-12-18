@@ -1,4 +1,4 @@
-"""The name of each object type, which plans and the phases know it by.
+"""The name of each object type, which plans know it by.
 
 They live here, in a module that imports nothing, so one type can name another, such as a team's
 members their team, without importing it.

@@ -8,8 +8,7 @@ answers one as null, or leaves it out when anyone may see it, so a text setting 
 it's `PRIVATE` and left out. Settings only GitHub Enterprise has, private Pages, the deploy-key
 policy and internal repos, wait for enterprises; the Secret Protection add-on's push-protection
 settings for security features; and GitHub's security defaults for new repos are left out, as
-GitHub is retiring them. An org kind's spec builds on these settings, so one added here is one more
-optional field there.
+GitHub is retiring them.
 """
 
 from collections.abc import Mapping

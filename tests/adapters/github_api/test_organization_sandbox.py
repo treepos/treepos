@@ -3,8 +3,7 @@ itself keeps it.
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 it. Each test starts by giving the org GitHub's settings for a new one, and leaves the org as it
-ends. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the
-nightly sandbox workflow sets it.
+ends. It's marked `sandbox`, and skipped wherever the sandbox is unset.
 """
 
 from tests.contracts.organizations import OrganizationsContract

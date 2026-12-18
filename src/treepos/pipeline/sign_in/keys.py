@@ -1,7 +1,6 @@
-"""A credential's keys, each read in order from the environment variable its place names, which
-the workflow sets from the environment's secret on the one step that runs treepos. A variable
-that isn't set, or is empty, as Actions leaves one whose secret is missing, is a `BootstrapError`,
-never a key skipped: an unreadable input is never read as nothing."""
+"""A credential's keys, each read in order from the environment variable its place names. A
+variable that isn't set, or is empty, as Actions leaves one whose secret is missing, is a
+`BootstrapError`, never a key skipped: an unreadable input is never read as nothing."""
 
 from collections.abc import Iterable, Iterator
 

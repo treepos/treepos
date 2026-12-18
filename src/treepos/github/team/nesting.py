@@ -1,7 +1,6 @@
 """GitHub's rule for nesting teams: a team is under a parent, or has one under it, only while it's
 closed, as GitHub nests no secret team. So a team GitHub isn't told the privacy of is secret alone
-and closed under a parent. That default reads only the team's own fields, so a team's privacy is
-what its own file says."""
+and closed under a parent. That default reads only the team's own fields."""
 
 from treepos.github.team.model import Privacy
 

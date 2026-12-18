@@ -21,7 +21,7 @@ PER_PAGE = 100  # GitHub's largest page, so a list takes the fewest calls
 
 
 class Transport:
-    """A githubkit client, which every kind's client calls GitHub through."""
+    """A githubkit client, through which calls to GitHub are made."""
 
     def __init__(self, github: GitHub[Any]) -> None:
         self._github = github

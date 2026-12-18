@@ -1,7 +1,7 @@
 """Ordering: each operation after every other in the plan that provides what it needs.
 
-Each operation names those it waits for, so one that fails skips only what depends on it: the
-one before it in its chain, and each that provides a key it needs.
+Each operation names those it waits for: the one before it in its chain, and each that provides a
+key it needs.
 
 One wanted object's operations stay in the order its diff gave them. Otherwise operations keep
 the order they came in, so a plan reads in tree order wherever nothing makes one wait.

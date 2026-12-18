@@ -1,6 +1,6 @@
 """A ruleset's operation read back from the plan format, exactly as `describe` writes it.
-Whatever else is written, or another org named, is a `PlanError`, so apply never runs an operation
-it can't account for."""
+Whatever else is written, or another org named, is a `PlanError`, so no operation it can't
+account for is run."""
 
 from collections.abc import Mapping
 

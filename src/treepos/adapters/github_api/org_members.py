@@ -10,11 +10,10 @@ members, and one that isn't an owner's can't list invitations, so the credential
 a read is the org's whole. Any call failing is a `ReadError`, never an org with no members.
 
 GitHub names a member by login in a change or a removal, so the login is looked up from the ID
-first. Setting the role of someone not in the org invites them in it, as GitHub does: apply's
-precondition keeps a role from being sent for anyone but a member who's accepted. A write is made
-as `writing.py` says, a refusal naming the account; an invitation is read back by the account
-and its role, in the org's lists of members and invitations, which can show it only some moments
-on.
+first. Setting the role of someone not in the org invites them in it, as GitHub does, and the writer
+doesn't check: a `SetRole` is for a member who's accepted. A write is made as `writing.py` says, a
+refusal naming the account; an invitation is read back by the account and its role, in the org's
+lists of members and invitations, which can show it only some moments on.
 """
 
 from collections.abc import Callable, Mapping

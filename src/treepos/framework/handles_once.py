@@ -2,7 +2,7 @@
 entry: a list of named things is a mapping written as a list, so a handle or a key written twice is
 an error. An entry's handle is a label, which may repeat; its key is compared as its kind compares
 keys. It's judged once the holder's objects are built, refs read, since only then is each one's
-handle or key known; the compile phase runs it for every holder."""
+handle or key known."""
 
 from collections.abc import Iterator
 

@@ -2,12 +2,9 @@
 the repo, its handle, and whether it's managed or removed.
 
 Their names, format and statuses are named once, in `github/values/marks.py`, which the org's
-definitions share.
-`treepos_owner` is the repo's owner, as `owner.py` reads and writes it; `treepos_handle` the
-object's handle; `treepos_status` `managed` or `removed`; and `treepos_marks` the format, `1`. A
-repo with none of them is unmarked; one with some, or values that don't parse at the format
-`treepos_marks` names, is unreadable, never unmarked: input that can't be read is never read as
-empty (I6).
+definitions share, and the owner is read and written as `owner.py` does. A repo with none of them
+is unmarked; one with some, or values that don't parse at the format `treepos_marks` names, is
+unreadable, never unmarked: input that can't be read is never read as empty (I6).
 """
 
 from collections.abc import Mapping

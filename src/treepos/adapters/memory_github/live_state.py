@@ -1,4 +1,4 @@
-"""A live-state file: the in-memory GitHub's starting state, for tests and previews.
+"""A live-state file: the in-memory GitHub's starting state.
 
 Interim, and GitHub-shaped: each org by login, with its plan, GitHub Free unless written, or null
 where the account can't see it, its settings, GitHub's for a new org unless written, its teams as
@@ -10,9 +10,8 @@ is made, and the custom properties defined, through the in-memory GitHub's own w
 GitHub couldn't hold is refused, and each team given GitHub's next ID, as GitHub would; an account
 listed twice in the org or in a team, or in a team and not the org, is refused too, and so are two
 repos with one name or ID. A state is written back in the same form, from the same models, so
-applying a plan to the file it was made from leaves the file as GitHub would be. The text is parsed
-and written by the functions a caller gives, as no adapter imports another. The form `import`
-writes, objects of the kinds, replaces it."""
+what's written is what GitHub would hold. The text is parsed and written by the functions a
+caller gives, as no adapter imports another."""
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict

@@ -1,4 +1,4 @@
-"""What every revision provides: a commit to read, resolved at build."""
+"""What every revision provides: a commit to read, resolved when the tree is built."""
 
 from treepos.core.files import Revision
 from treepos.framework.spec import Spec

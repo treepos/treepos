@@ -1,6 +1,6 @@
 """A command's result as a Markdown summary, which the command adds to the file `--summary` names,
-as Actions reads a job's summary. Nothing reads `$GITHUB_STEP_SUMMARY` on its own: the workflow
-passes it.
+as Actions reads a job's summary. Nothing reads `$GITHUB_STEP_SUMMARY` on its own: the flag names
+the file.
 
 It's rendered from the result, so it says nothing the result doesn't: the counts of findings, the
 operations as a table, and each finding as the log writes it. Apply's result names an operation

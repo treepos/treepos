@@ -1,5 +1,5 @@
 """The plan's result: the result header, then the plan, in the plan format's subset built so far.
-It names its org, by login, which apply applies it to.
+It names its org, by login.
 
 Each operation is described by its object type, of `types` (the catalogue's unless given), its
 target's kind the type's name, with an id, its place in the order applied, and the ids it needs. The
@@ -54,7 +54,7 @@ def _operation(plan: Plan, index: int, types: Mapping[str, ObjectType[Any, Any]]
     planned: Planned = plan.operations[index]
     described = types[planned.type].describe(planned.operation, plan.org)
     if (kind := described.target.get("kind")) != planned.type:
-        # Apply reads an operation back by its target's kind, so it must be the type's name.
+        # An operation is read back by its target's kind, so it must be the type's name.
         raise ValueError(f"a {planned.type} operation is described as a {kind}: a bug in the type")
     return {
         "id": operation_id(index),

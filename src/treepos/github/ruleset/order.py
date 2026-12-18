@@ -2,9 +2,9 @@
 
 A ruleset is written once its repo is where the plan wants it: made, renamed, restored from the
 archive or made public. It's within its repo, which GitHub deletes it with, and an archived repo
-keeps its rulesets; each branch ruleset of a managed repo that no branch rule declares is deleted
+keeps its rulesets; each branch ruleset of a managed repo that nobody declares is deleted
 on its own, as granted by hand, each with a warning, as it takes away protection someone set, by
-hand or by a branch rule since dropped.
+hand or by a declaration since dropped.
 """
 
 from collections.abc import Sequence

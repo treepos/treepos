@@ -1,8 +1,8 @@
 """A live-state file on disk: the in-memory GitHub it holds, read whole and written back whole.
 
-A live-state file's snapshot is the SHA-256 of its bytes, so a plan made from the file can be
-applied to it, and to no other. Its text is parsed and written by the functions a caller gives,
-as no adapter imports another.
+A live-state file's snapshot is the SHA-256 of its bytes, so it names the file as it is, and no
+other. Its text is parsed and written by the functions a caller gives, as no adapter imports
+another.
 """
 
 import hashlib

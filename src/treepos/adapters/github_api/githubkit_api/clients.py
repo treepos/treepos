@@ -1,12 +1,11 @@
 """The githubkit clients treepos uses: for a token, or for a GitHub App.
 
-Each keeps no HTTP cache, since GitHub marks some answers cacheable for a minute, and apply's
-re-read before each write must see GitHub as it is; has a timeout, where githubkit has none; and
-retries as the run's `Retrying` says (`retrying.py`), which a run gives every client it builds. An
-App's client keeps the JWTs and tokens it makes to itself, where githubkit would share them with
-every client of the App in the process, keyed by the App alone: a JWT one key signed was then
-sent for the next key too, so after a key that no longer signed in, the next never got to
-sign.
+Each keeps no HTTP cache, since GitHub marks some answers cacheable for a minute, and a read must
+see GitHub as it is; has a timeout, where githubkit has none; and retries as a `Retrying` says
+(`retrying.py`). An App's client keeps the JWTs and tokens it makes to itself, where githubkit
+would share them with every client of the App in the process, keyed by the App alone: a JWT one
+key signed would be sent for the next key too, so after a key that no longer signs in, the next
+would never get to sign.
 """
 
 from typing import Any
@@ -24,8 +23,8 @@ TIMEOUT = httpx.Timeout(30.0, connect=10.0)  # seconds to connect, and to send o
 
 
 def client(token: str, *, retrying: Retrying | None = None, **settings: Any) -> GitHub[Any]:
-    """githubkit's client for `token`, retrying as `retrying` says, a run's, or a policy of its
-    own; `settings` are githubkit's own."""
+    """githubkit's client for `token`, retrying as `retrying` says, or by a policy of its own;
+    `settings` are githubkit's own."""
     return GitHub(token, **_settings(retrying, settings))
 
 

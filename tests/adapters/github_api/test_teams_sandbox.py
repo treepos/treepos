@@ -2,8 +2,7 @@
 
 It runs only where `tests/support/sandbox.py` finds a sandbox org and a token that may administer
 its teams. Each test starts by deleting every team in the org, children first, and waiting until
-GitHub lists none. It's marked `sandbox`, and skipped wherever the sandbox is unset, as in CI's
-checks; the nightly sandbox workflow sets it.
+GitHub lists none. It's marked `sandbox`, and skipped wherever the sandbox is unset.
 
 It also shows GitHub holds the form treepos checks a team's name to (`github/team/name.py`), and
 gives a team the slug treepos derives from its name (`github/team/slug.py`): it makes a team under

@@ -1,11 +1,10 @@
 """A plan file read back for apply, or refused when it can't be applied to the state it's given.
 
 A preview is never applied. A plan is applied only to the live state it was planned against: a
-live-state file only to the one whose snapshot it names, which is how a test case plans, applies
-and plans again, and live GitHub only if it was planned against live GitHub, which a snapshot
-doesn't name. Either way it names the account it's applied as, as the plan format's rules say:
-none, for a GitHub App, which signs in as no account. It's read back with its ID, which apply's
-result names it by, and its org, which it's applied to. Each operation is read back by its object
+live-state file only to the one whose snapshot it names, and live GitHub only if it was planned
+against live GitHub, which a snapshot doesn't name. Either way it names the account it's applied
+as, as the plan format's rules say: none, for a GitHub App, which signs in as no account. It's read
+back with its ID and its org, which it's applied to. Each operation is read back by its object
 type, and needs only ones before it. Whatever isn't in the plan format's shape is refused, saying
 why, never applied in part.
 """
@@ -28,7 +27,7 @@ from treepos.pipeline.result.header import RESULT
 class PlanFile:
     plan_id: str
     plan: Plan  # to apply to the org it names
-    operations: tuple[JSON, ...]  # as the file holds them, which a summary describes
+    operations: tuple[JSON, ...]  # as the file holds them
 
 
 def read_plan(
@@ -63,7 +62,7 @@ def read_plan(
 
 
 def _plan_id(result: dict[str, JSON], path: Path) -> str:
-    """The plan's ID: whatever text names it, as `plan` writes it, though apply needs no form."""
+    """The plan's ID: whatever text names it, in no set form."""
     plan_id = result.get("plan_id")
     if isinstance(plan_id, str) and plan_id:
         return plan_id

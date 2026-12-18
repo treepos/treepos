@@ -16,8 +16,8 @@ class Commit:
 
 @dataclass(frozen=True)
 class Checkout:
-    """A working copy on disk, uncommitted changes included: no branch or commit, so no ref can
-    name it, and so nothing a ref writes reads it in place of a repo on GitHub."""
+    """A working copy on disk, uncommitted changes included: it has no branch or commit, so it never
+    stands for a repo on GitHub."""
 
     name: str = "local"  # how it's shown
 

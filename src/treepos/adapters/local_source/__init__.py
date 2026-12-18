@@ -1,11 +1,9 @@
 """A source read from local folders: each a repo at a revision, uncommitted changes included.
 
-A folder stands in for one repo at one revision, such as the working copy of the runner repo. The
-folder itself is resolved first, so a link on the way to it, which whoever named it chose, is
-followed. Inside it, a path is read as a repo path, its case exact even where the disk ignores
-case, and a file reached through a symlink, or a Windows junction, is refused wherever the link
-points. Git's blob and tree hashes, which change detection needs,
-aren't read yet.
+A folder stands in for one repo at one revision. The folder itself is resolved first, so a link on
+the way to it, which whoever named it chose, is followed. Inside it, a path is read as a repo
+path, its case exact even where the disk ignores case, and a file reached through a symlink, or a
+Windows junction, is refused wherever the link points. Git's blob and tree hashes aren't read.
 """
 
 import os

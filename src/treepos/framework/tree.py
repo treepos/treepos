@@ -47,8 +47,8 @@ def declarers(wanted: Sequence[Wanted[Any]]) -> list[int | None]:
 
 @dataclass(frozen=True)
 class Barred:
-    """A live object a desired part bars, such as someone the org suspends, which reconcile removes
-    first (`phases/reconcile/runner.py`)."""
+    """A live object a desired part bars, such as someone the org suspends, which is removed
+    first."""
 
     key: Key
 
@@ -56,8 +56,7 @@ class Barred:
 @dataclass(frozen=True)
 class OnlyHere:
     """A type only the node of the object saying so can want, such as an org's members, whose
-    removals reconcile waits on that node for alone (`phases/reconcile/removals.py`). Two nodes
-    saying so of one type is a bug in their kinds."""
+    removals wait on that node alone. Two nodes saying so of one type is a bug in their kinds."""
 
     type: ObjectType[Any, Any]
 

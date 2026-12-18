@@ -1,9 +1,8 @@
 """A set in config: a list of plain values, each held once, as a tuple.
 
-A value written again is the same value, so where config is read (`READ_ONCE`) it's read once, and
-the reader warns of it. Anywhere else, such as a test double's state, it's a `WRITTEN_AGAIN`
-problem, which the reader of config tells apart from every other. Values are compared by type as
-well as value, as a policy's checks compare them, so `1` and `true` are two.
+A value written again is the same value, so under the `READ_ONCE` context it's read once. Anywhere
+else it's a `WRITTEN_AGAIN` problem, told apart from every other problem by its type. Values are
+compared by type as well as value, as a policy's checks compare them, so `1` and `true` are two.
 """
 
 from collections.abc import Mapping
@@ -16,7 +15,7 @@ from treepos.framework.many import as_tuple, one_or_many, one_or_many_schema
 
 WRITTEN_TWICE = "duplicate_entry"  # the type of the error for a value that must be unique
 WRITTEN_AGAIN = "written_again"  # the type of the problem for a value a set holds already
-READ_ONCE: Mapping[str, bool] = {"read_once": True}  # the context reading config: repeats once
+READ_ONCE: Mapping[str, bool] = {"read_once": True}  # the context where a repeat is read once
 
 
 def written_twice(value: object, why: str) -> PydanticCustomError:

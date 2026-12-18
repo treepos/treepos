@@ -1,7 +1,7 @@
 """What a plan holds for a repo, one operation each, as data.
 
 A repo is named by its name when it's written, as GitHub's API names one; each change expects the
-values its plan read, its ID among them, which apply re-checks before writing, so a repo deleted
+values its plan read, its ID among them, which is re-checked before writing, so a repo deleted
 and made again under the name, or changed since, is left alone. A repo's marks are written as its
 custom property values (`property_values.py`).
 """

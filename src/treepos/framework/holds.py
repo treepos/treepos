@@ -5,8 +5,7 @@ those fields hold. Never in a mapping, since no key in config is a name, nor in 
 order. A field is named by its path through the models, `github.members`, each part as config writes
 it: its alias, where a Python keyword such as `from` can't be its name. `holding_fields` reads a
 model's type, for `compile_kind` and the catalogue's checks of what each field holds; `held_in`
-reads a model's values, for the walk. A type `holding_fields` accepts holds nothing `held_in` can't
-reach.
+reads a model's values. A type `holding_fields` accepts holds nothing `held_in` can't reach.
 """
 
 from collections.abc import Iterator
@@ -19,8 +18,8 @@ from treepos.core.paths import FieldPath
 from treepos.framework.errors import DefinitionError
 
 type Held = dict[str, object]
-"""An object written inside another. Its holder checks only that it's a mapping; the walk then
-checks it against its own kind."""
+"""An object written inside another. Its holder checks only that it's a mapping; its own kind
+checks the rest."""
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,8 @@
 """Signing in with a fine-grained PAT, against the sandbox: its token signs in as its own account.
 
 It needs only a sandbox token that authenticates, with no permission of its own. It's marked
-`sandbox`, and skipped wherever the sandbox is unset, as in CI's checks; the nightly sandbox
-workflow sets it. Signing in as an App isn't run: the sandbox has no App installed.
+`sandbox`, and skipped wherever the sandbox is unset. Signing in as an App isn't run: the sandbox
+has no App installed.
 """
 
 from tests.support.rate_limits import StoppingAtLimits

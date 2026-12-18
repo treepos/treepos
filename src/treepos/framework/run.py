@@ -11,5 +11,5 @@ from treepos.core.paths import NodePath
 @dataclass(frozen=True)
 class Run:
     root: NodePath  # the org's node: everything planned is in it
-    runner_repo: int | None = None  # the runner repo's ID, as `--runner-repo-id` gives it
+    runner_repo: int | None = None  # the runner repo's ID, if the run's settings give it
     account: int | None = None  # the account live state is read as: a token's; none for an App

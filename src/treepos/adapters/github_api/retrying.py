@@ -1,15 +1,15 @@
 """One run's retry policy: whether githubkit tries a failed request again, and after how long
 (research's adapters/github "How it retries").
 
-githubkit asks a policy after each failed request (`auto_retry`) and does the waiting itself. Every
-client a run builds is given the run's one `Retrying`, so its budget covers the whole run. It tries
-again a rate limit it may wait out, a write GitHub answers is still changing, and a server error or
-a lost answer for a request that's safe to make twice, or for a create GitHub won't make twice, its
-writer reading back what's there if GitHub refuses it (`writing.py`); nothing else. Each wait is up
-to `JITTER` longer at random. A failure getting the installation token a request needs is decided
-on as itself. It records whether the request it's deciding on was tried again on a server error or
-a lost answer, which may then already have been carried out (`retried`), for the adapter to say on
-the error it raises.
+githubkit asks a policy after each failed request (`auto_retry`) and does the waiting itself. The
+budget is the policy's, so clients given one `Retrying` share it. It tries again a rate limit it may
+wait out, a write GitHub answers is still changing, and a server error or a lost answer for a
+request that's safe to make twice, or for a create GitHub won't make twice, its writer reading back
+what's there if GitHub refuses it (`writing.py`); nothing else. Each wait is up to `JITTER` longer
+at random. A failure getting the installation token a request needs is decided on as itself. It
+records whether the request it's deciding on was tried again on a server error or a lost answer,
+which may then already have been carried out (`retried`), for the adapter to say on the error it
+raises.
 """
 
 import random
@@ -137,9 +137,8 @@ def _minting(request: httpx.Request) -> bool:
 
 def _busy(status: int, failure: RequestFailed) -> bool:
     """Whether GitHub refused a write only because what it changes is still changing, as its 422
-    says, `STILL_CHANGING`, or a 409. A bare 422,
-    as it gives an archive moments after a create, isn't taken so: no plan archives a repo it
-    made."""
+    says, `STILL_CHANGING`, or a 409. A bare 422, as it gives an archive moments after a create,
+    isn't taken so: no repo is archived by the plan that makes it."""
     text = failure.response.text
     return status == 409 or (status == 422 and any(each in text for each in STILL_CHANGING))
 

@@ -1,7 +1,7 @@
 """A GitHub object type, as the phases see it: how one is addressed, diffed, removed and ordered.
 
-Each type fills it in with its own model and operations, `ObjectType[Team, TeamOperation]`, so the
-reconciler handles every type the same way without naming any.
+Each type fills it in with its own model and operations, `ObjectType[Team, TeamOperation]`, so one
+set of code handles every type the same way without naming any.
 
 An operation's `needs` and `provides` are keys, each an object type's name and a key within it,
 such as `("team", "devs")`: one waits for every other in the plan that provides a key it needs,
@@ -9,8 +9,7 @@ of its own type or another's. A key nothing in the plan provides is taken to be 
 
 `describe` is an operation as the plan format writes it, and `read_back` reads one back from it, a
 `PlanError` for one that isn't the type's. `unmet` says why an operation's precondition doesn't
-hold against the live objects now, by address, or none if it does: apply re-checks it before
-each write.
+hold against the live objects now, by address, or none if it does.
 
 `follow` is a live object as GitHub will have it once the plan's renames have run, each type's old
 address to new, such as a team still under its renamed parent, or a member still in a renamed
@@ -47,19 +46,19 @@ within.
 `alongside` is: a notice for each setting, such as a wiki on a private repo on GitHub Free, whose
 plan is the org's live object's, none if the org offers all it asks for. Its notices are errors, so
 nothing is silently unenforced (I10), and the object isn't planned, nor what needs it, an error too:
-which half of what it asks for was meant is for its author to say, never the reconciler.
+which half of what it asks for was meant is for its author to say, never to be guessed.
 
 `own` is the wanted objects of the type, each with what's its own already among the live ones by
 address, such as a repo's owner and the live repo its marks say is its, given which of them each is
-declared by, if one is (`tree.declarers`): the first thing reconcile does with a type it read.
+declared by, if one is (`tree.declarers`).
 
 `spare` is the live objects of the type no plan removes, whoever declares them, with a notice for
 the root about them, given which live ones the tree declares, such as the runner repo, with a
 warning where it's undeclared.
 
 `alongside` is what GitHub makes by itself when an operation runs as an account, each with its
-type's name, given the live objects by type: such as a team's creator, made its maintainer. The
-reconciler takes it as live, so it's changed or removed like anything else GitHub has.
+type's name, given the live objects by type: such as a team's creator, made its maintainer. It
+counts as live, so it's changed or removed like anything else GitHub has.
 """
 
 from collections.abc import Callable, Mapping, Sequence, Set

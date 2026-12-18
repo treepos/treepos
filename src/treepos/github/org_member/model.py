@@ -10,6 +10,6 @@ ROLES: tuple[Role, ...] = get_args(Role.__value__)
 
 @dataclass(frozen=True)
 class OrgMember:
-    account: int  # GitHub's ID for the account, which is what config binds people by
+    account: int  # GitHub's ID for the account, which stays the same when its login changes
     role: Role
     pending: bool = False  # invited, and not yet accepted

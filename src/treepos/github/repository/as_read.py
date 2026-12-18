@@ -1,6 +1,6 @@
-"""A live repo as the model has it: its marks read from the custom property values its adapter
-read, as GitHub shows them, and whether it's managed, as they say. Marks that are there but can't
-be read are an `Unreadable`, never read as none (I6)."""
+"""A live repo as the model has it: its marks read from its custom property values, as GitHub shows
+them, and whether it's managed, as they say. Marks that are there but can't be read are an
+`Unreadable`, never read as none (I6)."""
 
 from dataclasses import replace
 

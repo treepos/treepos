@@ -12,7 +12,7 @@ from pathlib import Path
 from treepos.core.files import Checkout, FileAt
 from treepos.pipeline.errors import BootstrapError
 
-TOP_FILE = ".treepos/base.yaml"  # the convention, which the workflow passes
+TOP_FILE = ".treepos/base.yaml"
 LOCAL = Checkout()
 
 

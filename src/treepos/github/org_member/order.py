@@ -1,5 +1,5 @@
-"""How an org member's operations sit in a plan: an invitation provides the member, which a team
-membership waits for; each member nobody declares is removed on their own."""
+"""How an org member's operations sit in a plan: an invitation provides the member, so what needs
+them in the org can wait for it; each member nobody declares is removed on their own."""
 
 from collections.abc import Sequence
 

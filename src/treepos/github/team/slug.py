@@ -6,8 +6,8 @@ The rest is Rails' `parameterize`, as the sandbox org's tests show: the name com
 character outside ASCII written as Rails' table writes it, any other a separator, so `Søren`
 becomes `soren` and `Việt` `vi-t`; then lowercased, with anything but an ASCII letter, a digit or
 `_` a separator; and a name with nothing left, such as `!!!` or `チーム`, given `team`. GitHub's own
-slug isn't always the name's (a team named `Engineering` was given `engineering-1`), so the
-GitHub adapter reads it, and names each team to GitHub's API by it.
+slug isn't always the name's (a team named `Engineering` was given `engineering-1`), so a team's
+slug is read from GitHub, and each team is named to GitHub's API by it.
 """
 
 import re

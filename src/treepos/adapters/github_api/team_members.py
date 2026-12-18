@@ -6,15 +6,15 @@ through a child, and in what role; a team whose list doesn't say isn't read, a `
 treepos can't tell who's in it directly. An org owner is listed in the role GitHub gives them,
 marked as an owner. Someone invited to the org with the team is in it, pending, unless they're
 listed already. Invitees are named by login, looked up for their IDs. The reader reads what its
-token may see, as the teams and org members readers do: an owner it can't see isn't marked one.
-Any call failing is a `ReadError`, never a team with no members.
+token may see: an owner it can't see isn't marked one. Any call failing is a `ReadError`, never a
+team with no members.
 
 Each team is known by the slug treepos derives from its name, and named to GitHub by the slug
 GitHub gave it, which a write reads first. GitHub names a member by login, so the login is looked
 up from the ID first. Adding someone and making a maintainer a plain member are one call, which
-sets them a plain member, and adds anyone not in the team: apply's precondition is what makes a
-maintainer plain only where they're in it. A write is made as `writing.py` says, a refusal naming
-the membership.
+sets them a plain member, and adds anyone not in the team, and the writer doesn't check: a
+`Demote` is for someone who's in it. A write is made as `writing.py` says, a refusal naming the
+membership.
 """
 
 from collections.abc import Callable, Mapping

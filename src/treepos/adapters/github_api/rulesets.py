@@ -5,10 +5,9 @@ Only the repos the tree manages are read, and of those only where the org's plan
 `repository/offers.py` says: a repo that isn't public has none on GitHub Free, where GitHub refuses
 to list them, nor where the plan can't be seen, so it's never asked. The org's repos are listed
 once, kept until a repo is written, and each repo's rulesets read once, kept until a write to them
-(`AloneReads`), as apply reads a type again before each of its operations. A ruleset is written
-whole, as its operation carries it. Any call failing is a `ReadError`, never a repo with no
-rulesets, and so is a ruleset whose bypass actors GitHub doesn't give, as to an account that isn't
-an admin (I6).
+(`AloneReads`). A ruleset is written whole, as its operation carries it. Any call failing is a
+`ReadError`, never a repo with no rulesets, and so is a ruleset whose bypass actors GitHub doesn't
+give, as to an account that isn't an admin (I6).
 """
 
 from collections.abc import Callable, Mapping

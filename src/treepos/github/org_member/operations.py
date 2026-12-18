@@ -1,6 +1,6 @@
 """What a plan holds for an org member, one operation each, as data.
 
-A change or removal names what its plan saw, `expect`, so apply writes nothing if it's changed.
+A change or removal names what its plan saw, `expect`, so nothing is written if it's changed.
 """
 
 from collections.abc import Mapping

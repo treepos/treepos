@@ -1,8 +1,6 @@
-"""What a run reaches the world through, which a test replaces: how live state is opened, signing
+"""What a run reaches the world through, each replaceable: how live state is opened, signing
 in where it's GitHub, where what it signs in with is read, and how a plan is stamped with its ID
-and time. The command line passes the real ones, which are the defaults. `plan` opens either kind
-of live state through it; `apply` opens live GitHub through it, and a live-state file itself,
-since it writes the file back."""
+and time. The real ones are the defaults."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
