@@ -16,7 +16,7 @@ from treepos.framework.handle import Handle
 from treepos.framework.many import Many
 from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
-from treepos.kinds.policy.check import Check, Condition
+from treepos.kinds.policy.check import Check
 from treepos.kinds.policy.match import Exclude, Match
 from treepos.kinds.policy.patterns.field_path import DefaultPathText, PathText, allowed
 
@@ -41,7 +41,6 @@ class Default(Spec):
 
     path: DefaultPathText
     value: Any  # whatever the field takes: the kind's validation says whether it fits
-    when: Many[Condition] = ()  # every one must hold on the object as written for it to apply
 
 
 class Rule(Spec):

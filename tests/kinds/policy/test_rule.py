@@ -66,16 +66,16 @@ def test_a_distinct_path_takes_any_form() -> None:
     assert rule(distinct={"path": "github.*", "max": 1}).distinct is not None
 
 
-def test_a_default_is_a_path_and_any_value_with_an_optional_when() -> None:
+def test_a_default_is_a_path_and_any_value() -> None:
     written = rule(
         defaults=[
             {"path": "github.privacy", "value": "closed"},
-            {"path": "github.topics", "value": ["a"], "when": [{"path": "x", "const": 1}]},
+            {"path": "github.topics", "value": ["a"]},
         ]
     )
-    assert [(d.path, d.value, len(d.when)) for d in written.defaults] == [
-        ("github.privacy", "closed", 0),
-        ("github.topics", ["a"], 1),
+    assert [(d.path, d.value) for d in written.defaults] == [
+        ("github.privacy", "closed"),
+        ("github.topics", ["a"]),
     ]
 
 
@@ -85,6 +85,7 @@ def test_a_default_is_a_path_and_any_value_with_an_optional_when() -> None:
         ({"path": "github.*", "value": 1}, "which a default can't fill"),
         ({"path": "*", "value": 1}, "which a default can't fill"),
         ({"path": "github.name"}, "Field required"),
+        ({"path": "github.name", "value": "x", "when": []}, "not permitted"),
     ],
 )
 def test_a_default_names_one_path_and_a_value(default: dict[str, Any], refused: str) -> None:
@@ -92,6 +93,6 @@ def test_a_default_names_one_path_and_a_value(default: dict[str, Any], refused: 
         rule(defaults=[default])
 
 
-def test_a_default_fills_in_each_element_and_its_when_takes_any_form() -> None:
-    default = {"path": "a[].b", "value": 1, "when": [{"path": "c.*", "const": 1}]}
+def test_a_default_fills_in_each_element() -> None:
+    default = {"path": "a[].b", "value": 1}
     assert rule(defaults=[default]).defaults[0].path == "a[].b"

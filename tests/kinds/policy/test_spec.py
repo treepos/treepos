@@ -37,23 +37,26 @@ def test_research_example_reads_as_written() -> None:
             "match": {"kind": "repository_config"},
             "validate": [
                 {"path": "github.access.collaborators[].role", "in": ["read", "triage"]},
-                {
-                    "path": "github.has_wiki",
-                    "const": False,
-                    "when": [{"path": "github.visibility", "const": "internal"}],
-                },
             ],
             "distinct": {"path": "github.access.collaborators[].id", "max": 3},
+        },
+        {
+            "handle": "no-internal-wiki",
+            "match": {
+                "kind": "repository_config",
+                "when": [{"path": "github.visibility", "const": "internal"}],
+            },
+            "validate": [{"path": "github.has_wiki", "const": False}],
         },
         {"handle": "keep-api", "match": {"kind": "repository", "handle": "api"}, "required": True},
         {"handle": "no-other-repos", "match": {"kind": "ref/repo", "depth": 1}, "deny": True},
     )
-    repositories, configs, collaborators, keep, deny = spec.rules
+    repositories, configs, collaborators, wiki, keep, deny = spec.rules
     assert (repositories.match.kind, repositories.match.depth) == (("repository",), 1)
     assert configs.writable == ("*", "!github.allow_forking")
     assert configs.validate_[0].in_ == ("private", "internal")
-    assert collaborators.validate_[1].when[0].const == "internal"
     assert collaborators.distinct is not None
+    assert wiki.match.when[0].const == "internal"
     assert (keep.required, deny.deny) == (True, True)
 
 

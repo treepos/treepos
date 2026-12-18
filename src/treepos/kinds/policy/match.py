@@ -14,7 +14,7 @@ from pydantic import Field
 from treepos.framework.many import Many
 from treepos.framework.sets import OneOrSet
 from treepos.framework.spec import Spec
-from treepos.kinds.policy.check import Condition
+from treepos.kinds.policy.check import Check
 from treepos.kinds.policy.patterns.name import NamePatternText
 from treepos.kinds.policy.patterns.segments import KindPatternText
 
@@ -25,7 +25,7 @@ class _Selecting(Spec):
     handle: OneOrSet[NamePatternText] | None = None
     key: OneOrSet[str] | None = None  # an entry's, exactly: no pattern, as keys are GitHub's
     depth: Annotated[int, Field(ge=0)] | None = None  # nodes below the child; none, any depth
-    when: Many[Condition] = ()  # each must hold on the object
+    when: Many[Check] = ()  # each must hold on the object
 
 
 class Match(_Selecting):

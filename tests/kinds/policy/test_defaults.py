@@ -99,13 +99,6 @@ def test_a_default_on_a_path_its_own_policy_keeps_closed_is_a_fixed_value() -> N
     ]
 
 
-def test_a_default_whose_when_doesnt_hold_on_the_object_as_written_fills_nothing() -> None:
-    when = [{"path": "github.privacy", "const": "secret"}]
-    rule = defaulted({"path": "github.description", "value": "Hidden", "when": when})
-    assert a_team(policy("p", team("devs"), rule))[0]["description"] is None
-    assert a_team(policy("p", team("devs", privacy="secret"), rule))[0]["description"] == "Hidden"
-
-
 def test_a_default_never_fills_a_field_holding_objects() -> None:
     members: dict[str, Any] = {"kind": "member_source/list", "spec": {}}
     filled: list[tuple[str, Any]] = [("github.members", members), ("github.members.spec", {})]
@@ -188,19 +181,6 @@ def test_the_nearest_policy_above_that_refuses_a_default_is_named() -> None:
     ]
 
 
-def test_a_defaults_when_reads_the_object_as_written_never_what_another_filled() -> None:
-    rule = defaulted(
-        {"path": "github.privacy", "value": "secret"},
-        {
-            "path": "github.description",
-            "value": "Hidden",
-            "when": [{"path": "github.privacy", "const": "secret"}],
-        },
-    )
-    github, _ = a_team(policy("p", team("devs"), rule))
-    assert (github["privacy"], github["description"]) == ("secret", None)
-
-
 def configured(written_github: dict[str, Any], *defaults: dict[str, Any]) -> tuple[Any, list[Any]]:
     """Repo api's config as it ends up, written with `written_github` below a policy's
     `defaults`, and what's found."""
@@ -256,12 +236,13 @@ def test_a_refs_own_fields_are_never_filled() -> None:
 
 
 def test_a_refused_write_names_no_default_that_wouldnt_fill_its_path() -> None:
-    when = [{"path": "github.description", "const": "never"}]
-    fixed = defaulted(
-        {"path": "github.privacy", "value": "closed", "when": when},
-        rule=TEAMS | {"writable": ["*", "!github.privacy"]},
-    )
-    _, [(_, summary)] = a_team(policy("p", team("devs", privacy="secret"), fixed))
+    never = {
+        "handle": "never",
+        "match": {"kind": "team", "when": [{"path": "github.description", "const": "never"}]},
+        "defaults": [{"path": "github.privacy", "value": "closed"}],
+    }
+    closed = TEAMS | {"writable": ["*", "!github.privacy"]}
+    _, [(_, summary)] = a_team(policy("p", team("devs", privacy="secret"), closed, never))
     assert summary == "team devs's github.privacy isn't writable here: policy p doesn't allow it"
 
 

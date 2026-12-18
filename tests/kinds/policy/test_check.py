@@ -1,4 +1,5 @@
-"""A check of a rule's `validate`: a path, the keywords its value must satisfy, and `when`."""
+"""A check of a rule's `validate`, or a condition of a `when`: a path, and the keywords its value
+must satisfy."""
 
 from typing import Any
 
@@ -18,14 +19,12 @@ def test_each_keyword_reads_as_written() -> None:
         const="internal",
         glob=["platform-*"],
         includes=["main"],
-        when=[{"path": "github.archived", "const": False}],
     )
     assert (written.const, written.glob, written.includes) == (
         "internal",
         ("platform-*",),
         ("main",),
     )
-    assert written.when[0].const is False
     assert check(**{"in": ["private", "internal"]}).in_ == ("private", "internal")
     assert (check(min=1, max=3.5).min, check(min=1, max=3.5).max) == (1, 3.5)
 
@@ -42,7 +41,7 @@ REFUSED: list[tuple[dict[str, Any], str]] = [
     ({"glob": ["*-x"]}, "isn't a name pattern"),
     ({"min": True}, "is a number, not true or false"),
     ({"const": [1]}, "is text, a number or true or false, not a list"),
-    ({"const": 1, "when": [{"path": "b", "const": 1, "when": []}]}, "when.0.when"),
+    ({"const": 1, "when": [{"path": "b", "const": 1}]}, "not permitted"),
     ({"path": "github..name", "const": 1}, "isn't a field path"),
 ]
 
@@ -56,7 +55,7 @@ REFUSED: list[tuple[dict[str, Any], str]] = [
         "a glob",
         "a boolean as a number",
         "a list as a value",
-        "a when in a when",
+        "a when",
         "a path",
     ],
 )
@@ -79,9 +78,8 @@ def test_a_repeat_read_outside_config_is_a_problem_and_an_empty_list_still_refus
 
 
 @pytest.mark.parametrize("path", ["github.*", "*", "github[]", "github[].a"])
-def test_a_check_and_its_when_take_a_path_in_any_form(path: str) -> None:
+def test_a_check_takes_a_path_in_any_form(path: str) -> None:
     assert check(path=path, const=1).path == path
-    assert check(const=1, when=[{"path": path, "const": 1}]).when[0].path == path
 
 
 def test_some_holds_conditions_on_one_element_each_with_a_path_from_it() -> None:
