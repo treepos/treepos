@@ -37,6 +37,8 @@ apply      the plan, as verified -> each operation written, with no read between
   GitHub alongside a write, whose being applied is the evidence. Apply writes in order, skipping an
   operation verify refused or whose need wasn't applied. A write tried again and then refused is
   read back by its writer, as part of that write, to tell whether the first try was made.
+  Import-linter keeps the order: apply may import verify, and verify may import reconcile's plan,
+  never the other way.
 - **Only reading files and secrets, observing GitHub, verifying and applying reach outside**,
   through the ports. Everything else is pure, and a test runs it on plain values. Every adapter of a
   port, an in-memory one for tests included, runs the port's contract tests

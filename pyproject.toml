@@ -136,6 +136,17 @@ A phase handles every kind and object type the same way, through the framework's
 its object type, as a part or a hook the phase calls."""
 
 [[tool.importlinter.contracts]]
+name = "Apply builds on verify, and verify on reconcile's plan, never the other way"
+type = "layers"
+containers = ["treepos.phases"]
+layers = ["apply", "verify", "reconcile"]
+broken_contract_guidance = """
+Reconcile makes a plan, verify checks it against GitHub without writing, and apply writes what
+verify let through (docs/architecture.md, "The phases"). A phase earlier in that order imports
+nothing of a later one: pass it what it needs, or move what it needs down into the earlier
+phase."""
+
+[[tool.importlinter.contracts]]
 name = "The command line imports only the pipeline and core"
 type = "forbidden"
 source_modules = ["treepos.cli"]
