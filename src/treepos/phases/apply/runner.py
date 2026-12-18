@@ -1,9 +1,10 @@
-"""The apply phase: a plan's operations in order, each re-checked against live state, then written.
+"""The apply phase: a plan's operations written in order, as `verify` found them, with no read
+between.
 
-An operation is skipped when one it needs wasn't applied, when its object type's live state can't
-be read, or when its precondition no longer holds, a `precondition_failed` warning; nothing is
-written blind. One GitHub refuses fails, an `apply_error`, and the rest still run. Each operation
-gets a step, its status and its reason; only a changed precondition and a refusal are findings too.
+An operation is skipped when one it needs wasn't applied, or when `verify` refused it: its object
+type's live state couldn't be read, or its precondition no longer holds, a `precondition_failed`
+warning. One GitHub refuses fails, an `apply_error`, and the rest still run. Each operation gets a
+step, its status and its reason; only a changed precondition and a refusal are findings too.
 """
 
 from collections.abc import Mapping
@@ -15,10 +16,10 @@ from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
-from treepos.framework.object_type import ObjectType
 from treepos.framework.run import Run
 from treepos.phases.reconcile.plan import Plan, Planned, operation_id
-from treepos.ports.github import Reader, ReadError, Writer, WriteRefused
+from treepos.phases.verify.runner import Verified
+from treepos.ports.github import Writer, WriteRefused
 
 
 class Status(StrEnum):
@@ -45,15 +46,11 @@ class Applied:
 
 
 def apply(
-    plan: Plan,
-    types: Mapping[str, ObjectType[Any, Any]],
-    readers: Mapping[str, Reader[Any]],
-    writers: Mapping[str, Writer[Any]],
-    *,
-    run: Run,
+    plan: Plan, verified: Verified, writers: Mapping[str, Writer[Any]], *, run: Run
 ) -> Outcome[Applied]:
-    """`plan` applied to its org in `run`, whose root its findings are about."""
-    applying = _Applying(plan.org, types, readers, writers, run.root)
+    """`plan` applied to its org in `run`, whose root its findings are about, as `verified` says
+    each operation may be written."""
+    applying = _Applying(plan.org, verified, writers, run.root)
     steps: list[Step] = []
     findings: list[Finding] = []
     for index, planned in enumerate(plan.operations):
@@ -66,8 +63,7 @@ def apply(
 @dataclass(frozen=True)
 class _Applying:
     org: str
-    types: Mapping[str, ObjectType[Any, Any]]
-    readers: Mapping[str, Reader[Any]]
+    verified: Verified
     writers: Mapping[str, Writer[Any]]
     root: NodePath
 
@@ -78,15 +74,11 @@ class _Applying:
         if missed:
             ids = ", ".join(f"operation {each}" for each in missed)
             return Step(Status.SKIPPED, f"{ids}, which it needs, wasn't applied"), None
-        try:
-            live = self.readers[planned.type].read(self.org)
-        except ReadError as error:
-            return Step(Status.SKIPPED, f"live state couldn't be read: {error}"), None
         params = {"operation": str(operation_id(index))}
-        unmet = self.types[planned.type].unmet(planned.operation, live)
-        if unmet is not None:
-            finding = Finding(Code.PRECONDITION_FAILED, self.root, params | {"reason": unmet})
-            return Step(Status.SKIPPED, unmet), finding
+        if (refused := self.verified.refusals[index]) is not None:
+            reason = refused.reason
+            changed = Finding(Code.PRECONDITION_FAILED, self.root, params | {"reason": reason})
+            return Step(Status.SKIPPED, reason), changed if refused.changed else None
         try:
             self.writers[planned.type].run(self.org, planned.operation)
         except WriteRefused as error:

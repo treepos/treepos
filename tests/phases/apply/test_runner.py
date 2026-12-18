@@ -1,4 +1,4 @@
-"""Apply: each operation in the plan's order, its precondition re-read first, then written.
+"""Apply: each operation in the plan's order, as `verify` found it, then written.
 
 Run over a toy type, boxes each holding a value, whose writer refuses a value a test marks
 refused, as GitHub refuses a write; how a real type's writes reach GitHub is its adapter's test.
@@ -13,6 +13,7 @@ from treepos.core.codes import Code
 from treepos.core.outcome import Outcome
 from treepos.phases.apply.runner import Applied, Status, apply
 from treepos.phases.reconcile.plan import Plan, Planned
+from treepos.phases.verify.runner import Verified, verify
 from treepos.ports.github import Reader, ReadError, WriteRefused
 
 ACME = RUN.root
@@ -74,7 +75,9 @@ def plan_for(*operations: BoxOperation, needs: Mapping[int, tuple[int, ...]] | N
 
 
 def run(boxes: Boxes, plan: Plan, reader: Reader[str] | None = None) -> Outcome[Applied]:
-    return apply(plan, {BOX: BOX_TYPE}, {BOX: reader or boxes}, {BOX: boxes}, run=RUN)
+    """`plan` verified against `reader`, or the boxes, then applied to the boxes."""
+    verified = verify(plan, {BOX: BOX_TYPE}, {BOX: reader or boxes})
+    return apply(plan, verified, {BOX: boxes}, run=RUN)
 
 
 def statuses(outcome: Outcome[Applied]) -> list[Status]:
@@ -133,13 +136,13 @@ class OutageOnce:
         return self.boxes.read(org)
 
 
-def test_an_operation_whose_live_state_cant_be_read_is_skipped_never_written_blind() -> None:
+def test_no_operation_of_a_type_whose_live_state_cant_be_read_is_written() -> None:
     boxes = Boxes(a="1")
     outcome = run(boxes, plan_for(Drop("a", expect="1"), Put("b", "1")), reader=OutageOnce(boxes))
-    assert statuses(outcome) == [Status.SKIPPED, Status.APPLIED]
+    assert statuses(outcome) == [Status.SKIPPED, Status.SKIPPED]
     assert outcome.value.steps[0].reason == "live state couldn't be read: GitHub answered 503"
     assert outcome.findings == ()
-    assert "a" in boxes.boxes
+    assert boxes.boxes == {"a": "1"}
 
 
 def test_skipping_carries_down_a_chain_and_leaves_what_doesnt_depend_on_it() -> None:
@@ -165,3 +168,26 @@ def test_a_plan_applied_twice_writes_nothing_the_second_time() -> None:
     again = run(boxes, plan)
     assert statuses(again) == [Status.SKIPPED, Status.SKIPPED]
     assert boxes.boxes == after
+
+
+def test_an_operation_the_plan_doesnt_verify_is_written_unchecked() -> None:
+    boxes = Boxes(a="1")
+    unchecked = Plan("acme", (Planned(BOX, Put("a", "2", expect="0"), verified=False),))
+    assert statuses(run(boxes, unchecked)) == [Status.APPLIED]
+    assert boxes.boxes == {"a": "2"}
+
+
+def test_one_skipped_for_what_it_needs_isnt_reported_as_changed_too() -> None:
+    boxes = Boxes(b="9")
+    plan = plan_for(Put("a", REFUSED), Put("b", "1", expect="0"), needs={1: (0,)})
+    outcome = run(boxes, plan)
+    assert statuses(outcome) == [Status.FAILED, Status.SKIPPED]
+    assert [f.code for f in outcome.findings] == [Code.APPLY_ERROR]
+
+
+def test_with_nothing_verified_each_operation_is_written_as_planned() -> None:
+    boxes = Boxes(a="1")
+    plan = plan_for(Put("a", "2", expect="0"))
+    outcome = apply(plan, Verified.unchecked(plan), {BOX: boxes}, run=RUN)
+    assert statuses(outcome) == [Status.APPLIED]
+    assert boxes.boxes == {"a": "2"}

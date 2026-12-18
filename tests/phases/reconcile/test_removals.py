@@ -43,18 +43,30 @@ LIVE = {"dir": {"a": Dir("a"), "b": Dir("b", parent="a"), "c": Dir("c")}}
 
 
 def test_each_barred_one_is_removed() -> None:
-    removed = list(remove_barred(LIVE, {("dir", "c")}, {"dir": DIRS}, RUN))
+    removed = list(remove_barred(LIVE, {("dir", "c")}, {"dir": DIRS}, RUN, set()))
     assert removed == [Planned("dir", Drop(("c",)))]
 
 
 def test_what_isnt_kept_is_removed_but_what_goes_with_what_its_within() -> None:
-    removed = remove_unwanted(LIVE, {("dir", "c")}, set(), {"dir": DIRS}, RUN)
+    removed = remove_unwanted(LIVE, {("dir", "c")}, set(), {"dir": DIRS}, RUN, set())
     assert removed == (Planned("dir", Drop(("a",))),)  # b goes with a, so isn't removed
+
+
+def test_the_removal_of_what_the_plan_moves_or_makes_is_apart_and_not_verified() -> None:
+    removed = remove_unwanted(LIVE, set(), set(), {"dir": DIRS}, RUN, {("dir", "c")})
+    assert removed == (
+        Planned("dir", Drop(("a",))),
+        Planned("dir", Drop(("c",)), verified=False),
+    )
+    barred = remove_barred(LIVE, {("dir", "c")}, {"dir": DIRS}, RUN, {("dir", "c")})
+    assert list(barred) == [Planned("dir", Drop(("c",)), verified=False)]
 
 
 def test_what_is_out_already_isnt_removed_again() -> None:
     assert (
-        remove_unwanted(LIVE, {("dir", "a"), ("dir", "b")}, {("dir", "c")}, {"dir": DIRS}, RUN)
+        remove_unwanted(
+            LIVE, {("dir", "a"), ("dir", "b")}, {("dir", "c")}, {"dir": DIRS}, RUN, set()
+        )
         == ()
     )
 

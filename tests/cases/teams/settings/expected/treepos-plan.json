@@ -27,7 +27,8 @@
       "changes": {
         "description": "The devs"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

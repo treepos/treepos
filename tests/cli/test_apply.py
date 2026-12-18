@@ -113,6 +113,20 @@ def test_an_operation_skipped_as_its_precondition_changed_exits_0(tmp_path: Path
     assert (done.pop(old["id"]), set(done.values())) == ("skipped", {"applied"})
 
 
+def test_with_no_verify_an_operation_is_written_as_planned_whatever_changed(
+    tmp_path: Path,
+) -> None:
+    made = planned_repo(tmp_path)
+    edited_plan(  # as if old changed since, which --no-verify doesn't look for
+        made.plan,
+        lambda plan: operation(plan, "delete", "team", "old")["preconditions"].update(
+            privacy="closed"
+        ),
+    )
+    assert main([*made.apply_arguments, "--no-verify"]) == 0
+    assert set(statuses(read(made.applied)).values()) == {"applied"}
+
+
 def test_a_result_that_cant_be_written_exits_2_after_logging(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

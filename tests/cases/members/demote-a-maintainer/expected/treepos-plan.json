@@ -24,7 +24,8 @@
       "changes": {
         "role": "member"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

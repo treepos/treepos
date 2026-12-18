@@ -1,1 +1,1 @@
-"""Apply: the only phase that writes, each operation re-checked against live state first."""
+"""Apply: a plan's writes, each operation as `verify` found it, with no read between."""

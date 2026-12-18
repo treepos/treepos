@@ -30,7 +30,8 @@
           "treepos_marks": "1"
         }
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     },
     {
       "id": 2,
@@ -56,7 +57,8 @@
       },
       "needs": [
         1
-      ]
+      ],
+      "verify": true
     },
     {
       "id": 3,
@@ -82,7 +84,8 @@
       },
       "needs": [
         1
-      ]
+      ],
+      "verify": true
     },
     {
       "id": 4,
@@ -108,7 +111,8 @@
       },
       "needs": [
         3
-      ]
+      ],
+      "verify": true
     }
   ]
 }

@@ -82,6 +82,19 @@ def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path)
     assert failed.node == NodePath()  # the root's: a plan names no node
 
 
+def test_with_no_verifying_nothing_is_read_before_the_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def reading(*_: object) -> None:
+        raise AssertionError("verify read live state")
+
+    monkeypatch.setattr("treepos.pipeline.apply.run.verify", reading)
+    made = repo(tmp_path)
+    plan(made)
+    run = run_apply(made.plan, to=LiveStateFile(made.live), verifying=False)
+    assert set(statuses(apply_result(run)).values()) == {"applied"}
+
+
 def test_a_refused_plan_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
     made = repo(tmp_path)
     plan(made)

@@ -13,7 +13,7 @@ from treepos.adapters.github_api.retrying import Retrying
 
 
 def test_the_client_keeps_no_http_cache_so_each_read_asks_github_afresh() -> None:
-    # GitHub marks some answers cacheable for a minute; apply's re-read must never get one.
+    # GitHub marks some answers cacheable for a minute; verify's read must never get one.
     assert client("token").config.http_cache is False
 
 

@@ -27,7 +27,8 @@
       "changes": {
         "name": "Platform Engineering"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

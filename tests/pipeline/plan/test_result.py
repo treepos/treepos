@@ -85,7 +85,8 @@ WIDGETS = {"widget": labelled("widget", "widget")}
 
 
 def test_an_operation_its_type_describes_as_its_own_kind_is_written() -> None:
-    run = PlanRun((), Plan("acme", (Planned("widget", "w"),)), ())
+    planned = (Planned("widget", "w"), Planned("widget", "v", needs=(0,), verified=False))
+    run = PlanRun((), Plan("acme", planned), ())
     assert plan_result(run, types=WIDGETS)["operations"] == [
         {
             "id": 1,
@@ -94,7 +95,17 @@ def test_an_operation_its_type_describes_as_its_own_kind_is_written() -> None:
             "preconditions": {},
             "changes": {},
             "needs": [],
-        }
+            "verify": True,
+        },
+        {
+            "id": 2,
+            "op": "make",
+            "target": {"kind": "widget"},
+            "preconditions": {},
+            "changes": {},
+            "needs": [1],
+            "verify": False,
+        },
     ]
 
 

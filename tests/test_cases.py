@@ -147,6 +147,9 @@ def test_a_plan_applied_to_its_live_state_leaves_nothing_to_plan(
         assert run(applying) == 2  # it read no tree, so names no org to apply it to
         return
     assert run(applying) == 0
+    # Verify finds each operation it checks as the plan was made, and nothing is skipped.
+    applied = json.loads(Path("applied.json").read_text(encoding="utf-8"))
+    assert applied["complete"], applied["operations"]
     Path("plan.json").unlink()
     assert run(planning) == spec(case)["exit"]
     assert json.loads(Path("plan.json").read_text(encoding="utf-8"))["operations"] == []

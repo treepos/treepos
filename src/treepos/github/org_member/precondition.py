@@ -1,4 +1,4 @@
-"""An org member operation's precondition, re-checked against the org's members before writing.
+"""An org member operation's precondition, against the org's members.
 
 An invitation needs them neither a member nor invited; a change needs them as its plan saw them.
 """

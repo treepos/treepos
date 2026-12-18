@@ -28,7 +28,8 @@
         "members_can_create_public_repositories": false,
         "members_can_create_private_repositories": false
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

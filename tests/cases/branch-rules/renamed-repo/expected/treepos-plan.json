@@ -37,7 +37,8 @@
       "changes": {
         "name": "api2"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-"""The definition's precondition, re-checked just before it's written: none defined yet."""
+"""The definition's precondition: none defined yet."""
 
 from collections.abc import Mapping
 

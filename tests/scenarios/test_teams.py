@@ -18,6 +18,7 @@ from treepos.phases.apply.runner import apply
 from treepos.phases.observe.runner import Snapshot
 from treepos.phases.reconcile.plan import Plan
 from treepos.phases.reconcile.runner import reconcile
+from treepos.phases.verify.runner import verify
 
 ACME = NodePath(("acme",))
 
@@ -34,13 +35,8 @@ def plan_for(github: MemoryGitHub, wanted: list[Wanted[Team]]) -> Plan:
 
 
 def run(github: MemoryGitHub, plan: Plan) -> None:
-    outcome = apply(
-        plan,
-        {"team": TEAM_TYPE},
-        {"team": TeamsReader(github)},
-        {"team": TeamsWriter(github)},
-        run=RUN,
-    )
+    verified = verify(plan, {"team": TEAM_TYPE}, {"team": TeamsReader(github)})
+    outcome = apply(plan, verified, {"team": TeamsWriter(github)}, run=RUN)
     assert (outcome.findings, outcome.value.complete) == ((), True)
 
 
@@ -116,3 +112,13 @@ def test_a_team_is_made_secret_by_the_run_after_its_last_child_leaves(
     assert github.teams("acme")[slug].privacy == "closed"
     run(github, plan_for(github, wanted))
     assert github.teams("acme")[slug].privacy == "secret"
+
+
+def test_what_the_plan_does_to_a_team_under_a_parent_it_renames_isnt_verified() -> None:
+    github = MemoryGitHub(orgs=["acme"])
+    github.seed_teams("acme", (ENG, DEVS))
+    plan = plan_for(github, [want("Engineering Org", former=("eng",))])
+    assert [(type(p.operation).__name__, p.verified) for p in plan.operations] == [
+        ("UpdateTeam", True),  # the rename, checked against the team as it is
+        ("DeleteTeam", False),  # devs, whose parent the rename changes
+    ]

@@ -22,6 +22,7 @@ from treepos.core.outcome import Outcome
 from treepos.core.paths import NodePath
 from treepos.framework.run import Run
 from treepos.phases.apply.runner import Applied, apply
+from treepos.phases.verify.runner import Verified, verify
 from treepos.pipeline.apply.plan_file import PlanFile, read_plan
 from treepos.pipeline.memory_github import from_live_state, readers, write_back, written
 from treepos.pipeline.services import REAL, Services
@@ -44,39 +45,49 @@ type Applying = tuple[Outcome[Applied], PlanFile, Account | None]  # what was ap
 
 
 def run_apply(
-    plan: Path, *, to: LiveStateFile | RunnerCredential, services: Services = REAL
+    plan: Path,
+    *,
+    to: LiveStateFile | RunnerCredential,
+    services: Services = REAL,
+    verifying: bool = True,
 ) -> ApplyRun:
     """`plan` applied to the live state of the org it names: `to` a live-state file, or live
     GitHub signed in with the runner's credential; a `BootstrapError` if it can't be. `services`
-    are how it opens live GitHub."""
+    are how it opens live GitHub. Unless `verifying` is false, GitHub is first read once to verify
+    it's in the state the plan was made from."""
     match to:
         case LiveStateFile(path=path):
-            applied, applying, account = _to_file(plan, path)
+            applied, applying, account = _to_file(plan, path, verifying)
         case RunnerCredential():
             state = services.open_live(LiveGitHub(to), secrets=services.secrets)
-            applied, applying, account = _to_github(plan, state)
+            applied, applying, account = _to_github(plan, state, verifying)
     return ApplyRun(
         applied.findings, applied.value, (), applying.plan_id, applying.operations, account
     )
 
 
-def _to_github(plan: Path, state: Live) -> Applying:
+def _to_github(plan: Path, state: Live, verifying: bool) -> Applying:
     account = state.account
     applying = read_plan(plan, snapshot=None, identity=None if account is None else account.id)
     run = Run(NodePath())
-    applied = apply(applying.plan, OBJECT_TYPES, state.read(run), state.write(), run=run)
+    found = verify(applying.plan, OBJECT_TYPES, state.read(run)) if verifying else None
+    applied = apply(
+        applying.plan, found or Verified.unchecked(applying.plan), state.write(), run=run
+    )
     applied = replace(applied, findings=(*state.findings, *applied.findings))
     return applied, applying, account
 
 
-def _to_file(plan: Path, live_state: Path) -> Applying:
+def _to_file(plan: Path, live_state: Path, verifying: bool) -> Applying:
     state = from_live_state(live_state)
     github = state.github
     applying = read_plan(plan, snapshot=state.snapshot)
     before = written(github)
     try:
         run = Run(NodePath())
-        applied = apply(applying.plan, OBJECT_TYPES, readers(github, run), writers(github), run=run)
+        found = verify(applying.plan, OBJECT_TYPES, readers(github, run)) if verifying else None
+        unchecked = Verified.unchecked(applying.plan)
+        applied = apply(applying.plan, found or unchecked, writers(github), run=run)
         return applied, applying, None
     finally:
         if written(github) != before:

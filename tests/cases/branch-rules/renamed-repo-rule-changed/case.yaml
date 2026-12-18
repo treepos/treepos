@@ -1,0 +1,5 @@
+# api is renamed api2, and its main rule now needs two approvals: verify checks the rename, and not
+# the ruleset's update in the renamed repo after it, as the rename being applied says where it is.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: [repository, ruleset]}

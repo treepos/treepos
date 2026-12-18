@@ -1,5 +1,5 @@
 """What a plan holds for the org: a change to its settings, as data, which expects the values its
-plan read, re-checked before writing."""
+plan read."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass

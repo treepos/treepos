@@ -30,13 +30,19 @@ def node_settled(
 
 
 def remove_barred(
-    live: Live, out: AbstractSet[Key], types: Mapping[str, ObjectType[Any, Any]], run: Run
+    live: Live,
+    out: AbstractSet[Key],
+    types: Mapping[str, ObjectType[Any, Any]],
+    run: Run,
+    shifted: AbstractSet[Key],
 ) -> Iterator[Planned]:
-    """The removal of each live object `out` names."""
+    """The removal of each live object `out` names, not verified where the plan moves or makes it
+    (`shifted`)."""
     for name, found in live.items():
-        barred = [each for address, each in found.items() if (name, address) in out]
-        if barred:
-            yield from (Planned(name, op) for op in types[name].remove(barred, run))
+        barred = {
+            (name, address): each for address, each in found.items() if (name, address) in out
+        }
+        yield from _removed(name, barred, types[name], run, shifted)
 
 
 def remove_unwanted(
@@ -45,9 +51,11 @@ def remove_unwanted(
     out: AbstractSet[Key],
     types: Mapping[str, ObjectType[Any, Any]],
     run: Run,
+    shifted: AbstractSet[Key],
 ) -> tuple[Planned, ...]:
     """What nobody wants, removed as it will be once the plan's changes have run, but for what's
-    `out` by then, and what's within something removed, which GitHub removes with it."""
+    `out` by then, and what's within something removed, which GitHub removes with it; not verified
+    where the plan moves or makes it (`shifted`)."""
     gone = {
         (name, address): each
         for name, found in followed.items()
@@ -57,13 +65,28 @@ def remove_unwanted(
     removals: list[Planned] = []
     for name in followed:
         type = types[name]
-        alone = [
-            each
+        alone = {
+            (of, at): each
             for (of, at), each in gone.items()
             if of == name
             and (of, at) not in out
             and not any(key in gone for key in type.within(each))
-        ]
-        if alone:
-            removals += (Planned(name, op) for op in type.remove(alone, run))
+        }
+        removals += _removed(name, alone, type, run, shifted)
     return tuple(removals)
+
+
+def _removed(
+    name: str,
+    found: Mapping[Key, Any],
+    type: ObjectType[Any, Any],
+    run: Run,
+    shifted: AbstractSet[Key],
+) -> Iterator[Planned]:
+    """The removal of these objects of type `name`, by key: those `shifted` apart, not verified,
+    as each removal is independent of the others."""
+    plain = [each for key, each in found.items() if key not in shifted]
+    moved = [each for key, each in found.items() if key in shifted]
+    for objects, verified in ((plain, True), (moved, False)):
+        if objects:
+            yield from (Planned(name, op, verified=verified) for op in type.remove(objects, run))

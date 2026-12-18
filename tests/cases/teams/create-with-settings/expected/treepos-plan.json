@@ -25,7 +25,8 @@
         "parent": null,
         "notification_setting": "notifications_disabled"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

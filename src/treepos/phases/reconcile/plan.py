@@ -14,6 +14,9 @@ class Planned:
     operation: Any  # one of that type's operations
     # The earlier operations in the plan it waits for, by position.
     needs: tuple[int, ...] = ()
+    # Whether its object is as the plan's starting state holds it, so its precondition can be
+    # checked there: not where an earlier operation of the plan moves or makes it.
+    verified: bool = True
 
 
 @dataclass(frozen=True)

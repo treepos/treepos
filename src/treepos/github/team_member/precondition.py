@@ -1,4 +1,4 @@
-"""A team member operation's precondition, re-checked against the team's members before writing.
+"""A team member operation's precondition, against the team's members.
 
 An addition needs them not in the team; a change needs them as its plan saw them. That the team
 is there, or they're in the org, the plan format doesn't list: GitHub refuses the write.

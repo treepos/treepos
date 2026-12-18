@@ -39,7 +39,8 @@
       "changes": {
         "name": "docs"
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     }
   ]
 }

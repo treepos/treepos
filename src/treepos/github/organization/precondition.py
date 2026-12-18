@@ -1,5 +1,4 @@
-"""The org's change's precondition, re-checked just before it's written: each setting its plan
-read is still as read."""
+"""The org's change's precondition: each setting its plan read is still as read."""
 
 from collections.abc import Mapping
 

@@ -1,6 +1,5 @@
-"""A ruleset operation's precondition, re-checked against the repo's rulesets before writing: a
-ruleset is made where none has its name, and changed or deleted where the one its plan saw, by ID,
-is still there."""
+"""A ruleset operation's precondition, against the repo's rulesets: a ruleset is made where
+none has its name, and changed or deleted where the one its plan saw, by ID, is still there."""
 
 from collections.abc import Mapping
 

@@ -1,7 +1,7 @@
-"""A team operation's precondition, re-checked against the live teams just before it's written.
+"""A team operation's precondition, against the live teams.
 
 A create needs its slug free; a change needs the team its plan saw, ID and every value it read,
-so a team deleted and made again under the slug, or edited since, is left alone. That a rename's
+so a team deleted and made again under the slug, or edited since, doesn't meet it. That a rename's
 new slug is free, or a parent still there, the plan format doesn't list: GitHub refuses the write.
 """
 

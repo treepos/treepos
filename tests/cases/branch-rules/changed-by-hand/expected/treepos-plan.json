@@ -64,7 +64,8 @@
           "deletion": {}
         }
       },
-      "needs": []
+      "needs": [],
+      "verify": true
     },
     {
       "id": 2,
@@ -80,7 +81,8 @@
       "changes": {},
       "needs": [
         1
-      ]
+      ],
+      "verify": true
     }
   ]
 }
