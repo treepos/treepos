@@ -17,7 +17,7 @@ from treepos.core.findings import Finding
 from treepos.core.json import JSON
 from treepos.ports.sign_in import Account
 
-RESULT = "0.6.0"  # the result format's version
+ENGINE = version("treepos")  # the treepos running, by its release
 
 
 def header(
@@ -30,9 +30,8 @@ def header(
     levels = [finding.code.info.severity.value for finding in findings]
     counts: dict[str, JSON] = {level.value: levels.count(level.value) for level in Severity}
     return {
-        "result": RESULT,
         "command": command,
-        "engine": {"version": version("treepos")},
+        "engine": {"version": ENGINE},
         "ok": Severity.ERROR.value not in levels,
         "counts": counts,
         "identity": None if identity is None else {"login": identity.login, "id": identity.id},

@@ -8,10 +8,10 @@ import argparse
 import os
 import sys
 from collections.abc import Mapping, Sequence
-from importlib.metadata import version
 from typing import NoReturn
 
 from treepos.cli import apply, options, plan
+from treepos.pipeline.result.header import ENGINE
 from treepos.pipeline.services import REAL, Services
 
 
@@ -27,7 +27,7 @@ def main(
     parser = argparse.ArgumentParser(
         prog="treepos", description="Plan and apply a GitHub org from a tree."
     )
-    parser.add_argument("--version", action="version", version=f"treepos {version('treepos')}")
+    parser.add_argument("--version", action="version", version=f"treepos {ENGINE}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
     plan.add(commands)
     apply.add(commands)
