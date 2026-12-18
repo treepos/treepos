@@ -50,3 +50,14 @@ def test_its_kinds_and_handles_are_each_held_once() -> None:
     read = Match.model_validate(written, context=READ_ONCE)
     assert (read.kind, read.handle) == (("team",), ("o*",))
     assert Exclude.model_validate({"kind": "team"}, context=READ_ONCE).kind == ("team",)
+
+
+def test_a_when_holds_conditions_as_a_checks_does_each_without_a_when_of_its_own() -> None:
+    condition = {"path": "github.visibility", "const": "private"}
+    match = Match.model_validate({"kind": "repository_config", "when": [condition]})
+    assert match.when[0].const == "private"
+    assert Exclude.model_validate({"when": [condition]}).when[0].path == "github.visibility"
+    with pytest.raises(ValidationError, match="not permitted"):
+        Match.model_validate({"kind": "team", "when": [condition | {"when": [condition]}]})
+    with pytest.raises(ValidationError, match="no keyword"):
+        Match.model_validate({"kind": "team", "when": [{"path": "github.privacy"}]})
