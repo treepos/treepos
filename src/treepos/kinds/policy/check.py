@@ -1,10 +1,9 @@
-"""One check of a rule's `validate`: a path into the matched object's `spec`, and the keywords its
-value must satisfy as it ends up, each of which must hold.
+"""One check, of a rule's `validate` or of a `when`: a path into the matched object's `spec`, and
+the keywords its value must satisfy, each of which must hold.
 
 A check has at least one keyword, and every keyword it has must hold, so a `min` above its `max`
-holds for no value. `some` holds conditions, each with no `some` of its own, that one element of a
-list must meet together, each path read from the element. `when` holds conditions on the same
-object, each read as any check is, that must hold for the check to apply.
+holds for no value. `some` holds checks, each with no `some` of its own, that one element of a
+list must meet together, each path read from the element.
 """
 
 from collections.abc import Mapping
@@ -36,7 +35,7 @@ KEYWORDS: Mapping[str, str] = {  # each keyword's field, and its name as config 
 
 
 class Element(Spec):
-    """A condition on one element of a list: what `some` is made of."""
+    """A check on one element of a list: what `some` is made of."""
 
     path: PathText
     const: Scalar | None = None
@@ -54,11 +53,5 @@ class Element(Spec):
         return self
 
 
-class Condition(Element):
-    """A check that holds or doesn't, with no condition of its own."""
-
+class Check(Element):
     some: Annotated[Many[Element], Field(min_length=1)] | None = None
-
-
-class Check(Condition):
-    when: Many[Condition] = ()  # every one must hold on the object for this check to apply

@@ -1,4 +1,4 @@
-"""A policy chain's verdict on what's below it: writable fields, the values that end up, and checks,
+"""A policy chain's verdict on what's below it: writable fields, the policies' defaults, and checks,
 on each object as it's read, and on a ref before it's fetched.
 
 Each case wraps what's read in policies and reads it.
@@ -89,16 +89,36 @@ def test_a_rule_makes_its_kinds_fields_writable_and_its_checks_run_on_the_values
     ]
 
 
-def test_a_field_taken_out_isnt_writable_and_its_default_is_checked_instead() -> None:
+def test_a_check_failing_on_a_refused_write_is_left_to_the_refusal() -> None:
     rule = TEAMS | {
         "writable": ["*", "!github.privacy"],
-        "validate": [{"path": "github.privacy", "in": ["closed"]}],
+        "validate": [
+            {"path": "github.privacy", "in": ["closed"]},
+            {"path": "github.description", "const": "Ours"},
+        ],
     }
-    found = verdict(policy("p", team("devs", privacy="closed"), rule))
-    privacy = "spec.teams[0].spec.child.spec.github.privacy"
-    assert [at for at, _ in found] == [privacy, privacy]
-    assert "isn't writable here" in found[0][1]
-    assert "fails rule teams" in found[1][1]
+    found = verdict(policy("p", team("devs", privacy="secret"), rule))
+    assert [summary for _, summary in found] == [
+        "team devs's github.privacy isn't writable here: policy p doesn't allow it",
+        "team devs's github.description fails rule teams of policy p, by acme",
+    ]
+
+
+def test_only_a_check_on_a_refused_path_or_under_it_is_left_to_the_refusal() -> None:
+    rule = TEAMS | {
+        "writable": ["github.*"],
+        "validate": [
+            {"path": "previously[]", "const": "z"},  # each refused element: left
+            {"path": "previously", "includes": ["z"]},  # the list holding them: reported
+            {"path": "github.*", "const": "z"},  # nothing under it refused: reported
+        ],
+    }
+    found = verdict(policy("p", team("devs", previously=["a", "b"]), rule))
+    assert [summary for _, summary in found] == [
+        "team devs's previously[] isn't writable here: policy p doesn't allow it",
+        "team devs's previously fails rule teams of policy p, by acme",
+        "team devs's github.* fails rule teams of policy p, by acme",
+    ]
 
 
 def test_every_policy_above_applies_at_once_and_the_nearest_refusing_is_named() -> None:
@@ -117,7 +137,8 @@ def test_a_policy_below_another_is_written_only_where_a_rule_makes_policies_writ
     found = verdict(
         policy("outer", policy("inner", team("devs"), TEAMS | {"writable": ["*"]}), outer)
     )
-    assert said(found, RULES, "policy inner's rules isn't writable", "policy outer")
+    assert said(found, f"{RULES}[0].handle", "policy inner's rules[].handle isn't writable")
+    assert said(found, f"{RULES}[0].writable[0]", "policy inner's rules[].writable[] isn't")
 
 
 def test_a_rule_that_denies_its_kind_fails_every_match() -> None:
@@ -314,14 +335,14 @@ def test_a_bang_reaches_only_what_its_own_rule_matches() -> None:
     ]
 
 
-def test_a_list_nothing_in_which_is_writable_is_refused_once() -> None:
+def test_a_refused_list_of_values_is_refused_once_for_its_elements() -> None:
     found = verdict(
         policy("p", team("devs", previously=["a", "b"]), TEAMS | {"writable": ["github.*"]})
     )
     assert found == [
         (
-            "spec.teams[0].spec.child.spec.previously",
-            "team devs's previously isn't writable here: policy p doesn't allow it",
+            "spec.teams[0].spec.child.spec.previously[0]",
+            "team devs's previously[] isn't writable here: policy p doesn't allow it",
         )
     ]
 
@@ -354,18 +375,18 @@ def test_a_bang_rule_takes_out_nothing_from_what_it_excludes() -> None:
     assert len(verdict(policy("p", team("devs", privacy="closed"), *rules))) == 1
 
 
-def test_a_refused_field_of_an_element_is_named_by_its_place() -> None:
-    inner = policy("inner", team("devs"), TEAMS | {"writable": ["*"]})
+def test_a_refused_field_of_every_element_is_refused_once_named_by_its_path() -> None:
+    second = TEAMS | {"handle": "names", "writable": ["github.name"]}
+    inner = policy("inner", team("devs"), TEAMS | {"writable": ["*"]}, second)
     policies = {
         "handle": "policies",
         "match": {"kind": "policy"},
         "writable": ["child", "rules[].handle", "rules[].match"],
     }
     found = verdict(policy("outer", inner, TEAMS | {"writable": ["*"]}, policies))
-    assert (
-        "spec.teams[0].spec.child.spec.rules[0].writable",
-        "policy inner's rules[0].writable isn't writable here: policy outer doesn't allow it",
-    ) in found
+    assert [s for _, s in found] == [
+        "policy inner's rules[].writable[] isn't writable here: policy outer doesn't allow it"
+    ]
 
 
 @pytest.mark.parametrize("entry", ["!github.members.*", "github.members.spec"])

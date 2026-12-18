@@ -4,9 +4,9 @@ The nearest policy first, then each policy's rules and their defaults in file or
 fills its path only where the object's file, or a default before it, has no key there: a value on
 the way that isn't a mapping stops it, and the mappings missing on the way are created. It's its
 policy's owner's write, so it fills only where every policy above its own allows the path, and a
-default whose `when` doesn't hold on the object as written fills nothing. A default refused from
-above, or at, through or around a field holding objects, is an error, and fills nothing. What it
-fills is a copy: the file's own values are never changed.
+rule's `when` reads the object as written (`evaluate/matches.py`). A default refused from above,
+or at, through or around a field holding objects, is an error, and fills nothing. What it fills is
+a copy: the file's own values are never changed.
 """
 
 import json
@@ -22,10 +22,9 @@ from treepos.framework.holds import Held
 from treepos.framework.pass_through import Wrapping
 from treepos.framework.placed import Placed
 from treepos.framework.problem import Problem
-from treepos.kinds.policy.evaluate.checks import holds
 from treepos.kinds.policy.evaluate.matches import matches
 from treepos.kinds.policy.evaluate.target import Target, target_of
-from treepos.kinds.policy.evaluate.values import MISSING, dumped, held_paths, inner
+from treepos.kinds.policy.evaluate.values import MISSING, held_paths, inner
 from treepos.kinds.policy.evaluate.writable import writable
 from treepos.kinds.policy.patterns.field_path import EACH, Concrete, field_path
 from treepos.kinds.policy.problems import named, spec_of, violation
@@ -57,7 +56,6 @@ class Filled:
 class Filling:
     spec: Held  # the object's spec as its file writes it, with what the defaults filled
     filled: tuple[Filled, ...]
-    blocked: tuple[Filled, ...]  # each that would fill, but for a value already there
     problems: tuple[Problem, ...]
 
 
@@ -69,14 +67,11 @@ def fill(
 ) -> Filling:
     """What the defaults of `chain`, outermost first, fill on `placed`, written as `written`, held
     by `holders`."""
-    spec, values, what = written, dumped(placed.spec), named(placed)
+    spec, what = written, named(placed)
     held = held_paths(placed.spec)
     filled: list[Filled] = []
-    blocked: list[Filled] = []
     problems: list[Problem] = []
     for index, candidate in candidates(chain, placed):
-        if not all(holds(c, values) for c in candidate.default.when):
-            continue
         for path in _places(spec, candidate.path):
             refusing = next(
                 (
@@ -90,8 +85,6 @@ def fill(
             )
             holding = any(related(_named(path), h) for h in held)
             if not _absent(spec, path):
-                if refusing is None and not holding and not any(c is candidate for c in blocked):
-                    blocked.append(candidate)
                 continue
             at = FieldPath(("spec", *path))
             if refusing is not None:
@@ -111,7 +104,7 @@ def fill(
                 spec = _put(spec, path, deepcopy(candidate.default.value))
                 if not any(c is candidate for c in filled):
                     filled.append(candidate)
-    return Filling(spec, tuple(filled), tuple(blocked), tuple(problems))
+    return Filling(spec, tuple(filled), tuple(problems))
 
 
 def _named(path: Concrete) -> Names:

@@ -4,8 +4,7 @@ does.
 
 A condition reads the target's values: what its file writes, writable or not, its kind's defaults,
 and what the policies' defaults filled. While those defaults fill, the object being filled is read
-as written, as a default's own `when` reads it, so a rule's defaults fill only where it matches the
-object as written.
+as written, so a rule's defaults fill only where it matches the object as written.
 """
 
 from treepos.kinds.policy.evaluate.checks import holds

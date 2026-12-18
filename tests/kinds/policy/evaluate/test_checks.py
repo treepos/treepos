@@ -1,11 +1,11 @@
-"""Whether a check holds on an object's values: `when` first, then each keyword at its path."""
+"""Whether a check holds on an object's values: each keyword at its path."""
 
 from typing import Any
 
 import pytest
 
 from treepos.kinds.policy.check import Check
-from treepos.kinds.policy.evaluate.checks import applies, holds
+from treepos.kinds.policy.evaluate.checks import holds
 
 VALUES: dict[str, Any] = {
     "visibility": "internal",
@@ -46,14 +46,8 @@ def check(path: str, **keywords: Any) -> Check:
         (check("visibility", includes=["internal"]), False),  # includes holds only on a list
     ],
 )
-def test_every_keyword_must_hold_on_the_value_as_it_ends_up(written: Check, passes: bool) -> None:
+def test_every_keyword_must_hold_on_the_value(written: Check, passes: bool) -> None:
     assert holds(written, VALUES) is passes
-
-
-def test_a_check_applies_only_where_every_when_holds() -> None:
-    conditioned = check("approvals", min=5, when=[{"path": "visibility", "const": "public"}])
-    assert not applies(conditioned, VALUES)
-    assert applies(check("approvals", min=5, when=[{"path": "archived", "const": False}]), VALUES)
 
 
 CHECKS = [{"context": "ci/test", "app_id": 1}, {"context": "lint", "app_id": 15368}]
@@ -80,9 +74,9 @@ def test_a_star_checks_each_field_present_and_holds_nothing_under_a_list() -> No
     assert not holds(check("branches.*", const="main"), VALUES)
 
 
-def test_a_when_with_brackets_needs_every_element_and_holds_on_an_empty_list() -> None:
-    guarded = check("approvals", min=3, when=[{"path": "people[].role", "const": "write"}])
-    assert applies(guarded, VALUES | {"people": [{"role": "write"}]})
-    assert not applies(guarded, VALUES)
+def test_brackets_need_every_element_and_hold_on_an_empty_list() -> None:
+    writers = check("people[].role", const="write")
+    assert holds(writers, VALUES | {"people": [{"role": "write"}]})
+    assert not holds(writers, VALUES)
     nobody: dict[str, Any] = VALUES | {"people": []}
-    assert applies(guarded, nobody)
+    assert holds(writers, nobody)

@@ -93,17 +93,9 @@ def test_a_default_on_a_path_its_own_policy_keeps_closed_is_a_fixed_value() -> N
     assert found == [
         (
             f"{AT}.privacy",
-            "team devs's github.privacy isn't writable here: policy p doesn't allow it, and"
-            ' unwritten it\'s the default "closed" from rule teams of policy p, by acme',
+            "team devs's github.privacy isn't writable here: policy p doesn't allow it",
         )
     ]
-
-
-def test_a_default_whose_when_doesnt_hold_on_the_object_as_written_fills_nothing() -> None:
-    when = [{"path": "github.privacy", "const": "secret"}]
-    rule = defaulted({"path": "github.description", "value": "Hidden", "when": when})
-    assert a_team(policy("p", team("devs"), rule))[0]["description"] is None
-    assert a_team(policy("p", team("devs", privacy="secret"), rule))[0]["description"] == "Hidden"
 
 
 def test_a_default_never_fills_a_field_holding_objects() -> None:
@@ -188,19 +180,6 @@ def test_the_nearest_policy_above_that_refuses_a_default_is_named() -> None:
     ]
 
 
-def test_a_defaults_when_reads_the_object_as_written_never_what_another_filled() -> None:
-    rule = defaulted(
-        {"path": "github.privacy", "value": "secret"},
-        {
-            "path": "github.description",
-            "value": "Hidden",
-            "when": [{"path": "github.privacy", "const": "secret"}],
-        },
-    )
-    github, _ = a_team(policy("p", team("devs"), rule))
-    assert (github["privacy"], github["description"]) == ("secret", None)
-
-
 def configured(written_github: dict[str, Any], *defaults: dict[str, Any]) -> tuple[Any, list[Any]]:
     """Repo api's config as it ends up, written with `written_github` below a policy's
     `defaults`, and what's found."""
@@ -255,16 +234,6 @@ def test_a_refs_own_fields_are_never_filled() -> None:
     assert bounds(chain, Written(placed, spec, never)) == Bounded(placed)
 
 
-def test_a_refused_write_names_no_default_that_wouldnt_fill_its_path() -> None:
-    when = [{"path": "github.description", "const": "never"}]
-    fixed = defaulted(
-        {"path": "github.privacy", "value": "closed", "when": when},
-        rule=TEAMS | {"writable": ["*", "!github.privacy"]},
-    )
-    _, [(_, summary)] = a_team(policy("p", team("devs", privacy="secret"), fixed))
-    assert summary == "team devs's github.privacy isn't writable here: policy p doesn't allow it"
-
-
 def test_a_default_with_brackets_fills_each_element_that_leaves_it_unwritten() -> None:
     kept = {"handle": "kept", "match": {"kind": "team"}, "deny": False}
     filling = {
@@ -280,6 +249,41 @@ def test_a_default_with_brackets_fills_each_element_that_leaves_it_unwritten() -
             "spec.teams[0].spec.child.spec.child",
             "rule teams of policy inner, by acme, denies team devs",
         )
+    ]
+
+
+def test_a_default_on_each_element_its_policy_keeps_closed_is_a_fixed_value_for_each() -> None:
+    def branch_rule_checks(*checks: dict[str, Any]) -> tuple[list[Any], list[str]]:
+        github = {"name": "main", "patterns": ["main"], "status_checks": {"checks": list(checks)}}
+        config = written(
+            "repository_config",
+            "api",
+            github={"branches": [{"kind": "branch_rule", "spec": {"github": github}}]},
+        )
+        rules = [
+            {"handle": "configs", "match": {"kind": "repository_config"}, "writable": ["*"]},
+            {
+                "handle": "ci",
+                "match": {"kind": "branch_rule"},
+                "writable": ["*", "!github.status_checks.checks[].app_id"],
+                "defaults": [{"path": "github.status_checks.checks[].app_id", "value": 15368}],
+            },
+        ]
+        repo = written(
+            "repository", "api", github={"name": "api"}, config=policy("p", config, *rules)
+        )
+        org, found = read(organization(repositories=[repo]))
+        [rule] = [c.built for c in org.children[0].built.children[0].built.children]
+        checks_now = rule.placed.spec.github.status_checks.checks
+        return [(c.context, c.app_id) for c in checks_now], [summary for _, summary in found]
+
+    assert branch_rule_checks({"context": "ci/test"}, {"context": "lint"}) == (
+        [("ci/test", 15368), ("lint", 15368)],
+        [],
+    )
+    assert branch_rule_checks({"context": "ci/test"}, {"context": "lint", "app_id": 1})[1] == [
+        "branch_rule main's github.status_checks.checks[].app_id isn't writable here: policy p"
+        " doesn't allow it"
     ]
 
 

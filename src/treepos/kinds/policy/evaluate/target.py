@@ -1,5 +1,5 @@
 """The object a rule is checked against: its kind, handle or key, depth below the policy's
-child, the fields its own content writes, and its values as it ends up. An entry has no handle a
+child, the fields its own content writes, and its values. An entry has no handle a
 rule matches, its own being a label, and is matched by its key; its holder's grant on the list it's
 in opens it."""
 

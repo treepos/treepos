@@ -1,7 +1,7 @@
-"""Whether a check holds on an object's values: its `when` first, then every keyword on the value
-at its path, on each element where the path has `[]`, and on each field present under it where it
-ends in `*`. A path with no value fails every keyword.
-`some` holds where one element of the list meets every one of its conditions.
+"""Whether a check holds on an object's values: every keyword on the value at its path, on each
+element where the path has `[]`, and on each field present under it where it ends in `*`. A path
+with no value fails every keyword. `some` holds where one element of the list meets every one of its
+checks.
 
 Values compare by type as well as value, so `true` is never `1`.
 """
@@ -9,14 +9,10 @@ Values compare by type as well as value, so `true` is never `1`.
 from collections.abc import Sequence
 from typing import cast
 
-from treepos.kinds.policy.check import Check, Condition, Element
+from treepos.kinds.policy.check import Check, Element
 from treepos.kinds.policy.evaluate.values import at
 from treepos.kinds.policy.patterns.field_path import field_path
 from treepos.kinds.policy.patterns.name import name_pattern
-
-
-def applies(check: Check, values: object) -> bool:
-    return all(holds(condition, values) for condition in check.when)
 
 
 def holds(condition: Element, values: object) -> bool:
@@ -37,7 +33,7 @@ def _keywords(c: Element, value: object) -> bool:
         return False
     if c.max is not None and not (_number(value) and cast(float, value) <= c.max):
         return False
-    some = c.some if isinstance(c, Condition) else None
+    some = c.some if isinstance(c, Check) else None
     if c.includes is not None or some is not None:
         if not isinstance(value, list):
             return False
