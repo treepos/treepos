@@ -56,7 +56,6 @@ class Filled:
 class Filling:
     spec: Held  # the object's spec as its file writes it, with what the defaults filled
     filled: tuple[Filled, ...]
-    blocked: tuple[Filled, ...]  # each that would fill, but for a value already there
     problems: tuple[Problem, ...]
 
 
@@ -71,7 +70,6 @@ def fill(
     spec, what = written, named(placed)
     held = held_paths(placed.spec)
     filled: list[Filled] = []
-    blocked: list[Filled] = []
     problems: list[Problem] = []
     for index, candidate in candidates(chain, placed):
         for path in _places(spec, candidate.path):
@@ -87,8 +85,6 @@ def fill(
             )
             holding = any(related(_named(path), h) for h in held)
             if not _absent(spec, path):
-                if refusing is None and not holding and not any(c is candidate for c in blocked):
-                    blocked.append(candidate)
                 continue
             at = FieldPath(("spec", *path))
             if refusing is not None:
@@ -108,7 +104,7 @@ def fill(
                 spec = _put(spec, path, deepcopy(candidate.default.value))
                 if not any(c is candidate for c in filled):
                     filled.append(candidate)
-    return Filling(spec, tuple(filled), tuple(blocked), tuple(problems))
+    return Filling(spec, tuple(filled), tuple(problems))
 
 
 def _named(path: Concrete) -> Names:

@@ -2,17 +2,16 @@
 
 The object is validated as written first. Then the chain's defaults fill what its file leaves
 unwritten (`defaults.py`), and the object with them is validated again: an error there is the
-defaults', naming each at, under or around its path, and none of them fills anything. Step 1:
-across the chain, the object's writers may write a path only where every policy allows it, however
-a policy below grants it. Step 2: a write that isn't writable is an error naming the nearest policy
-that doesn't allow it, and any default a policy has for it, once for each field path the refused
-writes are at, a list's elements named `[]`. Step 3: every check of every rule matching the object
-runs on its values with what the defaults filled and every value its file writes, writable or not,
-as a rule's `when` reads them, and `deny` fails every match; each failure names the rule, the
-policy's owner and any default behind the value, and one on a refused write's path, or under it,
-isn't reported, the refusal standing for it. A policy's rules apply to its child and everything
-in it. A ref's own fields are never filled, nor put to step 1: whether one may be written is the
-writability of the field that holds it.
+defaults', naming each at, under or around its path, and none of them fills anything. Step 1: across
+the chain, the object's writers may write a path only where every policy allows it, however a policy
+below grants it. Step 2: a write that isn't writable is an error naming the nearest policy that
+doesn't allow it, once for each field path the refused writes are at, a list's elements named `[]`.
+Step 3: every check of every rule matching the object runs on its values with what the defaults
+filled and every value its file writes, writable or not, as a rule's `when` reads them, and `deny`
+fails every match; each failure names the rule, the policy's owner and any default behind the value,
+and one on a refused write's path, or under it, isn't reported, the refusal standing for it. A
+policy's rules apply to its child and everything in it. A ref's own fields are never filled, nor put
+to step 1: whether one may be written is the writability of the field that holds it.
 """
 
 from collections.abc import Iterator, Sequence
@@ -42,7 +41,7 @@ from treepos.kinds.policy.rule import DENIED
 def bounds(chain: Sequence[Wrapping], written: Written) -> Bounded:
     placed, what = written.placed, named(written.placed)
     if placed.definition.kind.role is Role.REF:
-        return Bounded(placed, tuple(_checked(chain, placed, placed, (), ())))
+        return Bounded(placed, tuple(_checked(chain, placed, placed, ())))
     holders = written.holders
     filling = fill(chain, placed, written.spec, holders)
     problems = list(filling.problems)
@@ -55,7 +54,7 @@ def bounds(chain: Sequence[Wrapping], written: Written) -> Bounded:
         else:
             ends = outcome.value
             problems += _caused(outcome.findings, filled)
-    problems += _checked(chain, placed, ends, filled, filling.blocked, holders)
+    problems += _checked(chain, placed, ends, filled, holders)
     return Bounded(ends, tuple(problems))
 
 
@@ -64,7 +63,6 @@ def _checked(
     placed: Placed[Any],
     ends: Placed[Any],
     filled: Sequence[Filled],
-    blocked: Sequence[Filled],
     holders: Sequence[Holding] = (),
 ) -> Iterator[Problem]:
     """Steps 1 to 3 on `placed`, as its file writes it, which ends up as `ends`, held by
@@ -82,7 +80,7 @@ def _checked(
     for names, (path, refusing) in refused.items():
         problem = (
             f"{what}'s {'.'.join(names).replace('.' + EACH, EACH)} isn't writable here: policy"
-            f" {refusing.placed.handle} doesn't allow it{_fixed(blocked, path)}"
+            f" {refusing.placed.handle} doesn't allow it"
         )
         yield violation(problem, FieldPath(("spec", *path)))
     values = dumped(ends.spec)
@@ -141,12 +139,6 @@ def _past(segments: Sequence[str], field: Sequence[str]) -> tuple[str, ...] | No
             return None
         steps += 1
     return () if steps == len(field) else None
-
-
-def _fixed(blocked: Sequence[Filled], path: Concrete) -> str:
-    """What a refused write's message adds: the default that would fill its path unwritten."""
-    first = next((f for f in blocked if related(f.path, field_names(path))), None)
-    return "" if first is None else f", and unwritten it's {first.named()}"
 
 
 def _caused(found: Sequence[Finding], filled: Sequence[Filled]) -> Iterator[Problem]:
