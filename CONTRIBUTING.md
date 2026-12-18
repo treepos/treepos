@@ -33,6 +33,8 @@ do what they would decide.
   ([single responsibility](docs/contributing/principles.md#solid-and-dry)).
 - **The layers point down**: each imports only from those below it, and import-linter fails the
   build on an import that points the wrong way ([docs/architecture.md](docs/architecture.md)).
+- **Docstrings and comments point down too**: each says what its own code promises, never which
+  code uses it ([docs/contributing/comments.md](docs/contributing/comments.md)).
 - **pyright runs in strict mode** and ruff lints and formats. Both run in the hooks and in CI.
 - **A value from a closed set is held as its type.** Where a `Literal` alias or an enum names the
   values something takes, whatever else holds or compares one is typed with it, never `str`: a
