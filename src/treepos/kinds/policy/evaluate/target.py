@@ -5,12 +5,13 @@ in opens it."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from treepos.framework.bounded import Holding
 from treepos.framework.built import Built
 from treepos.framework.placed import Placed
-from treepos.kinds.policy.evaluate.values import written
+from treepos.kinds.policy.evaluate.values import dumped, written
 from treepos.kinds.policy.patterns.field_path import Concrete
 
 
@@ -45,6 +46,13 @@ class Target:
 
     def written(self) -> tuple[Concrete, ...]:
         return written(self.spec)
+
+    @cached_property
+    def values(self) -> dict[str, Any]:
+        """What a `when` of a rule's `match` or `exclude` reads: every field's value, written or
+        its kind's default, on the object as the caller has it, as written or with the policies'
+        defaults filled (`matches.py`)."""
+        return dumped(self.spec)
 
 
 def target_of(

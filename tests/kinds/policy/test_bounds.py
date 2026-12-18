@@ -379,3 +379,107 @@ def test_a_field_holding_objects_may_itself_be_writable() -> None:
         verdict(policy("p", team("devs"), TEAMS | {"writable": ["github.*", "github.members"]}))
         == []
     )
+
+
+CLOSED = [{"path": "github.privacy", "const": "closed"}]
+
+
+def test_a_rule_whose_when_doesnt_hold_grants_and_checks_nothing() -> None:
+    # Its grant covers the field its when reads, so the child may write that field only as closed.
+    closed_teams = {
+        "handle": "closed",
+        "match": {"kind": "team", "when": CLOSED},
+        "writable": ["*"],
+        "validate": [{"path": "github.name", "glob": ["platform-*"]}],
+    }
+    assert verdict(policy("p", team("platform-devs", privacy="closed"), closed_teams)) == []
+    found = verdict(policy("p", team("devs", privacy="secret"), closed_teams))
+    assert [summary for _, summary in found] == [
+        "team devs's github.name isn't writable here: policy p doesn't allow it",
+        "team devs's github.privacy isn't writable here: policy p doesn't allow it",
+    ]
+
+
+def test_a_rule_matches_on_a_value_a_policys_default_fills() -> None:
+    closing = TEAMS | {
+        "writable": ["github.name"],
+        "defaults": [{"path": "github.privacy", "value": "closed"}],
+    }
+    denied = {"handle": "no-closed", "match": {"kind": "team", "when": CLOSED}, "deny": True}
+    assert verdict(policy("p", team("devs"), closing, denied)) == [
+        ("spec.teams[0].spec.child", "rule no-closed of policy p, by acme, denies team devs")
+    ]
+
+
+def test_an_excludes_when_takes_out_each_object_it_holds_on() -> None:
+    secret = {
+        "handle": "secret",
+        "match": {"kind": "team"},
+        "validate": [{"path": "github.privacy", "const": "secret"}],
+        "exclude": {"when": [{"path": "github.description", "glob": ["legacy*"]}]},
+    }
+    legacy = team("devs", privacy="closed", description="legacy team")
+    assert verdict(policy("p", legacy, secret, TEAMS | {"writable": ["*"]})) == []
+    assert said(
+        verdict(policy("p", team("devs", privacy="closed"), secret, TEAMS | {"writable": ["*"]})),
+        "spec.teams[0].spec.child.spec.github.privacy",
+        "fails rule secret",
+    )
+
+
+def test_a_rules_when_reads_a_value_its_file_writes_even_where_that_write_is_refused() -> None:
+    names = TEAMS | {"writable": ["github.name"]}
+    denied = {"handle": "no-closed", "match": {"kind": "team", "when": CLOSED}, "deny": True}
+    found = verdict(policy("p", team("devs", privacy="closed"), names, denied))
+    assert [summary for _, summary in found] == [
+        "team devs's github.privacy isn't writable here: policy p doesn't allow it",
+        "rule no-closed of policy p, by acme, denies team devs",
+    ]
+
+
+def test_a_holders_when_decides_whether_its_grant_opens_its_entries() -> None:
+    def config_of(visibility: str) -> dict[str, Any]:
+        rule = {"kind": "branch_rule", "spec": {"github": {"name": "main", "patterns": ["main"]}}}
+        config = written(
+            "repository_config", "api", github={"visibility": visibility, "branches": [rule]}
+        )
+        private = {"path": "github.visibility", "const": "private"}
+        configs = {
+            "handle": "private",
+            "match": {"kind": "repository_config", "when": [private]},
+            "writable": ["*"],
+        }
+        repo = written(
+            "repository", "api", github={"name": "api"}, config=policy("p", config, configs)
+        )
+        return organization(repositories=[repo])
+
+    assert verdict_in(config_of("private")) == []
+    refused = [summary for _, summary in verdict_in(config_of("public"))]
+    assert (
+        "repository_config api's github.branches isn't writable here: policy p doesn't allow it"
+        in refused
+    )
+    assert not any("branch_rule main" in summary for summary in refused)
+
+
+def test_a_when_met_only_by_a_policys_default_grants_what_the_file_writes() -> None:
+    rule = {"kind": "branch_rule", "spec": {"github": {"name": "main", "patterns": ["main"]}}}
+    config = written("repository_config", "api", github={"branches": [rule]})
+    public = {
+        "handle": "public",
+        "match": {"kind": "repository_config"},
+        "defaults": [{"path": "github.visibility", "value": "public"}],
+    }
+    opened = {
+        "handle": "opened",
+        "match": {
+            "kind": "repository_config",
+            "when": [{"path": "github.visibility", "const": "public"}],
+        },
+        "writable": ["*"],
+    }
+    repo = written(
+        "repository", "api", github={"name": "api"}, config=policy("p", config, public, opened)
+    )
+    assert verdict_in(organization(repositories=[repo])) == []

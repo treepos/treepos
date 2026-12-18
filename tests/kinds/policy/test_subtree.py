@@ -176,3 +176,17 @@ def test_a_check_looser_than_an_ancestors_is_no_warning_and_both_run() -> None:
         Code.POLICY_VIOLATION,
         "team devs's github.privacy fails rule teams of policy outer, by acme",
     )
+
+
+def test_a_required_rule_is_met_only_by_a_match_its_when_holds_on() -> None:
+    closed = [{"path": "github.privacy", "const": "closed"}]
+    a_closed_team = {"handle": "a-closed-team", "match": {"kind": "team", "when": closed}}
+    required = a_closed_team | {"required": True}
+    assert found(policy("p", team("devs", privacy="closed"), TEAMS, required)) == []
+    assert found(policy("p", team("devs", privacy="secret"), TEAMS, required)) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.teams[0].spec.child",
+            "nothing below policy p, by acme, is what its rule a-closed-team requires",
+        )
+    ]

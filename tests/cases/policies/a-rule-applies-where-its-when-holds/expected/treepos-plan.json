@@ -1,0 +1,46 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "node_held",
+      "level": "warning",
+      "node": "acme",
+      "summary": "held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: policy_violation",
+      "location": null,
+      "params": {
+        "codes": "policy_violation"
+      }
+    },
+    {
+      "code": "policy_violation",
+      "level": "error",
+      "node": "acme",
+      "summary": "branch_rule release's github.allow_force_push isn't writable here: policy api-policy doesn't allow it",
+      "location": {
+        "repo": ".treepos",
+        "revision": "local",
+        "file": "org.yaml",
+        "line": 42
+      },
+      "params": {
+        "path": "spec.repositories[1].spec.config.spec.child.spec.github.branches[0].spec.github.allow_force_push",
+        "problem": "branch_rule release's github.allow_force_push isn't writable here: policy api-policy doesn't allow it"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [
+    {
+      "node": "acme",
+      "codes": [
+        "policy_violation"
+      ]
+    }
+  ],
+  "operations": []
+}

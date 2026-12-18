@@ -1,0 +1,6 @@
+# api's config is below a policy that keeps force pushes off every branch rule covering main,
+# whatever it's named: release covers main among its patterns and allows them, so it's held; dev
+# covers only dev, which the rule's when leaves out, and allows them too.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [policy_violation, node_held]}

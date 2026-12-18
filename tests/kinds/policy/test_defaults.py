@@ -301,3 +301,60 @@ def test_a_default_steps_into_each_element_of_each_nested_list() -> None:
     assert [summary for _, summary in found] == [
         "team devs's github.name fails rule teams of policy inner, by acme"
     ]
+
+
+def test_a_rules_defaults_fill_only_where_it_matches_the_object_as_written() -> None:
+    closing = defaulted({"path": "github.privacy", "value": "closed"})
+    closed: dict[str, Any] = {
+        "handle": "closed",
+        "match": {"kind": "team", "when": [{"path": "github.privacy", "const": "closed"}]},
+        "defaults": [{"path": "github.description", "value": "Closed"}],
+    }
+    github, _ = a_team(policy("p", team("devs"), closing, closed))
+    assert (github["privacy"], github["description"]) == ("closed", None)
+    github, _ = a_team(policy("p", team("devs", privacy="closed"), closing, closed))
+    assert github["description"] == "Closed"
+
+
+def test_a_rules_when_met_by_its_kinds_default_lets_its_defaults_fill() -> None:
+    private = {"path": "github.visibility", "const": "private"}
+    configs = {
+        "handle": "configs",
+        "match": {"kind": "repository_config", "when": [private]},
+        "writable": ["*"],
+        "defaults": [{"path": "github.topics", "value": ["internal"]}],
+    }
+    config = written("repository_config", "api")
+    repo = written("repository", "api", github={"name": "api"}, config=policy("p", config, configs))
+    org, found = read(organization(repositories=[repo]))
+    [api] = [c.built for c in org.children]
+    [built] = [c.built for c in api.children]
+    assert (built.placed.spec.github.topics, found) == (("internal",), [])
+
+
+def test_a_policy_above_lets_a_default_fill_where_its_rule_matches_the_object_as_written() -> None:
+    closed = [{"path": "github.privacy", "const": "closed"}]
+    outer = {"handle": "closed", "match": {"kind": "team", "when": closed}, "writable": ["*"]}
+    inner = defaulted({"path": "github.description", "value": "Ours"})
+
+    def wrapped(**github: Any) -> dict[str, Any]:
+        return policy("outer", policy("inner", team("devs", **github), inner), outer, DELEGATION)
+
+    github, found = a_team(wrapped(privacy="closed"))
+    assert (github["description"], found) == ("Ours", [])
+    github, found = a_team(wrapped(privacy="secret"))
+    assert github["description"] is None
+    assert any("isn't filled with" in summary and "policy outer" in summary for _, summary in found)
+
+
+def test_a_default_never_meets_the_when_of_the_policy_above_that_lets_it_fill() -> None:
+    closed = [{"path": "github.privacy", "const": "closed"}]
+    outer = {"handle": "closed", "match": {"kind": "team", "when": closed}, "writable": ["*"]}
+    closing = defaulted({"path": "github.privacy", "value": "closed"})
+    wrapped = policy("outer", policy("inner", team("devs"), closing), outer, DELEGATION)
+    github, found = a_team(wrapped)
+    assert github["privacy"] is None
+    assert any(
+        "github.privacy isn't filled with" in summary and "policy outer" in summary
+        for _, summary in found
+    )
