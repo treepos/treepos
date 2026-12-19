@@ -224,6 +224,12 @@ computes where a relative path should land and requires exactly that, or a refus
 leaves the repo or names a folder. Compare values as JSON where Python's `==` would blur types
 (`True == 1`).
 
+For what must hold over any sequence of changes, write a state machine
+(`hypothesis.stateful.RuleBasedStateMachine`): each rule a change, and each invariant what holds
+after every one. `tests/scenarios/test_converging.py` changes a tree, or GitHub by hand, and plans
+and applies after each change. As each step runs a whole plan and apply, it runs fewer examples than
+the profile's.
+
 **The default profile, in `tests/conftest.py`, runs the same examples every time**, with no
 deadline, so a slow runner never fails a test that passes elsewhere. `HYPOTHESIS_PROFILE=explore`
 searches afresh with many more examples; run it after changing what a property tests. Keep inputs
