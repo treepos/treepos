@@ -5,6 +5,7 @@ from typing import Any
 from tests.support.org import organization
 from tests.support.people import people
 from tests.support.repo import RUN
+from tests.support.stub_kinds import kinds
 from tests.support.trees import member_list, team
 from tests.support.walk import built_ok
 
@@ -14,7 +15,14 @@ from treepos.github.team.nesting import privacy
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team_member.model import TeamMember
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
+from treepos.kinds.organization import ORGANIZATION
+from treepos.kinds.people import PEOPLE
+from treepos.kinds.team import TEAM
 from treepos.kinds.team.desired import desired
+
+KINDS = kinds(TEAM, ORGANIZATION, PEOPLE, ACCOUNT, MEMBER_SOURCE_LIST)
 
 
 def wanted(
@@ -27,7 +35,8 @@ def wanted(
             teams=list(teams),
             suspended=list(suspended),
             **with_people,
-        )
+        ),
+        KINDS,
     )
     each = [child.built for child in tree.children if child.built.placed.definition.name == "team"]
     return [w for t in each for w in desired(t, DesiredContext(tree=tree, run=RUN))]

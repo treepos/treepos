@@ -2,16 +2,22 @@
 
 from typing import Any
 
-from tests.support.org import organization
-from tests.support.trees import policy, team
-from tests.support.walk import built
+from tests.support.stub_kinds import kinds
+from tests.support.trees import policy
+from tests.support.walk import built, written
 
 from treepos.core.codes import Code
 from treepos.phases.compile.tree import check_tree
 
+KINDS = kinds()
+
+
+def team(handle: str) -> dict[str, Any]:
+    return written("team", handle)
+
 
 def checked(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
-    org, _ = built(organization(teams=list(teams)))  # whatever the policies' bounds find
+    org, _ = built(written("organization", "acme", teams=list(teams)), KINDS)  # bounds aside
     assert org is not None
     return [
         (f.code, str(f.at), f.summary) for f in check_tree(org) if f.code is Code.DUPLICATE_ENTRY
