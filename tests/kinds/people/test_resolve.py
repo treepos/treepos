@@ -1,13 +1,18 @@
 """Handles in config read through the registry: retired ones dropped, unknown ones errors, and
 the accounts a list keeps once its exclusions are taken out."""
 
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built, written
 
 from treepos.core.paths import FieldPath
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.people import PEOPLE
 from treepos.kinds.people.registry import Registry, registry
 from treepos.kinds.people.resolve import accounts, excluded, in_order, kept, unresolved
 
-PEOPLE, _ = built(
+KINDS = kinds(PEOPLE, ACCOUNT)
+
+ACME_PEOPLE, _ = built(
     written(
         "people",
         "acme-people",
@@ -17,7 +22,8 @@ PEOPLE, _ = built(
             written("account", "cy", id=3),
         ],
         retired=[written("account", "hank", id=9)],
-    )
+    ),
+    KINDS,
 )
 
 
@@ -26,8 +32,8 @@ def member_at(index: int) -> FieldPath:
 
 
 def names() -> Registry:
-    assert PEOPLE is not None
-    return registry(PEOPLE)
+    assert ACME_PEOPLE is not None
+    return registry(ACME_PEOPLE)
 
 
 def found(handles: list[str], quiet: frozenset[str] = frozenset()) -> list[tuple[str, str]]:

@@ -2,16 +2,21 @@
 
 from typing import Any
 
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built, written
 
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.people import PEOPLE
 from treepos.kinds.people.registry import named_by, registry, whole
+
+KINDS = kinds(PEOPLE, ACCOUNT)
 
 
 def account(handle: str, id: int, **spec: Any) -> dict[str, Any]:
     return written("account", handle, id=id, **spec)
 
 
-PEOPLE, _ = built(
+ACME_PEOPLE, _ = built(
     written(
         "people",
         "acme-people",
@@ -20,19 +25,20 @@ PEOPLE, _ = built(
             account("bob", 2),
         ],
         retired=[account("hank", 9, aliases=["henry"])],
-    )
+    ),
+    KINDS,
 )
 
 
 def test_a_handle_or_an_alias_names_its_accounts_id() -> None:
-    assert PEOPLE is not None
-    names = registry(PEOPLE)
+    assert ACME_PEOPLE is not None
+    names = registry(ACME_PEOPLE)
     assert (names.account("alice"), names.account("ally"), names.account("bob")) == (1, 1, 2)
 
 
 def test_a_retired_handle_or_alias_names_no_account_and_is_known_as_retired() -> None:
-    assert PEOPLE is not None
-    names = registry(PEOPLE)
+    assert ACME_PEOPLE is not None
+    names = registry(ACME_PEOPLE)
     assert [names.account(h) for h in ("hank", "henry")] == [None, None]
     assert [names.retired(h) for h in ("hank", "henry", "alice", "nobody")] == [
         True,
@@ -43,22 +49,24 @@ def test_a_retired_handle_or_alias_names_no_account_and_is_known_as_retired() ->
 
 
 def test_a_registry_is_whole_when_every_account_it_lists_was_built() -> None:
-    assert PEOPLE is not None
-    assert whole(PEOPLE)
-    broken, _ = built(written("people", "acme-people", accounts=[account("alice", 1), {"x": 1}]))
+    assert ACME_PEOPLE is not None
+    assert whole(ACME_PEOPLE)
+    broken, _ = built(
+        written("people", "acme-people", accounts=[account("alice", 1), {"x": 1}]), KINDS
+    )
     assert broken is not None
     assert not whole(broken)
 
 
 def test_names_are_the_accounts_they_name_retired_or_not() -> None:
-    assert PEOPLE is not None
+    assert ACME_PEOPLE is not None
     names = frozenset({"ally", "henry", "nobody"})
-    assert named_by(PEOPLE, names) == (frozenset({1, 9}), frozenset({"ally", "henry"}))
+    assert named_by(ACME_PEOPLE, names) == (frozenset({1, 9}), frozenset({"ally", "henry"}))
 
 
 def test_a_name_given_to_two_accounts_names_both() -> None:
     accounts = [account("will", 1), account("x", 5, aliases=["will"])]
-    twice, _ = built(written("people", "acme-people", accounts=accounts))
+    twice, _ = built(written("people", "acme-people", accounts=accounts), KINDS)
     assert twice is not None
     named = named_by(twice, frozenset({"will"}))
     assert named == (frozenset({1, 5}), frozenset({"will"}))

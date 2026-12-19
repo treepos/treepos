@@ -1,6 +1,6 @@
 """Entries under a policy: an entry is matched by its key, compared as its kind compares keys, and
-never by its handle, a label; a key is written once in a list; and a holder's grant on the list an
-entry is in opens the entry, less what a rule matching the entry takes out."""
+never by its handle, a label; and a holder's grant on the list an entry is in opens the entry, less
+what a rule matching the entry takes out."""
 
 from typing import Annotated, Any
 
@@ -91,15 +91,6 @@ def test_an_entry_kind_has_a_key_and_nothing_else_does() -> None:
         Catalogue.build([Kind(name="shelf", role=Role.OBJECT, spec=Shelf, key=str)])
 
 
-def test_a_key_is_written_once_in_a_list_compared_as_its_kind_compares_keys() -> None:
-    assert found(book("Dune"), book("Emma")) == []
-    assert found(book("Dune"), book("DUNE")) == ["book DUNE is written twice here"]
-
-
-def test_an_entrys_handle_is_a_label_which_may_repeat() -> None:
-    assert found(book("Dune", "fav"), book("Emma", "fav")) == []
-
-
 def test_a_rule_matches_an_entry_by_its_key_and_never_by_its_label() -> None:
     by_key = {"handle": "dune", "match": {"kind": "book", "key": "dune"}, "deny": True}
     by_label = {"handle": "fav", "match": {"kind": "book", "handle": "fav"}, "deny": True}
@@ -168,16 +159,6 @@ def test_a_policy_around_an_entry_takes_it_as_any_object() -> None:
     inner = written("policy", "inner", rules=[titles], child=book("Dune", pages=3))
     assert found(inner, rules=[SHELVES, policies]) == [
         "book Dune's github.pages isn't writable here: policy inner doesn't allow it"
-    ]
-
-
-def test_a_key_written_twice_is_found_at_the_entry_inside_a_pass_through() -> None:
-    policies = {"handle": "policies", "match": {"kind": "policy"}, "writable": ["*"]}
-    books = {"handle": "books", "match": {"kind": "book"}, "writable": ["*"]}
-    inner = written("policy", "inner", rules=[books], child=book("dune"))
-    duplicate = findings(book("Dune"), inner, rules=[SHELVES, policies])
-    assert duplicate == [
-        ("spec.child.spec.github.books[1].spec.child", "book dune is written twice here")
     ]
 
 

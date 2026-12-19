@@ -4,11 +4,17 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.people import people
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built, built_codes, built_ok, written
 
 from treepos.core.codes import Code
 from treepos.framework.tree import TreeContext
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.organization.tree_check import tree_check
+from treepos.kinds.people import PEOPLE
+
+KINDS = kinds(ORGANIZATION, PEOPLE, ACCOUNT)
 
 
 def problems(
@@ -25,7 +31,8 @@ def problems(
             break_glass=list(break_glass),
             suspended=list(suspended),
             **with_people,
-        )
+        ),
+        KINDS,
     )
     return [
         (p.code.value, str(p.at), next(iter(p.params.values()), ""))
@@ -115,8 +122,10 @@ def test_an_unknown_break_glass_owner_is_an_error_where_each_names_them() -> Non
 def test_a_registry_that_couldnt_be_built_holds_the_org_and_says_nothing_more() -> None:
     broken = written("people", "acme-people", accounts=[written("account", "will", id=0)])
     document = organization(github={"members": ["will"]}, people=broken)
-    org, _ = built(document)
-    assert built_codes(document) == [("spec.people.spec.accounts[0].spec.id", Code.SCHEMA_INVALID)]
+    org, _ = built(document, KINDS)
+    assert built_codes(document, KINDS) == [
+        ("spec.people.spec.accounts[0].spec.id", Code.SCHEMA_INVALID)
+    ]
     assert org is not None
     assert list(tree_check(org, TreeContext(tree=org))) == []
 

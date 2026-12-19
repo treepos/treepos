@@ -4,11 +4,23 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built_codes, built_ok, written
 
 from treepos.core.codes import Code
+from treepos.framework.kind import Kind, Role
 from treepos.framework.sets import READ_ONCE
+from treepos.framework.spec import Spec
+from treepos.kinds.team import TEAM
 from treepos.kinds.team.spec import TeamSpec
+
+
+class Group(Spec):  # a member source, standing in for the ones that ship
+    group: str
+
+
+GROUP = Kind(name="member_source/group", role=Role.VALUE, spec=Group)
+KINDS = kinds(TEAM, GROUP)
 
 
 def spec(**github: Any) -> TeamSpec:
@@ -25,17 +37,19 @@ def test_only_a_name_is_required_and_the_rest_default() -> None:
     )
 
 
-def test_its_members_default_to_an_empty_list() -> None:
-    team = built_ok(written("team", "devs", github={"name": "devs"}))
+def test_its_members_default_to_a_list_with_nothing_written() -> None:
+    team = built_ok(written("team", "devs", github={"name": "devs"}), KINDS)
     [members] = team.children
-    assert members.built.placed.definition.name == "member_source/list"
-    assert members.built.placed.spec.members == ()
+    assert (members.built.placed.definition.name, members.built.placed.spec) == (
+        "member_source/list",
+        Spec(),
+    )
 
 
 def test_its_members_are_read_from_the_member_source_it_names() -> None:
-    members = written("member_source/list", exclude=["alice"])
-    team = built_ok(written("team", "devs", github={"name": "devs", "members": members}))
-    assert team.children[0].built.placed.spec.exclude == ("alice",)
+    members = written("member_source/group", group="platform")
+    team = built_ok(written("team", "devs", github={"name": "devs", "members": members}), KINDS)
+    assert team.children[0].built.placed.spec == Group(group="platform")
 
 
 def test_a_team_with_a_parent_is_closed_as_github_nests_no_secret_team() -> None:
@@ -70,7 +84,7 @@ def test_a_team_is_never_its_own_parent() -> None:
 def test_its_members_are_a_member_source_and_nothing_else() -> None:
     members = written("revision/branch", name="main")
     team = written("team", "devs", github={"name": "devs", "members": members})
-    assert built_codes(team) == [("spec.github.members", Code.SCHEMA_INVALID)]
+    assert built_codes(team, KINDS) == [("spec.github.members", Code.SCHEMA_INVALID)]
 
 
 def test_a_former_name_written_again_exactly_is_read_once() -> None:
