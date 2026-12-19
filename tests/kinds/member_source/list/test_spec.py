@@ -4,13 +4,21 @@ import pytest
 from pydantic import ValidationError
 from tests.support.org import organization
 from tests.support.people import people
-from tests.support.trees import member_list, team
-from tests.support.walk import built_ok
+from tests.support.stub_kinds import kinds
+from tests.support.trees import member_list
+from tests.support.walk import built_ok, written
 
 from treepos.framework.sets import READ_ONCE
 from treepos.framework.tree import TreeContext
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.member_source import MEMBER_SOURCE
+from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
 from treepos.kinds.member_source.list.spec import ListSpec
+from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.organization.people import tree_org
+from treepos.kinds.people import PEOPLE
+
+KINDS = kinds(ORGANIZATION, PEOPLE, ACCOUNT, MEMBER_SOURCE, MEMBER_SOURCE_LIST)
 
 
 def test_members_and_exclusions_default_empty() -> None:
@@ -40,13 +48,15 @@ def test_members_are_a_set_of_handles(spec: dict[str, list[str]], problem: str) 
 
 
 def test_its_accounts_are_those_its_org_keeps_of_what_it_names_and_excludes() -> None:
+    members = member_list(["bob", "will", "alice", "ally"], ["alice"])
     tree = built_ok(
         organization(
             github={"members": ["will", "alice", "bob"]},
-            teams=[team("devs", members=member_list(["bob", "will", "alice", "ally"], ["alice"]))],
+            teams=[written("team", "devs", github={"members": members})],
             suspended=[3],
             people=people(),
-        )
+        ),
+        KINDS,
     )
     context = TreeContext(tree=tree)
     found = tree_org(context)
