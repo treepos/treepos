@@ -1,0 +1,5 @@
+# Nobody declares api any more, so it's archived, and the teams with access to it keep it, as an
+# archived repo keeps its teams' access (unverified): no access is revoked.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: [repository, team_access]}

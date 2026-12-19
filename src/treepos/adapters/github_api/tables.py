@@ -9,6 +9,7 @@ from treepos.adapters.github_api.githubkit_api.org_members import OrgMembersClie
 from treepos.adapters.github_api.githubkit_api.organization import OrgClient
 from treepos.adapters.github_api.githubkit_api.repos import ReposClient
 from treepos.adapters.github_api.githubkit_api.rulesets import RulesetsClient
+from treepos.adapters.github_api.githubkit_api.team_access import TeamAccessClient
 from treepos.adapters.github_api.githubkit_api.team_members import TeamMembersClient
 from treepos.adapters.github_api.githubkit_api.teams import TeamsClient
 from treepos.adapters.github_api.githubkit_api.transport import Transport
@@ -17,6 +18,7 @@ from treepos.adapters.github_api.org_members import OrgMembersReader, OrgMembers
 from treepos.adapters.github_api.organization import OrgReader, OrgWriter
 from treepos.adapters.github_api.repos import AloneReads, ReposReader, ReposWriter
 from treepos.adapters.github_api.rulesets import RulesetsReader, RulesetsWriter
+from treepos.adapters.github_api.team_access import TeamAccessReader, TeamAccessWriter
 from treepos.adapters.github_api.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.github_api.teams import TeamsReader, TeamsWriter
 from treepos.github.type_names import (
@@ -26,6 +28,7 @@ from treepos.github.type_names import (
     REPOSITORY,
     RULESET,
     TEAM,
+    TEAM_ACCESS,
     TEAM_MEMBER,
 )
 from treepos.ports.github import Managed, Reader, Writer
@@ -52,6 +55,9 @@ def readers(
         TEAM: TeamsReader(TeamsClient(transport)),
         ORG_MEMBER: OrgMembersReader(OrgMembersClient(transport)),
         TEAM_MEMBER: TeamMembersReader(TeamMembersClient(transport)),
+        TEAM_ACCESS: TeamAccessReader(
+            TeamAccessClient(transport), repos.read, lambda repo: managed(REPOSITORY, repo), alone
+        ),
     }
 
 
@@ -65,4 +71,5 @@ def writers(transport: Transport, *, alone: AloneReads) -> Mapping[str, Writer[A
         TEAM: TeamsWriter(TeamsClient(transport)),
         ORG_MEMBER: OrgMembersWriter(OrgMembersClient(transport)),
         TEAM_MEMBER: TeamMembersWriter(TeamMembersClient(transport)),
+        TEAM_ACCESS: TeamAccessWriter(TeamAccessClient(transport)),
     }

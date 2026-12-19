@@ -31,10 +31,15 @@ def test_a_value_github_doesnt_take_is_refused(fields: dict[str, object]) -> Non
         RepositoryConfigSpec.model_validate(fields)
 
 
-@pytest.mark.parametrize("field", ["access", "tags", "environments", "deploy_keys"])
+@pytest.mark.parametrize("field", ["tags", "environments", "deploy_keys"])
 def test_a_setting_not_built_yet_is_refused_never_ignored(field: str) -> None:
     config = written("repository_config", "api", github={field: []})
     assert built_codes(config) == [(f"spec.github.{field}", Code.UNKNOWN_FIELD)]
+
+
+def test_collaborators_not_built_yet_are_refused_never_ignored() -> None:
+    config = written("repository_config", "api", github={"access": {"collaborators": []}})
+    assert built_codes(config) == [("spec.github.access.collaborators", Code.UNKNOWN_FIELD)]
 
 
 def test_a_repo_has_at_most_twenty_topics() -> None:

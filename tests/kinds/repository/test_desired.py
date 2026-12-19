@@ -13,6 +13,8 @@ from tests.support.walk import ACME, read_files, written
 from treepos.core.files import Branch, FileAt
 from treepos.core.paths import NodePath
 from treepos.framework.tree import DesiredContext, Wanted
+from treepos.github.team_access.model import TeamAccess
+from treepos.github.team_access.object_type import TEAM_ACCESS_TYPE
 from treepos.kinds.repository.desired import desired
 
 TOP = FileAt("org-tree", Branch("main"), ".treepos/org.yaml")
@@ -74,3 +76,19 @@ def test_a_repo_opens_its_configs_node_only_where_its_config_is_one(
 
 def test_a_repo_whose_written_config_wasnt_built_isnt_whole() -> None:
     assert not wanted(config=REF).whole  # docs.yaml doesn't exist
+
+
+def test_each_team_its_config_grants_access_is_wanted_by_slug_where_the_config_is() -> None:
+    access = written("team_access", github={"team": "Platform Devs", "role": "maintain"})
+    config = written("repository_config", "docs", github={"access": {"teams": [access]}})
+    repo = written("repository", "docs", github={"name": "Docs"}, config=config)
+    tree = read_files({TOP: json.dumps(organization(repositories=[repo]))}, TOP).value
+    assert tree is not None
+    ctx = DesiredContext(tree=tree, run=RUN)
+    [docs] = ctx.of_kind("repository")
+    [_, granted] = desired(docs, ctx)
+    assert (granted.type, granted.model, granted.node) == (
+        TEAM_ACCESS_TYPE,
+        TeamAccess("Docs", "platform-devs", "maintain"),
+        ACME,
+    )

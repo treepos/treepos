@@ -1,0 +1,5 @@
+# api is renamed gateway, and team devs Developers, each under its previous name: devs's access
+# follows both, so nothing is granted or revoked, and ops is granted its own on the new name.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: [team_access]}

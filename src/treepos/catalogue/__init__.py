@@ -11,6 +11,7 @@ from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.repository.object_type import REPOSITORY_TYPE
 from treepos.github.ruleset.object_type import RULESET_TYPE
 from treepos.github.team.object_type import TEAM_TYPE
+from treepos.github.team_access.object_type import TEAM_ACCESS_TYPE
 from treepos.github.team_member.object_type import TEAM_MEMBER_TYPE
 from treepos.kinds.account import ACCOUNT
 from treepos.kinds.branch_rule import BRANCH_RULE
@@ -30,6 +31,7 @@ from treepos.kinds.revision import REVISION
 from treepos.kinds.revision.branch import REVISION_BRANCH
 from treepos.kinds.revision.commit import REVISION_COMMIT
 from treepos.kinds.team import TEAM
+from treepos.kinds.team_access import TEAM_ACCESS
 
 CATALOGUE = Catalogue.build(
     [
@@ -51,6 +53,7 @@ CATALOGUE = Catalogue.build(
         REVISION_BRANCH,
         REVISION_COMMIT,
         TEAM,
+        TEAM_ACCESS,
     ]
 )
 
@@ -64,5 +67,6 @@ OBJECT_TYPES: Mapping[str, ObjectType[Any, Any]] = {
         TEAM_TYPE,
         ORG_MEMBER_TYPE,
         TEAM_MEMBER_TYPE,
+        TEAM_ACCESS_TYPE,
     )
 }

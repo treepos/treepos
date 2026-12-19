@@ -4,14 +4,14 @@ Interim, and GitHub-shaped: each org by login, with its plan, GitHub Free unless
 where the account can't see it, its settings, GitHub's for a new org unless written, its teams as
 GitHub keeps them, a parent written before its children and each with its members as GitHub holds
 them, the org's members and invitees, each by account ID, its repos, each with its ID, settings,
-provider settings and custom property values, as GitHub shows them, and the custom properties it
-defines. A repo's ID is written, since its marks name an owner by its ID; a team's isn't. Each team
-is made, and the custom properties defined, through the in-memory GitHub's own writers, so a state
-GitHub couldn't hold is refused, and each team given GitHub's next ID, as GitHub would; an account
-listed twice in the org or in a team, or in a team and not the org, is refused too, and so are two
-repos with one name or ID. A state is written back in the same form, from the same models, so
-what's written is what GitHub would hold. The text is parsed and written by the functions a
-caller gives, as no adapter imports another."""
+provider settings, custom property values and teams' access, each team by slug, as GitHub shows
+them, and the custom properties it defines. A repo's ID is written, since its marks name an owner by
+its ID; a team's isn't. Each team is made, and the custom properties defined, through the in-memory
+GitHub's own writers, so a state GitHub couldn't hold is refused, and each team given GitHub's next
+ID, as GitHub would; an account listed twice in the org or in a team, or in a team and not the org,
+is refused too, and so are two repos with one name or ID. A state is written back in the same form,
+from the same models, so what's written is what GitHub would hold. The text is parsed and written by
+the functions a caller gives, as no adapter imports another."""
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict
@@ -40,6 +40,8 @@ from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam
 from treepos.github.team.provider import Notification
 from treepos.github.team.slug import slug
+from treepos.github.team_access.model import Role as AccessRole
+from treepos.github.team_access.model import TeamAccess
 from treepos.github.team_member.model import Role as TeamRole
 from treepos.github.team_member.model import TeamMember
 from treepos.github.values.account_id import AccountId
@@ -97,6 +99,14 @@ class _Ruleset(BaseModel):
     enforcement: str = "active"
 
 
+class _RepoTeam(BaseModel):
+    """A team's access to a repo: the team by slug, and its role."""
+
+    model_config = STRICT
+    team: str
+    role: AccessRole
+
+
 class _RepoOwn(BaseModel):
     model_config = STRICT
     id: Annotated[int, Field(ge=1)]  # GitHub's, which marks name an owner by, so it's kept
@@ -106,6 +116,7 @@ class _RepoOwn(BaseModel):
     archived: bool = False
     properties: Mapping[str, str | Many[str]] = {}  # its custom property values
     rulesets: Many[_Ruleset] = ()  # its branch rulesets
+    teams: Many[_RepoTeam] = ()  # the teams with access to it
 
 
 class _Repo(ProviderSettings, _RepoOwn):
@@ -199,6 +210,8 @@ def load(text: str, *, file: str, parse: Parse) -> MemoryGitHub:
             github.seed_team_members(org, in_teams)
             github.seed_repos(org, repos)
             _seed_rulesets(github, org, settings.repos)
+            granted = (TeamAccess(r.name, t.team, t.role) for r in settings.repos for t in r.teams)
+            github.seed_team_access(org, granted)
             defined = (
                 Definition(n, **p.model_dump()) for n, p in settings.custom_properties.items()
             )
@@ -251,7 +264,7 @@ def _at(file: str, line: int | None) -> str:
 def dump(github: MemoryGitHub, *, emit: Emit) -> str:
     """`github`'s state as a live-state file, as `emit` writes it: each org's plan where it isn't
     GitHub Free, its teams, a parent before its children, each with its members, the org's members
-    and invitees, its repos and the custom properties it defines.
+    and invitees, its repos, each with its teams' access, and the custom properties it defines.
 
     A team's ID isn't written: loading gives each GitHub's next, in the order written. A repo's
     is, since a repo's marks name an owner by its ID.
@@ -262,6 +275,7 @@ def dump(github: MemoryGitHub, *, emit: Emit) -> str:
 
 def _org(github: MemoryGitHub, org: str) -> _Org:
     in_teams = github.held_team_members(org)  # as GitHub holds them, so a load gives them back
+    granted = github.held_team_access(org)
     return _Org(
         plan=github.plan(org),
         **_settings_of(github, org),
@@ -299,6 +313,9 @@ def _org(github: MemoryGitHub, org: str) -> _Org:
                         enforcement=r.enforcement,
                     )
                     for r in github.rulesets(org).get(repo.id or 0, {}).values()
+                ),
+                teams=tuple(
+                    _RepoTeam(team=a.team, role=a.role) for a in granted if a.repo == repo.name
                 ),
                 **repo.provider.model_dump(),
             )

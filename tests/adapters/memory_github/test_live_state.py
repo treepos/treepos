@@ -19,6 +19,7 @@ from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
+from treepos.github.team_access.model import TeamAccess
 from treepos.github.team_member.model import ROLES as TEAM_ROLES
 from treepos.github.team_member.model import TeamMember
 from treepos.ports.github import WriteRefused
@@ -131,11 +132,12 @@ def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | Non
 
 def held(github: MemoryGitHub) -> tuple[object, ...]:
     """Each org's teams, members, team members as GitHub holds them, repos and custom properties,
-    whatever order they're kept in."""
+    and teams' access to repos, whatever order they're kept in."""
     members = {org: github.members(org) for org in github.orgs}
     in_teams = {org: set(github.held_team_members(org)) for org in github.orgs}
     repos = {org: (github.repos(org), github.properties(org)) for org in github.orgs}
-    return team_names(github), members, in_teams, repos
+    access = {org: set(github.held_team_access(org)) for org in github.orgs}
+    return team_names(github), members, in_teams, repos, access
 
 
 def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said() -> None:
@@ -408,3 +410,39 @@ def test_an_orgs_settings_read_back_as_they_were_written() -> None:
     github = load(ORG_SETTINGS, file="github.yaml", parse=parse)
     written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
     assert written.settings("acme") == github.settings("acme")
+
+
+ACCESS = """orgs:
+  acme:
+    teams:
+      - {name: devs, privacy: closed}
+    repos:
+      - id: 9
+        name: api
+        teams: [{team: devs, role: maintain}]
+"""
+
+
+def test_each_repos_teams_access_is_read_by_the_teams_slug() -> None:
+    github = load(ACCESS, file="github.yaml", parse=parse)
+    assert github.held_team_access("acme") == [TeamAccess("api", "devs", "maintain")]
+
+
+def test_each_repos_teams_access_reads_back_as_it_was_written() -> None:
+    github = load(ACCESS, file="github.yaml", parse=parse)
+    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
+
+
+@pytest.mark.parametrize(
+    ("teams", "says"),
+    [
+        ("[{team: ops, role: read}]", "team ops or repo api isn't there"),
+        ("[{team: devs, role: read}, {team: devs, role: write}]", "devs has access to api twice"),
+        ("[{team: devs, role: pull}]", "role"),
+    ],
+    ids=["a team not there", "a team twice", "a role GitHub reads as none"],
+)
+def test_access_github_couldnt_hold_is_refused(teams: str, says: str) -> None:
+    state = ACCESS.replace("[{team: devs, role: maintain}]", teams)
+    with pytest.raises(LiveStateError, match=says):
+        load(state, file="github.yaml", parse=parse)

@@ -112,7 +112,7 @@ same names, though no run has tried one yet.
 | Organization: Administration | Read and write | Reads and sets the org's settings, such as its base permission and who may create repos |
 | Organization: Members | Read and write | Reads and sets the org's members, their invitations and its teams |
 | Organization: Custom properties | Admin | Defines the properties that mark each repo as the tree's |
-| Repository: Administration | Read and write | Makes, updates and archives repos |
+| Repository: Administration | Read and write | Makes, updates and archives repos, and gives teams access to them |
 | Repository: Custom properties | Read and write | Writes each repo's marks |
 | Repository: Contents | Read | Reads a ref's file, branch and commits in another repo |
 | Repository: Metadata | Read | Lists repos; GitHub grants it with any other |

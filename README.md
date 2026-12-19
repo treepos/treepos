@@ -6,11 +6,11 @@ branch of the tree can be handed to the team that owns it, who can hand part of 
 turn. A **runner** repo reads the tree from files in GitHub and makes GitHub match it.
 
 > **Status: pre-alpha.** This repository is the `treepos` command-line tool. So far it plans an
-> org's settings, teams, members and team members, its repos, and the custom properties that mark
-> them, against live GitHub or a live-state file, and applies a plan to either. Its files are read
-> from the top file's folder, and refs into other repos from GitHub, once a run signs in to it, a
-> pinned commit only where it's on a branch of its repo. Who can read and write what those refs
-> bring in isn't checked yet.
+> org's settings, teams, members and team members, its repos, their branch rules and the teams with
+> access to them, and the custom properties that mark them, against live GitHub or a live-state
+> file, and applies a plan to either. Its files are read from the top file's folder, and refs into
+> other repos from GitHub, once a run signs in to it, a pinned commit only where it's on a branch
+> of its repo. Who can read and write what those refs bring in isn't checked yet.
 
 > **Warning: config is the whole org.** A plan archives every repo the tree doesn't declare and
 > marks it removed, never deleting it. The one repo it spares is the runner repo, and only when

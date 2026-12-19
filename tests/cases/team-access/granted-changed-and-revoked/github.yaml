@@ -1,0 +1,16 @@
+orgs:
+  acme:
+    default_repository_permission: none
+    members_can_create_repositories: false
+    members_can_create_public_repositories: false
+    members_can_create_private_repositories: false
+    members:
+      - {id: 1, role: owner}
+    teams:
+      - {name: devs, privacy: closed}
+      - {name: ops, privacy: closed}
+      - {name: qa, privacy: closed}
+    custom_properties: {treepos_handle: {value_type: string}, treepos_marks: {value_type: single_select, allowed_values: ["1"]}, treepos_owner: {value_type: string}, treepos_status: {value_type: single_select, allowed_values: [managed, removed]}}
+    repos:
+      - {id: 812044, name: acme-runner, properties: {treepos_owner: org, treepos_handle: acme-runner, treepos_status: managed, treepos_marks: "1"}}
+      - {id: 812045, name: api, properties: {treepos_owner: org, treepos_handle: api, treepos_status: managed, treepos_marks: "1"}, teams: [{team: devs, role: write}, {team: qa, role: admin}]}
