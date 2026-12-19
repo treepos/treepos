@@ -11,6 +11,7 @@ from tests.support.fake_github_api.organization import FakeOrgApi
 from tests.support.fake_github_api.repos import FakeReposApi
 from tests.support.fake_github_api.rulesets import FakeRulesetsApi
 from tests.support.fake_github_api.shared import SharedFake
+from tests.support.fake_github_api.team_access import FakeTeamAccessApi
 from tests.support.fake_github_api.team_members import FakeTeamMembersApi
 from tests.support.fake_github_api.teams import FakeTeamsApi
 from treepos.adapters.github_api.api.organization import OrgData
@@ -18,6 +19,7 @@ from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 from treepos.adapters.github_api.api.rulesets import RulesetData
+from treepos.adapters.github_api.api.team_access import TeamRepoData
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.core.json import JSON
@@ -41,6 +43,7 @@ class FakeGitHubApi:
         self._mark_properties_fake = FakeMarkPropertiesApi(self.shared)
         self._org_fake = FakeOrgApi(self.shared)
         self._rulesets_fake = FakeRulesetsApi(self.shared)
+        self._team_access_fake = FakeTeamAccessApi(self.shared)
 
     def teams(self, org: str) -> list[TeamData]:
         return self.shared.teams(org)
@@ -156,3 +159,15 @@ class FakeGitHubApi:
 
     def delete_ruleset(self, org: str, repo: str, ruleset_id: int) -> None:
         self._rulesets_fake.delete_ruleset(org, repo, ruleset_id)
+
+    def lists_role_as(self, org: str, team: str, repo: str, role: str | None) -> None:
+        self._team_access_fake.lists_role_as(org, team, repo, role)
+
+    def team_repos(self, org: str, slug: str) -> list[TeamRepoData]:
+        return self._team_access_fake.team_repos(org, slug)
+
+    def set_team_repo(self, org: str, slug: str, repo: str, permission: str) -> None:
+        self._team_access_fake.set_team_repo(org, slug, repo, permission)
+
+    def remove_team_repo(self, org: str, slug: str, repo: str) -> None:
+        self._team_access_fake.remove_team_repo(org, slug, repo)

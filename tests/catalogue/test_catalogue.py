@@ -12,6 +12,7 @@ from treepos.github.ruleset.model import Ruleset
 from treepos.github.ruleset.operations import CreateRuleset
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam
+from treepos.github.team_access.operations import Grant
 from treepos.github.team_member.operations import Add
 
 # One operation of each object type, so a type added to the catalogue is made to add its own.
@@ -22,6 +23,7 @@ OPERATIONS: dict[str, Any] = {
     "team": CreateTeam(Team(name="devs", privacy="closed")),
     "org_member": Invite(7, "member"),
     "team_member": Add("devs", 7),
+    "team_access": Grant("docs", "devs", "write"),
     "ruleset": CreateRuleset(Ruleset("docs", "treepos branch: main", ("refs/heads/main",))),
 }
 

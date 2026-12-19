@@ -1,0 +1,33 @@
+kind: organization
+handle: acme
+spec:
+  github: {login: acme, owners: [will], members: [will]}
+  break_glass: [will]
+  people:
+    kind: people
+    handle: acme-people
+    spec:
+      accounts:
+        - {kind: account, handle: will, spec: {id: 1}}
+  teams:
+    - {kind: team, handle: devs, spec: {github: {name: devs, privacy: closed}}}
+    - {kind: team, handle: ops, spec: {github: {name: ops, privacy: closed}}}
+    - {kind: team, handle: qa, spec: {github: {name: qa, privacy: closed}}}
+  repositories:
+    - kind: repository
+      handle: acme-runner
+      spec:
+        github: {name: acme-runner}
+    - kind: repository
+      handle: api
+      spec:
+        github: {name: api}
+        config:
+          kind: repository_config
+          handle: api
+          spec:
+            github:
+              access:
+                teams:
+                  - {kind: team_access, spec: {github: {team: devs, role: maintain}}}
+                  - {kind: team_access, spec: {github: {team: ops, role: read}}}

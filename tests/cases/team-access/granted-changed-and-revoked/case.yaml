@@ -1,0 +1,5 @@
+# api's config gives devs maintain and ops read, while devs holds write and qa admin, granted by
+# hand: devs's role is changed, ops is granted its own, and qa's access is revoked.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 0
+about: {operations: [team_access]}

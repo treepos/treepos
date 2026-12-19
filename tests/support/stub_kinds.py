@@ -53,7 +53,12 @@ class _Repository(Spec):
     config: Annotated[Held | None, Holds("repository_config")] = None
 
 
+class _Access(Spec):
+    teams: Annotated[Many[Held], Holds("team_access")] = ()
+
+
 class _ConfigGitHub(Spec):
+    access: _Access = _Access()
     branches: Annotated[Many[Held], Holds("branch_rule")] = ()
 
 
@@ -81,6 +86,7 @@ STUBS = (
     Kind(name="repository", role=Role.OBJECT, spec=_Repository),
     Kind(name="repository_config", role=Role.OBJECT, spec=_Config, node_when=declares),
     Kind(name="team", role=Role.OBJECT, spec=_Team),
+    Kind(name="team_access", role=Role.ENTRY, spec=_Entry, key=_key),
 )
 
 

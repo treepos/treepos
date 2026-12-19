@@ -60,7 +60,7 @@ EXAMPLES: dict[str, Document] = {
         written(
             "repository_config",
             "demo",
-            github={"description": "A demo", "branches": []},
+            github={"description": "A demo", "access": {"teams": []}, "branches": []},
             teams=[team("qa", "will")],
             repositories=[],
         ),
@@ -77,6 +77,10 @@ EXAMPLES: dict[str, Document] = {
             github={"name": "main", "patterns": ["main"], "signed_commits": True},
         ),
         "A branch rule",
+    ),
+    # an entry, its identity its team: qa, which the config example declares
+    "team_access": described(
+        written("team_access", "qa", github={"team": "qa", "role": "maintain"}), "A team's access"
     ),
 }
 

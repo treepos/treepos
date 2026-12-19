@@ -286,6 +286,9 @@ NO_TEAM: dict[str, Callable[[FakeGitHubApi], object]] = {
     "delete": lambda api: api.delete_team(ORG, "ops"),
     "add a member": lambda api: api.set_team_membership(ORG, "ops", "user-2"),
     "remove a member": lambda api: api.remove_team_membership(ORG, "ops", "user-2"),
+    "its repos": lambda api: api.team_repos(ORG, "ops"),
+    "a role on a repo": lambda api: api.set_team_repo(ORG, "ops", "api", "pull"),
+    "access removed": lambda api: api.remove_team_repo(ORG, "ops", "api"),
 }
 
 
@@ -305,6 +308,8 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
     "create a ruleset": lambda api: api.create_ruleset(ORG, "web", BODY),
     "update a ruleset": lambda api: api.update_ruleset(ORG, "web", 1, BODY),
     "delete a ruleset": lambda api: api.delete_ruleset(ORG, "web", 1),
+    "a team's role": lambda api: api.set_team_repo(ORG, "eng", "web", "pull"),
+    "a team's access removed": lambda api: api.remove_team_repo(ORG, "eng", "web"),
 }
 
 
@@ -312,7 +317,7 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
 def test_a_call_naming_a_repo_that_isnt_there_is_a_404(
     call: Callable[[FakeGitHubApi], object],
 ) -> None:
-    assert status_of(lambda: call(fake(repos=[repo("api")], defined=VALUES))) == 404
+    assert status_of(lambda: call(fake(teams=[ENG], repos=[repo("api")], defined=VALUES))) == 404
 
 
 def test_a_repo_is_named_whatever_the_case() -> None:
@@ -340,6 +345,9 @@ REFUSED: dict[str, Callable[[FakeGitHubApi], object]] = {
         ORG, "eng", {"parent_team_id": 99}
     ),
     "a ruleset for no branches": lambda api: api.create_ruleset(ORG, "api", {"name": "x"}),
+    "a role by a name GitHub doesn't take": lambda api: api.set_team_repo(
+        ORG, "eng", "api", "read"
+    ),
 }
 
 
@@ -373,6 +381,20 @@ def test_a_ruleset_is_read_back_with_the_bypass_actors_and_enforcement_sent() ->
         "evaluate",
     )
     assert read.rules == {"deletion": {}, "pull_request": {"required_approving_review_count": 1}}
+
+
+def test_a_teams_role_is_read_back_by_the_name_github_reads_it_with() -> None:
+    api = fake(teams=[ENG], repos=[repo("api")])
+    api.set_team_repo(ORG, "eng", "api", "push")
+    [read] = api.team_repos(ORG, "eng")
+    assert read.role == "write"
+
+
+def test_a_teams_role_may_be_listed_as_any_name() -> None:
+    api = fake(teams=[ENG], repos=[repo("api")])
+    api.set_team_repo(ORG, "eng", "api", "push")
+    api.lists_role_as(ORG, "eng", "api", "release-manager")
+    assert [r.role for r in api.team_repos(ORG, "eng")] == ["release-manager"]
 
 
 # --- the in-memory GitHub's rules, which the fake leaves to it ----------------------------------
