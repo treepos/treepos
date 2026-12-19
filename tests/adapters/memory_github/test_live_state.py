@@ -21,7 +21,7 @@ from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.organization.settings import OWN
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PAIRED, ProviderSettings
-from treepos.github.team.model import Privacy, Team
+from treepos.github.team.model import PRIVACIES, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.github.team.provider import Notification
 from treepos.github.team_access.model import ROLES as ACCESS_ROLES
@@ -128,14 +128,6 @@ def test_a_value_wrong_on_a_later_line_is_reported_at_its_line() -> None:
         load(text, file="github.yaml", parse=parse)
 
 
-def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | None]]]:
-    """Each org's teams, whatever order they're kept in."""
-    return {
-        org: sorted((t.name, t.privacy, t.parent) for t in github.teams(org).values())
-        for org in github.orgs
-    }
-
-
 def held(github: MemoryGitHub) -> tuple[object, ...]:
     """Each org's plan and settings, teams with their settings, members, team members as GitHub
     holds them, repos and custom properties, and teams' access to repos, whatever order they're
@@ -186,9 +178,7 @@ def test_a_parent_is_written_before_its_children_whatever_order_they_were_made_i
 def test_a_name_yaml_would_read_otherwise_is_written_so_it_reads_back() -> None:
     github = MemoryGitHub(orgs=["acme"])
     TeamsWriter(github).run("acme", CreateTeam(Team(name='a: "b" # c', privacy="secret")))
-    assert team_names(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == {
-        "acme": [('a: "b" # c', "secret", None)]
-    }
+    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
 def test_no_orgs_are_written_and_read_back_as_none() -> None:
@@ -208,7 +198,6 @@ def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
 NAMES = st.text(st.characters(codec="utf-8"), min_size=1, max_size=12)
 VALUES_OF_A_PROPERTY = NAMES | st.lists(NAMES, max_size=3).map(tuple)
 TEXT = st.text(st.characters(codec="utf-8"), max_size=12)
-PRIVACIES: list[Privacy] = ["secret", "closed"]
 NOTIFICATIONS: list[Notification] = list(get_args(Notification.__value__))
 
 
@@ -301,7 +290,7 @@ REPO_PROVIDER = settings_of(
 REPO_NAMES = st.text(alphabet="abc.-_", min_size=1, max_size=8).filter(
     lambda n: n not in (".", "..") and not n.lower().endswith(".git")
 )
-VISIBILITIES: list[Visibility] = ["private", "public", "internal"]
+VISIBILITIES: list[Visibility] = list(get_args(Visibility.__value__))
 
 
 @given(states())
