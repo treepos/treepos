@@ -221,7 +221,7 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
                     name=draw(NAMES),
                     privacy=draw(st.sampled_from(PRIVACIES)),
                     parent=parent,
-                    description=draw(st.none() | NAMES),
+                    description=draw(st.none() | TEXT),
                     notification_setting=draw(st.none() | st.sampled_from(NOTIFICATIONS)),
                 )
                 operation = CreateTeam(team)
