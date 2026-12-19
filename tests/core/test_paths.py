@@ -1,5 +1,7 @@
 """Node and field paths."""
 
+import pytest
+
 from treepos.core.paths import FieldPath, NodePath
 
 
@@ -17,6 +19,13 @@ def test_a_node_is_above_those_below_it_and_not_itself_or_its_siblings() -> None
     assert not platform.is_above(NodePath(("acme", "platform-data")))
 
 
+@pytest.mark.parametrize("sibling", ["apps", "web"], ids=["before it", "after it"])
+def test_a_node_isnt_above_a_siblings_children_whichever_way_their_handles_sort(
+    sibling: str,
+) -> None:
+    assert not NodePath(("acme", "platform")).is_above(NodePath(("acme", sibling, "data")))
+
+
 def test_a_field_path_reads_as_it_is_written() -> None:
     assert str(FieldPath(("spec", "repositories", 0, "handle"))) == "spec.repositories[0].handle"
     assert str(FieldPath(("spec",)) / FieldPath(("github", "name"))) == "spec.github.name"
@@ -31,4 +40,5 @@ def test_a_field_path_is_a_json_pointer_with_its_keys_escaped() -> None:
 
 def test_a_fields_parent_is_the_path_without_its_last_part() -> None:
     assert FieldPath(("spec", "name")).parent == FieldPath(("spec",))
+    assert FieldPath(("spec", "github", "name")).parent == FieldPath(("spec", "github"))
     assert FieldPath().parent is None
