@@ -11,6 +11,7 @@ from tests.support.fake_github_api.shared import SharedFake
 from tests.support.fake_github_api.team_access import FakeTeamAccessApi
 from tests.support.github_data import team_data
 
+from treepos.adapters.github_api.api.team_access import RepoTeamData
 from treepos.adapters.github_api.repos import AloneReads
 from treepos.adapters.github_api.team_access import TeamAccessReader, TeamAccessWriter
 from treepos.github.repository.address import by_address
@@ -70,11 +71,27 @@ def test_a_role_is_written_by_the_name_github_takes_for_it(role: Role, sent: str
     assert api.shared.writes == [("set_team_repo", ORG, "devs", MANAGED, sent)]
 
 
-@pytest.mark.parametrize("listed", ["release-manager", None], ids=["a custom role", "none"])
-def test_a_role_treepos_cant_read_is_a_read_error_never_no_access(listed: str | None) -> None:
+def test_a_role_treepos_cant_read_is_a_read_error_never_no_access() -> None:
     api, reader, _ = adapters(granted=[WRITE])
-    api.lists_role_as(ORG, "devs", MANAGED, listed)
+    api.lists_role_as(ORG, "devs", MANAGED, "release-manager")  # a custom role
     with pytest.raises(ReadError, match="can't read"):
+        reader.read(ORG)
+
+
+class _ListingATeamTheOrgDoesnt(FakeTeamAccessApi):
+    def repo_teams(self, org: str, repo: str) -> list[RepoTeamData]:
+        return [RepoTeamData("ghosts", "push")]
+
+
+def test_a_team_the_repo_lists_and_the_org_doesnt_is_a_read_error() -> None:
+    shared = adapters()[0].shared
+    listing = _ListingATeamTheOrgDoesnt(shared)
+
+    def repos(org: str) -> dict[str, Repo]:
+        return by_address(shared.github.repos(org).values())
+
+    reader = TeamAccessReader(listing, repos, tree_manages, AloneReads())
+    with pytest.raises(ReadError, match="lists team ghosts, which the org doesn't"):
         reader.read(ORG)
 
 
@@ -88,7 +105,7 @@ def test_a_team_is_named_to_github_by_the_slug_github_gave_it() -> None:
 
 def test_a_failing_call_is_a_read_error() -> None:
     api, reader, _ = adapters(granted=[WRITE])
-    api.shared.fail(bad_gateway(), on=["team_repos"])
+    api.shared.fail(bad_gateway(), on=["repo_teams"])
     with pytest.raises(ReadError):
         reader.read(ORG)
 

@@ -19,7 +19,7 @@ from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
 from treepos.adapters.github_api.api.roles import InviteRole, MemberRole
 from treepos.adapters.github_api.api.rulesets import RulesetData
-from treepos.adapters.github_api.api.team_access import TeamRepoData
+from treepos.adapters.github_api.api.team_access import RepoTeamData
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.adapters.github_api.api.teams import TeamData
 from treepos.core.json import JSON
@@ -160,11 +160,11 @@ class FakeGitHubApi:
     def delete_ruleset(self, org: str, repo: str, ruleset_id: int) -> None:
         self._rulesets_fake.delete_ruleset(org, repo, ruleset_id)
 
-    def lists_role_as(self, org: str, team: str, repo: str, role: str | None) -> None:
+    def lists_role_as(self, org: str, team: str, repo: str, role: str) -> None:
         self._team_access_fake.lists_role_as(org, team, repo, role)
 
-    def team_repos(self, org: str, slug: str) -> list[TeamRepoData]:
-        return self._team_access_fake.team_repos(org, slug)
+    def repo_teams(self, org: str, repo: str) -> list[RepoTeamData]:
+        return self._team_access_fake.repo_teams(org, repo)
 
     def set_team_repo(self, org: str, slug: str, repo: str, permission: str) -> None:
         self._team_access_fake.set_team_repo(org, slug, repo, permission)

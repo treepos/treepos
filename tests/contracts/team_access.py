@@ -39,7 +39,7 @@ class TeamAccessContract(Settles):
         wanted = {f"{a.repo}/{a.team}": a for a in granted}
         self.settled(lambda: _equal(reader.read(self.org), wanted))
 
-    @pytest.mark.unverified  # each role is read by the name it's granted with
+    @pytest.mark.unverified  # each role is listed by the name GitHub takes for it
     def test_a_teams_access_is_read_by_repo_and_team_with_its_role(self) -> None:
         reader, _ = self.devs(TeamAccess(MANAGED, "devs", "write"))
         self.reads(reader, TeamAccess(MANAGED, "devs", "write"))

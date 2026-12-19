@@ -3,10 +3,10 @@
 import httpx
 import pytest
 import respx
-from tests.support.github_answers import API, repository, team
+from tests.support.github_answers import API, team
 from tests.support.githubkit_client import quick_transport, sent
 
-from treepos.adapters.github_api.api.team_access import TeamRepoData
+from treepos.adapters.github_api.api.team_access import RepoTeamData
 from treepos.adapters.github_api.githubkit_api.team_access import TeamAccessClient
 
 
@@ -16,15 +16,20 @@ def api() -> TeamAccessClient:
 
 
 @respx.mock
-def test_a_teams_repos_are_read_by_id_with_its_role_where_github_says(
-    api: TeamAccessClient,
-) -> None:
-    respx.get(f"{API}/orgs/acme/teams/devs/repos", params={"per_page": "100"}).mock(
+def test_a_repos_teams_are_read_by_slug_with_their_role(api: TeamAccessClient) -> None:
+    respx.get(f"{API}/repos/acme/api/teams", params={"per_page": "100"}).mock(
         return_value=httpx.Response(
-            200, json=[repository(9, "api", role_name="maintain"), repository(10, "docs")]
+            200,
+            json=[
+                team(1, "devs") | {"permission": "maintain"},
+                team(2, "ops") | {"permission": "pull"},
+            ],
         )
     )
-    assert api.team_repos("acme", "devs") == [TeamRepoData(9, "maintain"), TeamRepoData(10, None)]
+    assert api.repo_teams("acme", "api") == [
+        RepoTeamData("devs", "maintain"),
+        RepoTeamData("ops", "pull"),
+    ]
 
 
 @respx.mock

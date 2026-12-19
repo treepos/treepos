@@ -14,6 +14,7 @@ from tests.support.repo import VALUES, repo
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.team_access import RepoTeamData
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.core.json import JSON
 from treepos.github.mark_properties.model import Definition
@@ -286,7 +287,6 @@ NO_TEAM: dict[str, Callable[[FakeGitHubApi], object]] = {
     "delete": lambda api: api.delete_team(ORG, "ops"),
     "add a member": lambda api: api.set_team_membership(ORG, "ops", "user-2"),
     "remove a member": lambda api: api.remove_team_membership(ORG, "ops", "user-2"),
-    "its repos": lambda api: api.team_repos(ORG, "ops"),
     "a role on a repo": lambda api: api.set_team_repo(ORG, "ops", "api", "pull"),
     "access removed": lambda api: api.remove_team_repo(ORG, "ops", "api"),
 }
@@ -308,6 +308,7 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
     "create a ruleset": lambda api: api.create_ruleset(ORG, "web", BODY),
     "update a ruleset": lambda api: api.update_ruleset(ORG, "web", 1, BODY),
     "delete a ruleset": lambda api: api.delete_ruleset(ORG, "web", 1),
+    "its teams": lambda api: api.repo_teams(ORG, "web"),
     "a team's role": lambda api: api.set_team_repo(ORG, "eng", "web", "pull"),
     "a team's access removed": lambda api: api.remove_team_repo(ORG, "eng", "web"),
 }
@@ -383,18 +384,17 @@ def test_a_ruleset_is_read_back_with_the_bypass_actors_and_enforcement_sent() ->
     assert read.rules == {"deletion": {}, "pull_request": {"required_approving_review_count": 1}}
 
 
-def test_a_teams_role_is_read_back_by_the_name_github_reads_it_with() -> None:
+def test_a_teams_role_is_listed_on_the_repo_by_the_name_it_was_written_by() -> None:
     api = fake(teams=[ENG], repos=[repo("api")])
     api.set_team_repo(ORG, "eng", "api", "push")
-    [read] = api.team_repos(ORG, "eng")
-    assert read.role == "write"
+    assert api.repo_teams(ORG, "api") == [RepoTeamData("eng", "push")]
 
 
 def test_a_teams_role_may_be_listed_as_any_name() -> None:
     api = fake(teams=[ENG], repos=[repo("api")])
     api.set_team_repo(ORG, "eng", "api", "push")
     api.lists_role_as(ORG, "eng", "api", "release-manager")
-    assert [r.role for r in api.team_repos(ORG, "eng")] == ["release-manager"]
+    assert [r.permission for r in api.repo_teams(ORG, "api")] == ["release-manager"]
 
 
 # --- the in-memory GitHub's rules, which the fake leaves to it ----------------------------------

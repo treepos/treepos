@@ -8,16 +8,18 @@ from treepos.adapters.github_api.api.teams import TeamsListing
 
 
 @dataclass(frozen=True)
-class TeamRepoData:
-    """A repo a team has access to, as GitHub's REST API lists it."""
+class RepoTeamData:
+    """A team with access to a repo, as GitHub's REST API lists it."""
 
-    repo_id: int
-    role: str | None  # GitHub's name for the team's role on it, its `role_name`, where it says
+    slug: str
+    permission: (
+        str  # the team's role on the repo: pull, triage, push, maintain or admin, or another
+    )
 
 
 class TeamAccessApi(TeamsListing, Protocol):
-    def team_repos(self, org: str, slug: str) -> list[TeamRepoData]:
-        """Every repo the team has access to, every page."""
+    def repo_teams(self, org: str, repo: str) -> list[RepoTeamData]:
+        """Every team given access to the org's repo `repo` itself, every page."""
         ...
 
     def set_team_repo(self, org: str, slug: str, repo: str, permission: str) -> None:
