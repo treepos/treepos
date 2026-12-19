@@ -5,6 +5,7 @@ from typing import Any
 from tests.support.org import organization
 from tests.support.people import account, people
 from tests.support.repo import RUN
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built, built_ok, written
 
 from treepos.core.paths import NodePath
@@ -18,11 +19,16 @@ from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
 from treepos.github.organization.object_type import ORG_TYPE
 from treepos.github.organization.provider import OrgProviderSettings
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.organization.desired import desired
+from treepos.kinds.people import PEOPLE
+
+KINDS = kinds(ORGANIZATION, PEOPLE, ACCOUNT)
 
 
 def said(org: dict[str, Any]) -> list[Wanted[Any] | Barred | OnlyHere]:
-    tree = built_ok(org)
+    tree = built_ok(org, KINDS)
     return list(desired(tree, DesiredContext(tree=tree, run=RUN)))
 
 
@@ -90,7 +96,7 @@ def test_who_it_bars_is_barred_as_an_org_member() -> None:
 
 def test_who_it_bars_is_barred_though_its_registry_isnt_built_whole() -> None:
     wrong = people([account("will", 1), account("alice", 2, aliases=["Ally"])])
-    tree, _ = built(organization(github={"members": ["will"]}, people=wrong, suspended=[3]))
+    tree, _ = built(organization(github={"members": ["will"]}, people=wrong, suspended=[3]), KINDS)
     assert tree is not None
     told = list(desired(tree, DesiredContext(tree=tree, run=RUN)))
     members = [w for w in told if isinstance(w, Wanted) and w.type is ORG_MEMBER_TYPE]

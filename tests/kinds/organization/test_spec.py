@@ -4,11 +4,15 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built, built_codes, built_ok, written
 
 from treepos.core.codes import Code
 from treepos.core.paths import NodePath
+from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.organization.spec import OrganizationSpec
+
+KINDS = kinds(ORGANIZATION)
 
 REQUIRED: dict[str, Any] = {
     "github": {"login": "acme", "owners": ["will"]},
@@ -75,14 +79,14 @@ def test_any_base_permission_github_has_is_written(permission: str) -> None:
 
 
 def test_an_org_is_the_top_node_and_its_teams_are_its_content() -> None:
-    top = built_ok(org(teams=[written("team", "devs", github={"name": "devs"})]))
+    top = built_ok(org(teams=[written("team", "devs")]), KINDS)
     assert top.node == NodePath(("acme",))
     [devs] = top.children
     assert (devs.built.placed.handle, devs.built.node) == ("devs", NodePath(("acme",)))
 
 
 def test_its_teams_hold_teams_and_nothing_else() -> None:
-    assert built_codes(org(teams=[written("member_source/list")])) == [
+    assert built_codes(org(teams=[written("member_source/list")]), KINDS) == [
         ("spec.teams[0]", Code.SCHEMA_INVALID)
     ]
 
@@ -106,12 +110,12 @@ def test_its_teams_hold_teams_and_nothing_else() -> None:
     ids=["roles", "variables", "actions", "untracked", "hand grants", "max members"],
 )
 def test_what_isnt_built_yet_is_refused_as_unknown(fields: dict[str, Any], at: str) -> None:
-    assert built_codes(org(**fields)) == [(at, Code.UNKNOWN_FIELD)]
+    assert built_codes(org(**fields), KINDS) == [(at, Code.UNKNOWN_FIELD)]
 
 
 def test_a_member_written_again_is_read_once_with_a_warning_where_it_is() -> None:
     twice = {"login": "acme", "owners": ["will"], "members": ["will", "will"]}
-    top, found = built(org(github=twice))
+    top, found = built(org(github=twice), KINDS)
     assert top is not None
     assert top.placed.spec.github.members == ("will",)
     assert found == ["spec.github.members: 'will' written again in this list, so each is read once"]
