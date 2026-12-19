@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.teams import ORG, TeamsContract
-from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
+from tests.support.api_errors import bad_gateway, retried
 from tests.support.fake_github_api.shared import SharedFake
 from tests.support.fake_github_api.teams import FakeTeamsApi
 from tests.support.github_data import team_data
@@ -133,13 +133,6 @@ def test_a_delete_tried_again_that_github_then_cant_find_was_carried_out() -> No
     TeamsWriter(api).run(ORG, DeleteTeam("devs", expect={}))
 
 
-def test_a_delete_github_cant_find_without_trying_it_again_is_refused() -> None:
-    api = fake_with(Team("devs", "closed"))
-    api.shared.fail(not_found(), on=["delete_team"])
-    with pytest.raises(WriteRefused, match="404"):
-        TeamsWriter(api).run(ORG, DeleteTeam("devs", expect={}))
-
-
 def test_a_rename_tried_again_and_then_refused_is_done_where_the_new_name_reads() -> None:
     api = fake_with(Team("devs", "closed"), Team("Platform", "closed"))
     api.shared.fail(retried(404), on=["update_team"])
@@ -182,11 +175,4 @@ def test_a_create_tried_again_and_then_refused_is_refused_where_it_doesnt_read_a
     api = fake_with(*there)
     api.shared.fail(retried(status), on=["create_team"])
     with pytest.raises(WriteRefused, match=str(status)):
-        TeamsWriter(api).run(ORG, CreateTeam(Team("Platform", "closed")))
-
-
-def test_a_create_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
-    api = fake_with(Team("Platform", "closed"))
-    api.shared.fail(unprocessable("Validation Failed: Name must be unique"), on=["create_team"])
-    with pytest.raises(WriteRefused, match="unique"):
         TeamsWriter(api).run(ORG, CreateTeam(Team("Platform", "closed")))

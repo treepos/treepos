@@ -97,3 +97,9 @@ def test_what_asks_for_what_the_org_doesnt_offer_is_refused() -> None:
 def test_what_needs_a_refused_ones_operations_is_left_out_too_in_turn_each_an_error() -> None:
     ops, waiting = plan([want("a", wiki=True), want("b", parent="a"), want("c", parent="b")])
     assert (ops, waiting) == ([(), (), ()], ["b", "c"])
+
+
+def test_what_is_left_out_says_what_it_needs_that_isnt_planned() -> None:
+    wanted = [want("a", wiki=True), want("b", parent="a")]
+    _, waiting = operations(wanted, [None, None], {"dir": {}}, {"dir": {}})
+    assert [f.params["problem"] for f in waiting] == ["it needs dir a, which isn't planned"]

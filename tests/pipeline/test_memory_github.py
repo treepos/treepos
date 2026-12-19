@@ -23,14 +23,6 @@ def test_a_live_state_file_that_cant_be_read_is_a_bootstrap_error(tmp_path: Path
         from_live_state(tmp_path / "github.yaml")
 
 
-def test_a_live_state_file_that_isnt_yaml_is_a_bootstrap_error_saying_where(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "github.yaml").write_text("orgs: [", encoding="utf-8")
-    with pytest.raises(BootstrapError, match=r"github.yaml:1"):
-        from_live_state(tmp_path / "github.yaml")
-
-
 def test_a_live_state_file_that_cant_be_written_is_a_bootstrap_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

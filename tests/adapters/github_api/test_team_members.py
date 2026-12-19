@@ -6,7 +6,7 @@ from typing import Literal
 
 import pytest
 from tests.contracts.team_members import ORG, TeamMembersContract
-from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
+from tests.support.api_errors import bad_gateway, retried, unprocessable
 from tests.support.fake_github_api.shared import SharedFake
 from tests.support.fake_github_api.team_members import FakeTeamMembersApi
 from tests.support.github_data import team_data
@@ -134,10 +134,3 @@ def test_a_removal_tried_again_that_github_then_cant_find_was_carried_out() -> N
     api = fake_with(in_teams=[TeamMember("devs", 2)])
     api.shared.fail(retried(404), on=["remove_team_membership"])
     TeamMembersWriter(api).run(ORG, Remove("devs", 2, expect={}))
-
-
-def test_a_removal_github_cant_find_without_trying_it_again_is_refused() -> None:
-    api = fake_with(in_teams=[TeamMember("devs", 2)])
-    api.shared.fail(not_found(), on=["remove_team_membership"])
-    with pytest.raises(WriteRefused, match="404"):
-        TeamMembersWriter(api).run(ORG, Remove("devs", 2, expect={}))

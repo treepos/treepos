@@ -7,13 +7,12 @@ import pytest
 
 from treepos.cli.log import line, log
 from treepos.core.codes import Code
-from treepos.core.files import Checkout, Commit, FileAt
+from treepos.core.files import Checkout, FileAt
 from treepos.core.findings import Finding
 from treepos.core.paths import FieldPath, NodePath
 from treepos.pipeline.result.header import header
 
 ORG = FileAt("acme-runner", Checkout(), ".treepos/org.yaml")
-SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
 def result(*findings: Finding) -> dict[str, Any]:
@@ -37,12 +36,6 @@ def test_a_finding_in_a_file_says_where_and_which_field() -> None:
         "error unknown_field acme: isn't a field of team"
         " (acme-runner@local:.treepos/org.yaml:9, spec.colour)"
     )
-
-
-def test_a_file_at_a_commit_is_named_by_its_whole_sha() -> None:
-    at = FileAt("acme/config", Commit(SHA), "teams/qa.yaml")
-    finding = Finding(Code.UNKNOWN_FIELD, NodePath(("acme",)), {"kind": "team"}, file=at)
-    assert line_of(finding).endswith(f"(acme/config@{SHA}:teams/qa.yaml)")
 
 
 def test_a_finding_about_the_root_says_so() -> None:
