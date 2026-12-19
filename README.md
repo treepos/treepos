@@ -55,8 +55,8 @@ treepos plan .treepos/base.yaml --credential fine_grained_pat --token env:TREEPO
 
 To apply to live GitHub, leave out `--live-state` there too: `apply` signs in with the runner's
 credential, given the same way, never a raw token. It applies only a plan that isn't a preview: one
-planned with the runner's credential, to the org it names, reading nothing of the tree. `plan`
-reads the top file and the files beside it from disk.
+planned with the runner's credential, by the same treepos release, to the org it names, reading
+nothing of the tree. `plan` reads the top file and the files beside it from disk.
 
 Each command exits `0` when it ran with no error, as warnings don't count; `1` when it ran with
 errors, so what they held or refused isn't planned or applied and the rest is; and `2` when it

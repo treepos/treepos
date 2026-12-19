@@ -64,7 +64,7 @@ CREATING: dict[str, JSON] = {"visibility": "public", "topics": []}
             "marks are its treepos_owner",
         ),
         (
-            # the shape a plan of result format 0.4.0 carries
+            # the shape a plan of treepos 0.6.0 carries
             Described("mark", BY_ID, {"marks": None}, {"marks": WRITTEN | {"treepos_tree": "1"}}),
             "marks are its treepos_owner",
         ),

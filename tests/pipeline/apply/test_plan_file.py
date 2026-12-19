@@ -1,6 +1,7 @@
 """Reading a plan file back for apply, and refusing one that can't be applied."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from treepos.pipeline.apply.plan_file import read_plan
 from treepos.pipeline.errors import BootstrapError
 from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import PlanRun
+from treepos.pipeline.result.header import ENGINE
 
 SNAPSHOT = "sha256:abc"
 ID = "0f8e2b7c-5d1a-4c3e-9b6f-2a7d4e8c1b90"
@@ -96,15 +98,20 @@ def test_a_result_of_another_command_is_refused(tmp_path: Path) -> None:
         read_plan(written(tmp_path, command="apply"), snapshot=SNAPSHOT)
 
 
-def test_a_plan_in_another_result_format_is_refused_naming_its_format(tmp_path: Path) -> None:
-    with pytest.raises(BootstrapError, match=r"result format 0\.1\.0, not .*: plan again"):
-        read_plan(written(tmp_path, result="0.1.0"), snapshot=SNAPSHOT)
+def test_a_plan_another_treepos_made_is_refused_naming_its_version(tmp_path: Path) -> None:
+    other = f"{ENGINE}.1"
+    with pytest.raises(BootstrapError, match=rf"by treepos {re.escape(other)}, not .*: plan again"):
+        read_plan(written(tmp_path, engine={"version": other}), snapshot=SNAPSHOT)
 
 
-def test_a_plan_of_the_format_that_named_a_tree_is_refused_by_its_version(tmp_path: Path) -> None:
-    old = written(tmp_path, result="0.4.0", tree_id="812044")
-    with pytest.raises(BootstrapError, match=r"result format 0\.4\.0, not .*: plan again"):
-        read_plan(old, snapshot=SNAPSHOT)
+@pytest.mark.parametrize(
+    "engine",
+    [None, {}, {"version": 7}, ENGINE],
+    ids=["none", "empty", "a number", "a bare version"],
+)
+def test_a_plan_that_doesnt_name_its_treepos_is_refused(tmp_path: Path, engine: object) -> None:
+    with pytest.raises(BootstrapError, match=r"by a treepos it doesn't name, not treepos "):
+        read_plan(written(tmp_path, engine=engine), snapshot=SNAPSHOT)
 
 
 def test_a_plan_is_applied_to_the_org_it_names(tmp_path: Path) -> None:

@@ -12,13 +12,11 @@ from typing import cast
 
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.codes import Code, Severity
-from treepos.pipeline.result.header import RESULT
 
 DECIDED = ("ok", "counts", "findings", "applicable", "held", "operations")
 STDERR = "stderr.txt"
 ENGINE_VERSION = version("treepos")
 ENGINE = re.compile(rb'("engine": \{\s*"version": ")([^"]*)(")')
-FORMAT = re.compile(rb'(^  "result": ")([^"]*)(")', re.MULTILINE)
 SNAPSHOT = re.compile(rb'("snapshot": ")([^"]*)(")')
 _NOT_ERRORS = b"|".join(level.value.encode() for level in Severity if level is not Severity.ERROR)
 FINDING_LINE = re.compile(b"^(" + _NOT_ERRORS + rb") (\S+) ")
@@ -30,9 +28,8 @@ def digest(live: bytes | None) -> bytes | None:
 
 
 def masked(data: bytes, live: bytes | None = None) -> bytes:
-    """`data` with the engine's version as `[VERSION]`, the result format's version as `[RESULT]`
-    and the snapshot as `[SNAPSHOT]`, each where it's this treepos's own, or, for the snapshot,
-    that of `live`, the live state the case read."""
+    """`data` with the engine's version as `[VERSION]` and the snapshot as `[SNAPSHOT]`, each where
+    it's this treepos's own, or, for the snapshot, that of `live`, the live state the case read."""
     for field, own, token in _masks(live):
         data = _swapped(data, field, own, token)
     return data
@@ -45,10 +42,7 @@ def _swapped(data: bytes, field: re.Pattern[bytes], old: bytes, new: bytes) -> b
 
 def _masks(live: bytes | None) -> list[tuple[re.Pattern[bytes], bytes, bytes]]:
     """Each field masked: where to find it, the value that's masked, and what it's masked as."""
-    masks = [
-        (ENGINE, ENGINE_VERSION.encode(), b"[VERSION]"),
-        (FORMAT, RESULT.encode(), b"[RESULT]"),
-    ]
+    masks = [(ENGINE, ENGINE_VERSION.encode(), b"[VERSION]")]
     read = digest(live)
     return masks if read is None else [*masks, (SNAPSHOT, read, b"[SNAPSHOT]")]
 

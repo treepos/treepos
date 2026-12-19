@@ -19,8 +19,8 @@ rewrites none of its golden files, and an error, which changes what's planned, s
 anyway, is kept for its golden files to say why.
 
 A plan's ID and the time it was planned are fixed, so a case gives the same bytes every run; by
-hand, each plan draws its own. The engine's version, the result format's version and the snapshot
-of the live state the case read are masked, as docs/contributing/testing.md says.
+hand, each plan draws its own. The engine's version and the snapshot of the live state the case read
+are masked, as docs/contributing/testing.md says.
 
 Every plan case whose run writes a plan is held to an invariant too: the plan, applied to the live
 state it was made from, leaves nothing to plan; one that read no tree names no org, and is refused.

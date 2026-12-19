@@ -254,12 +254,11 @@ sources file and a bounds document come with the options that read them.
   case is about. Every file the command writes or changes, and its stderr as `stderr.txt`, is in
   the case's `expected/`. The formats fix their key and list order, so a difference is a real one.
 - **Only what changes for a reason the case isn't about is masked**, where a file is kept whole,
-  such as a case about `all` or an apply's result: a plan's ID and time are
-  fixed; the engine's version is written `[VERSION]` and the result format's `[RESULT]`, so a
-  release or a format change rewrites no golden file; and the snapshot of the live state the case
-  read is written `[SNAPSHOT]`, so an edit to a case's input doesn't change its golden files through
-  the snapshot alone. The fields stay, and a version that isn't treepos's own, or a snapshot of any
-  other live state, is kept, so it fails.
+  such as a case about `all` or an apply's result: a plan's ID and time are fixed; the engine's
+  version is written `[VERSION]`, so a release rewrites no golden file; and the snapshot of the live
+  state the case read is written `[SNAPSHOT]`, so an edit to a case's input doesn't change its
+  golden files through the snapshot alone. The fields stay, and a version that isn't treepos's own,
+  or a snapshot of any other live state, is kept, so it fails.
 - **Golden files are rewritten only by `pytest --update-golden`**, and the rewrite is reviewed in
   the diff like code: a golden file is a claim about what the command does.
 - **Every plan case is held to the invariant** that its plan, applied to the live state it was made

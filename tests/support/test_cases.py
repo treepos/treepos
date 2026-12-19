@@ -19,7 +19,6 @@ from tests.support.cases import (
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.codes import Code, Severity
 from treepos.github.type_names import ORG_MEMBER, REPOSITORY, TEAM
-from treepos.pipeline.result.header import RESULT
 
 
 def test_the_engine_version_is_masked_where_it_is_the_installed_treepos() -> None:
@@ -29,21 +28,6 @@ def test_the_engine_version_is_masked_where_it_is_the_installed_treepos() -> Non
 
 def test_only_the_engine_field_is_masked() -> None:
     data = f'{{"engine": {{"version": "9.9.9"}}, "version": "{ENGINE_VERSION}"}}'.encode()
-    assert masked(data) == data
-
-
-def test_the_result_format_version_is_masked_where_it_is_this_treepos() -> None:
-    data = f'{{\n  "result": "{RESULT}",\n  "command": "plan"\n}}'.encode()
-    assert masked(data) == b'{\n  "result": "[RESULT]",\n  "command": "plan"\n}'
-
-
-def test_any_other_result_format_version_is_kept_so_it_fails() -> None:
-    data = b'{\n  "result": "9.9.9"\n}'
-    assert masked(data) == data
-
-
-def test_only_the_results_own_format_field_is_masked() -> None:
-    data = f'{{"nested": {{\n    "result": "{RESULT}"\n  }}}}'.encode()
     assert masked(data) == data
 
 

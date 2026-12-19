@@ -1,12 +1,13 @@
 """A plan file read back for apply, or refused when it can't be applied to the state it's given.
 
-A preview is never applied. A plan is applied only to the live state it was planned against: a
+A preview is never applied. A plan is applied only by a treepos of the version that made it, since
+another may read its operations another way, and only to the live state it was planned against: a
 live-state file only to the one whose snapshot it names, and live GitHub only if it was planned
-against live GitHub, which a snapshot doesn't name. Either way it names the account it's applied
-as, as the plan format's rules say: none, for a GitHub App, which signs in as no account. It's read
-back with its ID and its org, which it's applied to. Each operation is read back by its object
-type, needs only ones before it, and says whether `verify` checks it. Whatever isn't in the plan
-format's shape is refused, saying why, never applied in part.
+against live GitHub, which a snapshot doesn't name. Either way it names the account it's applied as,
+as the plan format's rules say: none, for a GitHub App, which signs in as no account. It's read back
+with its ID and its org, which it's applied to. Each operation is read back by its object type,
+needs only ones before it, and says whether `verify` checks it. Whatever isn't in the plan format's
+shape is refused, saying why, never applied in part.
 """
 
 import json
@@ -20,7 +21,7 @@ from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
 from treepos.phases.reconcile.plan import Plan, Planned, operation_id
 from treepos.pipeline.errors import BootstrapError
-from treepos.pipeline.result.header import RESULT
+from treepos.pipeline.result.header import ENGINE
 
 
 @dataclass(frozen=True)
@@ -80,11 +81,13 @@ def _json(path: Path) -> JSON:
 
 def _check(result: dict[str, JSON], path: Path, snapshot: str | None) -> None:
     if result.get("command") != "plan":
-        raise BootstrapError(f"{path} isn't a plan in result format {RESULT}")
-    if result.get("result") != RESULT:
+        raise BootstrapError(f"{path} isn't a plan")
+    engine = result.get("engine")
+    planned_by = engine.get("version") if isinstance(engine, dict) else None
+    if planned_by != ENGINE:
+        by = f"treepos {planned_by}" if isinstance(planned_by, str) else "a treepos it doesn't name"
         raise BootstrapError(
-            f"{path} is a plan in result format {result.get('result')}, not {RESULT}: "
-            "plan again with this treepos"
+            f"{path} was planned by {by}, not treepos {ENGINE}: plan again with this treepos"
         )
     preview = result.get("preview")
     if preview != []:
