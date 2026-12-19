@@ -213,8 +213,7 @@ nothing, so a change to another kind never breaks a kind's tests, and changes it
 changes that kind's place in the tree or a field holding others. A test writes only what its own
 kinds read: a team's tree check writes `written("organization", "acme", teams=[...])`, with none of
 the org's own settings. Where a test needs another kind's fields, as a policy's rules do, it
-declares an example kind with them (`tests/kinds/policy/evaluate/test_target.py`); policy's other
-tests still build trees of shipped kinds.
+declares an example kind with them (`tests/kinds/policy/evaluate/test_target.py`).
 
 ## Property tests
 
