@@ -1,31 +1,94 @@
 """A policy's checks across what it passes through: distinct and required, and never a check
-weighed against an ancestor's."""
+weighed against an ancestor's.
 
-from typing import Any
+Each case reads example kinds declared here, so none rests on a shipped kind's fields: a shelf holds
+books and wings, a wing holds an annex, which holds books, and a book may hold its readers, a value.
+The shelf, a wing and an annex are nodes.
+"""
 
-from tests.support.org import organization
-from tests.support.trees import DELEGATION, policy, team
+from typing import Annotated, Any, Literal
+
+from tests.support.trees import DELEGATION, policy
 from tests.support.walk import built_ok, written
 
-from treepos.catalogue import CATALOGUE
 from treepos.core.codes import Code, Effect
 from treepos.core.paths import NodePath
+from treepos.framework.catalogue import Catalogue
+from treepos.framework.holds import Held, Holds
+from treepos.framework.kind import Kind, Role
+from treepos.framework.many import Many
+from treepos.framework.spec import Spec
+from treepos.kinds.policy import POLICY
 from treepos.phases.compile.bounds import check_subtree_bounds
 from treepos.phases.compile.walk import build
 
-TEAMS: dict[str, Any] = {"handle": "teams", "match": {"kind": "team"}, "writable": ["*"]}
-LISTS: dict[str, Any] = {"handle": "lists", "match": {"kind": "member_source/*"}, "writable": ["*"]}
+
+class Readers(Spec):
+    names: Many[str] = ()
 
 
-def found(*teams: dict[str, Any]) -> list[tuple[Code, str, str]]:
-    """Each finding an org of `teams` makes as compile checks it."""
-    return found_in(organization(teams=list(teams)))
+class BookGitHub(Spec):
+    name: str
+    privacy: Literal["secret", "closed"] | None = None
+    readers: Annotated[Held | None, Holds("readers")] = None
 
 
-def found_in(org: dict[str, Any]) -> list[tuple[Code, str, str]]:
-    """Each finding `org` makes as compile checks it: as each object is read, then across each
+class Book(Spec):
+    github: BookGitHub
+
+
+class Annex(Spec):
+    books: Annotated[Many[Held], Holds("book")] = ()
+
+
+class Named(Spec):
+    name: str
+
+
+class Wing(Spec):
+    github: Named
+    annex: Annotated[Held | None, Holds("annex")] = None
+
+
+class Shelf(Spec):
+    books: Annotated[Many[Held], Holds("book")] = ()
+    wings: Annotated[Many[Held], Holds("wing")] = ()
+
+
+KINDS = Catalogue.build(
+    [
+        POLICY,
+        Kind(name="shelf", role=Role.OBJECT, spec=Shelf, node=True),
+        Kind(name="wing", role=Role.OBJECT, spec=Wing, node=True),
+        Kind(name="annex", role=Role.OBJECT, spec=Annex, node=True),
+        Kind(name="book", role=Role.OBJECT, spec=Book),
+        Kind(name="readers", role=Role.VALUE, spec=Readers),
+    ]
+)
+BOOKS: dict[str, Any] = {"handle": "books", "match": {"kind": "book"}, "writable": ["*"]}
+READERS: dict[str, Any] = {"handle": "readers", "match": {"kind": "readers"}, "writable": ["*"]}
+
+
+def book(name: str, *readers: str, **github: Any) -> dict[str, Any]:
+    """Book `name`, with `github` over its settings, and its `readers` if it has any."""
+    if readers:
+        github["readers"] = {"kind": "readers", "spec": {"names": list(readers)}}
+    return written("book", name, github={"name": name} | github)
+
+
+def shelf(**spec: Any) -> dict[str, Any]:
+    return written("shelf", "acme", **spec)
+
+
+def found(*books: dict[str, Any]) -> list[tuple[Code, str, str]]:
+    """Each finding a shelf of `books` makes as compile checks it."""
+    return found_in(shelf(books=list(books)))
+
+
+def found_in(top: dict[str, Any]) -> list[tuple[Code, str, str]]:
+    """Each finding `top` makes as compile checks it: as each object is read, then across each
     subtree, knowing the nodes those hold."""
-    walked = build(org, catalogue=CATALOGUE, within=NodePath(), file_node=NodePath())
+    walked = build(top, catalogue=KINDS, within=NodePath(), file_node=NodePath())
     assert walked.value is not None
     held = frozenset(f.node for f in walked.findings if f.effect is Effect.NODE)
     findings = (*walked.findings, *check_subtree_bounds(walked.value, held))
@@ -37,125 +100,123 @@ def codes(found_: list[tuple[Code, str, str]]) -> list[Code]:
 
 
 def test_distinct_counts_the_values_at_its_path_across_every_match_below_nested_ones_too() -> None:
-    members = LISTS | {"distinct": {"path": "members[]", "max": 1}}
-    assert found(policy("p", team("devs", "will"), TEAMS, members)) == []
-    assert found(policy("p", team("devs", "will", "ann"), TEAMS, members)) == [
+    at_most_one = READERS | {"distinct": {"path": "names[]", "max": 1}}
+    assert found(policy("p", book("devs", "will"), BOOKS, at_most_one)) == []
+    assert found(policy("p", book("devs", "will", "ann"), BOOKS, at_most_one)) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.teams[0].spec.child",
-            "2 values at members[] below policy p, by acme, whose rule lists allows at most 1",
+            "spec.books[0].spec.child",
+            "2 values at names[] below policy p, by acme, whose rule readers allows at most 1",
         )
     ]
 
 
 def test_an_ancestors_distinct_still_holds_where_a_policy_below_allows_more() -> None:
-    five = LISTS | {"distinct": {"path": "members[]", "max": 5}}
-    one = LISTS | {"distinct": {"path": "members[]", "max": 1}}
-    inner = policy("inner", team("devs", "will", "ann"), TEAMS, five)
-    assert found(policy("outer", inner, TEAMS, one, DELEGATION)) == [
+    five = READERS | {"distinct": {"path": "names[]", "max": 5}}
+    one = READERS | {"distinct": {"path": "names[]", "max": 1}}
+    inner = policy("inner", book("devs", "will", "ann"), BOOKS, five)
+    assert found(policy("outer", inner, BOOKS, one, DELEGATION)) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.teams[0].spec.child.spec.child",
-            "2 values at members[] below policy outer, by acme, whose rule lists allows at most 1",
+            "spec.books[0].spec.child.spec.child",
+            "2 values at names[] below policy outer, by acme, whose rule readers allows at most 1",
         )
     ]
 
 
 def test_distinct_counts_the_values_of_every_object_below_together() -> None:
-    config = written(
-        "repository_config", "platform", teams=[team("devs", "will"), team("ops", "ann")]
-    )
-    platform = written("repository", "platform", github={"name": "platform"}, config=config)
+    annex = written("annex", "west", books=[book("devs", "will"), book("ops", "ann")])
+    west = written("wing", "west", github={"name": "west"}, annex=annex)
     everything = {"handle": "all", "match": {"kind": "*"}, "writable": ["*"]}
     one = {
-        "handle": "lists",
-        "match": {"kind": "member_source/*"},
-        "distinct": {"path": "members[]", "max": 1},
+        "handle": "readers",
+        "match": {"kind": "readers"},
+        "distinct": {"path": "names[]", "max": 1},
     }
-    assert found_in(organization(repositories=[policy("p", platform, everything, one)])) == [
+    assert found_in(shelf(wings=[policy("p", west, everything, one)])) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.repositories[0].spec.child",
-            "2 values at members[] below policy p, by acme, whose rule lists allows at most 1",
+            "spec.wings[0].spec.child",
+            "2 values at names[] below policy p, by acme, whose rule readers allows at most 1",
         )
     ]
 
 
 def test_a_required_rule_is_met_by_any_match_below_a_nested_one_too() -> None:
-    required = {"handle": "a-list", "match": {"kind": "member_source/list"}, "required": True}
-    assert found(policy("p", team("devs", "will"), TEAMS, LISTS, required)) == []
-    keep_ops = {"handle": "keep-ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
-    assert found(policy("p", team("devs"), TEAMS, keep_ops)) == [
+    required = {"handle": "some-readers", "match": {"kind": "readers"}, "required": True}
+    assert found(policy("p", book("devs", "will"), BOOKS, READERS, required)) == []
+    keep_ops = {"handle": "keep-ops", "match": {"kind": "book", "handle": "ops"}, "required": True}
+    assert found(policy("p", book("devs"), BOOKS, keep_ops)) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.teams[0].spec.child",
+            "spec.books[0].spec.child",
             "nothing below policy p, by acme, is what its rule keep-ops requires",
         )
     ]
 
 
 def test_an_ancestors_required_rule_still_holds_where_a_policy_below_requires_nothing() -> None:
-    keep_ops = {"handle": "keep-ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
-    inner = policy("inner", team("devs"), TEAMS)
-    assert found(policy("outer", inner, TEAMS, keep_ops, DELEGATION)) == [
+    keep_ops = {"handle": "keep-ops", "match": {"kind": "book", "handle": "ops"}, "required": True}
+    inner = policy("inner", book("devs"), BOOKS)
+    assert found(policy("outer", inner, BOOKS, keep_ops, DELEGATION)) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.teams[0].spec.child.spec.child",
+            "spec.books[0].spec.child.spec.child",
             "nothing below policy outer, by acme, is what its rule keep-ops requires",
         )
     ]
 
 
 def test_a_rule_requiring_and_denying_a_match_fails_with_or_without_one() -> None:
-    both = {"handle": "ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
+    both = {"handle": "ops", "match": {"kind": "book", "handle": "ops"}, "required": True}
     both |= {"deny": True}
-    assert found(policy("p", team("devs"), TEAMS, both)) == [
+    assert found(policy("p", book("devs"), BOOKS, both)) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.teams[0].spec.child",
+            "spec.books[0].spec.child",
             "nothing below policy p, by acme, is what its rule ops requires",
         )
     ]
-    assert found(policy("p", team("ops"), TEAMS, both)) == [
+    assert found(policy("p", book("ops"), BOOKS, both)) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.teams[0].spec.child",
-            "rule ops of policy p, by acme, denies team ops",
+            "spec.books[0].spec.child",
+            "rule ops of policy p, by acme, denies book ops",
         )
     ]
 
 
 def test_neither_is_checked_where_a_node_below_is_held_even_by_a_refused_write() -> None:
-    keep_ops = {"handle": "keep-ops", "match": {"kind": "team", "handle": "ops"}, "required": True}
+    keep_ops = {"handle": "keep-ops", "match": {"kind": "book", "handle": "ops"}, "required": True}
     held = frozenset({NodePath()})  # the node the walk puts these objects in
-    org = built_ok(organization(teams=[policy("p", team("devs"), TEAMS, keep_ops)]))
-    assert check_subtree_bounds(org, held) == ()
-    names_only = TEAMS | {"writable": ["github.name"]}
-    refused = found(policy("p", team("devs", privacy="closed"), names_only, keep_ops))
-    assert codes(refused) == [Code.POLICY_VIOLATION]  # the refused write, which holds acme
+    top = built_ok(shelf(books=[policy("p", book("devs"), BOOKS, keep_ops)]), KINDS)
+    assert check_subtree_bounds(top, held) == ()
+    names_only = BOOKS | {"writable": ["github.name"]}
+    refused = found(policy("p", book("devs", privacy="closed"), names_only, keep_ops))
+    assert codes(refused) == [Code.POLICY_VIOLATION]  # the refused write, which holds the shelf
     assert "isn't writable" in refused[0][2]
 
 
 def names(*globs: str) -> dict[str, Any]:
-    return TEAMS | {"validate": [{"path": "github.name", "glob": list(globs)}]}
+    return BOOKS | {"validate": [{"path": "github.name", "glob": list(globs)}]}
 
 
 def test_a_glob_wider_than_an_ancestors_is_no_error_and_the_ancestors_glob_still_holds() -> None:
     wider = names("*")
     outer = names("platform-*", "platform")
-    assert found(policy("outer", policy("inner", team("platform"), wider), outer, DELEGATION)) == []
+    assert found(policy("outer", policy("inner", book("platform"), wider), outer, DELEGATION)) == []
     [(code, at, summary)] = found(
-        policy("outer", policy("inner", team("ops"), wider), outer, DELEGATION)
+        policy("outer", policy("inner", book("ops"), wider), outer, DELEGATION)
     )
     assert (code, at) == (
         Code.POLICY_VIOLATION,
-        "spec.teams[0].spec.child.spec.child.spec.github.name",
+        "spec.books[0].spec.child.spec.child.spec.github.name",
     )
-    assert summary == "team ops's github.name fails rule teams of policy outer, by acme"
+    assert summary == "book ops's github.name fails rule books of policy outer, by acme"
 
 
 def privacy(**keywords: Any) -> dict[str, Any]:
-    return TEAMS | {"validate": [{"path": "github.privacy", **keywords}]}
+    return BOOKS | {"validate": [{"path": "github.privacy", **keywords}]}
 
 
 def test_a_check_looser_than_an_ancestors_is_no_warning_and_both_run() -> None:
@@ -164,29 +225,29 @@ def test_a_check_looser_than_an_ancestors_is_no_warning_and_both_run() -> None:
     assert (
         found(
             policy(
-                "outer", policy("inner", team("devs", privacy="closed"), either), closed, DELEGATION
+                "outer", policy("inner", book("devs", privacy="closed"), either), closed, DELEGATION
             )
         )
         == []
     )
     [(code, _, summary)] = found(
-        policy("outer", policy("inner", team("devs", privacy="secret"), either), closed, DELEGATION)
+        policy("outer", policy("inner", book("devs", privacy="secret"), either), closed, DELEGATION)
     )
     assert (code, summary) == (
         Code.POLICY_VIOLATION,
-        "team devs's github.privacy fails rule teams of policy outer, by acme",
+        "book devs's github.privacy fails rule books of policy outer, by acme",
     )
 
 
 def test_a_required_rule_is_met_only_by_a_match_its_when_holds_on() -> None:
     closed = [{"path": "github.privacy", "const": "closed"}]
-    a_closed_team = {"handle": "a-closed-team", "match": {"kind": "team", "when": closed}}
-    required = a_closed_team | {"required": True}
-    assert found(policy("p", team("devs", privacy="closed"), TEAMS, required)) == []
-    assert found(policy("p", team("devs", privacy="secret"), TEAMS, required)) == [
+    a_closed_book = {"handle": "a-closed-book", "match": {"kind": "book", "when": closed}}
+    required = a_closed_book | {"required": True}
+    assert found(policy("p", book("devs", privacy="closed"), BOOKS, required)) == []
+    assert found(policy("p", book("devs", privacy="secret"), BOOKS, required)) == [
         (
             Code.POLICY_VIOLATION,
-            "spec.teams[0].spec.child",
-            "nothing below policy p, by acme, is what its rule a-closed-team requires",
+            "spec.books[0].spec.child",
+            "nothing below policy p, by acme, is what its rule a-closed-book requires",
         )
     ]
