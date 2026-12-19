@@ -230,6 +230,32 @@ deadline, so a slow runner never fails a test that passes elsewhere. `HYPOTHESIS
 searches afresh with many more examples; run it after changing what a property tests. Keep inputs
 bounded, in size and depth, so a run stays quick.
 
+## Mutation tests
+
+Coverage says which lines a test reaches, not which cases it leaves out. To find those,
+[`scripts/mutate.py`](../../scripts/mutate.py) makes small changes to one module, such as `<` to
+`<=` or `continue` to `break`, runs the module's own tests against each, and lists the changes no
+test failed on. A change in a type annotation isn't listed, as it alters nothing, unless it's to a
+call or a value there, such as `Field(ge=1)` in `Annotated[int, Field(ge=1)]`, which pydantic runs.
+From the repo's root:
+
+```sh
+uv run --group mutation python scripts/mutate.py src/treepos/core/paths.py   # against tests/core
+uv run --group mutation python scripts/mutate.py src/treepos/core/paths.py tests/core/test_paths.py
+```
+
+Run it after changing what a module decides; it runs the tests once for each change, so it's never
+a gate. A change listed is a case to test, unless it can't change behaviour, such as `<` to `!=`
+where the two never differ: a reader tells them apart. It runs against the module's own tests, the
+folder mirroring its package unless others are named, so a case tested only from another module's
+shows up too, as a behaviour not tested where it's decided.
+
+It runs the tests on the module as it is first, and stops if they fail, since then no change could
+survive them. A change whose tests run ten times as long as that, and at least ten seconds, is
+taken to loop forever and counted as failed on. It changes the module in place while it runs, so
+the module must be committed as it is, and it's checked out again after. It fails if a change's
+tests couldn't run, rather than leave the change out.
+
 ## Test cases
 
 **A case is a folder, and its command line is one anyone can run there by hand.** It holds

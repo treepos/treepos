@@ -38,6 +38,9 @@ dev = [
     "respx>=0.22",
     "ruff>=0.8",
 ]
+mutation = [  # by hand only: docs/contributing/testing.md, "Mutation tests"
+    "cosmic-ray>=8.4",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
