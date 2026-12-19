@@ -332,7 +332,7 @@ REFUSED: dict[str, Callable[[FakeGitHubApi], object]] = {
         ORG, "api", VALUES
     ),
     "a setting the org doesn't have": lambda api: api.update_org(ORG, {"no_such_setting": True}),
-    "someone invited already": lambda api: api.invite(ORG, 2, role="direct_member"),
+    "someone in the org already": lambda api: api.invite(ORG, 2, role="direct_member"),
     "no such parent team": lambda api: api.create_team(
         ORG, name="x", privacy="closed", parent_id=99
     ),

@@ -1,11 +1,11 @@
 """An org's members in the in-memory GitHub, with GitHub's rules for them.
 
 The rules are the org members contract's (tests/contracts/org_members.py): someone is invited
-only if they're neither a member nor invited, an invitation stays pending until accepted, and
-removing someone only invited cancels the invitation, as removing a member takes them out of
-every team too. Setting the role of someone not in the org invites them in it (unverified).
-What GitHub does setting the role of someone only invited isn't recorded, so the store refuses
-it.
+only if they're not a member, an invitation stays pending until accepted, and removing someone
+only invited cancels the invitation, as removing a member takes them out of every team too.
+Setting the role of someone not in the org invites them in it; inviting someone invited already,
+which GitHub takes, leaves their invitation as it was; and setting their role changes it
+(unverified).
 """
 
 from collections.abc import Mapping
@@ -38,17 +38,12 @@ class OrgMembersWriter:
             raise WriteRefused(str(error)) from error
         match operation:
             case Invite(account=account, role=role):
-                if account in members:
-                    raise WriteRefused(f"account {account} is a member, or invited, already")
-                members[account] = OrgMember(account, role, pending=True)
+                if account in members and not members[account].pending:
+                    raise WriteRefused(f"account {account} is a member already")
+                members.setdefault(account, OrgMember(account, role, pending=True))
             case SetRole(account=account, role=role):
                 if account not in members:  # GitHub invites them
                     members[account] = OrgMember(account, role, pending=True)
-                elif members[account].pending:
-                    raise WriteRefused(
-                        f"account {account} is only invited: what setting their role does isn't"
-                        " recorded"
-                    )
                 else:
                     members[account] = replace(members[account], role=role)
             case Remove(account=account):

@@ -2,17 +2,16 @@
 
 from collections.abc import Iterable
 
-import pytest
 from tests.contracts.org_members import ORG, OrgMembersContract
 
 from treepos.adapters.memory_github.org_members import OrgMembersReader, OrgMembersWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.team_members import TeamMembersReader
 from treepos.github.org_member.model import OrgMember
-from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove, SetRole
+from treepos.github.org_member.operations import Invite, OrgMemberOperation, Remove
 from treepos.github.team.model import Team
 from treepos.github.team_member.model import TeamMember
-from treepos.ports.github import Reader, Writer, WriteRefused
+from treepos.ports.github import Reader, Writer
 
 
 class TestMemoryOrgMembers(OrgMembersContract):
@@ -39,10 +38,3 @@ def test_someone_removed_from_the_org_is_out_of_its_teams_even_once_back() -> No
     OrgMembersWriter(github).run(ORG, Remove(7, expect={}))
     OrgMembersWriter(github).run(ORG, Invite(7, "member"))
     assert TeamMembersReader(github).read(ORG) == {}
-
-
-def test_the_role_of_someone_only_invited_isnt_set_as_what_github_does_isnt_recorded() -> None:
-    github = MemoryGitHub(orgs=[ORG])
-    github.seed_members(ORG, [OrgMember(9, "member", pending=True)])
-    with pytest.raises(WriteRefused, match="account 9 is only invited"):
-        OrgMembersWriter(github).run(ORG, SetRole(9, "owner", expect={}))

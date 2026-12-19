@@ -130,7 +130,7 @@ def test_an_invitation_tried_again_and_then_refused_is_refused_where_they_dont_r
 
 
 def test_an_invitation_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
-    api = fake_with(WILL, OrgMember(2, "owner", pending=True))
-    api.shared.fail(unprocessable("Validation Failed: already invited"), on=["invite"])
-    with pytest.raises(WriteRefused, match="already invited"):
+    api = fake_with(WILL, OrgMember(2, "owner"))
+    api.shared.fail(unprocessable("Validation Failed: already a member"), on=["invite"])
+    with pytest.raises(WriteRefused, match="already a member"):
         OrgMembersWriter(api).run(ORG, Invite(2, "owner"))

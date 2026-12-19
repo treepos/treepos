@@ -26,10 +26,13 @@ jobs:
       TREEPOS_SANDBOX_ORG: ${{ vars.TREEPOS_SANDBOX_ORG }}
     steps:
       # Unset, every sandbox test would skip and the run pass having checked nothing.
-      - name: the environment names an org and its token
+      - name: the environment names an org, its token and the spare account's token
         env:
           TREEPOS_SANDBOX_TOKEN: ${{ secrets.TREEPOS_SANDBOX_TOKEN }}
-        run: test -n "$TREEPOS_SANDBOX_ORG" && test -n "$TREEPOS_SANDBOX_TOKEN"
+          TREEPOS_SANDBOX_MEMBER_TOKEN: ${{ secrets.TREEPOS_SANDBOX_MEMBER_TOKEN }}
+        run: >-
+          test -n "$TREEPOS_SANDBOX_ORG" && test -n "$TREEPOS_SANDBOX_TOKEN"
+          && test -n "$TREEPOS_SANDBOX_MEMBER_TOKEN"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -40,4 +43,5 @@ jobs:
       - name: the sandbox tests
         env:
           TREEPOS_SANDBOX_TOKEN: ${{ secrets.TREEPOS_SANDBOX_TOKEN }}
+          TREEPOS_SANDBOX_MEMBER_TOKEN: ${{ secrets.TREEPOS_SANDBOX_MEMBER_TOKEN }}
         run: uv run --frozen pytest -m sandbox -v
