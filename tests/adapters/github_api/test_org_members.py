@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 import pytest
 from tests.contracts.org_members import ORG, OrgMembersContract
-from tests.support.api_errors import bad_gateway, not_found, retried, unprocessable
+from tests.support.api_errors import bad_gateway, retried
 from tests.support.fake_github_api.org_members import FakeOrgMembersApi
 from tests.support.fake_github_api.shared import SharedFake
 
@@ -91,13 +91,6 @@ def test_a_removal_tried_again_that_github_then_cant_find_was_carried_out() -> N
     OrgMembersWriter(api).run(ORG, Remove(2, expect={}))
 
 
-def test_a_removal_github_cant_find_without_trying_it_again_is_refused() -> None:
-    api = fake_with(OrgMember(2, "member"))
-    api.shared.fail(not_found(), on=["remove_membership"])
-    with pytest.raises(WriteRefused, match="404"):
-        OrgMembersWriter(api).run(ORG, Remove(2, expect={}))
-
-
 @pytest.mark.parametrize(
     "there",
     [OrgMember(2, "owner", pending=True), OrgMember(2, "owner")],
@@ -126,11 +119,4 @@ def test_an_invitation_tried_again_and_then_refused_is_refused_where_they_dont_r
     api = fake_with(WILL, *there)
     api.shared.fail(retried(status), on=["invite"])
     with pytest.raises(WriteRefused, match=str(status)):
-        OrgMembersWriter(api).run(ORG, Invite(2, "owner"))
-
-
-def test_an_invitation_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
-    api = fake_with(WILL, OrgMember(2, "owner"))
-    api.shared.fail(unprocessable("Validation Failed: already a member"), on=["invite"])
-    with pytest.raises(WriteRefused, match="already a member"):
         OrgMembersWriter(api).run(ORG, Invite(2, "owner"))

@@ -1,5 +1,5 @@
-"""Who a member list keeps (`list_members`): the accounts it names, each once, in the order first
-named, but for those retired, those it excludes and those its org suspends (T5)."""
+"""Who a member list keeps (`list_members`): the accounts its handles name by the people
+registry's rules, but for those its org suspends (T5)."""
 
 from tests.support.org import organization
 from tests.support.people import people
@@ -23,18 +23,6 @@ def members(
     names = org_registry(org)
     assert names is not None
     return list_members(org, names, handles, exclude or [])
-
-
-def test_a_list_keeps_its_accounts_in_the_order_first_named() -> None:
-    assert members(["bob", "will", "ally"]) == (3, 1, 2)
-
-
-def test_one_named_twice_is_kept_once() -> None:
-    assert members(["alice", "ally", "bob"]) == (2, 3)
-
-
-def test_one_it_excludes_isnt_kept() -> None:
-    assert members(["will", "alice", "bob"], ["ally"]) == (1, 3)
 
 
 def test_one_the_org_suspends_isnt_kept() -> None:

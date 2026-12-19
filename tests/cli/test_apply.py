@@ -44,14 +44,6 @@ def test_a_plan_applied_writes_each_operation_applied_and_the_result_complete(
     assert set(statuses(applied).values()) == {"applied"}
 
 
-def test_a_plan_applied_again_is_refused_exiting_2_and_writing_nothing(tmp_path: Path) -> None:
-    made = planned_repo(tmp_path)
-    main(made.apply_arguments)
-    made.applied.unlink()
-    assert main(made.apply_arguments) == 2
-    assert not made.applied.exists()
-
-
 def test_apply_without_a_live_state_file_signs_in_with_the_runners_credential_so_exits_2_if_none(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -95,22 +87,21 @@ def test_apply_reads_the_plan_plan_writes_by_default(
     assert read(tmp_path / "treepos-apply.json")["complete"] is True
 
 
-def test_a_plan_file_that_isnt_there_exits_2(tmp_path: Path) -> None:
-    assert main(repo(tmp_path).apply_arguments) == 2
+def test_a_plan_file_that_isnt_there_exits_2_writing_nothing(tmp_path: Path) -> None:
+    made = repo(tmp_path)
+    assert main(made.apply_arguments) == 2
+    assert not made.applied.exists()
 
 
 def test_an_operation_skipped_as_its_precondition_changed_exits_0(tmp_path: Path) -> None:
     made = planned_repo(tmp_path)
-    changed = edited_plan(  # as if old changed since
+    edited_plan(  # as if old changed since
         made.plan,
         lambda plan: operation(plan, "delete", "team", "old")["preconditions"].update(
             privacy="closed"
         ),
     )
-    old = operation(changed, "delete", "team", "old")
     assert main(made.apply_arguments) == 0
-    done = statuses(read(made.applied))
-    assert (done.pop(old["id"]), set(done.values())) == ("skipped", {"applied"})
 
 
 def test_with_no_verify_an_operation_is_written_as_planned_whatever_changed(

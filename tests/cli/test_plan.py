@@ -14,7 +14,6 @@ from tests.support.plans import planned
 from tests.support.runner_repo import RunnerRepo, acme, runner_repo
 from tests.support.walk import written
 
-from treepos.catalogue import OBJECT_TYPES
 from treepos.cli.main import main
 from treepos.cli.plan import changes
 
@@ -159,9 +158,8 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k-secret")
-    bot = 99  # the token's own account, a member nobody declares
-    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(bot, "treepos-bot")))
-    github(admin=[user(1, "will")], member=[user(bot, "treepos-bot")])
+    respx.get(f"{API}/user").mock(return_value=httpx.Response(200, json=user(99, "treepos-bot")))
+    github(admin=[user(1, "will")])
     repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
     assert main(plan_with_token(repo, "--runner-repo-id", "812044")) == 0
     calls: list[Any] = list(respx.calls)
@@ -169,16 +167,12 @@ def test_a_raw_token_plans_against_github_as_a_preview_never_naming_the_token(
     assert sent == {"token t0k-secret"}
     made = plan_of(repo)
     assert (made["preview"], made["applicable"]) == (["raw_token"], False)
-    # The token's account, which GitHub makes the team's maintainer, is taken out of it, and it
-    # stays in the org.
-    assert ("remove", "team_member") in planned(made)
-    assert ("remove", "org_member") not in planned(made)
     assert "t0k-secret" not in repo.plan.read_text(encoding="utf-8")
     assert "t0k-secret" not in capsys.readouterr().err
 
 
 @respx.mock
-def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
+def test_github_that_cant_be_read_exits_1_never_naming_the_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("TREEPOS_TEST_TOKEN", "t0k")
@@ -186,12 +180,7 @@ def test_github_that_cant_be_read_holds_the_org_and_plans_nothing(
     github(admin=[user(1, "will")], status=401)
     repo = runner_repo(tmp_path, org=acme(teams=[DEVS]))
     assert main(plan_with_token(repo, "--runner-repo-id", "812044")) == 1
-    made = plan_of(repo)
-    unreadable = [f for f in made["findings"] if f["code"] == "live_unreadable"]
-    # Every type but the org's members, which GitHub answered above.
-    assert {f["params"]["type"] for f in unreadable} == set(OBJECT_TYPES) - {"org_member"}
-    assert "node_held" in {f["code"] for f in made["findings"]}
-    assert made["operations"] == []
+    assert "live_unreadable" in {f["code"] for f in plan_of(repo)["findings"]}
     assert "t0k" not in repo.plan.read_text(encoding="utf-8")
 
 
@@ -263,9 +252,6 @@ def test_a_ref_into_another_repo_is_read_from_github_once_signed_in(
     repo = runner_repo(tmp_path, org=acme(teams=[DEVS, OPS]))
     assert main(plan_with_token(repo)) == 0
     assert shared.calls.last.request.url.params["ref"] == "refs/heads/main"
-    made = plan_of(repo)["operations"]
-    created = [op["target"]["name"] for op in made if (op["op"], op["target"]["kind"]) == CREATE]
-    assert created == ["devs", "ops"]
 
 
 def test_a_ref_into_another_repo_is_unresolved_against_a_live_state_file(

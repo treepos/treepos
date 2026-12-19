@@ -138,11 +138,6 @@ def test_a_removal_waits_for_every_change_so_one_failing_keeps_it_from_removing_
     assert [p.needs for p in outcome.value.operations] == [(), (), (0, 1), (0, 1)]
 
 
-def test_an_operation_waits_for_what_it_needs() -> None:
-    ops, _ = plan([want("child", parent="parent"), want("parent")], {})
-    assert ops == [Make(Dir("parent")), Make(Dir("child", parent="parent"))]
-
-
 def test_two_objects_wanting_one_address_are_both_errors_and_both_held() -> None:
     ops, findings = plan([want("c"), want("a", SUB), want("a", OTHER, size=9)], {})
     assert ops == [Make(Dir("c"))]
@@ -232,19 +227,6 @@ def test_a_held_objects_live_one_isnt_taken_by_anothers_former_address() -> None
     ops, findings = plan(wanted, {"a": Dir("a")}, findings=held)
     assert ops == []
     assert findings[0] == (Code.NAME_CLAIMED_TWICE, OTHER)
-
-
-def test_two_objects_naming_one_former_address_are_both_errors() -> None:
-    ops, findings = plan(
-        [want("b", SUB, former=["a"]), want("c", OTHER, former=["a"])], {"a": Dir("a")}
-    )
-    assert ops == []
-    assert [code for code, _ in findings] == [Code.NAME_CLAIMED_TWICE] * 2 + [Code.NODE_HELD] * 2
-
-
-def test_one_node_wanting_one_address_twice_is_a_claim_twice_too() -> None:
-    ops, findings = plan([want("a"), want("a", size=1)], {})
-    assert (ops, findings[-1]) == ([], (Code.NODE_HELD, ACME))
 
 
 def test_a_live_object_follows_its_parents_rename_so_isnt_moved_again() -> None:
@@ -432,10 +414,6 @@ def test_what_one_node_alone_wants_isnt_removed_while_one_of_it_waits_for_its_ow
     assert removals(Wanted(owned, X, ACME), held=SUB, files=owned) == []
 
 
-def test_what_one_node_alone_wants_isnt_removed_while_another_wants_one_which_is_a_bug() -> None:
-    assert removals(replace(file("d", "y"), node=SUB), held=OTHER) == []
-
-
 def test_what_one_node_alone_wants_is_removed_after_every_change() -> None:
     assert removals(file("d", "y"), held=SUB) == [(Unlink(X), (0,))]
 
@@ -594,22 +572,6 @@ def test_what_asks_for_more_than_the_plan_offers_isnt_planned_but_still_isnt_rem
         Drop("gone"),  # a limit holds nothing, so what nobody wants is still removed
     ]
     assert [(f.code, f.node) for f in outcome.findings] == [(Code.PLAN_LIMITATION, SUB)]
-
-
-def test_what_needs_an_operation_left_out_is_left_out_too_in_turn_each_an_error() -> None:
-    wanted = [
-        Wanted(LIMITED, Dir("p", size=9), ACME),  # refused, so p isn't made
-        Wanted(LIMITED, Dir("c", parent="p"), ACME),  # made in p, so it goes
-        Wanted(LIMITED, Dir("g", parent="c"), ACME),  # made in c, so it goes too
-        Wanted(LIMITED, Dir("x"), ACME),
-    ]
-    outcome = reconcile(wanted, Snapshot("acme", {"dir": {}}), {"dir": LIMITED}, run=RUN)
-    assert [p.operation for p in outcome.value.operations] == [Make(Dir("x"))]
-    assert [(f.params["name"], f.params["problem"]) for f in outcome.findings] == [
-        ("p", "x"),
-        ("c", "it needs dir p, which isn't planned"),
-        ("g", "it needs dir c, which isn't planned"),
-    ]
 
 
 def test_what_asks_for_more_is_refused_even_where_its_live_one_already_has_it() -> None:

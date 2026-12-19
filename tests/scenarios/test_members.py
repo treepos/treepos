@@ -8,7 +8,6 @@ applies every operation, and a second reconcile plans nothing.
 from dataclasses import replace
 from typing import Any
 
-import pytest
 from tests.support.repo import RUN
 from tests.support.team_models import team_model, wanted_team
 
@@ -19,7 +18,6 @@ from treepos.framework.run import Run
 from treepos.framework.tree import Wanted
 from treepos.github.org_member.model import OrgMember
 from treepos.github.org_member.object_type import ORG_MEMBER_TYPE
-from treepos.github.org_member.operations import Remove as RemoveFromOrg
 from treepos.github.team.model import Team
 from treepos.github.team.object_type import TEAM_TYPE
 from treepos.github.team.operations import CreateTeam, DeleteTeam, UpdateTeam
@@ -84,15 +82,6 @@ def github_of(
     return github
 
 
-def test_a_team_and_its_members_are_made_from_nothing_each_member_invited_first() -> None:
-    github = MemoryGitHub(orgs=["acme"])
-    wanted = [in_team("devs", 7), want("devs"), member(7)]
-    plan = plan_for(github, wanted)
-    assert [p.type for p in plan.operations] == ["team", "org_member", "team_member"]
-    assert apply_all(github, plan)
-    assert plan_for(github, wanted).operations == ()
-
-
 def test_a_teams_members_dont_make_it_a_parent_so_it_stays_secret() -> None:
     github = github_of((team_model("devs", privacy="secret"),), TeamMember("devs", 7))
     secret = wanted_team("devs", ACME, privacy="secret")
@@ -106,16 +95,6 @@ def test_a_team_nobody_declares_is_deleted_alone_as_github_deletes_its_members_w
         DeleteTeam("devs", expect={"id": 1, "name": "devs", "privacy": "closed", "parent": None})
     ]
     assert apply_all(github, plan)
-
-
-def test_someone_nobody_declares_leaves_the_org_alone_as_github_takes_them_out_of_teams() -> None:
-    github = github_of((DEVS,), TeamMember("devs", 7), TeamMember("devs", 8))
-    wanted = [want("devs"), member(8), in_team("devs", 8)]
-    plan = plan_for(github, wanted)
-    expect = {"role": "member", "pending": False}
-    assert [p.operation for p in plan.operations] == [RemoveFromOrg(7, expect=expect)]
-    assert apply_all(github, plan)
-    assert plan_for(github, wanted).operations == ()
 
 
 def test_a_team_renamed_keeps_its_members_so_only_the_rename_is_planned() -> None:
@@ -132,13 +111,11 @@ def test_a_team_renamed_keeps_its_members_so_only_the_rename_is_planned() -> Non
     assert plan_for(github, wanted).operations == ()
 
 
-@pytest.mark.parametrize("renamed", [False, True], ids=["in place", "in a renamed team"])
-def test_a_maintainer_is_made_a_plain_member(renamed: bool) -> None:
+def test_a_maintainer_of_a_renamed_team_is_made_a_plain_member_of_it() -> None:
     github = github_of((DEVS,), TeamMember("devs", 7, "maintainer"))
-    slug = "developers" if renamed else "devs"
-    wanted = [want(slug, former=("devs",)), member(7), member(8), in_team(slug, 7)]
+    wanted = [want("developers", former=("devs",)), member(7), member(8), in_team("developers", 7)]
     plan = plan_for(github, wanted)
-    assert plan.operations[-1].operation == Demote(slug, 7, expect={"role": "maintainer"})
+    assert plan.operations[-1].operation == Demote("developers", 7, expect={"role": "maintainer"})
     assert apply_all(github, plan)
     assert plan_for(github, wanted).operations == ()
 

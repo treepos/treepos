@@ -1,6 +1,8 @@
 """Running `apply`: a plan applied to the live-state file it was made from, then planned again."""
 
 import json
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +17,7 @@ from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.core.codes import Code
 from treepos.core.findings import Finding
 from treepos.core.paths import NodePath
+from treepos.framework.run import Run
 from treepos.github.org_member.model import OrgMember
 from treepos.pipeline.apply.result import apply_result
 from treepos.pipeline.apply.run import run_apply
@@ -23,7 +26,8 @@ from treepos.pipeline.plan.result import plan_result
 from treepos.pipeline.plan.run import run_plan
 from treepos.pipeline.services import Services
 from treepos.pipeline.sign_in.credential import fine_grained_pat
-from treepos.pipeline.sign_in.live import LiveGitHub, LiveStateFile
+from treepos.pipeline.sign_in.live import Live, LiveGitHub, LiveSource, LiveStateFile
+from treepos.ports.secrets import Secrets
 from treepos.ports.sign_in import Account
 
 TEAMS = [
@@ -80,19 +84,6 @@ def test_a_change_since_the_plan_is_skipped_and_the_rest_applied(tmp_path: Path)
     assert (done.pop(legacy["id"]), set(done.values())) == ("skipped", {"applied"})
     [failed] = [f for f in run.findings if f.code is Code.PRECONDITION_FAILED]
     assert failed.node == NodePath()  # the root's: a plan names no node
-
-
-def test_with_no_verifying_nothing_is_read_before_the_writes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def reading(*_: object) -> None:
-        raise AssertionError("verify read live state")
-
-    monkeypatch.setattr("treepos.pipeline.apply.run.verify", reading)
-    made = repo(tmp_path)
-    plan(made)
-    run = run_apply(made.plan, to=LiveStateFile(made.live), verifying=False)
-    assert set(statuses(apply_result(run)).values()) == {"applied"}
 
 
 def test_a_refused_plan_leaves_the_live_state_as_it_was(tmp_path: Path) -> None:
@@ -193,3 +184,19 @@ def test_what_signing_in_found_starts_an_applys_findings(tmp_path: Path) -> None
     run = run_apply(made.plan, to=PAT, services=services)
     assert [f.code for f in run.findings] == [Code.CREDENTIAL_KEY_UNAUTHENTICATED]
     assert run.applied.complete
+
+
+def test_with_no_verifying_nothing_is_read_before_the_writes(tmp_path: Path) -> None:
+    made = signing_in(tmp_path)
+    github = github_with_bot()
+    plan_against(made, signed_in_as(github, BOT))
+    opened = signed_in_as(github, BOT).open_live
+
+    def unread(source: LiveSource, *, secrets: Secrets) -> Live:
+        def reading(_: Run) -> Mapping[str, Any]:
+            raise AssertionError("GitHub was read")
+
+        return replace(opened(source, secrets=secrets), read=reading)
+
+    run = run_apply(made.plan, to=PAT, services=Services(open_live=unread), verifying=False)
+    assert run.applied.complete is True

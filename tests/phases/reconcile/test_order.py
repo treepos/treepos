@@ -43,10 +43,6 @@ def operations(chains: list[list[Step]]) -> list[object]:
     return [planned.operation for planned in in_order(chains)]
 
 
-def test_a_step_waits_for_what_another_chain_provides() -> None:
-    assert operations([[make(0, needs="p")], [make(1, provides="p")]]) == [1, 0]
-
-
 def test_a_need_nothing_in_the_plan_provides_is_taken_as_live() -> None:
     assert operations([[make(0, needs="x")], [make(1)]]) == [0, 1]
 

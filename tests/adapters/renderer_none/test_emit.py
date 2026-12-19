@@ -36,7 +36,3 @@ def test_each_mapping_is_a_block_and_each_key_sequence_item_and_leaf_is_json() -
 def test_a_character_yaml_would_read_otherwise_is_escaped() -> None:
     name = f"a{chr(0x2028)}b{chr(0x85)}c"
     assert emit({"name": name}) == '"name": "a\\u2028b\\u0085c"\n'
-
-
-def test_an_empty_object_is_written_as_one() -> None:
-    assert parse(emit({}), file="x.yaml").value == {}

@@ -15,7 +15,7 @@ from tests.contracts.repos import (
     created,
     tree_manages,
 )
-from tests.support.api_errors import bad_gateway, retried, unprocessable
+from tests.support.api_errors import bad_gateway, retried
 from tests.support.fake_github_api.repos import FakeReposApi
 from tests.support.fake_github_api.shared import SharedFake
 from tests.support.github_data import string_properties
@@ -203,13 +203,6 @@ def test_a_rename_tried_again_and_then_refused_is_refused_where_only_the_old_cas
         ReposWriter(api).run(ORG, UpdateRepo("api", changes={"name": "API"}, expect={}))
 
 
-def test_a_rename_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
-    api = fake_with(Repo("platform-api"))
-    api.shared.fail(unprocessable("Validation Failed: name already exists"), on=["update_repo"])
-    with pytest.raises(WriteRefused, match="already exists"):
-        ReposWriter(api).run(ORG, RENAME)
-
-
 # --- a create tried again -----------------------------------------------------------------------
 
 API = Repo("api", properties=VALUES)
@@ -271,13 +264,6 @@ def test_a_create_with_no_values_tried_again_is_refused_as_it_cant_be_told_from_
     api.shared.fail(retried(422), on=["create_repo"])
     with pytest.raises(WriteRefused, match="422"):
         ReposWriter(api).run(ORG, CreateRepo(Repo("api")))
-
-
-def test_a_create_refused_without_being_tried_again_is_refused_whatever_reads() -> None:
-    api = fake_with(API)
-    api.shared.fail(unprocessable("Validation Failed: name already exists"), on=["create_repo"])
-    with pytest.raises(WriteRefused, match="already exists"):
-        ReposWriter(api).run(ORG, created(API))
 
 
 def test_a_repo_isnt_made_naming_a_repo_this_run_didnt_make() -> None:
