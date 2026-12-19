@@ -40,6 +40,9 @@ spec:
               description: The docs
               has_wiki: false
               delete_branch_on_merge: true
+              access:
+                teams:
+                  - {kind: team_access, spec: {github: {team: devs, role: write}}}
               branches:
                 - kind: branch_rule
                   spec: {github: {name: main, patterns: [main], pull_request: {approvals: 1}}}

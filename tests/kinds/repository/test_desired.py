@@ -12,15 +12,18 @@ from tests.support.walk import ACME, read_files, written
 from treepos.core.files import Branch, FileAt
 from treepos.core.paths import NodePath
 from treepos.framework.tree import DesiredContext, Wanted
+from treepos.github.team_access.model import TeamAccess
+from treepos.github.team_access.object_type import TEAM_ACCESS_TYPE
 from treepos.kinds.branch_rule import BRANCH_RULE
 from treepos.kinds.repository import REPOSITORY
 from treepos.kinds.repository.desired import desired
 from treepos.kinds.repository_config import REPOSITORY_CONFIG
+from treepos.kinds.team_access import TEAM_ACCESS
 
 TOP = FileAt("org-tree", Branch("main"), ".treepos/org.yaml")
 REF = written("ref/file", "docs", file="docs.yaml")
 REPO = written("repository", "etl", github={"name": "etl"})  # a repo a config declares
-KINDS = kinds(REPOSITORY, REPOSITORY_CONFIG, BRANCH_RULE)
+KINDS = kinds(REPOSITORY, REPOSITORY_CONFIG, BRANCH_RULE, TEAM_ACCESS)
 
 
 def wanted(*, docs_yaml: dict[str, Any] | None = None, **spec: Any) -> Wanted[Any]:
@@ -77,3 +80,20 @@ def test_a_repo_opens_its_configs_node_only_where_its_config_is_one(
 
 def test_a_repo_whose_written_config_wasnt_built_isnt_whole() -> None:
     assert not wanted(config=REF).whole  # docs.yaml doesn't exist
+
+
+def test_each_team_its_config_grants_access_is_wanted_by_slug_where_the_config_is() -> None:
+    access = written("team_access", github={"team": "Platform Devs", "role": "maintain"})
+    config = written("repository_config", "docs", github={"access": {"teams": [access]}})
+    repo = written("repository", "docs", github={"name": "Docs"}, config=config)
+    files = {TOP: json.dumps(written("organization", "acme", repositories=[repo]))}
+    tree = read_files(files, TOP, catalogue=KINDS).value
+    assert tree is not None
+    ctx = DesiredContext(tree=tree, run=RUN)
+    [docs] = ctx.of_kind("repository")
+    [_, granted] = desired(docs, ctx)
+    assert (granted.type, granted.model, granted.node) == (
+        TEAM_ACCESS_TYPE,
+        TeamAccess("Docs", "platform-devs", "maintain"),
+        ACME,
+    )

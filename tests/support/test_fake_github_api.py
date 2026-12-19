@@ -14,6 +14,7 @@ from tests.support.repo import VALUES, repo
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.api.people import InvitationData
 from treepos.adapters.github_api.api.repos import RepoData
+from treepos.adapters.github_api.api.team_access import RepoTeamData
 from treepos.adapters.github_api.api.team_members import TeamMemberData
 from treepos.core.json import JSON
 from treepos.github.mark_properties.model import Definition
@@ -286,6 +287,8 @@ NO_TEAM: dict[str, Callable[[FakeGitHubApi], object]] = {
     "delete": lambda api: api.delete_team(ORG, "ops"),
     "add a member": lambda api: api.set_team_membership(ORG, "ops", "user-2"),
     "remove a member": lambda api: api.remove_team_membership(ORG, "ops", "user-2"),
+    "a role on a repo": lambda api: api.set_team_repo(ORG, "ops", "api", "pull"),
+    "access removed": lambda api: api.remove_team_repo(ORG, "ops", "api"),
 }
 
 
@@ -305,6 +308,9 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
     "create a ruleset": lambda api: api.create_ruleset(ORG, "web", BODY),
     "update a ruleset": lambda api: api.update_ruleset(ORG, "web", 1, BODY),
     "delete a ruleset": lambda api: api.delete_ruleset(ORG, "web", 1),
+    "its teams": lambda api: api.repo_teams(ORG, "web"),
+    "a team's role": lambda api: api.set_team_repo(ORG, "eng", "web", "pull"),
+    "a team's access removed": lambda api: api.remove_team_repo(ORG, "eng", "web"),
 }
 
 
@@ -312,7 +318,7 @@ NO_REPO: dict[str, Callable[[FakeGitHubApi], object]] = {
 def test_a_call_naming_a_repo_that_isnt_there_is_a_404(
     call: Callable[[FakeGitHubApi], object],
 ) -> None:
-    assert status_of(lambda: call(fake(repos=[repo("api")], defined=VALUES))) == 404
+    assert status_of(lambda: call(fake(teams=[ENG], repos=[repo("api")], defined=VALUES))) == 404
 
 
 def test_a_repo_is_named_whatever_the_case() -> None:
@@ -340,6 +346,9 @@ REFUSED: dict[str, Callable[[FakeGitHubApi], object]] = {
         ORG, "eng", {"parent_team_id": 99}
     ),
     "a ruleset for no branches": lambda api: api.create_ruleset(ORG, "api", {"name": "x"}),
+    "a role by a name GitHub doesn't take": lambda api: api.set_team_repo(
+        ORG, "eng", "api", "read"
+    ),
 }
 
 
@@ -373,6 +382,19 @@ def test_a_ruleset_is_read_back_with_the_bypass_actors_and_enforcement_sent() ->
         "evaluate",
     )
     assert read.rules == {"deletion": {}, "pull_request": {"required_approving_review_count": 1}}
+
+
+def test_a_teams_role_is_listed_on_the_repo_by_the_name_it_was_written_by() -> None:
+    api = fake(teams=[ENG], repos=[repo("api")])
+    api.set_team_repo(ORG, "eng", "api", "push")
+    assert api.repo_teams(ORG, "api") == [RepoTeamData("eng", "push")]
+
+
+def test_a_teams_role_may_be_listed_as_any_name() -> None:
+    api = fake(teams=[ENG], repos=[repo("api")])
+    api.set_team_repo(ORG, "eng", "api", "push")
+    api.lists_role_as(ORG, "eng", "api", "release-manager")
+    assert [r.permission for r in api.repo_teams(ORG, "api")] == ["release-manager"]
 
 
 # --- the in-memory GitHub's rules, which the fake leaves to it ----------------------------------

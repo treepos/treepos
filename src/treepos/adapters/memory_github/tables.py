@@ -13,6 +13,7 @@ from treepos.adapters.memory_github.organization import OrgReader, OrgWriter
 from treepos.adapters.memory_github.repos import ReposReader, ReposWriter
 from treepos.adapters.memory_github.rulesets import RulesetsReader, RulesetsWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
+from treepos.adapters.memory_github.team_access import TeamAccessReader, TeamAccessWriter
 from treepos.adapters.memory_github.team_members import TeamMembersReader, TeamMembersWriter
 from treepos.adapters.memory_github.teams import TeamsReader, TeamsWriter
 from treepos.github.type_names import (
@@ -22,6 +23,7 @@ from treepos.github.type_names import (
     REPOSITORY,
     RULESET,
     TEAM,
+    TEAM_ACCESS,
     TEAM_MEMBER,
 )
 from treepos.ports.github import Managed, Reader, Writer
@@ -38,6 +40,7 @@ def readers(github: MemoryGitHub, *, managed: Managed) -> Mapping[str, Reader[An
         TEAM: TeamsReader(github),
         ORG_MEMBER: OrgMembersReader(github),
         TEAM_MEMBER: TeamMembersReader(github),
+        TEAM_ACCESS: TeamAccessReader(github, lambda repo: managed(REPOSITORY, repo)),
     }
 
 
@@ -51,4 +54,5 @@ def writers(github: MemoryGitHub) -> Mapping[str, Writer[Any]]:
         TEAM: TeamsWriter(github),
         ORG_MEMBER: OrgMembersWriter(github),
         TEAM_MEMBER: TeamMembersWriter(github),
+        TEAM_ACCESS: TeamAccessWriter(github),
     }

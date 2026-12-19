@@ -1,0 +1,5 @@
+# The plan, applied: devs holds maintain on api, ops read, and qa nothing.
+after: team-access/granted-changed-and-revoked
+run: [apply, --live-state, github.yaml]
+exit: 0
+about: all
