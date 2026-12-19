@@ -4,9 +4,7 @@ from collections.abc import Iterator
 from typing import Annotated, Any
 
 from tests.contracts.renderer import ENTRY
-from tests.support.org import organization
-from tests.support.trees import team
-from tests.support.walk import built_ok
+from tests.support.walk import built_ok, written
 
 from treepos.adapters.memory_source import MemorySource
 from treepos.adapters.renderer_none.renderer import NoneRenderer
@@ -130,6 +128,7 @@ def test_a_pass_throughs_own_tree_check_runs_where_it_was_written() -> None:
 
 
 def test_every_holder_holds_each_handle_of_a_kind_once_without_its_kind_asking() -> None:
-    org = built_ok(organization(teams=[team("devs"), team("ops"), team("devs")]))
-    repeats = [(f.code, str(f.at)) for f in check_tree(org) if f.code is Code.DUPLICATE_ENTRY]
-    assert repeats == [(Code.DUPLICATE_ENTRY, "spec.teams[2].handle")]
+    lamps = [written("lamp", handle) for handle in ("a", "b", "a")]
+    realm = built_ok(written("realm", "acme", lamps=lamps), CATALOGUE)
+    repeats = [(f.code, str(f.at)) for f in check_tree(realm) if f.code is Code.DUPLICATE_ENTRY]
+    assert repeats == [(Code.DUPLICATE_ENTRY, "spec.lamps[2].handle")]
