@@ -13,7 +13,6 @@ from treepos.core.paths import FieldPath, NodePath
 from treepos.pipeline.result.header import header
 
 ORG = FileAt("acme-runner", Checkout(), ".treepos/org.yaml")
-SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
 def result(*findings: Finding) -> dict[str, Any]:

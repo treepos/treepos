@@ -1,6 +1,6 @@
 """Writing a JSON object as strict YAML 1.2 that the none renderer reads back as it was."""
 
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from treepos.adapters.renderer_none.emit import emit
@@ -22,6 +22,7 @@ VALUES = st.recursive(
 
 
 @given(st.dictionaries(st.text(), VALUES, max_size=5))
+@example({})
 def test_any_json_object_reads_back_as_it_was_written(value: dict[str, JSON]) -> None:
     assert parse(emit(value), file="x.yaml").value == value
 

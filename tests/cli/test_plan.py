@@ -228,7 +228,6 @@ def test_a_summary_is_added_after_what_the_file_holds(tmp_path: Path) -> None:
     assert summary.read_bytes().startswith(b"Running treepos\n### treepos plan\n")
 
 
-CREATE = ("create", "team")
 SHARED = "kind: team\nhandle: ops\nspec: {github: {name: ops}}\n"
 
 

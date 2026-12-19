@@ -571,7 +571,9 @@ def test_what_asks_for_more_than_the_plan_offers_isnt_planned_but_still_isnt_rem
         Make(Dir("b", size=3)),
         Drop("gone"),  # a limit holds nothing, so what nobody wants is still removed
     ]
-    assert [(f.code, f.node) for f in outcome.findings] == [(Code.PLAN_LIMITATION, SUB)]
+    assert [(f.code, f.node, f.params) for f in outcome.findings] == [
+        (Code.PLAN_LIMITATION, SUB, {"type": "dir", "name": "a", "problem": "x"})
+    ]
 
 
 def test_what_asks_for_more_is_refused_even_where_its_live_one_already_has_it() -> None:

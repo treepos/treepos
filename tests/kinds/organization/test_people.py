@@ -14,15 +14,13 @@ from treepos.kinds.people import PEOPLE
 KINDS = kinds(ORGANIZATION, PEOPLE, ACCOUNT)
 
 
-def members(
-    handles: list[str], exclude: list[str] | None = None, *, out: tuple[int, ...] = ()
-) -> tuple[int, ...]:
+def members(handles: list[str], *, out: tuple[int, ...] = ()) -> tuple[int, ...]:
     org = built_ok(
         organization(github={"members": ["will"]}, suspended=list(out), people=people()), KINDS
     )
     names = org_registry(org)
     assert names is not None
-    return list_members(org, names, handles, exclude or [])
+    return list_members(org, names, handles, [])
 
 
 def test_one_the_org_suspends_isnt_kept() -> None:
