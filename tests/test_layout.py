@@ -12,6 +12,7 @@ ELSEWHERE = {
     "contracts/test_each_setting.py",  # holds the contracts themselves to their lists of settings
     "phases/compile/test_refs.py",  # a walk: reading and building a tree through its refs
     "scripts/test_conventions.py",  # a module of scripts/, not of treepos
+    "scripts/test_mutate.py",  # likewise
     "scripts/test_template_pins.py",  # likewise
     "templates/test_workflows.py",  # the workflow templates, which only work as a pair
     "test_cases.py",
