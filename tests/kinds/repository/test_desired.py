@@ -5,28 +5,31 @@ import json
 from typing import Any
 
 import pytest
-from tests.support.org import organization
 from tests.support.repo import RUN
-from tests.support.trees import team
+from tests.support.stub_kinds import kinds
 from tests.support.walk import ACME, read_files, written
 
 from treepos.core.files import Branch, FileAt
 from treepos.core.paths import NodePath
 from treepos.framework.tree import DesiredContext, Wanted
+from treepos.kinds.branch_rule import BRANCH_RULE
+from treepos.kinds.repository import REPOSITORY
 from treepos.kinds.repository.desired import desired
+from treepos.kinds.repository_config import REPOSITORY_CONFIG
 
 TOP = FileAt("org-tree", Branch("main"), ".treepos/org.yaml")
 REF = written("ref/file", "docs", file="docs.yaml")
 REPO = written("repository", "etl", github={"name": "etl"})  # a repo a config declares
+KINDS = kinds(REPOSITORY, REPOSITORY_CONFIG, BRANCH_RULE)
 
 
 def wanted(*, docs_yaml: dict[str, Any] | None = None, **spec: Any) -> Wanted[Any]:
     """What repo docs, declared in node acme, wants, with `docs_yaml` in the file beside."""
     repo = written("repository", "docs", github={"name": "docs"}, **spec)
-    files = {TOP: json.dumps(organization(repositories=[repo]))}
+    files = {TOP: json.dumps(written("organization", "acme", repositories=[repo]))}
     if docs_yaml is not None:
         files[TOP.beside("docs.yaml")] = json.dumps(docs_yaml)
-    tree = read_files(files, TOP).value
+    tree = read_files(files, TOP, catalogue=KINDS).value
     assert tree is not None
     ctx = DesiredContext(tree=tree, run=RUN)
     [docs] = [r for r in ctx.of_kind("repository") if r.placed.handle == "docs"]
@@ -53,7 +56,7 @@ def test_a_repo_whose_config_is_in_a_file_of_its_own_opens_the_configs_node() ->
         (None, None),
         (written("repository_config", "docs"), None),
         (written("repository_config", "docs", repositories=[REPO]), ACME.child("docs")),
-        (written("repository_config", "docs", teams=[team("devs")]), ACME.child("docs")),
+        (written("repository_config", "docs", teams=[written("team", "devs")]), ACME.child("docs")),
         (
             written(
                 "policy",

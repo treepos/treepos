@@ -3,15 +3,18 @@ Admin on every repo, the runner repo among them."""
 
 import pytest
 from tests.support.org import organization
-from tests.support.people import people
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built_ok
 
 from treepos.core.codes import Code, Severity
+from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.organization.base_permission import grants_runner_repo_write
+
+KINDS = kinds(ORGANIZATION)
 
 
 def warned(permission: str) -> list[tuple[Code, str, dict[str, str]]]:
-    org = built_ok(organization(people=people(), github={"base_permission": permission}))
+    org = built_ok(organization(github={"base_permission": permission}), KINDS)
     return [(p.code, str(p.at), dict(p.params)) for p in grants_runner_repo_write(org.placed.spec)]
 
 
