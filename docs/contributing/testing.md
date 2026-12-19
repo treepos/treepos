@@ -232,6 +232,14 @@ computes where a relative path should land and requires exactly that, or a refus
 leaves the repo or names a folder. Compare values as JSON where Python's `==` would blur types
 (`True == 1`).
 
+**A round-trip property draws everything its format holds**, as the live-state file's and a
+team plan's do (`tests/adapters/memory_github/test_live_state.py`,
+`tests/github/team/test_read_back.py`): a field the format comes to hold is a line in the
+property's strategy, not a round trip written out beside it. The examples beside it show what a
+round trip can't: a spelling written by hand and read, a value refused, or what's left out of
+what's written. A value the strategy would rarely draw, such as a name YAML would read otherwise,
+is an `@example` on the property.
+
 For what must hold over any sequence of changes, write a state machine
 (`hypothesis.stateful.RuleBasedStateMachine`): each rule a change, and each invariant what holds
 after every one. `tests/scenarios/test_converging.py` changes a tree, or GitHub by hand, and plans
