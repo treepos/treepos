@@ -35,7 +35,7 @@ def update_golden(request: pytest.FixtureRequest) -> bool:
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
-    STOP.before(_sandbox(item))
+    STOP.before(_sandbox(item), _invites(item))
 
 
 @pytest.hookimpl(wrapper=True)
@@ -43,9 +43,13 @@ def pytest_runtest_makereport(
     item: pytest.Item, call: pytest.CallInfo[None]
 ) -> Generator[None, pytest.TestReport, pytest.TestReport]:
     report = yield
-    STOP.after(report, _sandbox(item))
+    STOP.after(report, _sandbox(item), _invites(item))
     return report
 
 
 def _sandbox(item: pytest.Item) -> bool:
     return item.get_closest_marker("sandbox") is not None
+
+
+def _invites(item: pytest.Item) -> bool:
+    return item.get_closest_marker("invites") is not None

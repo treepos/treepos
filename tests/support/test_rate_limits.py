@@ -1,5 +1,6 @@
 """A sandbox run's stop at a rate limit: which answers are one, what's waited out, what stops the
-run, and what a stopped run does to the tests after."""
+run, and what a stopped run does to the tests after; and the org's invitations a day running out,
+which stops only the tests that invite."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -20,6 +21,7 @@ URL = "https://api.github.com/orgs/acme/repos"
 NOON = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 LIMIT = Limit("primary", NOON, NOON + timedelta(minutes=30))
 SECOND = timedelta(seconds=1)
+INVITATIONS = Limit("invitation", NOON, None)
 
 
 def _response(status: int, text: str = "", **headers: str) -> Response[object]:
@@ -70,6 +72,22 @@ def test_a_403_or_429_naming_a_rate_limit_with_no_headers_is_one_with_no_reset()
     assert limit_of(answered(403, "API rate limit exceeded"), NOON) == Limit("primary", NOON, None)
     said = "You have exceeded a secondary rate limit"
     assert limit_of(answered(429, said), NOON) == Limit("secondary", NOON, None)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        answered(
+            403, "You have exceeded the organization invitation rate limit of 50 per 24 hours."
+        ),
+        answered(422, '{"message": "Validation Failed", "errors": ["Over invitation rate limit"]}'),
+    ],
+    ids=["403", "422"],
+)
+def test_a_403_or_422_naming_githubs_invitation_rate_limit_is_the_orgs_invitations_run_out(
+    failure: GitHubException,
+) -> None:
+    assert limit_of(failure, NOON) == INVITATIONS
 
 
 @pytest.mark.parametrize(
@@ -171,3 +189,34 @@ def test_a_report_is_left_as_it_is_unless_a_sandbox_test_stopped_the_run() -> No
         passed = report("passed")
         stop.after(passed, sandbox=sandbox)
         assert passed.outcome == "passed"
+
+
+def test_the_orgs_invitations_running_out_is_tried_no_more_and_stops_no_other_test() -> None:
+    stop = Stop()
+    invite = answered(422, "Over invitation rate limit")
+    assert not policy(stop)(invite, 0).do_retry
+    assert (stop.invitations, stop.stopped) == (INVITATIONS, False)
+
+
+def test_the_orgs_invitations_run_out_says_so_and_when() -> None:
+    assert str(INVITATIONS).startswith("the org's invitations a day ran out at 12:00:00 UTC")
+
+
+def test_once_the_invitations_run_out_a_test_that_invites_is_skipped_and_any_other_runs() -> None:
+    Stop(invitations=INVITATIONS).before(sandbox=True)
+    with pytest.raises(pytest.skip.Exception, match="invitations a day ran out"):
+        Stop(invitations=INVITATIONS).before(sandbox=True, invites=True)
+
+
+def test_a_stopped_run_skips_a_test_that_invites_too_saying_its_rate_limit() -> None:
+    with pytest.raises(pytest.skip.Exception, match="rate limit was hit"):
+        Stop(limit=LIMIT, invitations=INVITATIONS).before(sandbox=True, invites=True)
+
+
+def test_the_test_that_ran_the_invitations_out_fails_saying_so_first_and_no_other() -> None:
+    ran_out = report("failed", "GitHub answered 422")
+    Stop(invitations=INVITATIONS).after(ran_out, sandbox=True, invites=True)
+    assert str(ran_out.longrepr) == f"{INVITATIONS}\n\nGitHub answered 422"
+    passed = report("passed")
+    Stop(invitations=INVITATIONS).after(passed, sandbox=True)
+    assert passed.outcome == "passed"

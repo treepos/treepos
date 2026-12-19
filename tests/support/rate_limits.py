@@ -8,11 +8,15 @@ what makes one test's limit stop the rest: `STOP.after` fails the test that hit 
 limit and when it resets, and `STOP.before` skips every later sandbox test with the same line,
 and the support's loops and cleanup ask GitHub nothing more. The next run's setup clears what
 this one made.
+
+The org's invitations a day running out, which GitHub answers with a 403 or a 422 naming its
+invitation rate limit, is no rate limit: it stops only the tests marked `invites`, the one that hit
+it failing and every later one skipped, and the run's other tests go on.
 """
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
 import pytest
@@ -29,12 +33,14 @@ from treepos.adapters.github_api.retrying import Retrying, unwrapped
 SHORT = timedelta(minutes=1)  # the run's first limit is waited out if it resets within this
 MARGIN = timedelta(seconds=2)  # waited beyond a reset, which GitHub gives to the second
 
+type Which = Literal["primary", "secondary", "invitation"]
+
 
 @dataclass(frozen=True)
 class Limit:
-    """A rate limit GitHub answered with: which, when, and when it resets, if GitHub said."""
+    """A limit GitHub answered with: which, when, and when it resets, if GitHub said."""
 
-    which: str  # primary, or secondary
+    which: Which  # a rate limit, primary or secondary, or the org's invitations a day
     hit: datetime
     resets: datetime | None
 
@@ -43,6 +49,11 @@ class Limit:
         return None if self.resets is None else self.resets - self.hit
 
     def __str__(self) -> str:
+        if self.which == "invitation":
+            return (
+                f"the org's invitations a day ran out at {self.hit:%H:%M:%S} UTC, so the run's"
+                " other tests that invite are skipped"
+            )
         resets = (
             "when GitHub didn't say" if self.resets is None else f"at {self.resets:%H:%M:%S} UTC"
         )
@@ -53,9 +64,16 @@ class Limit:
 
 
 def limit_of(failure: GitHubException, now: datetime) -> Limit | None:
-    """The rate limit `failure` is, if it's one: as githubkit tells one, from `x-ratelimit-*` or
-    `retry-after` on a 403 or 429, or such an answer whose message names a rate limit with
+    """The limit `failure` is, if it's one: the org's invitations a day, where a 403 or a 422 names
+    GitHub's invitation rate limit; else a rate limit as githubkit tells one, from `x-ratelimit-*`
+    or `retry-after` on a 403 or 429, or such an answer whose message names a rate limit with
     neither header."""
+    if (
+        isinstance(failure, RequestFailed)
+        and failure.response.status_code in (403, 422)
+        and "invitation rate limit" in failure.response.text.lower()
+    ):
+        return Limit("invitation", now, None)
     if isinstance(failure, RateLimitExceeded):
         which = "secondary" if isinstance(failure, SecondaryRateLimitExceeded) else "primary"
         response: Any = failure.response  # githubkit's, its headers untyped
@@ -71,10 +89,12 @@ def limit_of(failure: GitHubException, now: datetime) -> Limit | None:
 
 @dataclass
 class Stop:
-    """Whether the run has waited out a limit, and whether it has stopped at one, and which."""
+    """Whether the run has waited out a limit, whether it has stopped at one and at which, and
+    whether the org's invitations a day have run out, which stops only the tests that invite."""
 
     waited: bool = False
     limit: Limit | None = None
+    invitations: Limit | None = None
 
     @property
     def stopped(self) -> bool:
@@ -86,22 +106,28 @@ class Stop:
         if self.stopped:
             pytest.fail(str(self.limit))
 
-    def before(self, sandbox: bool) -> None:
-        """Skip a sandbox test once the run has stopped."""
-        if sandbox and self.stopped:
-            pytest.skip(str(self.limit))
+    def stopping(self, invites: bool) -> Limit | None:
+        """The limit that stops a test, which invites someone or doesn't, if one does."""
+        return self.limit or (self.invitations if invites else None)
 
-    def after(self, report: pytest.TestReport, sandbox: bool) -> None:
-        """A sandbox test's report once it has stopped the run, in setup, call or teardown: failed,
-        the limit said first, even a call that passed, as one expecting an error passes on a
+    def before(self, sandbox: bool, invites: bool = False) -> None:
+        """Skip a sandbox test once the run has stopped, or one that invites once the org's
+        invitations have run out."""
+        if sandbox and (limit := self.stopping(invites)) is not None:
+            pytest.skip(str(limit))
+
+    def after(self, report: pytest.TestReport, sandbox: bool, invites: bool = False) -> None:
+        """A sandbox test's report once a limit stops it, in setup, call or teardown: failed, the
+        limit said first, even a call that passed, as one expecting an error passes on a
         limit's."""
-        if not (sandbox and self.stopped):
+        limit = self.stopping(invites)
+        if not sandbox or limit is None:
             return
         if report.failed or (report.when == "call" and report.passed):
             report.outcome = "failed"
-            said, limit = _text(report), str(self.limit)
-            if limit not in said:  # as `refuse_if_stopped` says it already
-                report.longrepr = "\n\n".join(filter(None, (limit, said)))
+            said = _text(report)
+            if str(limit) not in said:  # as a test failed by `refuse_if_stopped` says it already
+                report.longrepr = "\n\n".join(filter(None, (str(limit), said)))
 
 
 def _text(report: pytest.TestReport) -> str:
@@ -126,6 +152,9 @@ class StoppingAtLimits(Retrying):
         if count == 0:
             self.retried = False  # `Retrying`'s rule for a new request, whose call this skips
         stop, wait = self.stop, limit.wait
+        if limit.which == "invitation":
+            stop.invitations = stop.invitations or limit
+            return RetryOption(False)
         if not stop.waited and stop.limit is None and wait is not None and wait <= SHORT:
             stop.waited = True
             return RetryOption(True, max(wait, timedelta()) + MARGIN)

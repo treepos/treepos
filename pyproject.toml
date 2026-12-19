@@ -87,6 +87,7 @@ xfail_strict = true
 markers = [
     "unverified: states a GitHub rule GitHub's docs don't, which each sandbox org run confirms",
     "sandbox: runs against the sandbox org TREEPOS_SANDBOX_ORG names, and only when it's set",
+    "invites: a sandbox test that invites someone to the sandbox org",
 ]
 
 # --- coverage: what the pytest hook reports (docs/contributing/testing.md) ---------

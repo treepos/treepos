@@ -42,6 +42,7 @@ _ROLES: dict[str, Role] = {"admin": "owner", "member": "member"}  # GitHub's, as
 LAGGING = (403, 404)  # what GitHub answers a write about an invitation or team it doesn't show yet
 MEMBER_MARKS = [
     *MARKS,
+    pytest.mark.invites,
     pytest.mark.skipif(not MEMBER_TOKEN, reason="no sandbox member: set its token"),
 ]
 
@@ -68,7 +69,8 @@ def _member_client() -> GitHub[Any]:
 def taken(call: Callable[[], object]) -> None:
     """`call`, a write GitHub may not see the object of yet, made again while it answers so
     (`LAGGING`), until `SETTLES_WITHIN` has passed, when its failure is raised: so a token missing
-    a scope fails only after that wait too."""
+    a scope fails only after that wait too. Once the org's invitations have run out, its failure is
+    raised at once, as GitHub may be answering with the limit, never lagging."""
     if not eventually(partial(_took, call), bool):
         call()  # once more, for GitHub's own refusal
 
@@ -77,7 +79,7 @@ def _took(call: Callable[[], object]) -> bool:
     try:
         call()
     except RequestFailed as failed:
-        if failed.response.status_code not in LAGGING:
+        if failed.response.status_code not in LAGGING or STOP.invitations is not None:
             raise
         return False
     return True

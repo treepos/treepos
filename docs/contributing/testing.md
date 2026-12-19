@@ -196,8 +196,10 @@ the run with `pytest -m sandbox` against that org from a terminal, though not wh
 is running, as two runs undo each other's work. A failure GitHub's timing explains is run again,
 never merged past. A rate limit stops the run, as
 [`rate_limits.py`](../../tests/support/rate_limits.py) says, since carrying on while limited may get
-the token banned: a stopped run isn't a passing one, so run it again once the limit resets. The run
-signs in with its token as a fine-grained PAT
+the token banned: a stopped run isn't a passing one, so run it again once the limit resets. The
+org's invitations a day running out stops only the tests marked `invites`, and the rest of the run
+goes on; a run they didn't pass in isn't a passing one either, so run them again once the
+invitations free up. The run signs in with its token as a fine-grained PAT
 (`tests/adapters/github_api/sign_in/test_fine_grained_pat_sandbox.py`); signing in as an App isn't
 tested against GitHub yet, since no App is installed on the CI org.
 
@@ -350,6 +352,7 @@ sources file and a bounds document come with the options that read them.
   adds breaks none of it; a run with nothing wrong shows it by being ok, or by its exit code.
 - **Nothing shared changes.** A test never changes a module-level value; it builds anything it
   changes. No test depends on another's order. The one exception is a sandbox run's stop at a
-  rate limit, which is meant to reach every later test (`tests/support/rate_limits.py`).
+  rate limit, which is meant to reach every later test, or at the org's invitations a day running
+  out, every later test that invites (`tests/support/rate_limits.py`).
 - **No network, no clock, no real files.** A test that needs files uses a fake source, and one that
   must touch the disk uses `tmp_path`.
