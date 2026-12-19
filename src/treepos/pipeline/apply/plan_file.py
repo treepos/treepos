@@ -5,19 +5,21 @@ another may read its operations another way, and only to the live state it was p
 live-state file only to the one whose snapshot it names, and live GitHub only if it was planned
 against live GitHub, which a snapshot doesn't name. Either way it names the account it's applied as,
 as the plan format's rules say: none, for a GitHub App, which signs in as no account. It's read back
-with its ID and its org, which it's applied to. Each operation is read back by its object type,
-needs only ones before it, and says whether `verify` checks it. Whatever isn't in the plan format's
-shape is refused, saying why, never applied in part.
+with its ID and its org, which it's applied to. Each operation is read back by its object type, of
+`types` (the catalogue's unless given), needs only ones before it, and says whether `verify` checks
+it. Whatever isn't in the plan format's shape is refused, saying why, never applied in part.
 """
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from treepos.catalogue import OBJECT_TYPES
 from treepos.core.json import JSON
 from treepos.framework.described import Described
+from treepos.framework.object_type import ObjectType
 from treepos.framework.plan_error import PlanError
 from treepos.phases.reconcile.plan import Plan, Planned, operation_id
 from treepos.pipeline.errors import BootstrapError
@@ -36,6 +38,7 @@ def read_plan(
     *,
     snapshot: str | None,
     identity: int | None = None,
+    types: Mapping[str, ObjectType[Any, Any]] = OBJECT_TYPES,
 ) -> PlanFile:
     """The plan at `path`, to apply to live state that has `snapshot`: a live-state file's
     digest, or none for live GitHub; as the account `identity`."""
@@ -55,7 +58,7 @@ def read_plan(
     plan = Plan(
         org,
         tuple(
-            _planned(_object(op, f"operation {operation_id(i)}", path), i, org)
+            _planned(_object(op, f"operation {operation_id(i)}", path), i, org, types)
             for i, op in enumerate(operations)
         ),
     )
@@ -107,7 +110,9 @@ def _account(account: object) -> str:
     return "no account" if account is None else f"account {account}"
 
 
-def _planned(operation: dict[str, JSON], position: int, org: str) -> Planned:
+def _planned(
+    operation: dict[str, JSON], position: int, org: str, types: Mapping[str, ObjectType[Any, Any]]
+) -> Planned:
     where = f"operation {operation_id(position)}"
     if operation.get("id") != operation_id(position):
         raise BootstrapError(f"{where}: a plan's ids count up from 1, in order")
@@ -121,12 +126,12 @@ def _planned(operation: dict[str, JSON], position: int, org: str) -> Planned:
         _field(operation, field) for field in ("target", "preconditions", "changes")
     )
     kind = target.get("kind")
-    if not isinstance(kind, str) or kind not in OBJECT_TYPES:
+    if not isinstance(kind, str) or kind not in types:
         raise BootstrapError(f"{where}: {kind} isn't an object type this engine applies")
     op = operation.get("op")
     described = Described(op if isinstance(op, str) else "", target, preconditions, changes)
     try:
-        read = OBJECT_TYPES[kind].read_back(described, org)
+        read = types[kind].read_back(described, org)
     except PlanError as error:
         raise BootstrapError(f"{where}: {error}") from error
     return Planned(kind, read, needs=tuple(cast(int, n) - 1 for n in needs), verified=verified)
