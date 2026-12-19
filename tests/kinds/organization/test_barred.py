@@ -4,9 +4,15 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.people import account, people
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built
 
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.organization.barred import barred
+from treepos.kinds.people import PEOPLE
+
+KINDS = kinds(ORGANIZATION, PEOPLE, ACCOUNT)
 
 NOT_AN_ACCOUNT = account("carol", 4, aliases=["Ally"])
 
@@ -15,7 +21,7 @@ def barred_by(**spec: Any) -> frozenset[int]:
     """Who `acme` bars, its break-glass owners its owners and members too unless `github` says."""
     glass = spec.get("break_glass", ["will"])
     given: dict[str, Any] = {"github": {"owners": glass, "members": glass}}
-    org, _ = built(organization(**(given | spec)))
+    org, _ = built(organization(**(given | spec)), KINDS)
     assert org is not None
     return barred(org)
 

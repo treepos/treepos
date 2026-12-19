@@ -4,11 +4,16 @@ never says it again."""
 
 from typing import Any
 
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built_ok, written
 
 from treepos.framework.handles_once import handles_once
 from treepos.framework.tree import TreeContext
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.people import PEOPLE
 from treepos.kinds.people.tree_check import tree_check
+
+KINDS = kinds(PEOPLE, ACCOUNT)
 
 
 def account(handle: str, id: int, **spec: Any) -> dict[str, Any]:
@@ -18,13 +23,15 @@ def account(handle: str, id: int, **spec: Any) -> dict[str, Any]:
 def problems(
     accounts: list[dict[str, Any]], retired: list[dict[str, Any]] | None = None
 ) -> list[tuple[str, str]]:
-    people = built_ok(written("people", "acme-people", accounts=accounts, retired=retired or []))
+    people = built_ok(
+        written("people", "acme-people", accounts=accounts, retired=retired or []), KINDS
+    )
     return [(str(p.at), p.params["problem"]) for p in tree_check(people, TreeContext(tree=people))]
 
 
 def repeated(accounts: list[dict[str, Any]], retired: list[dict[str, Any]]) -> list[str]:
     """Where every holder's check finds a handle written again."""
-    people = built_ok(written("people", "acme-people", accounts=accounts, retired=retired))
+    people = built_ok(written("people", "acme-people", accounts=accounts, retired=retired), KINDS)
     return [str(p.at) for p in handles_once(people)]
 
 

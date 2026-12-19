@@ -74,6 +74,7 @@ happens to hold one. Each builder has tests of its own, and its docstring says w
 |---|---|
 | `org.py`, `people.py`, `trees.py` | Written objects that build: `organization(...)`, `people(...)` and `account(...)`, `team(...)` and `policy(...)` |
 | `walk.py` | `written(...)`, `built(...)`, `built_ok(...)`, which fails the test unless it builds, `built_codes(...)`, each finding as where and its code, `read_files(...)` and `compiled(...)` |
+| `stub_kinds.py` | A stub of each shipped kind, and `kinds(...)`, a catalogue of the kinds a test gives and a stub of each other one ([below](#test-kinds-with-a-catalogue-of-their-own)) |
 | `runner_repo.py` | A runner repo on disk, its org and live state, and the arguments to plan and apply it |
 | `org_files.py` | An org as its files, each a list of `repo(...)` and `team(...)`, planned and applied for real, and what a plan does as short lines |
 | `github_state.py` | `live_state(acme={...})` and `settled_github("acme")`, each org settled |
@@ -202,9 +203,18 @@ clock, may be patched.
 
 **The framework and the phases are tested with small example kinds the test declares**, and a
 catalogue built from just those (`Catalogue.build([...])`), so a test shows every rule it relies on
-and a change to a shipped kind never breaks it. Only a shipped kind's own tests read the shipped
-`CATALOGUE`. A phase test that needs a pass-through or a ref uses a toy one; a policy's rules are
-tested in the policy kind's tests.
+and a change to a shipped kind never breaks it. A phase test that needs a pass-through or a ref uses
+a toy one; a policy's rules are tested in the policy kind's tests.
+
+**A shipped kind's tests build their trees with `kinds(...)`** (`tests/support/stub_kinds.py`): the
+kind they're about and those its code reads, real, and a stub of each other kind. A stub stands in
+its kind's place in the tree and holds only what its kind holds, but takes nothing else and does
+nothing, so a change to another kind never breaks a kind's tests, and changes its stub only where it
+changes that kind's place in the tree or a field holding others. A test writes only what its own
+kinds read: a team's tree check writes `written("organization", "acme", teams=[...])`, with none of
+the org's own settings. Where a test needs another kind's fields, as a policy's rules do, it
+declares an example kind with them (`tests/kinds/policy/evaluate/test_target.py`); policy's other
+tests still build trees of shipped kinds.
 
 ## Property tests
 

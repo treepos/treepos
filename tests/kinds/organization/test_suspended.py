@@ -5,20 +5,26 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.people import people
+from tests.support.stub_kinds import kinds
 from tests.support.walk import built_ok
 
 from treepos.core.codes import Code
 from treepos.core.paths import FieldPath
 from treepos.framework.built import Built
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.organization import ORGANIZATION
 from treepos.kinds.organization.people import org_registry
 from treepos.kinds.organization.suspended import break_glass_accounts, suspended, suspended_in
+from treepos.kinds.people import PEOPLE
 from treepos.kinds.people.registry import Registry
 
-ACME = built_ok(organization(people=people()))
+KINDS = kinds(ORGANIZATION, PEOPLE, ACCOUNT)
+
+ACME = built_ok(organization(people=people()), KINDS)
 
 
 def org(**spec: Any) -> Built:
-    return built_ok(organization(people=people(), **spec))
+    return built_ok(organization(people=people(), **spec), KINDS)
 
 
 def names() -> Registry:

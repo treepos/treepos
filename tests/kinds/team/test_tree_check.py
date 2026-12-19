@@ -4,25 +4,29 @@ secret, by what it writes or by GitHub's default."""
 from typing import Any
 
 import pytest
-from tests.support.org import organization
+from tests.support.stub_kinds import kinds
 from tests.support.trees import team
 from tests.support.walk import built_ok, written
 
 from treepos.framework.problem import Problem
 from treepos.framework.tree import TreeContext
+from treepos.kinds.team import TEAM
 from treepos.kinds.team.tree_check import tree_check
+
+KINDS = kinds(TEAM)
 
 
 def repo(handle: str, *teams: dict[str, Any]) -> dict[str, Any]:
     config = written("repository_config", handle, teams=list(teams))
-    return written("repository", handle, github={"name": handle}, config=config)
+    return written("repository", handle, config=config)
 
 
 def checked(
     *teams: dict[str, Any], repos: tuple[dict[str, Any], ...] = ()
 ) -> list[tuple[str, Problem]]:
     """Each problem in an org with these teams and repos, with the handle of the team it's on."""
-    ctx = TreeContext(tree=built_ok(organization(teams=list(teams), repositories=list(repos))))
+    org = written("organization", "acme", teams=list(teams), repositories=list(repos))
+    ctx = TreeContext(tree=built_ok(org, KINDS))
     return [(str(t.placed.handle), p) for t in ctx.of_kind("team") for p in tree_check(t, ctx)]
 
 

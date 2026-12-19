@@ -4,12 +4,19 @@ from typing import Any
 
 from tests.support.org import organization
 from tests.support.people import people
-from tests.support.trees import member_list, team
-from tests.support.walk import built_ok
+from tests.support.stub_kinds import kinds
+from tests.support.trees import member_list
+from tests.support.walk import built_ok, written
 
-from treepos.catalogue import CATALOGUE
 from treepos.framework.tree import TreeContext
+from treepos.kinds.account import ACCOUNT
+from treepos.kinds.member_source import MEMBER_SOURCE
+from treepos.kinds.member_source.list import MEMBER_SOURCE_LIST
 from treepos.kinds.member_source.list.tree_check import tree_check
+from treepos.kinds.organization import ORGANIZATION
+from treepos.kinds.people import PEOPLE
+
+KINDS = kinds(ORGANIZATION, PEOPLE, ACCOUNT, MEMBER_SOURCE, MEMBER_SOURCE_LIST)
 
 
 def problems(
@@ -29,10 +36,11 @@ def problems(
                 "members": ["will", "alice"],
                 "exclude_members": org_excludes or [],
             },
-            teams=[team("devs", members=member_list(members, exclude))],
+            teams=[written("team", "devs", github={"members": member_list(members, exclude)})],
             suspended=list(suspended),
             **with_people,
-        )
+        ),
+        KINDS,
     )
     ctx = TreeContext(tree=org)
     return [
@@ -92,7 +100,7 @@ def test_an_org_with_no_registry_built_says_nothing_about_its_teams_lists() -> N
 
 
 def test_the_member_list_kind_runs_this_check() -> None:
-    assert CATALOGUE.definition("member_source/list").kind.tree_check is tree_check
+    assert MEMBER_SOURCE_LIST.tree_check is tree_check
 
 
 def test_a_suspended_member_is_dropped_with_a_warning_and_is_no_member_to_miss() -> None:
