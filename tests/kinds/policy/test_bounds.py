@@ -12,6 +12,7 @@ from functools import partial
 from typing import Annotated, Any, Literal
 
 import pytest
+from pydantic import ValidationInfo, field_validator
 from tests.support.trees import DELEGATION, policy
 from tests.support.walk import read_files, written
 
@@ -41,11 +42,25 @@ class Member(Spec):
     github: Named
 
 
+class Part(Spec):
+    title: str
+    chapters: Annotated[Many[Held], Holds("chapter")] = ()
+
+
 class BookGitHub(Spec):
     name: str
+    tags: Set[str] = ()
+    parts: tuple[Part, ...] = ()
     privacy: Literal["secret", "closed"] | None = None
     description: str = ""
     members: Annotated[Many[Held], Holds("member")] = ()
+
+    @field_validator("description")
+    @classmethod
+    def _unsaid_if_secret(cls, description: str, info: ValidationInfo) -> str:
+        if description and info.data.get("privacy") == "secret":
+            raise ValueError("a secret book has no description")
+        return description
 
 
 class Book(Spec):
@@ -468,6 +483,15 @@ def test_any_step_under_a_field_holding_objects_is_refused(entry: str) -> None:
     assert [s for _, s in found if "reaches into github.members" in s] != []
 
 
+def test_a_step_under_a_field_holding_objects_in_each_element_of_a_list_is_refused() -> None:
+    reaching = BOOKS | {"writable": ["*", "github.parts[].chapters.spec"]}
+    assert [s for _, s in verdict(policy("p", book("devs"), reaching))] == [
+        "rule books of policy p, by acme, writes github.parts[].chapters.spec, which reaches into"
+        " github.parts.chapters, a field holding objects: a rule on their own kind says what's"
+        " writable on them"
+    ]
+
+
 def test_a_field_holding_objects_may_itself_be_writable() -> None:
     assert (
         verdict(policy("p", book("devs"), BOOKS | {"writable": ["github.*", "github.members"]}))
@@ -569,3 +593,45 @@ def test_a_when_met_only_by_a_policys_default_grants_what_the_file_writes() -> N
         "writable": ["*"],
     }
     assert in_a_wing(policy("p", annex, public, opened)) == []
+
+
+def filling(*defaults: tuple[str, Any]) -> dict[str, Any]:
+    """A rule for books, writing anything, with `defaults`, each a path and its value."""
+    return BOOKS | {"writable": ["*"], "defaults": [{"path": p, "value": v} for p, v in defaults]}
+
+
+def test_an_error_after_a_warning_the_defaults_cause_names_only_the_default_behind_it() -> None:
+    rule = filling(("github.tags", ["a", "a"]), ("github.privacy", "open"))
+    [(at, summary)] = verdict(policy("p", book("devs"), rule))
+    assert at == "spec.books[0].spec.child.spec.github.privacy"
+    assert summary.startswith(
+        'book devs isn\'t valid with the default "open" from rule books of policy p, by acme, which'
+        " fill nothing: "
+    )
+
+
+def test_an_error_at_no_path_a_default_fills_names_every_default() -> None:
+    rule = filling(("github.privacy", "secret"), ("previously", ["x"]))
+    assert verdict(policy("p", book("devs", description="ours"), rule)) == [
+        (
+            "spec.books[0].spec.child.spec.github.description",
+            'book devs isn\'t valid with the default "secret" from rule books of policy p, by acme'
+            ' and the default ["x"] from rule books of policy p, by acme, which fill nothing: a'
+            " secret book has no description",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("repeated", "filled"), [("github.tags", "previously"), ("previously", "github.tags")]
+)
+def test_a_warning_as_written_isnt_the_defaults_beside_a_warning_that_is(
+    repeated: str, filled: str
+) -> None:
+    as_written = book("devs", **{repeated.removeprefix("github."): ["a", "a"]})
+    top = shelf(books=[policy("p", as_written, filling((filled, ["b", "b"])))])
+    found = build(top, catalogue=KINDS, within=NodePath(), file_node=NodePath()).findings
+    assert sorted((f.code, str(f.at)) for f in found) == sorted(
+        (Code.VALUE_REPEATED, f"spec.books[0].spec.child.spec.{path}")
+        for path in (repeated, filled)
+    )
