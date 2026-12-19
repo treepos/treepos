@@ -43,7 +43,7 @@ def test_a_setting_not_built_yet_is_refused_never_ignored(field: str) -> None:
 
 def test_collaborators_not_built_yet_are_refused_never_ignored() -> None:
     config = written("repository_config", "api", github={"access": {"collaborators": []}})
-    assert built_codes(config) == [("spec.github.access.collaborators", Code.UNKNOWN_FIELD)]
+    assert built_codes(config, KINDS) == [("spec.github.access.collaborators", Code.UNKNOWN_FIELD)]
 
 
 def test_a_repo_has_at_most_twenty_topics() -> None:

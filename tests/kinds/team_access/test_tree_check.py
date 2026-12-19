@@ -3,12 +3,16 @@ above."""
 
 from typing import Any
 
-from tests.support.org import organization
+from tests.support.stub_kinds import kinds
 from tests.support.trees import team
 from tests.support.walk import built_ok, written
 
 from treepos.framework.tree import TreeContext
+from treepos.kinds.team import TEAM
+from treepos.kinds.team_access import TEAM_ACCESS
 from treepos.kinds.team_access.tree_check import tree_check
+
+KINDS = kinds(TEAM_ACCESS, TEAM)
 
 
 def repo(handle: str, *granted: str, teams: tuple[dict[str, Any], ...] = ()) -> dict[str, Any]:
@@ -17,12 +21,13 @@ def repo(handle: str, *granted: str, teams: tuple[dict[str, Any], ...] = ()) -> 
     config = written(
         "repository_config", handle, github={"access": {"teams": access}}, teams=list(teams)
     )
-    return written("repository", handle, github={"name": handle}, config=config)
+    return written("repository", handle, config=config)
 
 
 def problems(*repos: dict[str, Any], teams: tuple[dict[str, Any], ...] = ()) -> list[str]:
     """Where each problem is, and its code, in an org with these teams and repos."""
-    ctx = TreeContext(tree=built_ok(organization(teams=list(teams), repositories=list(repos))))
+    org = written("organization", "acme", teams=list(teams), repositories=list(repos))
+    ctx = TreeContext(tree=built_ok(org, KINDS))
     return [
         f"{p.at} {p.code.value}" for a in ctx.of_kind("team_access") for p in tree_check(a, ctx)
     ]
@@ -47,20 +52,12 @@ def test_a_siblings_team_is_the_same_error() -> None:
 
 
 def test_a_descendants_team_is_the_same_error() -> None:
-    etl = written("repository", "etl", github={"name": "etl"})
-    config = written(
-        "repository_config",
-        "platform",
-        github={
-            "access": {"teams": [written("team_access", github={"team": "qa", "role": "read"})]}
-        },
-        repositories=[
-            etl
-            | {
-                "spec": etl["spec"]
-                | {"config": written("repository_config", "etl", teams=[team("qa")])}
-            }
-        ],
+    etl = written(
+        "repository", "etl", config=written("repository_config", "etl", teams=[team("qa")])
     )
-    platform = written("repository", "platform", github={"name": "platform"}, config=config)
+    access = written("team_access", github={"team": "qa", "role": "read"})
+    config = written(
+        "repository_config", "platform", github={"access": {"teams": [access]}}, repositories=[etl]
+    )
+    platform = written("repository", "platform", config=config)
     assert problems(platform) == ["spec.github.team team_direction"]
