@@ -1,6 +1,7 @@
 """A live-state file: the in-memory GitHub's starting state, made through GitHub's own rules."""
 
 from contextlib import suppress
+from typing import Any, get_args, get_type_hints
 
 import pytest
 from hypothesis import given
@@ -15,10 +16,15 @@ from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
 from treepos.github.mark_properties.model import Definition
 from treepos.github.org_member.model import ROLES, OrgMember
+from treepos.github.organization.model import FREE, Org
+from treepos.github.organization.provider import OrgProviderSettings
+from treepos.github.organization.settings import OWN
 from treepos.github.repository.model import Repo, Visibility
-from treepos.github.repository.provider import ProviderSettings
+from treepos.github.repository.provider import PAIRED, ProviderSettings
 from treepos.github.team.model import Privacy, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
+from treepos.github.team.provider import Notification
+from treepos.github.team_access.model import ROLES as ACCESS_ROLES
 from treepos.github.team_access.model import TeamAccess
 from treepos.github.team_member.model import ROLES as TEAM_ROLES
 from treepos.github.team_member.model import TeamMember
@@ -131,13 +137,22 @@ def team_names(github: MemoryGitHub) -> dict[str, list[tuple[str, str, str | Non
 
 
 def held(github: MemoryGitHub) -> tuple[object, ...]:
-    """Each org's teams, members, team members as GitHub holds them, repos and custom properties,
-    and teams' access to repos, whatever order they're kept in."""
+    """Each org's plan and settings, teams with their settings, members, team members as GitHub
+    holds them, repos and custom properties, and teams' access to repos, whatever order they're
+    kept in."""
+    orgs = {org: (github.plan(org), github.settings(org)) for org in github.orgs}
+    teams = {
+        org: sorted(
+            (t.name, t.privacy, t.parent, t.description, t.notification_setting)
+            for t in github.teams(org).values()
+        )
+        for org in github.orgs
+    }
     members = {org: github.members(org) for org in github.orgs}
     in_teams = {org: set(github.held_team_members(org)) for org in github.orgs}
     repos = {org: (github.repos(org), github.properties(org)) for org in github.orgs}
     access = {org: set(github.held_team_access(org)) for org in github.orgs}
-    return team_names(github), members, in_teams, repos, access
+    return orgs, teams, members, in_teams, repos, access
 
 
 def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said() -> None:
@@ -192,12 +207,16 @@ def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
 
 NAMES = st.text(st.characters(codec="utf-8"), min_size=1, max_size=12)
 VALUES_OF_A_PROPERTY = NAMES | st.lists(NAMES, max_size=3).map(tuple)
+TEXT = st.text(st.characters(codec="utf-8"), max_size=12)
 PRIVACIES: list[Privacy] = ["secret", "closed"]
+NOTIFICATIONS: list[Notification] = list(get_args(Notification.__value__))
 
 
 @st.composite
 def states(draw: st.DrawFn) -> MemoryGitHub:
-    """Orgs of teams made, renamed and moved through the writer, which refuses what GitHub would."""
+    """Orgs, each with a plan and settings, teams made, renamed and moved through the writer,
+    which refuses what GitHub would, members, team members, and repos with their settings,
+    property values and teams' access."""
     orgs = draw(st.lists(NAMES, min_size=1, max_size=3, unique=True))
     github = MemoryGitHub(orgs=orgs)
     writer = TeamsWriter(github)
@@ -210,7 +229,11 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
                 operation = UpdateTeam(draw(st.sampled_from(slugs)), changes=changes, expect={})
             else:
                 team = Team(
-                    name=draw(NAMES), privacy=draw(st.sampled_from(PRIVACIES)), parent=parent
+                    name=draw(NAMES),
+                    privacy=draw(st.sampled_from(PRIVACIES)),
+                    parent=parent,
+                    description=draw(st.none() | NAMES),
+                    notification_setting=draw(st.none() | st.sampled_from(NOTIFICATIONS)),
                 )
                 operation = CreateTeam(team)
             with suppress(WriteRefused):  # GitHub wouldn't hold it, so nor does the state
@@ -226,16 +249,55 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
         names = draw(st.lists(REPO_NAMES, max_size=4, unique_by=str.lower))
         properties = st.dictionaries(NAMES, VALUES_OF_A_PROPERTY, max_size=3)
         repos = [
-            Repo(n, draw(st.sampled_from(VISIBILITIES)), properties=draw(properties)) for n in names
+            Repo(
+                n,
+                draw(st.sampled_from(VISIBILITIES)),
+                topics=tuple(draw(st.lists(NAMES, max_size=3, unique=True))),
+                archived=draw(st.booleans()),
+                properties=draw(properties),
+                provider=draw(REPO_PROVIDER),
+            )
+            for n in names
         ]
         github.seed_repos(org, repos)
+        if names and (slugs := list(github.teams(org))):
+            pairs = st.tuples(st.sampled_from(names), st.sampled_from(slugs))
+            chosen = draw(st.lists(pairs, max_size=6, unique=True))
+            granted = [TeamAccess(r, t, draw(st.sampled_from(ACCESS_ROLES))) for r, t in chosen]
+            github.seed_team_access(org, granted)
         if draw(st.booleans()):
             github.properties(org).update(
                 string_properties(*{k for repo in repos for k in repo.properties})
             )
+        github.plans[org] = draw(st.sampled_from([FREE, None]) | NAMES)
+        github.settings(org).update(draw(ORG_VALUES))
     return github
 
 
+def settings_of(fields: dict[str, Any]) -> st.SearchStrategy[dict[str, Any]]:
+    """Some of these settings, by name, each a value its type allows."""
+    optional = {
+        name: TEXT if str in get_args(kind) else st.from_type(kind).filter(lambda v: v is not None)
+        for name, kind in fields.items()
+    }
+    return st.fixed_dictionaries({}, optional=optional)
+
+
+def paired(values: dict[str, Any]) -> dict[str, Any]:
+    """`values` less each commit message drawn without its title, which GitHub takes only
+    together."""
+    alone = {message for message, title in PAIRED if title not in values}
+    return {name: value for name, value in values.items() if name not in alone}
+
+
+ORG_HINTS = get_type_hints(Org)
+ORG_VALUES = settings_of(
+    {name: ORG_HINTS[name] for name in OWN}
+    | {name: f.annotation for name, f in OrgProviderSettings.model_fields.items()}
+)
+REPO_PROVIDER = settings_of(
+    {name: f.annotation for name, f in ProviderSettings.model_fields.items()}
+).map(lambda values: ProviderSettings(**paired(values)))
 REPO_NAMES = st.text(alphabet="abc.-_", min_size=1, max_size=8).filter(
     lambda n: n not in (".", "..") and not n.lower().endswith(".git")
 )
@@ -335,22 +397,12 @@ def test_a_repos_provider_settings_left_out_are_left_out_of_a_state_written_back
     assert "has_issues" not in dump(load(REPO_SETTINGS, file="github.yaml", parse=parse), emit=emit)
 
 
-def test_a_repos_provider_settings_read_back_as_they_were_written() -> None:
-    github = load(REPO_SETTINGS, file="github.yaml", parse=parse)
-    written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
-    assert written.repos("acme") == github.repos("acme")
-
-
 @pytest.mark.parametrize(
     ("org", "plan"),
     [("{}", "free"), ("{plan: team}", "team"), ("{plan: null}", None)],
 )
-def test_an_orgs_plan_is_github_free_unless_written_and_reads_back_as_it_was(
-    org: str, plan: str | None
-) -> None:
-    github = load(f"orgs: {{acme: {org}}}", file="github.yaml", parse=parse)
-    assert github.plan("acme") == plan
-    assert load(dump(github, emit=emit), file="github.yaml", parse=parse).plan("acme") == plan
+def test_an_orgs_plan_is_github_free_unless_written(org: str, plan: str | None) -> None:
+    assert load(f"orgs: {{acme: {org}}}", file="github.yaml", parse=parse).plan("acme") == plan
 
 
 def test_github_free_is_left_out_of_a_state_written_back() -> None:
@@ -381,12 +433,6 @@ def test_a_teams_provider_settings_are_written_back_githubs_own_left_out() -> No
     assert "notifications_enabled" not in written
 
 
-def test_a_teams_provider_settings_read_back_as_they_were_written() -> None:
-    github = load(TEAM_SETTINGS, file="github.yaml", parse=parse)
-    written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
-    assert written.teams("acme") == github.teams("acme")
-
-
 ORG_SETTINGS = (
     "orgs:\n  acme:\n    default_repository_permission: none\n    blog: https://acme.test\n"
 )
@@ -406,12 +452,6 @@ def test_an_orgs_settings_are_written_back_githubs_for_a_new_org_left_out() -> N
     assert "has_repository_projects" not in written
 
 
-def test_an_orgs_settings_read_back_as_they_were_written() -> None:
-    github = load(ORG_SETTINGS, file="github.yaml", parse=parse)
-    written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
-    assert written.settings("acme") == github.settings("acme")
-
-
 ACCESS = """orgs:
   acme:
     teams:
@@ -426,11 +466,6 @@ ACCESS = """orgs:
 def test_each_repos_teams_access_is_read_by_the_teams_slug() -> None:
     github = load(ACCESS, file="github.yaml", parse=parse)
     assert github.held_team_access("acme") == [TeamAccess("api", "devs", "maintain")]
-
-
-def test_each_repos_teams_access_reads_back_as_it_was_written() -> None:
-    github = load(ACCESS, file="github.yaml", parse=parse)
-    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
 @pytest.mark.parametrize(
