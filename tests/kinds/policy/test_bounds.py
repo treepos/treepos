@@ -1,19 +1,20 @@
 """A policy chain's verdict on what's below it: writable fields, the policies' defaults, and checks,
 on each object as it's read, and on a ref before it's fetched.
 
-Each case wraps what's read in policies and reads it.
+Each case wraps what's read in policies and reads it, as example kinds declared here, so none rests
+on a shipped kind's fields. A chain's verdict reads a shelf, which holds books and wings; a wing
+holds an annex, which holds books and chapters. The shelf, a wing and an annex are nodes; chapters
+and a book's members are entries. A ref's reads realms and widgets, through the shipped refs.
 """
 
 import json
 from functools import partial
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import pytest
-from tests.support.org import organization
-from tests.support.trees import DELEGATION, policy, team
+from tests.support.trees import DELEGATION, policy
 from tests.support.walk import read_files, written
 
-from treepos.catalogue import CATALOGUE
 from treepos.core.codes import Code
 from treepos.core.files import Branch, FileAt
 from treepos.core.findings import Finding
@@ -22,6 +23,7 @@ from treepos.framework.catalogue import Catalogue
 from treepos.framework.holds import Held, Holds
 from treepos.framework.kind import Kind, Role
 from treepos.framework.many import Many
+from treepos.framework.sets import Set
 from treepos.framework.spec import Spec
 from treepos.kinds.policy import POLICY
 from treepos.kinds.ref import REF
@@ -30,35 +32,106 @@ from treepos.kinds.renderer import RENDERER
 from treepos.kinds.renderer.none import RENDERER_NONE
 from treepos.phases.compile.walk import build
 
-TEAMS = {"handle": "teams", "match": {"kind": "team"}}
-RULES = "spec.teams[0].spec.child.spec.rules"
+
+class Named(Spec):
+    name: str
 
 
-def verdict(*teams: dict[str, Any]) -> list[tuple[str, str]]:
-    return verdict_in(organization(teams=list(teams)))
+class Member(Spec):
+    github: Named
 
 
-def verdict_in(org: dict[str, Any]) -> list[tuple[str, str]]:
-    found = build(org, catalogue=CATALOGUE, within=NodePath(), file_node=NodePath()).findings
+class BookGitHub(Spec):
+    name: str
+    privacy: Literal["secret", "closed"] | None = None
+    description: str = ""
+    members: Annotated[Many[Held], Holds("member")] = ()
+
+
+class Book(Spec):
+    github: BookGitHub
+    previously: Set[str] = ()
+
+
+class Chapter(Spec):
+    github: Named
+
+
+class AnnexGitHub(Spec):
+    visibility: Literal["private", "public"] | None = None
+    chapters: Annotated[Many[Held], Holds("chapter")] = ()
+
+
+class Annex(Spec):
+    github: AnnexGitHub = AnnexGitHub()
+    books: Annotated[Many[Held], Holds("book")] = ()
+
+
+class Wing(Spec):
+    github: Named
+    annex: Annotated[Held | None, Holds("annex")] = None
+
+
+class Shelf(Spec):
+    books: Annotated[Many[Held], Holds("book")] = ()
+    wings: Annotated[Many[Held], Holds("wing")] = ()
+
+
+def _name(entry: Member | Chapter) -> str:
+    return entry.github.name
+
+
+KINDS = Catalogue.build(
+    [
+        POLICY,
+        Kind(name="shelf", role=Role.OBJECT, spec=Shelf, node=True),
+        Kind(name="wing", role=Role.OBJECT, spec=Wing, node=True),
+        Kind(name="annex", role=Role.OBJECT, spec=Annex, node=True),
+        Kind(name="book", role=Role.OBJECT, spec=Book),
+        Kind(name="chapter", role=Role.ENTRY, spec=Chapter, key=_name),
+        Kind(name="member", role=Role.ENTRY, spec=Member, key=_name),
+    ]
+)
+BOOKS = {"handle": "books", "match": {"kind": "book"}}
+RULES = "spec.books[0].spec.child.spec.rules"
+
+
+def book(name: str, *, previously: list[str] | None = None, **github: Any) -> dict[str, Any]:
+    spec: dict[str, Any] = {"github": {"name": name} | github}
+    if previously is not None:
+        spec["previously"] = previously
+    return written("book", name, **spec)
+
+
+def shelf(**spec: Any) -> dict[str, Any]:
+    return written("shelf", "acme", **spec)
+
+
+def verdict(*books: dict[str, Any]) -> list[tuple[str, str]]:
+    return verdict_in(shelf(books=list(books)))
+
+
+def verdict_in(top: dict[str, Any]) -> list[tuple[str, str]]:
+    found = build(top, catalogue=KINDS, within=NodePath(), file_node=NodePath()).findings
     assert all(f.code is Code.POLICY_VIOLATION for f in found)
     return [(str(f.at), f.summary) for f in found]
 
 
-def with_a_team_one_node_below(team_depth: int) -> list[tuple[str, str]]:
-    """What a policy around repo platform says of team devs, which its config, a node, declares
-    one node below the policy's child, where the policy's grant for teams reaches `team_depth`."""
-    config = written("repository_config", "platform", teams=[team("devs")])
-    platform = written("repository", "platform", github={"name": "platform"}, config=config)
+def with_a_book_one_node_below(book_depth: int) -> list[tuple[str, str]]:
+    """What a policy around wing west says of book devs, which its annex, a node, holds one node
+    below the policy's child, where the policy's grant for books reaches `book_depth`."""
+    west = written(
+        "wing",
+        "west",
+        github={"name": "west"},
+        annex=written("annex", "west", books=[book("devs")]),
+    )
     rules = [
-        {"handle": "repos", "match": {"kind": "repository"}, "writable": ["*"]},
-        {
-            "handle": "configs",
-            "match": {"kind": "repository_config", "depth": 1},
-            "writable": ["*"],
-        },
-        {"handle": "teams", "match": {"kind": "team", "depth": team_depth}, "writable": ["*"]},
+        {"handle": "wings", "match": {"kind": "wing"}, "writable": ["*"]},
+        {"handle": "annexes", "match": {"kind": "annex", "depth": 1}, "writable": ["*"]},
+        {"handle": "books", "match": {"kind": "book", "depth": book_depth}, "writable": ["*"]},
     ]
-    return verdict_in(organization(repositories=[policy("p", platform, *rules)]))
+    return verdict_in(shelf(wings=[policy("p", west, *rules)]))
 
 
 def said(found: list[tuple[str, str]], at: str, *parts: str) -> bool:
@@ -67,45 +140,45 @@ def said(found: list[tuple[str, str]], at: str, *parts: str) -> bool:
 
 
 def test_with_no_rules_nothing_below_may_be_written() -> None:
-    assert verdict(policy("p", team("devs"))) == [
+    assert verdict(policy("p", book("devs"))) == [
         (
-            "spec.teams[0].spec.child.spec.github.name",
-            "team devs's github.name isn't writable here: policy p doesn't allow it",
+            "spec.books[0].spec.child.spec.github.name",
+            "book devs's github.name isn't writable here: policy p doesn't allow it",
         )
     ]
 
 
 def test_a_rule_makes_its_kinds_fields_writable_and_its_checks_run_on_the_values() -> None:
-    names = TEAMS | {
+    names = BOOKS | {
         "writable": ["*"],
         "validate": [{"path": "github.name", "glob": ["platform-*"]}],
     }
-    assert verdict(policy("p", team("platform-devs"), names)) == []
-    assert verdict(policy("p", team("devs"), names)) == [
+    assert verdict(policy("p", book("platform-devs"), names)) == []
+    assert verdict(policy("p", book("devs"), names)) == [
         (
-            "spec.teams[0].spec.child.spec.github.name",
-            "team devs's github.name fails rule teams of policy p, by acme",
+            "spec.books[0].spec.child.spec.github.name",
+            "book devs's github.name fails rule books of policy p, by acme",
         )
     ]
 
 
 def test_a_check_failing_on_a_refused_write_is_left_to_the_refusal() -> None:
-    rule = TEAMS | {
+    rule = BOOKS | {
         "writable": ["*", "!github.privacy"],
         "validate": [
             {"path": "github.privacy", "in": ["closed"]},
             {"path": "github.description", "const": "Ours"},
         ],
     }
-    found = verdict(policy("p", team("devs", privacy="secret"), rule))
+    found = verdict(policy("p", book("devs", privacy="secret"), rule))
     assert [summary for _, summary in found] == [
-        "team devs's github.privacy isn't writable here: policy p doesn't allow it",
-        "team devs's github.description fails rule teams of policy p, by acme",
+        "book devs's github.privacy isn't writable here: policy p doesn't allow it",
+        "book devs's github.description fails rule books of policy p, by acme",
     ]
 
 
 def test_only_a_check_on_a_refused_path_or_under_it_is_left_to_the_refusal() -> None:
-    rule = TEAMS | {
+    rule = BOOKS | {
         "writable": ["github.*"],
         "validate": [
             {"path": "previously[]", "const": "z"},  # each refused element: left
@@ -113,50 +186,50 @@ def test_only_a_check_on_a_refused_path_or_under_it_is_left_to_the_refusal() -> 
             {"path": "github.*", "const": "z"},  # nothing under it refused: reported
         ],
     }
-    found = verdict(policy("p", team("devs", previously=["a", "b"]), rule))
+    found = verdict(policy("p", book("devs", previously=["a", "b"]), rule))
     assert [summary for _, summary in found] == [
-        "team devs's previously[] isn't writable here: policy p doesn't allow it",
-        "team devs's previously fails rule teams of policy p, by acme",
-        "team devs's github.* fails rule teams of policy p, by acme",
+        "book devs's previously[] isn't writable here: policy p doesn't allow it",
+        "book devs's previously fails rule books of policy p, by acme",
+        "book devs's github.* fails rule books of policy p, by acme",
     ]
 
 
 def test_every_policy_above_applies_at_once_and_the_nearest_refusing_is_named() -> None:
-    outer = TEAMS | {"writable": ["*"]}
-    inner = TEAMS | {"writable": ["github.name"]}
+    outer = BOOKS | {"writable": ["*"]}
+    inner = BOOKS | {"writable": ["github.name"]}
     wrapped = policy(
-        "outer", policy("inner", team("devs", privacy="closed"), inner), outer, DELEGATION
+        "outer", policy("inner", book("devs", privacy="closed"), inner), outer, DELEGATION
     )
     [(at, summary)] = verdict(wrapped)
-    assert at == "spec.teams[0].spec.child.spec.child.spec.github.privacy"
+    assert at == "spec.books[0].spec.child.spec.child.spec.github.privacy"
     assert "policy inner doesn't allow it" in summary
 
 
 def test_a_policy_below_another_is_written_only_where_a_rule_makes_policies_writable() -> None:
-    outer = TEAMS | {"writable": ["*"]}
+    outer = BOOKS | {"writable": ["*"]}
     found = verdict(
-        policy("outer", policy("inner", team("devs"), TEAMS | {"writable": ["*"]}), outer)
+        policy("outer", policy("inner", book("devs"), BOOKS | {"writable": ["*"]}), outer)
     )
     assert said(found, f"{RULES}[0].handle", "policy inner's rules[].handle isn't writable")
     assert said(found, f"{RULES}[0].writable[0]", "policy inner's rules[].writable[] isn't")
 
 
 def test_a_rule_that_denies_its_kind_fails_every_match() -> None:
-    deny = TEAMS | {"deny": True}
+    deny = BOOKS | {"deny": True}
     assert (
-        "spec.teams[0].spec.child",
-        "rule teams of policy p, by acme, denies team devs",
-    ) in verdict(policy("p", team("devs"), deny))
+        "spec.books[0].spec.child",
+        "rule books of policy p, by acme, denies book devs",
+    ) in verdict(policy("p", book("devs"), deny))
 
 
 def test_a_rule_that_denies_its_kind_and_checks_it_fails_every_match_and_each_check() -> None:
-    checked = TEAMS | {"deny": True, "validate": [{"path": "github.privacy", "const": "secret"}]}
-    found = verdict(policy("p", team("devs", privacy="closed"), checked | {"writable": ["*"]}))
+    checked = BOOKS | {"deny": True, "validate": [{"path": "github.privacy", "const": "secret"}]}
+    found = verdict(policy("p", book("devs", privacy="closed"), checked | {"writable": ["*"]}))
     assert found == [
-        ("spec.teams[0].spec.child", "rule teams of policy p, by acme, denies team devs"),
+        ("spec.books[0].spec.child", "rule books of policy p, by acme, denies book devs"),
         (
-            "spec.teams[0].spec.child.spec.github.privacy",
-            "team devs's github.privacy fails rule teams of policy p, by acme",
+            "spec.books[0].spec.child.spec.github.privacy",
+            "book devs's github.privacy fails rule books of policy p, by acme",
         ),
     ]
 
@@ -164,14 +237,14 @@ def test_a_rule_that_denies_its_kind_and_checks_it_fails_every_match_and_each_ch
 def test_a_rules_handle_and_exclude_choose_what_it_applies_to() -> None:
     only_ops = {
         "handle": "ops",
-        "match": {"kind": "team", "handle": "o*"},
+        "match": {"kind": "book", "handle": "o*"},
         "writable": ["*"],
         "validate": [{"path": "github.privacy", "const": "secret"}],
     }
-    assert verdict(policy("p", team("devs"), only_ops, TEAMS | {"writable": ["*"]})) == []
+    assert verdict(policy("p", book("devs"), only_ops, BOOKS | {"writable": ["*"]})) == []
     excluded = only_ops | {"exclude": {"handle": "ops"}}
     assert (
-        verdict(policy("p", team("ops", privacy="closed"), excluded, TEAMS | {"writable": ["*"]}))
+        verdict(policy("p", book("ops", privacy="closed"), excluded, BOOKS | {"writable": ["*"]}))
         == []
     )
 
@@ -185,27 +258,27 @@ def test_a_rules_handle_and_exclude_choose_what_it_applies_to() -> None:
 def test_a_grant_wider_than_an_ancestors_is_no_error_and_the_ancestor_still_refuses_the_write(
     outer: list[str], granted: str
 ) -> None:
-    inner = TEAMS | {"writable": [granted]}
-    below = policy("inner", team("devs", privacy="closed"), inner)
-    found = verdict(policy("outer", below, TEAMS | {"writable": outer}, DELEGATION))
+    inner = BOOKS | {"writable": [granted]}
+    below = policy("inner", book("devs", privacy="closed"), inner)
+    found = verdict(policy("outer", below, BOOKS | {"writable": outer}, DELEGATION))
     assert (
-        "spec.teams[0].spec.child.spec.child.spec.github.privacy",
-        "team devs's github.privacy isn't writable here: policy outer doesn't allow it",
+        "spec.books[0].spec.child.spec.child.spec.github.privacy",
+        "book devs's github.privacy isn't writable here: policy outer doesn't allow it",
     ) in found
     assert not any(at.startswith(RULES) for at, _ in found)
 
 
 def test_a_grant_at_depth_0_refuses_a_write_one_node_below() -> None:
-    assert with_a_team_one_node_below(0) == [
+    assert with_a_book_one_node_below(0) == [
         (
-            "spec.repositories[0].spec.child.spec.config.spec.teams[0].spec.github.name",
-            "team devs's github.name isn't writable here: policy p doesn't allow it",
+            "spec.wings[0].spec.child.spec.annex.spec.books[0].spec.github.name",
+            "book devs's github.name isn't writable here: policy p doesn't allow it",
         )
     ]
 
 
 def test_a_grant_at_depth_1_allows_it() -> None:
-    assert with_a_team_one_node_below(1) == []
+    assert with_a_book_one_node_below(1) == []
 
 
 BASE = FileAt("org-tree", Branch("main"), ".treepos/base.yaml")
@@ -318,49 +391,49 @@ def test_a_refs_own_fields_are_never_refused_as_not_writable_since_its_field_gov
 
 def test_a_bang_reaches_only_what_its_own_rule_matches() -> None:
     rules = (
-        TEAMS | {"writable": ["*"]},
+        BOOKS | {"writable": ["*"]},
         {
             "handle": "ops",
-            "match": {"kind": "team", "handle": "ops"},
+            "match": {"kind": "book", "handle": "ops"},
             "writable": ["!github.privacy"],
         },
     )
-    assert verdict(policy("p", team("devs", privacy="closed"), *rules)) == []
-    found = verdict(policy("p", team("ops", privacy="closed"), *rules))
+    assert verdict(policy("p", book("devs", privacy="closed"), *rules)) == []
+    found = verdict(policy("p", book("ops", privacy="closed"), *rules))
     assert found == [
         (
-            "spec.teams[0].spec.child.spec.github.privacy",
-            "team ops's github.privacy isn't writable here: policy p doesn't allow it",
+            "spec.books[0].spec.child.spec.github.privacy",
+            "book ops's github.privacy isn't writable here: policy p doesn't allow it",
         )
     ]
 
 
 def test_a_refused_list_of_values_is_refused_once_for_its_elements() -> None:
     found = verdict(
-        policy("p", team("devs", previously=["a", "b"]), TEAMS | {"writable": ["github.*"]})
+        policy("p", book("devs", previously=["a", "b"]), BOOKS | {"writable": ["github.*"]})
     )
     assert found == [
         (
-            "spec.teams[0].spec.child.spec.previously[0]",
-            "team devs's previously[] isn't writable here: policy p doesn't allow it",
+            "spec.books[0].spec.child.spec.previously[0]",
+            "book devs's previously[] isn't writable here: policy p doesn't allow it",
         )
     ]
 
 
 def test_each_element_may_be_writable_while_the_list_written_empty_isnt() -> None:
-    elements = TEAMS | {"writable": ["github.*", "previously[]"]}
-    assert verdict(policy("p", team("devs", previously=["a"]), elements)) == []
-    found = verdict(policy("p", team("devs", previously=[]), elements))
+    elements = BOOKS | {"writable": ["github.*", "previously[]"]}
+    assert verdict(policy("p", book("devs", previously=["a"]), elements)) == []
+    found = verdict(policy("p", book("devs", previously=[]), elements))
     assert [summary for _, summary in found] == [
-        "team devs's previously isn't writable here: policy p doesn't allow it"
+        "book devs's previously isn't writable here: policy p doesn't allow it"
     ]
 
 
 def test_a_writable_path_reaching_into_a_field_holding_objects_is_refused() -> None:
-    reaching = TEAMS | {"writable": ["*", "!github.members.spec"]}
-    found = verdict(policy("p", team("devs"), reaching))
+    reaching = BOOKS | {"writable": ["*", "!github.members.spec"]}
+    found = verdict(policy("p", book("devs"), reaching))
     assert [summary for _, summary in found] == [
-        "rule teams of policy p, by acme, writes !github.members.spec, which reaches into"
+        "rule books of policy p, by acme, writes !github.members.spec, which reaches into"
         " github.members, a field holding objects: a rule on their own kind says what's writable"
         " on them"
     ]
@@ -368,22 +441,22 @@ def test_a_writable_path_reaching_into_a_field_holding_objects_is_refused() -> N
 
 def test_a_bang_rule_takes_out_nothing_from_what_it_excludes() -> None:
     rules = (
-        TEAMS | {"writable": ["*"]},
-        TEAMS | {"handle": "closed", "exclude": {"handle": "ops"}, "writable": ["!github.privacy"]},
+        BOOKS | {"writable": ["*"]},
+        BOOKS | {"handle": "closed", "exclude": {"handle": "ops"}, "writable": ["!github.privacy"]},
     )
-    assert verdict(policy("p", team("ops", privacy="closed"), *rules)) == []
-    assert len(verdict(policy("p", team("devs", privacy="closed"), *rules))) == 1
+    assert verdict(policy("p", book("ops", privacy="closed"), *rules)) == []
+    assert len(verdict(policy("p", book("devs", privacy="closed"), *rules))) == 1
 
 
 def test_a_refused_field_of_every_element_is_refused_once_named_by_its_path() -> None:
-    second = TEAMS | {"handle": "names", "writable": ["github.name"]}
-    inner = policy("inner", team("devs"), TEAMS | {"writable": ["*"]}, second)
+    second = BOOKS | {"handle": "names", "writable": ["github.name"]}
+    inner = policy("inner", book("devs"), BOOKS | {"writable": ["*"]}, second)
     policies = {
         "handle": "policies",
         "match": {"kind": "policy"},
         "writable": ["child", "rules[].handle", "rules[].match"],
     }
-    found = verdict(policy("outer", inner, TEAMS | {"writable": ["*"]}, policies))
+    found = verdict(policy("outer", inner, BOOKS | {"writable": ["*"]}, policies))
     assert [s for _, s in found] == [
         "policy inner's rules[].writable[] isn't writable here: policy outer doesn't allow it"
     ]
@@ -391,13 +464,13 @@ def test_a_refused_field_of_every_element_is_refused_once_named_by_its_path() ->
 
 @pytest.mark.parametrize("entry", ["!github.members.*", "github.members.spec"])
 def test_any_step_under_a_field_holding_objects_is_refused(entry: str) -> None:
-    found = verdict(policy("p", team("devs"), TEAMS | {"writable": ["*", entry]}))
+    found = verdict(policy("p", book("devs"), BOOKS | {"writable": ["*", entry]}))
     assert [s for _, s in found if "reaches into github.members" in s] != []
 
 
 def test_a_field_holding_objects_may_itself_be_writable() -> None:
     assert (
-        verdict(policy("p", team("devs"), TEAMS | {"writable": ["github.*", "github.members"]}))
+        verdict(policy("p", book("devs"), BOOKS | {"writable": ["github.*", "github.members"]}))
         == []
     )
 
@@ -407,100 +480,92 @@ CLOSED = [{"path": "github.privacy", "const": "closed"}]
 
 def test_a_rule_whose_when_doesnt_hold_grants_and_checks_nothing() -> None:
     # Its grant covers the field its when reads, so the child may write that field only as closed.
-    closed_teams = {
+    closed_books = {
         "handle": "closed",
-        "match": {"kind": "team", "when": CLOSED},
+        "match": {"kind": "book", "when": CLOSED},
         "writable": ["*"],
         "validate": [{"path": "github.name", "glob": ["platform-*"]}],
     }
-    assert verdict(policy("p", team("platform-devs", privacy="closed"), closed_teams)) == []
-    found = verdict(policy("p", team("devs", privacy="secret"), closed_teams))
+    assert verdict(policy("p", book("platform-devs", privacy="closed"), closed_books)) == []
+    found = verdict(policy("p", book("devs", privacy="secret"), closed_books))
     assert [summary for _, summary in found] == [
-        "team devs's github.name isn't writable here: policy p doesn't allow it",
-        "team devs's github.privacy isn't writable here: policy p doesn't allow it",
+        "book devs's github.name isn't writable here: policy p doesn't allow it",
+        "book devs's github.privacy isn't writable here: policy p doesn't allow it",
     ]
 
 
 def test_a_rule_matches_on_a_value_a_policys_default_fills() -> None:
-    closing = TEAMS | {
+    closing = BOOKS | {
         "writable": ["github.name"],
         "defaults": [{"path": "github.privacy", "value": "closed"}],
     }
-    denied = {"handle": "no-closed", "match": {"kind": "team", "when": CLOSED}, "deny": True}
-    assert verdict(policy("p", team("devs"), closing, denied)) == [
-        ("spec.teams[0].spec.child", "rule no-closed of policy p, by acme, denies team devs")
+    denied = {"handle": "no-closed", "match": {"kind": "book", "when": CLOSED}, "deny": True}
+    assert verdict(policy("p", book("devs"), closing, denied)) == [
+        ("spec.books[0].spec.child", "rule no-closed of policy p, by acme, denies book devs")
     ]
 
 
 def test_an_excludes_when_takes_out_each_object_it_holds_on() -> None:
     secret = {
         "handle": "secret",
-        "match": {"kind": "team"},
+        "match": {"kind": "book"},
         "validate": [{"path": "github.privacy", "const": "secret"}],
         "exclude": {"when": [{"path": "github.description", "glob": ["legacy*"]}]},
     }
-    legacy = team("devs", privacy="closed", description="legacy team")
-    assert verdict(policy("p", legacy, secret, TEAMS | {"writable": ["*"]})) == []
+    legacy = book("devs", privacy="closed", description="legacy book")
+    assert verdict(policy("p", legacy, secret, BOOKS | {"writable": ["*"]})) == []
     assert said(
-        verdict(policy("p", team("devs", privacy="closed"), secret, TEAMS | {"writable": ["*"]})),
-        "spec.teams[0].spec.child.spec.github.privacy",
+        verdict(policy("p", book("devs", privacy="closed"), secret, BOOKS | {"writable": ["*"]})),
+        "spec.books[0].spec.child.spec.github.privacy",
         "fails rule secret",
     )
 
 
 def test_a_rules_when_reads_a_value_its_file_writes_even_where_that_write_is_refused() -> None:
-    names = TEAMS | {"writable": ["github.name"]}
-    denied = {"handle": "no-closed", "match": {"kind": "team", "when": CLOSED}, "deny": True}
-    found = verdict(policy("p", team("devs", privacy="closed"), names, denied))
+    names = BOOKS | {"writable": ["github.name"]}
+    denied = {"handle": "no-closed", "match": {"kind": "book", "when": CLOSED}, "deny": True}
+    found = verdict(policy("p", book("devs", privacy="closed"), names, denied))
     assert [summary for _, summary in found] == [
-        "team devs's github.privacy isn't writable here: policy p doesn't allow it",
-        "rule no-closed of policy p, by acme, denies team devs",
+        "book devs's github.privacy isn't writable here: policy p doesn't allow it",
+        "rule no-closed of policy p, by acme, denies book devs",
     ]
 
 
+CHAPTER = {"kind": "chapter", "spec": {"github": {"name": "one"}}}
+
+
+def in_a_wing(annex: dict[str, Any]) -> list[tuple[str, str]]:
+    """What's said of `annex` as wing west's."""
+    return verdict_in(shelf(wings=[written("wing", "west", github={"name": "west"}, annex=annex)]))
+
+
 def test_a_holders_when_decides_whether_its_grant_opens_its_entries() -> None:
-    def config_of(visibility: str) -> dict[str, Any]:
-        rule = {"kind": "branch_rule", "spec": {"github": {"name": "main", "patterns": ["main"]}}}
-        config = written(
-            "repository_config", "api", github={"visibility": visibility, "branches": [rule]}
-        )
+    def annex_of(visibility: str) -> list[tuple[str, str]]:
+        annex = written("annex", "west", github={"visibility": visibility, "chapters": [CHAPTER]})
         private = {"path": "github.visibility", "const": "private"}
-        configs = {
+        annexes = {
             "handle": "private",
-            "match": {"kind": "repository_config", "when": [private]},
+            "match": {"kind": "annex", "when": [private]},
             "writable": ["*"],
         }
-        repo = written(
-            "repository", "api", github={"name": "api"}, config=policy("p", config, configs)
-        )
-        return organization(repositories=[repo])
+        return in_a_wing(policy("p", annex, annexes))
 
-    assert verdict_in(config_of("private")) == []
-    refused = [summary for _, summary in verdict_in(config_of("public"))]
-    assert (
-        "repository_config api's github.branches isn't writable here: policy p doesn't allow it"
-        in refused
-    )
-    assert not any("branch_rule main" in summary for summary in refused)
+    assert annex_of("private") == []
+    refused = [summary for _, summary in annex_of("public")]
+    assert "annex west's github.chapters isn't writable here: policy p doesn't allow it" in refused
+    assert not any("chapter one" in summary for summary in refused)
 
 
 def test_a_when_met_only_by_a_policys_default_grants_what_the_file_writes() -> None:
-    rule = {"kind": "branch_rule", "spec": {"github": {"name": "main", "patterns": ["main"]}}}
-    config = written("repository_config", "api", github={"branches": [rule]})
+    annex = written("annex", "west", github={"chapters": [CHAPTER]})
     public = {
         "handle": "public",
-        "match": {"kind": "repository_config"},
+        "match": {"kind": "annex"},
         "defaults": [{"path": "github.visibility", "value": "public"}],
     }
     opened = {
         "handle": "opened",
-        "match": {
-            "kind": "repository_config",
-            "when": [{"path": "github.visibility", "const": "public"}],
-        },
+        "match": {"kind": "annex", "when": [{"path": "github.visibility", "const": "public"}]},
         "writable": ["*"],
     }
-    repo = written(
-        "repository", "api", github={"name": "api"}, config=policy("p", config, public, opened)
-    )
-    assert verdict_in(organization(repositories=[repo])) == []
+    assert in_a_wing(policy("p", annex, public, opened)) == []
