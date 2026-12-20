@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import shlex
 import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,14 +70,21 @@ def survivors(dumped: Iterable[str], source: str) -> list[Survivor]:
     return found
 
 
-def unrun(dumped: Iterable[str]) -> int:
-    """How many mutants each line of `cosmic-ray dump` says were neither killed nor survived: their
-    tests didn't run, or couldn't."""
-    outcomes = (json.loads(line)[1] for line in dumped)
-    return sum(
-        result is None or result["test_outcome"] not in ("killed", "survived")
-        for result in outcomes
-    )
+def unrun(dumped: Iterable[str]) -> list[tuple[int, str]]:
+    """The line and operator of each mutant each line of `cosmic-ray dump` says was neither killed
+    nor survived: its tests didn't run, or couldn't. A job that mutates nothing names none."""
+    found: list[tuple[int, str]] = []
+    for line in dumped:
+        item, result = json.loads(line)
+        if result is None or result["test_outcome"] not in ("killed", "survived"):
+            found += ((m["start_pos"][0], m["operator_name"]) for m in item["mutations"])
+    return found
+
+
+def in_utf8(environ: Mapping[str, str]) -> dict[str, str]:
+    """`environ` with Python's UTF-8 mode on, so the tests write their output as UTF-8, as
+    cosmic-ray reads it, and not in Windows's code page."""
+    return {**environ, "PYTHONUTF8": "1"}
 
 
 type _Span = tuple[tuple[int, int], tuple[int, int]]
@@ -147,8 +155,9 @@ def main(argv: list[str]) -> int:
         print(f"{module} isn't committed as it is; commit or stash it first", file=sys.stderr)
         return 2
     python = Path(sys.executable).as_posix()  # forward slashes, as cosmic-ray splits it
+    environ = in_utf8(os.environ)
     started = time.monotonic()
-    if subprocess.run([python, *_PYTEST, tests]).returncode != 0:
+    if subprocess.run([python, *_PYTEST, tests], env=environ).returncode != 0:
         print(f"{tests} fail on {module} as it is, so no mutant can survive them", file=sys.stderr)
         return 1
     timeout = max(10.0, 10 * (time.monotonic() - started))  # past it, a mutant loops forever
@@ -158,7 +167,9 @@ def main(argv: list[str]) -> int:
         settings.write_text(config(module, tests, python=python, timeout=timeout), encoding="utf-8")
         try:
             subprocess.run(["cosmic-ray", "init", str(settings), str(session)], check=True)
-            subprocess.run(["cosmic-ray", "exec", str(settings), str(session)], check=True)
+            subprocess.run(
+                ["cosmic-ray", "exec", str(settings), str(session)], check=True, env=environ
+            )
             dumped = subprocess.run(
                 ["cosmic-ray", "dump", str(session)],
                 check=True,
@@ -176,7 +187,12 @@ def main(argv: list[str]) -> int:
             print(f"    {text}")
     print(f"{len(found)} of {len(dumped)} mutants survived, past those in type annotations")
     if failed := unrun(dumped):
-        print(f"{failed} mutants' tests didn't run, so none of them is listed", file=sys.stderr)
+        for line, operator in failed:
+            print(f"{module}:{line}: {operator}, whose tests didn't run", file=sys.stderr)
+        print(
+            f"{len(failed)} mutants' tests didn't run, so whether they survive is unknown",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
