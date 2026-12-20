@@ -55,7 +55,9 @@ def test_every_keyword_must_hold_on_the_value(written: Check, passes: bool) -> N
 
 
 @pytest.mark.parametrize(
-    ("const", "value"), [(1000, int("1000")), (2.5, float("2.5")), ("ab", "".join(["a", "b"]))]
+    ("const", "value"),
+    [(10**20, int("1" + "0" * 20)), (2.5, float("2.5")), ("ab", "".join(["a", "b"]))],
+    ids=["a big int", "a float", "text"],
 )
 def test_a_value_is_its_const_by_equality_not_as_the_same_object(
     const: object, value: object
