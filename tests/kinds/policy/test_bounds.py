@@ -480,7 +480,9 @@ def test_a_refused_field_of_every_element_is_refused_once_named_by_its_path() ->
 @pytest.mark.parametrize("entry", ["!github.members.*", "github.members.spec"])
 def test_any_step_under_a_field_holding_objects_is_refused(entry: str) -> None:
     found = verdict(policy("p", book("devs"), BOOKS | {"writable": ["*", entry]}))
-    assert [s for _, s in found if "reaches into github.members" in s] != []
+    assert [(at, f"writes {entry}, which reaches into github.members" in s) for at, s in found] == [
+        ("spec.books[0].spec.child", True)
+    ]
 
 
 def test_a_step_under_a_field_holding_objects_in_each_element_of_a_list_is_refused() -> None:

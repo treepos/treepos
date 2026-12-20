@@ -1,14 +1,14 @@
 """A live-state file: the in-memory GitHub's starting state, made through GitHub's own rules."""
 
-import json
 from contextlib import suppress
-from dataclasses import asdict, replace
+from dataclasses import replace
 from types import NoneType, UnionType
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
+from tests.support.as_json import as_json
 from tests.support.repo import VALUES
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
@@ -135,8 +135,8 @@ def test_a_value_wrong_on_a_later_line_is_reported_at_its_line() -> None:
 
 def held(github: MemoryGitHub) -> tuple[object, ...]:
     """Each org's plan and settings, teams with their settings, members, team members as GitHub
-    holds them, repos and custom properties, repos' rulesets as JSON less the IDs they're given
-    when read, and teams' access to repos, whatever order they're kept in."""
+    holds them, repos and custom properties, repos' rulesets less the IDs they're given when read,
+    and teams' access to repos, whatever order they're kept in."""
     orgs = {org: (github.plan(org), github.settings(org)) for org in github.orgs}
     teams = {
         org: sorted(
@@ -150,10 +150,7 @@ def held(github: MemoryGitHub) -> tuple[object, ...]:
     repos = {org: (github.repos(org), github.properties(org)) for org in github.orgs}
     rulesets = {
         org: {
-            repo: json.dumps(
-                [asdict(replace(r, id=None)) for r in sorted(kept.values(), key=lambda r: r.name)],
-                sort_keys=True,
-            )
+            repo: [replace(r, id=None) for r in sorted(kept.values(), key=lambda r: r.name)]
             for repo, kept in github.rulesets(org).items()
             if kept
         }
@@ -354,7 +351,8 @@ def a_team_named(name: str) -> MemoryGitHub:
 @given(states())
 @example(a_team_named('a: "b" # c'))  # a name YAML would read otherwise, unless it's quoted
 def test_any_state_reads_back_as_it_was_written(github: MemoryGitHub) -> None:
-    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
+    read = load(dump(github, emit=emit), file="github.yaml", parse=parse)
+    assert as_json(held(read)) == as_json(held(github))
 
 
 REPOS = """orgs:

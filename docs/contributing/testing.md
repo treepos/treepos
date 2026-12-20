@@ -230,7 +230,7 @@ For a parser, a round trip or an invariant, write a property with
 for one that breaks it. Check against an independent answer where there is one: the path test
 computes where a relative path should land and requires exactly that, or a refusal exactly when it
 leaves the repo or names a folder. Compare values as JSON where Python's `==` would blur types
-(`True == 1`).
+(`True == 1`), with `as_json` (`tests/support/as_json.py`).
 
 **A round-trip property draws everything its format holds**, as the live-state file's and a
 team plan's do (`tests/adapters/memory_github/test_live_state.py`,

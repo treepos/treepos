@@ -14,7 +14,6 @@ from tests.support.githubkit_client import ORG_REPOS, quick_transport, sent
 
 from treepos.adapters.github_api.api.errors import ApiError
 from treepos.adapters.github_api.githubkit_api.repos import ReposClient
-from treepos.github.repository.provider import PROVIDER
 
 
 @pytest.fixture
@@ -140,15 +139,13 @@ def test_a_repo_read_by_its_name_holds_every_setting_and_its_custom_properties(
         ("config",),
         False,
     )
-    assert {
-        k: read.settings[k] for k in ("has_wiki", "allow_squash_merge", "merge_commit_title")
-    } == {
+    assert read.settings == {
+        "description": None,
         "has_wiki": True,
         "allow_squash_merge": False,
         "merge_commit_title": "PR_TITLE",
     }
     assert read.properties == {"treepos_handle": "api", "teams": ("a", "b")}
-    assert set(read.settings) <= set(PROVIDER)
 
 
 @respx.mock
