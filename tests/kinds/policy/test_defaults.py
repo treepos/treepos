@@ -3,11 +3,12 @@
 Each case wraps a book, or a wing's annex, in policies, reads it, and looks at the object as it ends
 up and at what's found. What's read is example kinds declared here, so no case rests on a shipped
 kind's fields but a ref's own: a shelf, a node, holds books and wings; a book may hold its readers,
-a value; a wing, a node too, holds an annex, which holds chapters, entries.
+a value; a wing, a node too, holds an annex, which holds chapters, entries, and may have a plan.
 """
 
 from typing import Annotated, Any, Literal, Self
 
+import pytest
 from pydantic import model_validator
 from tests.support.trees import DELEGATION, policy
 from tests.support.walk import written
@@ -71,10 +72,15 @@ class Chapter(Spec):
     github: ChapterGitHub
 
 
+class Plan(Spec):
+    steps: Many[Section] = ()
+
+
 class AnnexGitHub(Spec):
     visibility: Literal["private", "public"] = "private"
     topics: Set[str] = ()
     has_wiki: bool | None = None
+    plan: Plan | None = None
     chapters: Annotated[Many[Held], Holds("chapter")] = ()
 
 
@@ -305,6 +311,11 @@ def test_a_written_list_or_mapping_is_never_merged_into() -> None:
     assert github.has_wiki is None
 
 
+def test_a_written_list_stops_a_default_naming_a_field_in_it() -> None:
+    github, found = configured({"topics": ["ours"]}, {"path": "github.topics.name", "value": "x"})
+    assert (github.topics, found) == (("ours",), [])
+
+
 def test_a_warning_only_a_default_causes_is_found() -> None:
     _, found = configured({}, {"path": "github.topics", "value": ["a", "a"]})
     assert [at for at, _ in found] == ["spec.wings[0].spec.annex.spec.child.spec.github.topics"]
@@ -331,7 +342,10 @@ def test_a_refs_own_fields_are_never_filled() -> None:
     assert bounds(chain, Written(placed, spec, never)) == Bounded(placed)
 
 
-def test_a_default_with_brackets_fills_each_element_that_leaves_it_unwritten() -> None:
+@pytest.mark.parametrize("kept_first", [False, True], ids=["kept rule last", "kept rule first"])
+def test_a_default_with_brackets_fills_each_element_that_leaves_it_unwritten(
+    kept_first: bool,
+) -> None:
     kept = {"handle": "kept", "match": {"kind": "book"}, "deny": False}
     filling = {
         "handle": "policies",
@@ -339,7 +353,7 @@ def test_a_default_with_brackets_fills_each_element_that_leaves_it_unwritten() -
         "writable": ["*"],
         "defaults": [{"path": "rules[].deny", "value": True}],
     }
-    inner = policy("inner", book("devs"), BOOKS, kept)
+    inner = policy("inner", book("devs"), *((kept, BOOKS) if kept_first else (BOOKS, kept)))
     _, found = read(shelf(books=[policy("outer", inner, BOOKS, filling)]))
     assert found == [  # rule books is filled, and rule kept keeps what it writes
         (
@@ -377,6 +391,15 @@ def test_a_default_on_each_element_its_policy_keeps_closed_is_a_fixed_value_for_
     assert chapter_pages({"title": "intro"}, {"title": "end", "page": 1})[1] == [
         "chapter one's github.sections[].page isn't writable here: policy p doesn't allow it"
     ]
+
+
+def test_a_default_with_brackets_finds_its_list_however_deep() -> None:
+    steps = {"plan": {"steps": [{"title": "draft"}, {"title": "ship"}]}}
+    github, found = configured(steps, {"path": "github.plan.steps[].page", "value": 15})
+    assert ([(s.title, s.page) for s in github.plan.steps], found) == (
+        [("draft", 15), ("ship", 15)],
+        [],
+    )
 
 
 def test_a_default_with_brackets_fills_nothing_where_there_is_no_list() -> None:
