@@ -1,11 +1,15 @@
 """An org as its files, planned and applied, and changed on GitHub by hand."""
 
+import json
 from pathlib import Path
 
 import pytest
 
+from tests.support.github_state import OWNER, live_state
 from tests.support.org_files import OrgFiles, broken, findings, operations, repo, team
-from tests.support.runner_repo import runner_repo
+from tests.support.runner_repo import acme, runner_repo
+from tests.support.trees import team as github_team
+from tests.support.walk import written
 
 TREE = {"org": [team("data"), repo("web", "site", "web")], "data": [repo("etl")]}
 
@@ -45,3 +49,38 @@ def test_github_is_changed_by_hand(org: OrgFiles) -> None:
     assert org.ids["blog"] == before["site"]
     assert set(org.ids) == {"data", "blog", "stray"}
     assert org.repos["stray"].marks is None
+
+
+def test_a_repos_settings_are_changed_by_hand(org: OrgFiles) -> None:
+    org.run(TREE)
+    org.change("site", homepage="https://example.com", description="theirs")
+    provider = org.repos["site"].provider
+    assert (provider.homepage, provider.description) == ("https://example.com", "theirs")
+
+
+def test_a_team_is_changed_and_deleted_by_hand(org: OrgFiles) -> None:
+    org.run({"org": json.dumps(acme(teams=[github_team("devs"), github_team("ops")]))})
+    org.change_team("devs", privacy="closed")
+    org.delete_team("ops")
+    assert {slug: each.privacy for slug, each in org.teams.items()} == {"devs": "closed"}
+
+
+def test_a_ruleset_is_changed_and_deleted_by_hand(tmp_path: Path) -> None:
+    org = OrgFiles(
+        runner_repo(tmp_path, live=live_state(acme={"members": [OWNER], "plan": "team"}))
+    )
+    rules = [
+        {"kind": "branch_rule", "spec": {"github": {"name": name, "patterns": [name]}}}
+        for name in ("main", "release")
+    ]
+    org.run(
+        {
+            "org": [
+                repo("web", config=written("repository_config", "web", github={"branches": rules}))
+            ]
+        }
+    )
+    org.change_ruleset("web", "treepos branch: main", include=("refs/heads/theirs",))
+    org.delete_ruleset("web", "treepos branch: release")
+    [(name, ruleset)] = org.rulesets["web"].items()
+    assert (name, ruleset.include) == ("treepos branch: main", ("refs/heads/theirs",))
