@@ -26,6 +26,13 @@ is tested by `tests/kinds/ref/file/test_locate.py`. A module with no behaviour o
 test file: a type alias, a protocol, a bare exception, a plain dataclass, or a spec with only
 fields, which its kind's tests read.
 
+**A helper that's only how another module does its work is tested through that module.** Tests
+of its own would change whenever that module is refactored, though what it does hadn't:
+`github/team/seen.py`, what a change to a team expects, is tested by the tests of `diff.py` and
+`order.py`, which use it, so it can be folded into them, or split again, with no test changed. A
+module with a rule of its own, one that would change only when that rule does, keeps its own
+file: a GitHub rule (`slug.py`), a format (`marks.py`), or what modules in other packages use.
+
 **A behaviour is tested where it's decided.** A handle's format is tested in `test_handle.py`, not
 again through every step that reads a handle. A test of a larger step, such as validating an
 object, keeps only the cases that show what that step does with what's below it, such as turning
@@ -45,8 +52,9 @@ a validation error into a finding at its field.
 **To check where a test goes**, ask of each test in a file:
 
 1. **What does it check, and where is that decided?** Name the one module that decides it: the
-   mechanism, not the kind that gives it its input, and the code that makes a change, not what
-   reads it back. A scenario has none, as what it checks is the modules together.
+   mechanism, not the kind that gives it its input; the code that makes a change, not what reads
+   it back; and, for a helper that's only how another module does its work, that module. A
+   scenario has none, as what it checks is the modules together.
 2. **Is it in that module's file, by the table?** If not, move it there, making the file if there
    is none. A file that tests several modules is split, and one named for a topic, or for when it
    was written, is renamed for its module.
@@ -54,7 +62,7 @@ a validation error into a finding at its field.
    decided; a larger step keeps only the case that shows what it does with it. An adapter's own
    tests leave out what its contract suite tests.
 4. **Does a module with behaviour have no test file?** That's a gap, even if other tests reach it:
-   test it in its own file.
+   test it in its own file, unless it's a helper that's only how another module does its work.
 
 `tests/test_layout.py` checks each test file's name: it's a module's, a package's or a helper's,
 with `_sandbox` after it for a sandbox test, or a scenario, or one of the few files the check lists
