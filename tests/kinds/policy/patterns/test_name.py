@@ -12,6 +12,8 @@ from treepos.kinds.policy.patterns.name import NamePatternText, name_pattern
         ("platform-api", "platform-api", True),
         ("platform-api", "Platform-API", True),
         ("platform-api", "platform-api-v2", False),
+        ("platform-api", "platform", False),
+        ("zebra", "ZEBRA", True),
         ("platform-*", "platform-api-v2", True),
         ("platform-*", "platform-", False),
         ("platform-*", "platform", False),

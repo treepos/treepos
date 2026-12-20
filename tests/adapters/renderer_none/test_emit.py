@@ -2,6 +2,7 @@
 
 from hypothesis import example, given
 from hypothesis import strategies as st
+from tests.support.as_json import as_json
 
 from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
@@ -24,7 +25,7 @@ VALUES = st.recursive(
 @given(st.dictionaries(st.text(), VALUES, max_size=5))
 @example({})
 def test_any_json_object_reads_back_as_it_was_written(value: dict[str, JSON]) -> None:
-    assert parse(emit(value), file="x.yaml").value == value
+    assert as_json(parse(emit(value), file="x.yaml").value) == as_json(value)
 
 
 def test_each_mapping_is_a_block_and_each_key_sequence_item_and_leaf_is_json() -> None:

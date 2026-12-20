@@ -1,6 +1,7 @@
 """Plain scalars, resolved by YAML 1.2's core schema."""
 
 import pytest
+from tests.support.as_json import as_json
 
 from treepos.adapters.renderer_none.scalars import NotJSON, resolve_plain
 from treepos.core.json import JSON
@@ -24,7 +25,7 @@ from treepos.core.json import JSON
     ],
 )
 def test_the_core_schema_resolves_nulls_booleans_and_numbers(text: str, value: JSON) -> None:
-    assert resolve_plain(text) == value
+    assert as_json(resolve_plain(text)) == as_json(value)
 
 
 @pytest.mark.parametrize("text", ["no", "yes", "on", "off", "y", "2027-11-10", "1.2.3", "v1"])

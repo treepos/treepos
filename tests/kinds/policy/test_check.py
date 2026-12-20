@@ -38,6 +38,8 @@ def test_keywords_are_written_together_however_they_combine() -> None:
 REFUSED: list[tuple[dict[str, Any], str]] = [
     ({}, "has no keyword, one of const, in, glob, min, max, includes"),
     ({"in": []}, "at least 1 item"),
+    ({"glob": []}, "at least 1 item"),
+    ({"includes": []}, "at least 1 item"),
     ({"glob": ["*-x"]}, "isn't a name pattern"),
     ({"min": True}, "is a number, not true or false"),
     ({"const": [1]}, "is text, a number or true or false, not a list"),
@@ -52,6 +54,8 @@ REFUSED: list[tuple[dict[str, Any], str]] = [
     ids=[
         "no keyword",
         "an empty in",
+        "an empty glob",
+        "an empty includes",
         "a glob",
         "a boolean as a number",
         "a list as a value",

@@ -21,6 +21,9 @@ COLLABORATOR_ID = ("github", "access", "collaborators", 2, "id")
         ("github.name", ("github", "name"), True),
         ("github.access", ("github", "access", "teams", 0, "role"), True),
         ("github.name", ("github",), False),
+        ("github.name", ("github", "id"), False),
+        ("github.id", ("github", "name"), False),
+        ("Name", ("Name",), True),
         ("github.*", ("github", "name"), True),
         ("github.*", ("github",), False),
         ("*", ("github",), True),
@@ -37,7 +40,7 @@ def test_a_pattern_covers_a_field_and_what_its_under(
 
 
 @pytest.mark.parametrize(
-    "pattern", ["", "github..name", "*.name", "github.na-me", "github[]x", "a.b.*.c"]
+    "pattern", ["", "github.", "github..name", "*.name", "github.na-me", "github[]x", "a.b.*.c"]
 )
 def test_anything_but_names_each_elements_and_a_last_star_is_refused(pattern: str) -> None:
     with pytest.raises(ValueError, match="isn't a field path"):

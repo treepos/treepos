@@ -3,6 +3,7 @@
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from tests.support.as_json import as_json
 
 from treepos.framework.described import Described
 from treepos.framework.plan_error import PlanError
@@ -34,7 +35,7 @@ DEMOTE = {"role": "member"}
 
 @given(OPERATIONS)
 def test_an_operation_reads_back_as_it_was_described(operation: TeamMemberOperation) -> None:
-    assert read_back(describe(operation, "acme"), "acme") == operation
+    assert as_json(read_back(describe(operation, "acme"), "acme")) == as_json(operation)
 
 
 @pytest.mark.parametrize(
