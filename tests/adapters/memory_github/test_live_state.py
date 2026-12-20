@@ -1,7 +1,8 @@
 """A live-state file: the in-memory GitHub's starting state, made through GitHub's own rules."""
 
 from contextlib import suppress
-from typing import Any, get_args, get_type_hints
+from types import NoneType, UnionType
+from typing import Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
 from hypothesis import given
@@ -266,10 +267,17 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
 def settings_of(fields: dict[str, Any]) -> st.SearchStrategy[dict[str, Any]]:
     """Some of these settings, by name, each a value its type allows."""
     optional = {
-        name: TEXT if str in get_args(kind) else st.from_type(kind).filter(lambda v: v is not None)
-        for name, kind in fields.items()
+        name: TEXT if str in get_args(kind) else present(kind) for name, kind in fields.items()
     }
     return st.fixed_dictionaries({}, optional=optional)
+
+
+def present(kind: Any) -> st.SearchStrategy[Any]:
+    """Any value of this type but none, drawn from its other members: a filter that passes over
+    none gives up the whole example each time none is drawn."""
+    if get_origin(kind) in (Union, UnionType):
+        return st.one_of(*(st.from_type(k) for k in get_args(kind) if k is not NoneType))
+    return st.from_type(kind)
 
 
 def paired(values: dict[str, Any]) -> dict[str, Any]:
