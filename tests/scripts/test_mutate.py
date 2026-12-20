@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from mutate import Survivor, clean, config, own_tests, survivors, unrun
+from mutate import Survivor, clean, config, in_utf8, own_tests, survivors, unrun
 
 SOURCE = """def is_above(depth: int, other: tuple[str, ...]) -> bool:
     count: int | None = None
@@ -64,15 +64,23 @@ def test_a_job_that_hasnt_run_isnt_reported() -> None:
     assert survivors([json.dumps([{"mutations": []}, None])], SOURCE) == []
 
 
-def test_the_jobs_whose_tests_didnt_run_are_counted() -> None:
-    unran = json.dumps([{"mutations": []}, None])
+def test_the_mutants_whose_tests_didnt_run_are_named_by_line_and_operator() -> None:
+    unran = json.loads(result(5, 4, "killed"))[0]
     dumped = [
         result(3, 17, "killed"),
         result(3, 17, "survived"),
-        result(3, 17, "incompetent"),
-        unran,
+        result(4, 8, "incompetent"),
+        json.dumps([unran, None]),
     ]
-    assert unrun(dumped) == 2
+    assert unrun(dumped) == [(4, "core/Op"), (5, "core/Op")]
+
+
+def test_a_job_that_mutates_nothing_names_no_mutant() -> None:
+    assert unrun([json.dumps([{"mutations": []}, None])]) == []
+
+
+def test_the_tests_run_in_pythons_utf8_mode_keeping_the_rest_of_the_environment() -> None:
+    assert in_utf8({"PATH": "/bin", "PYTHONUTF8": "0"}) == {"PATH": "/bin", "PYTHONUTF8": "1"}
 
 
 def test_the_run_mutates_the_module_and_runs_its_tests_with_this_python() -> None:

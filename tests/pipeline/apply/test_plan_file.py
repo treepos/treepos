@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -62,6 +63,7 @@ OPERATIONS = (
     Planned(LAMP, Switch("hall", True)),
     Planned(LAMP, Switch("desk", False), needs=(0,)),
     Planned(LAMP, Switch("porch", True), needs=(0, 1), verified=False),
+    Planned(LAMP, Switch("garden", False), needs=(2,)),  # a need past the first two ids
 )
 
 
@@ -70,6 +72,14 @@ def written(tmp_path: Path, **changed: Any) -> Path:
     result = plan_result(PlanRun((), Plan("acme", OPERATIONS), (), snapshot=SNAPSHOT), TYPES)
     path = tmp_path / "plan.json"
     path.write_text(json.dumps(result | changed), encoding="utf-8")
+    return path
+
+
+def rewritten(path: Path, change: Callable[[dict[str, Any]], object]) -> Path:
+    """The plan file at `path`, its JSON changed in place by `change`."""
+    result = json.loads(path.read_text(encoding="utf-8"))
+    change(result)
+    path.write_text(json.dumps(result), encoding="utf-8")
     return path
 
 
@@ -117,9 +127,16 @@ def test_a_preview_for_any_reason_is_refused(tmp_path: Path) -> None:
         read_back(written(tmp_path, preview=["below_root"]), snapshot=SNAPSHOT)
 
 
-def test_a_result_of_another_command_is_refused(tmp_path: Path) -> None:
+@pytest.mark.parametrize("command", ["apply", "validate", None], ids=repr)
+def test_a_result_of_another_command_or_none_is_refused(tmp_path: Path, command: object) -> None:
     with pytest.raises(BootstrapError, match="isn't a plan"):
-        read_back(written(tmp_path, command="apply"), snapshot=SNAPSHOT)
+        read_back(written(tmp_path, command=command), snapshot=SNAPSHOT)
+
+
+def test_a_result_that_doesnt_say_its_command_is_refused(tmp_path: Path) -> None:
+    path = rewritten(written(tmp_path), lambda result: result.pop("command"))
+    with pytest.raises(BootstrapError, match="isn't a plan"):
+        read_back(path, snapshot=SNAPSHOT)
 
 
 def test_a_plan_another_treepos_made_is_refused_naming_its_version(tmp_path: Path) -> None:
@@ -136,6 +153,18 @@ def test_a_plan_another_treepos_made_is_refused_naming_its_version(tmp_path: Pat
 def test_a_plan_that_doesnt_name_its_treepos_is_refused(tmp_path: Path, engine: object) -> None:
     with pytest.raises(BootstrapError, match=r"by a treepos it doesn't name, not treepos "):
         read_back(written(tmp_path, engine=engine), snapshot=SNAPSHOT)
+
+
+def test_a_plan_is_read_back_as_the_account_it_was_planned_as(tmp_path: Path) -> None:
+    path = written(tmp_path, identity={"id": 123456789})
+    assert read_back(path, snapshot=SNAPSHOT, identity=123456789).plan == Plan("acme", OPERATIONS)
+
+
+@pytest.mark.parametrize("identity", [99, None], ids=["another account", "no account"])
+def test_a_plan_is_refused_as_any_other_account(tmp_path: Path, identity: int | None) -> None:
+    path = written(tmp_path, identity={"id": 123456789})
+    with pytest.raises(BootstrapError, match="planned as account 123456789, but the runner"):
+        read_back(path, snapshot=SNAPSHOT, identity=identity)
 
 
 def test_a_plan_is_applied_to_the_org_it_names(tmp_path: Path) -> None:
@@ -210,12 +239,27 @@ def test_a_plan_in_another_shape_is_refused_saying_why(
         read_back(written(tmp_path, **changed), snapshot=SNAPSHOT)
 
 
-def test_a_need_written_as_true_isnt_an_id(tmp_path: Path) -> None:
-    path = written(tmp_path)
-    result = json.loads(path.read_text(encoding="utf-8"))
-    result["operations"][1]["needs"] = [True]
-    path.write_text(json.dumps(result), encoding="utf-8")
-    with pytest.raises(BootstrapError, match="needs only"):
+NEEDS_EARLIER = "operation 2: needs only the ids of operations before it"
+COUNTS_UP = "operation 2: a plan's ids count up from 1"
+WRITTEN_WRONG: list[tuple[Callable[[dict[str, Any]], object], str]] = [
+    (lambda op: op.update(needs=[True]), NEEDS_EARLIER),
+    (lambda op: op.update(needs=[0]), NEEDS_EARLIER),
+    (lambda op: op.update(id=1), COUNTS_UP),
+    (lambda op: op.update(id=None), COUNTS_UP),
+    (lambda op: op.pop("id"), COUNTS_UP),
+]
+
+
+@pytest.mark.parametrize(
+    ("change", "says"),
+    WRITTEN_WRONG,
+    ids=["a need written as true", "a need of 0", "a repeated id", "a null id", "no id"],
+)
+def test_an_operation_written_wrong_is_refused_saying_why(
+    tmp_path: Path, change: Callable[[dict[str, Any]], object], says: str
+) -> None:
+    path = rewritten(written(tmp_path), lambda result: change(result["operations"][1]))
+    with pytest.raises(BootstrapError, match=says):
         read_back(path, snapshot=SNAPSHOT)
 
 

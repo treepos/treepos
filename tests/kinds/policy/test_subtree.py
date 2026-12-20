@@ -67,6 +67,7 @@ KINDS = Catalogue.build(
 )
 BOOKS: dict[str, Any] = {"handle": "books", "match": {"kind": "book"}, "writable": ["*"]}
 READERS: dict[str, Any] = {"handle": "readers", "match": {"kind": "readers"}, "writable": ["*"]}
+EVERYTHING: dict[str, Any] = {"handle": "all", "match": {"kind": "*"}, "writable": ["*"]}
 
 
 def book(name: str, *readers: str, **github: Any) -> dict[str, Any]:
@@ -78,6 +79,12 @@ def book(name: str, *readers: str, **github: Any) -> dict[str, Any]:
 
 def shelf(**spec: Any) -> dict[str, Any]:
     return written("shelf", "acme", **spec)
+
+
+def west_wing(*books: dict[str, Any]) -> dict[str, Any]:
+    """Wing west, whose annex holds `books`."""
+    annex = written("annex", "west", books=list(books))
+    return written("wing", "west", github={"name": "west"}, annex=annex)
 
 
 def found(*books: dict[str, Any]) -> list[tuple[Code, str, str]]:
@@ -125,15 +132,13 @@ def test_an_ancestors_distinct_still_holds_where_a_policy_below_allows_more() ->
 
 
 def test_distinct_counts_the_values_of_every_object_below_together() -> None:
-    annex = written("annex", "west", books=[book("devs", "will"), book("ops", "ann")])
-    west = written("wing", "west", github={"name": "west"}, annex=annex)
-    everything = {"handle": "all", "match": {"kind": "*"}, "writable": ["*"]}
+    west = west_wing(book("devs", "will"), book("ops", "ann"))
     one = {
         "handle": "readers",
         "match": {"kind": "readers"},
         "distinct": {"path": "names[]", "max": 1},
     }
-    assert found_in(shelf(wings=[policy("p", west, everything, one)])) == [
+    assert found_in(shelf(wings=[policy("p", west, EVERYTHING, one)])) == [
         (
             Code.POLICY_VIOLATION,
             "spec.wings[0].spec.child",
@@ -249,5 +254,99 @@ def test_a_required_rule_is_met_only_by_a_match_its_when_holds_on() -> None:
             Code.POLICY_VIOLATION,
             "spec.books[0].spec.child",
             "nothing below policy p, by acme, is what its rule a-closed-book requires",
+        )
+    ]
+
+
+def a_policy(rule: str, **match: Any) -> dict[str, Any]:
+    """A rule requiring a policy, of `match` over its kind."""
+    return {"handle": rule, "match": {"kind": "policy"} | match, "required": True}
+
+
+def test_neither_a_policy_nor_one_above_it_is_in_its_own_subtree() -> None:
+    alone = policy("p", book("devs"), BOOKS, a_policy("a-policy"))
+    assert found(alone) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.books[0].spec.child",
+            "nothing below policy p, by acme, is what its rule a-policy requires",
+        )
+    ]
+    inner = policy("inner", book("devs"), BOOKS, a_policy("a-policy"))
+    assert found(policy("outer", inner, BOOKS, DELEGATION)) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.books[0].spec.child.spec.child",
+            "nothing below policy inner, by acme, is what its rule a-policy requires",
+        )
+    ]
+
+
+def test_every_policy_inside_is_in_the_subtree_not_only_the_next() -> None:
+    mid = policy("mid", policy("inner", book("devs"), BOOKS, DELEGATION), BOOKS, DELEGATION)
+    both = (a_policy("has-mid", handle="mid"), a_policy("has-inner", handle="inner"))
+    assert found(policy("outer", mid, BOOKS, DELEGATION, *both)) == []
+
+
+def test_a_policy_in_a_nested_node_is_in_the_subtree_at_that_nodes_depth() -> None:
+    west = west_wing(policy("inner", book("devs"), BOOKS))
+    in_the_annex = a_policy("has-inner", handle="inner", depth=1)
+    assert found_in(shelf(wings=[policy("p", west, EVERYTHING, in_the_annex)])) == []
+    in_the_wing = a_policy("has-inner", handle="inner", depth=0)
+    assert found_in(shelf(wings=[policy("p", west, EVERYTHING, in_the_wing)])) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.wings[0].spec.child",
+            "nothing below policy p, by acme, is what its rule has-inner requires",
+        )
+    ]
+
+
+def test_a_policy_the_policy_wraps_directly_is_at_depth_0() -> None:
+    inner = policy("inner", shelf(books=[book("devs")]), EVERYTHING)
+    at_the_child = a_policy("has-inner", handle="inner", depth=0)
+    assert found_in(policy("p", inner, EVERYTHING, DELEGATION, at_the_child)) == []
+
+
+def test_a_matchs_depth_is_how_many_nodes_below_the_policys_child_it_is() -> None:
+    top = shelf(wings=[west_wing(book("devs", "will"))])
+
+    def found_needing(kind: str, depth: int) -> list[tuple[Code, str]]:
+        """Each finding's code and place: a policy at the root names no node to say it's by."""
+        need = {"handle": "need", "match": {"kind": kind, "depth": depth}, "required": True}
+        return [(code, at) for code, at, _ in found_in(policy("p", top, EVERYTHING, need))]
+
+    unmet = [(Code.POLICY_VIOLATION, "spec.child")]
+    assert found_needing("shelf", 0) == []  # the child itself
+    assert (found_needing("wing", 0), found_needing("wing", 1)) == (unmet, [])
+    assert (found_needing("annex", 1), found_needing("annex", 2)) == (unmet, [])
+    # a book isn't a node, so its readers are as deep as the annex holding it
+    assert (found_needing("readers", 1), found_needing("readers", 2)) == (unmet, [])
+
+
+def test_a_distincts_depth_counts_only_the_matches_down_to_it() -> None:
+    west = west_wing(book("devs", "will"), book("ops", "ann"))
+
+    def one(depth: int) -> dict[str, Any]:
+        match = {"kind": "readers", "depth": depth}
+        return READERS | {"match": match, "distinct": {"path": "names[]", "max": 1}}
+
+    assert found_in(shelf(wings=[policy("p", west, EVERYTHING, one(0))])) == []
+    assert found_in(shelf(wings=[policy("p", west, EVERYTHING, one(1))])) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.wings[0].spec.child",
+            "2 values at names[] below policy p, by acme, whose rule readers allows at most 1",
+        )
+    ]
+
+
+def test_one_value_over_a_distincts_max_is_said_as_one() -> None:
+    none = READERS | {"distinct": {"path": "names[]", "max": 0}}
+    assert found(policy("p", book("devs", "will"), BOOKS, none)) == [
+        (
+            Code.POLICY_VIOLATION,
+            "spec.books[0].spec.child",
+            "1 value at names[] below policy p, by acme, whose rule readers allows at most 0",
         )
     ]
