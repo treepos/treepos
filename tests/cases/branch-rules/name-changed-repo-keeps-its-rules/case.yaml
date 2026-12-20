@@ -1,0 +1,7 @@
+# As renamed-repo-rule-changed, but api2 doesn't list api in previously: the repo is left as it is,
+# with the name it has on GitHub, and so is its main rule, as nothing is written to a repo that
+# isn't where its plan would put it. No rule is made in api2, which doesn't exist, and api's isn't
+# deleted.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [name_changed]}

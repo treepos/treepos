@@ -1,5 +1,6 @@
 """What's left as it is, alone, with an error: an object whose name changed on one side only, and a
-change of owner while anything is held."""
+change of owner while anything is held. What's within it is left with it, with no error of its
+own."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -29,12 +30,33 @@ DIRS: ObjectType[Dir, Any] = toy_type(
 )
 
 
+@dataclass(frozen=True)
+class File:
+    """A toy object within a directory, or within another file, as an attachment is."""
+
+    name: str
+    dir: str
+    on: str | None = None  # the file it's attached to
+
+
+FILES: ObjectType[File, Any] = toy_type(
+    "file",
+    lambda f: f.name,
+    lambda desired, live: (),
+    within=lambda f: (("dir", f.dir),) if f.on is None else (("file", f.on),),
+)
+TYPES: dict[str, ObjectType[Any, Any]] = {"dir": DIRS, "file": FILES}
+
+
 def want(name: str, node: NodePath = ACME, **fields: Any) -> Wanted[Dir]:
     return Wanted(DIRS, Dir(name), node, **fields)
 
 
-def run(wanted: list[Wanted[Dir]], *live: Dir, settled: bool = True) -> Left:
-    return left(wanted, {"dir": {d.name: d for d in live}}, settled=settled, run=RUN)
+def run(wanted: list[Wanted[Any]], *live: Dir | File, settled: bool = True) -> Left:
+    found: dict[str, dict[str, Any]] = {"dir": {}, "file": {}}
+    for each in live:
+        found["dir" if isinstance(each, Dir) else "file"][each.name] = each
+    return left(wanted, found, TYPES, settled=settled, run=RUN)
 
 
 def names(found: Left) -> list[str]:
@@ -104,3 +126,30 @@ def test_everything_below_what_waits_waits_with_it_and_only_it_is_an_error() -> 
     ]
     found = run(wanted, Dir("data", owned=True), Dir("etl", owned=True), settled=False)
     assert (names(found), codes(found)) == ([], [(Code.OWNER_CHANGE_WAITING, ACME)])
+
+
+def test_what_is_within_what_is_left_is_left_with_it_planned_or_live() -> None:
+    wanted = [
+        want("new", own=Own("web", sure=True)),
+        Wanted(FILES, File("readme", "new"), ACME),
+        Wanted(FILES, File("logo", "new", on="readme"), ACME),
+        want("api"),
+        Wanted(FILES, File("notes", "api"), ACME),
+    ]
+    live = (Dir("web", owned=True), File("index", "web"), File("icon", "web", on="index"))
+    found = run(wanted, *live, File("todo", "api"))
+    assert names(found) == ["api", "notes"]
+    assert found.kept == {("dir", "web"), ("file", "index"), ("file", "icon")}
+
+
+def test_what_is_within_what_waits_waits_with_it() -> None:
+    wanted = [want("web"), Wanted(FILES, File("readme", "web"), ACME)]
+    found = run(wanted, Dir("web", owned=True), File("index", "web"), settled=False)
+    assert (names(found), found.kept) == ([], {("dir", "web"), ("file", "index")})
+
+
+def test_what_is_taken_with_what_is_left_is_kept_where_it_is_live() -> None:
+    readme = Wanted(FILES, File("readme", "new"), ACME, former=("intro",))
+    wanted = [want("new", own=Own("web", sure=True)), want("api"), readme]
+    found = run(wanted, Dir("web", owned=True), Dir("api"), File("intro", "api"))
+    assert (names(found), found.kept) == (["api"], {("dir", "web"), ("file", "intro")})

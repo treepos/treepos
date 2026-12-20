@@ -51,6 +51,9 @@ broken file owns is changed, a repo is never archived while any file is broken, 
 owner, since the broken file could still list it. What waits happens by itself in the first run after
 the file is fixed.
 
+Where a row below says a repo is left as it is, none of it changes: neither its settings nor its
+branch rules nor its teams' access are made, changed or removed.
+
 ### Names
 
 | What changes | What a run does | While another file is broken |
