@@ -1,5 +1,7 @@
 """A team's operations read back from the plan format, as apply reads a plan."""
 
+from typing import get_args
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -9,6 +11,7 @@ from treepos.framework.plan_error import PlanError
 from treepos.github.team.describe import describe
 from treepos.github.team.model import Team
 from treepos.github.team.operations import CreateTeam, DeleteTeam, TeamOperation, UpdateTeam
+from treepos.github.team.provider import Notification
 from treepos.github.team.read_back import read_back
 
 NAMES = st.text(st.sampled_from("abcXYZ -_é"), min_size=1, max_size=12)
@@ -16,11 +19,23 @@ PARENTS = st.none() | st.text(st.sampled_from("abc-"), min_size=1, max_size=8)
 PRIVACY = st.sampled_from(["secret", "closed"])
 IDS = st.integers(1, 10**9)
 SLUGS = st.text(st.sampled_from("abc-"), min_size=1, max_size=8)
+DESCRIPTIONS = st.text(st.sampled_from("abZ -é"), max_size=12)
+NOTIFICATIONS = st.sampled_from(get_args(Notification.__value__))
 
 
 @st.composite
 def every(draw: st.DrawFn) -> dict[str, object]:
-    return {"name": draw(NAMES), "privacy": draw(PRIVACY), "parent": draw(PARENTS)}
+    """A team's own settings, and each provider setting or none, as a team is seen."""
+    settings: dict[str, object] = {
+        "name": draw(NAMES),
+        "privacy": draw(PRIVACY),
+        "parent": draw(PARENTS),
+    }
+    if draw(st.booleans()):
+        settings["description"] = draw(DESCRIPTIONS)
+    if draw(st.booleans()):
+        settings["notification_setting"] = draw(NOTIFICATIONS)
+    return settings
 
 
 @st.composite
@@ -41,7 +56,17 @@ def delete(slug: str, live: dict[str, object], team_id: int) -> DeleteTeam:
 
 
 OPERATIONS: st.SearchStrategy[TeamOperation] = st.one_of(
-    st.builds(CreateTeam, st.builds(Team, name=NAMES, privacy=PRIVACY, parent=PARENTS)),
+    st.builds(
+        CreateTeam,
+        st.builds(
+            Team,
+            name=NAMES,
+            privacy=PRIVACY,
+            parent=PARENTS,
+            description=st.none() | DESCRIPTIONS,
+            notification_setting=st.none() | NOTIFICATIONS,
+        ),
+    ),
     st.builds(update, SLUGS, some(), every(), IDS),
     st.builds(delete, SLUGS, every(), IDS),
 )
@@ -113,23 +138,6 @@ def test_what_isnt_a_team_operation_in_the_org_is_refused_saying_why(
 ) -> None:
     with pytest.raises(PlanError, match=says):
         read_back(described, "acme")
-
-
-PROVIDER_SEEN = {"id": 7, "name": "devs", "privacy": "secret", "parent": None, "description": ""}
-
-
-@pytest.mark.parametrize(
-    "operation",
-    [
-        CreateTeam(Team("devs", "secret", notification_setting="notifications_disabled")),
-        UpdateTeam("devs", changes={"description": "The devs"}, expect=PROVIDER_SEEN),
-    ],
-    ids=["a create", "an update"],
-)
-def test_a_create_and_an_update_read_back_with_their_provider_settings(
-    operation: TeamOperation,
-) -> None:
-    assert read_back(describe(operation, "acme"), "acme") == operation
 
 
 def test_a_notification_setting_github_doesnt_have_is_a_plan_error() -> None:

@@ -1,27 +1,31 @@
 """A live-state file: the in-memory GitHub's starting state, made through GitHub's own rules."""
 
+import json
 from contextlib import suppress
+from dataclasses import asdict, replace
 from types import NoneType, UnionType
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
-from tests.support.github_data import string_properties
 from tests.support.repo import VALUES
 
 from treepos.adapters.memory_github.live_state import LiveStateError, dump, load
+from treepos.adapters.memory_github.mark_properties import MarkPropertiesWriter
 from treepos.adapters.memory_github.store import MemoryGitHub
 from treepos.adapters.memory_github.teams import TeamsWriter
 from treepos.adapters.renderer_none.emit import emit
 from treepos.adapters.renderer_none.parse import parse
-from treepos.github.mark_properties.model import Definition
+from treepos.github.mark_properties.model import Definition, ValueType
+from treepos.github.mark_properties.operations import DefineMarkProperties
 from treepos.github.org_member.model import ROLES, OrgMember
 from treepos.github.organization.model import FREE, Org
 from treepos.github.organization.provider import OrgProviderSettings
 from treepos.github.organization.settings import OWN
 from treepos.github.repository.model import Repo, Visibility
 from treepos.github.repository.provider import PAIRED, ProviderSettings
+from treepos.github.ruleset.model import Ruleset
 from treepos.github.team.model import PRIVACIES, Team
 from treepos.github.team.operations import CreateTeam, UpdateTeam
 from treepos.github.team.provider import Notification
@@ -131,8 +135,8 @@ def test_a_value_wrong_on_a_later_line_is_reported_at_its_line() -> None:
 
 def held(github: MemoryGitHub) -> tuple[object, ...]:
     """Each org's plan and settings, teams with their settings, members, team members as GitHub
-    holds them, repos and custom properties, and teams' access to repos, whatever order they're
-    kept in."""
+    holds them, repos and custom properties, repos' rulesets as JSON less the IDs they're given
+    when read, and teams' access to repos, whatever order they're kept in."""
     orgs = {org: (github.plan(org), github.settings(org)) for org in github.orgs}
     teams = {
         org: sorted(
@@ -144,8 +148,19 @@ def held(github: MemoryGitHub) -> tuple[object, ...]:
     members = {org: github.members(org) for org in github.orgs}
     in_teams = {org: set(github.held_team_members(org)) for org in github.orgs}
     repos = {org: (github.repos(org), github.properties(org)) for org in github.orgs}
+    rulesets = {
+        org: {
+            repo: json.dumps(
+                [asdict(replace(r, id=None)) for r in sorted(kept.values(), key=lambda r: r.name)],
+                sort_keys=True,
+            )
+            for repo, kept in github.rulesets(org).items()
+            if kept
+        }
+        for org in github.orgs
+    }
     access = {org: set(github.held_team_access(org)) for org in github.orgs}
-    return orgs, teams, members, in_teams, repos, access
+    return orgs, teams, members, in_teams, repos, rulesets, access
 
 
 def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said() -> None:
@@ -160,13 +175,6 @@ def test_each_orgs_members_and_invitees_are_read_by_account_a_member_unless_said
     }
 
 
-def test_a_state_written_back_reads_as_it_was() -> None:
-    github = load(STATE, file="github.yaml", parse=parse)
-    github.seed_members("acme", [OrgMember(7, "owner"), OrgMember(8, "member", pending=True)])
-    github.seed_team_members("acme", [TeamMember("devs", 7, "maintainer"), TeamMember("devs", 8)])
-    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
-
-
 def test_a_parent_is_written_before_its_children_whatever_order_they_were_made_in() -> None:
     github = load(STATE, file="github.yaml", parse=parse)
     writer = TeamsWriter(github)
@@ -174,16 +182,6 @@ def test_a_parent_is_written_before_its_children_whatever_order_they_were_made_i
     writer.run("acme", UpdateTeam("engineering", changes={"parent": "platform"}, expect={}))
     written = load(dump(github, emit=emit), file="github.yaml", parse=parse)
     assert [t.name for t in written.teams("acme").values()] == ["platform", "Engineering", "devs"]
-
-
-def test_a_name_yaml_would_read_otherwise_is_written_so_it_reads_back() -> None:
-    github = MemoryGitHub(orgs=["acme"])
-    TeamsWriter(github).run("acme", CreateTeam(Team(name='a: "b" # c', privacy="secret")))
-    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
-
-
-def test_no_orgs_are_written_and_read_back_as_none() -> None:
-    assert load(dump(MemoryGitHub(orgs=[]), emit=emit), file="github.yaml", parse=parse).orgs == ()
 
 
 def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
@@ -197,17 +195,27 @@ def test_parents_seeded_in_a_loop_cant_be_written_and_say_so() -> None:
 
 
 NAMES = st.text(st.characters(codec="utf-8"), min_size=1, max_size=12)
+IDS = st.integers(1, 2**40)
 VALUES_OF_A_PROPERTY = NAMES | st.lists(NAMES, max_size=3).map(tuple)
 TEXT = st.text(st.characters(codec="utf-8"), max_size=12)
 NOTIFICATIONS: list[Notification] = list(get_args(Notification.__value__))
+JSON_VALUES = st.recursive(
+    st.none()
+    | st.booleans()
+    | st.integers()
+    | st.floats(allow_nan=False, allow_infinity=False)
+    | TEXT,
+    lambda inner: st.lists(inner, max_size=3) | st.dictionaries(TEXT, inner, max_size=3),
+    max_leaves=8,
+)
 
 
 @st.composite
 def states(draw: st.DrawFn) -> MemoryGitHub:
     """Orgs, each with a plan and settings, teams made, renamed and moved through the writer,
-    which refuses what GitHub would, members, team members, and repos with their settings,
-    property values and teams' access."""
-    orgs = draw(st.lists(NAMES, min_size=1, max_size=3, unique=True))
+    which refuses what GitHub would, members, team members, repos with their settings, property
+    values, rulesets and teams' access, and custom properties defined."""
+    orgs = draw(st.lists(NAMES, max_size=3, unique=True))
     github = MemoryGitHub(orgs=orgs)
     writer = TeamsWriter(github)
     for org in orgs:
@@ -228,7 +236,7 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
                 operation = CreateTeam(team)
             with suppress(WriteRefused):  # GitHub wouldn't hold it, so nor does the state
                 writer.run(org, operation)
-        accounts = draw(st.lists(st.integers(1, 2**40), max_size=5, unique=True))
+        accounts = draw(st.lists(IDS, max_size=5, unique=True))
         roles = st.sampled_from(ROLES)
         github.seed_members(org, [OrgMember(a, draw(roles), draw(st.booleans())) for a in accounts])
         if accounts and (slugs := list(github.teams(org))):
@@ -237,6 +245,7 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
             in_teams = [TeamMember(t, a, draw(st.sampled_from(TEAM_ROLES))) for t, a in chosen]
             github.seed_team_members(org, in_teams)
         names = draw(st.lists(REPO_NAMES, max_size=4, unique_by=str.lower))
+        ids = draw(st.lists(IDS, min_size=len(names), max_size=len(names), unique=True))
         properties = st.dictionaries(NAMES, VALUES_OF_A_PROPERTY, max_size=3)
         repos = [
             Repo(
@@ -244,24 +253,58 @@ def states(draw: st.DrawFn) -> MemoryGitHub:
                 draw(st.sampled_from(VISIBILITIES)),
                 topics=tuple(draw(st.lists(NAMES, max_size=3, unique=True))),
                 archived=draw(st.booleans()),
+                id=i,
                 properties=draw(properties),
                 provider=draw(REPO_PROVIDER),
             )
-            for n in names
+            for n, i in zip(names, ids, strict=True)
         ]
         github.seed_repos(org, repos)
+        for repo in github.repos(org).values():
+            each = draw(st.lists(rulesets(repo.name), max_size=2, unique_by=lambda r: r.name))
+            made = (replace(r, id=github.new_ruleset_id()) for r in each)
+            github.rulesets(org)[repo.id or 0] = {r.id or 0: r for r in made}
         if names and (slugs := list(github.teams(org))):
             pairs = st.tuples(st.sampled_from(names), st.sampled_from(slugs))
             chosen = draw(st.lists(pairs, max_size=6, unique=True))
             granted = [TeamAccess(r, t, draw(st.sampled_from(ACCESS_ROLES))) for r, t in chosen]
             github.seed_team_access(org, granted)
-        if draw(st.booleans()):
-            github.properties(org).update(
-                string_properties(*{k for repo in repos for k in repo.properties})
-            )
+        used = sorted({k for repo in repos for k in repo.properties})
+        named = st.sampled_from(used) | NAMES if used else NAMES
+        defined = draw(st.lists(definitions(named), max_size=4, unique_by=lambda d: d.name))
+        MarkPropertiesWriter(github).run(org, DefineMarkProperties(tuple(defined)))
         github.plans[org] = draw(st.sampled_from([FREE, None]) | NAMES)
         github.settings(org).update(draw(ORG_VALUES))
     return github
+
+
+def definitions(names: st.SearchStrategy[str]) -> st.SearchStrategy[Definition]:
+    """A custom property's definition, each field any value it holds, less a required one with no
+    default, which the writer refuses."""
+    return st.builds(
+        Definition,
+        name=names,
+        value_type=st.sampled_from(get_args(ValueType.__value__)),
+        allowed_values=st.none() | st.lists(NAMES, max_size=3, unique=True).map(tuple),
+        values_editable_by=st.none() | TEXT,
+        required=st.none() | st.booleans(),
+        default_value=st.none() | TEXT,
+    ).filter(lambda d: not d.required or d.default_value is not None)
+
+
+def rulesets(repo: str) -> st.SearchStrategy[Ruleset]:
+    """A ruleset on this repo, each field any value it holds."""
+    return st.builds(
+        Ruleset,
+        repo=st.just(repo),
+        name=NAMES,
+        include=st.lists(TEXT, max_size=3).map(tuple),
+        rules=st.dictionaries(NAMES, st.dictionaries(TEXT, JSON_VALUES, max_size=3), max_size=3),
+        bypass=st.lists(JSON_VALUES, max_size=3).map(tuple),
+        enforcement=NAMES,
+        exclude=st.lists(TEXT, max_size=3).map(tuple),
+        target=NAMES,
+    )
 
 
 def settings_of(fields: dict[str, Any]) -> st.SearchStrategy[dict[str, Any]]:
@@ -301,8 +344,16 @@ REPO_NAMES = st.text(alphabet="abc.-_", min_size=1, max_size=8).filter(
 VISIBILITIES: list[Visibility] = list(get_args(Visibility.__value__))
 
 
+def a_team_named(name: str) -> MemoryGitHub:
+    """An org holding one team, by this name."""
+    github = MemoryGitHub(orgs=["acme"])
+    TeamsWriter(github).run("acme", CreateTeam(Team(name=name, privacy="secret")))
+    return github
+
+
 @given(states())
-def test_any_state_github_could_hold_reads_back_as_it_was_written(github: MemoryGitHub) -> None:
+@example(a_team_named('a: "b" # c'))  # a name YAML would read otherwise, unless it's quoted
+def test_any_state_reads_back_as_it_was_written(github: MemoryGitHub) -> None:
     assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
@@ -337,11 +388,6 @@ def test_each_orgs_repos_keep_their_ids_settings_and_property_values() -> None:
         ("config",),
         VALUES,
     )
-
-
-def test_each_orgs_repos_read_back_as_they_were_written() -> None:
-    github = load(REPOS, file="github.yaml", parse=parse)
-    assert held(load(dump(github, emit=emit), file="github.yaml", parse=parse)) == held(github)
 
 
 def test_an_org_defines_the_custom_properties_it_lists_each_as_listed() -> None:
