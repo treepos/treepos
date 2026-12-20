@@ -5,6 +5,7 @@ import json
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from tests.support.as_json import as_json
 
 from treepos.adapters.renderer_none.parse import MAX_DEPTH, parse
 from treepos.ports.renderer import Failure, RenderFailure
@@ -116,5 +117,4 @@ _VALUES = st.recursive(
 @given(_VALUES)
 def test_any_json_value_written_as_json_parses_back_unchanged(value: object) -> None:
     parsed = parse(json.dumps(value, ensure_ascii=False), file=FILE).value
-    # compared as JSON, since Python's `==` says `True == 1` and `1 == 1.0`
-    assert json.dumps(parsed, sort_keys=True) == json.dumps(value, sort_keys=True)
+    assert as_json(parsed) == as_json(value)
