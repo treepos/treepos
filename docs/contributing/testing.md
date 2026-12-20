@@ -183,7 +183,8 @@ it:
   (`src/treepos/ports/github.py`, `src/treepos/ports/sign_in.py`), and what picks the credential
   and opens the adapter with it (`src/treepos/pipeline/sign_in/`);
 - the in-memory GitHub (`src/treepos/adapters/memory_github/`,
-  `src/treepos/pipeline/memory_github.py`);
+  `src/treepos/pipeline/memory_github.py`), and the GitHub rules it shares with the rest of
+  treepos (`src/treepos/github/team/nesting.py`, `src/treepos/github/repository/offers.py`);
 - the test doubles of GitHub (`tests/support/fake_github_api/`, `github_answers.py`,
   `githubkit_client.py`, `api_errors.py`, `github_state.py`, `memory_live.py`, `retrying.py`),
   the contracts (`tests/contracts/`), and the sandbox tests and their support

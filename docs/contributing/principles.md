@@ -39,7 +39,8 @@ plan was reviewed and merged.
   setting the org's plan doesn't offer.
 - **Anything else is left to GitHub**: permissions, state at apply time, and whatever already fails
   at plan, such as a value treepos only reads. Apply reports GitHub's refusal as `apply_error`, and
-  where a dry run would otherwise pass what GitHub refuses, the in-memory GitHub refuses it too.
+  where a run against the in-memory GitHub would otherwise pass what GitHub refuses, it refuses it
+  too.
 - **treepos's own rules aren't GitHub's**, and this doesn't bind them: its handles and plan format,
   break-glass owners, a value kept safe for a URL or a secret's lookup, and what it doesn't support
   yet. The plan file's read-back checks the plan format, not GitHub again.

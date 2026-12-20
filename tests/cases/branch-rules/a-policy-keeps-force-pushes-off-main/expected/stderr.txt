@@ -1,2 +1,2 @@
-warning node_held acme: held with everything below it: nothing is planned for them, and nothing is removed but people leaving the org while the org itself isn't held, until this is fixed: policy_violation
+warning node_held acme: held with everything below it: nothing is planned for them, and nothing is removed but people the org keeps out, such as a suspended account, and people leaving the org while the org itself isn't held, until this is fixed: policy_violation
 error policy_violation acme: branch_rule main's github.allow_force_push isn't writable here: policy api-policy doesn't allow it (.treepos@local:org.yaml:40, spec.repositories[1].spec.config.spec.child.spec.github.branches[0].spec.github.allow_force_push)
