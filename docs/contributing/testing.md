@@ -275,7 +275,7 @@ It runs the tests on the module as it is first, and stops if they fail, since th
 survive them. A change whose tests run ten times as long as that, and at least ten seconds, is
 taken to loop forever and counted as failed on. It changes the module in place while it runs, so
 the module must be committed as it is, and it's checked out again after. It fails if a change's
-tests couldn't run, rather than leave the change out.
+tests couldn't run, naming each such change, rather than leave it out.
 
 ## Test cases
 
