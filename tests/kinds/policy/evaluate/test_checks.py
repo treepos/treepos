@@ -26,8 +26,12 @@ def check(path: str, **keywords: Any) -> Check:
         (check("visibility", const="internal"), True),
         (check("visibility", **{"in": ["private"]}), False),
         (check("visibility", glob=["inter*"]), True),
+        (check("visibility", glob=["ext*", "priv*"]), False),
+        (check("visibility", glob=["ext*", "inter*"]), True),  # any one of them
         (check("approvals", min=1, max=2), True),
         (check("approvals", min=3), False),
+        (check("approvals", min=2), True),  # a bound is met by its own value
+        (check("approvals", max=3), True),
         (check("archived", const=False), True),
         (check("archived", const=0), False),  # never the same as false
         (check("approvals", const=2.0), False),
@@ -48,6 +52,16 @@ def check(path: str, **keywords: Any) -> Check:
 )
 def test_every_keyword_must_hold_on_the_value(written: Check, passes: bool) -> None:
     assert holds(written, VALUES) is passes
+
+
+@pytest.mark.parametrize(
+    ("const", "value"), [(1000, int("1000")), (2.5, float("2.5")), ("ab", "".join(["a", "b"]))]
+)
+def test_a_value_is_its_const_by_equality_not_as_the_same_object(
+    const: object, value: object
+) -> None:
+    assert value is not const
+    assert holds(check("v", const=const), {"v": value})
 
 
 CHECKS = [{"context": "ci/test", "app_id": 1}, {"context": "lint", "app_id": 15368}]
