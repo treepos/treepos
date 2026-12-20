@@ -39,18 +39,27 @@ CHANGES: dict[str, JSON] = {
     "bypass_actors": [ADMIN],
     "rules": {"pull_request": {"required_approving_review_count": 1}, "deletion": {}},
 }
+SEEN = Ruleset("api", NAME, ("refs/heads/main",), {"deletion": {}})  # as its plan read it
+SEEN_CHANGES: dict[str, JSON] = {
+    "target": "branch",
+    "include": ["refs/heads/main"],
+    "exclude": [],
+    "enforcement": "active",
+    "bypass_actors": [],
+    "rules": {"deletion": {}},
+}
 EACH: dict[str, tuple[RulesetOperation, Described]] = {
     "create": (
         CreateRuleset(RULESET),
         Described("create", TARGET, {"absent": True}, CHANGES),
     ),
     "update": (
-        UpdateRuleset(RULESET, 7),
-        Described("update", TARGET | {"ruleset_id": 7}, {}, CHANGES),
+        UpdateRuleset(RULESET, 7, SEEN),
+        Described("update", TARGET | {"ruleset_id": 7}, SEEN_CHANGES, CHANGES),
     ),
     "delete": (
-        DeleteRuleset("api", NAME, 7),
-        Described("delete", TARGET | {"ruleset_id": 7}, {}, {}),
+        DeleteRuleset(SEEN, 7),
+        Described("delete", TARGET | {"ruleset_id": 7}, SEEN_CHANGES, {}),
     ),
 }
 

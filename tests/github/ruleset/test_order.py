@@ -17,12 +17,15 @@ def test_it_needs_and_is_within_its_repo_whatever_the_case() -> None:
     assert within(Ruleset("API", NAME)) == (("repository", "api"),)
 
 
-def test_each_undeclared_is_deleted_by_the_id_it_was_read_with() -> None:
+def test_each_undeclared_is_deleted_by_the_id_it_was_read_with_expecting_it_as_read() -> None:
     live = [Ruleset("api", NAME, id=7), Ruleset("web", "by hand", id=8)]
-    assert remove(live, RUN) == (DeleteRuleset("api", NAME, 7), DeleteRuleset("web", "by hand", 8))
+    assert remove(live, RUN) == (
+        DeleteRuleset(Ruleset("api", NAME), 7),
+        DeleteRuleset(Ruleset("web", "by hand"), 8),
+    )
 
 
 def test_each_deleted_is_warned_of() -> None:
-    assert removing(DeleteRuleset("api", "by hand", 8)) == (
+    assert removing(DeleteRuleset(Ruleset("api", "by hand"), 8)) == (
         Notice(Code.RULESET_UNDECLARED, {"repo": "api", "name": "by hand"}),
     )

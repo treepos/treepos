@@ -99,13 +99,13 @@ class RulesetsContract(Settles):
     def test_a_change_sets_bypass_actors_refs_left_out_and_enforcement_as_given(self) -> None:
         reader, writer = self.make([MAIN])
         made = self._ids(reader)[MAIN.name]
-        writer.run(self.org, UpdateRuleset(TAMPERED, made))
+        writer.run(self.org, UpdateRuleset(TAMPERED, made, MAIN))
         self.settled(lambda: self._reads(reader, [replace(TAMPERED, bypass=(ADMIN_AS_READ,))]))
 
     def test_a_change_clears_bypass_actors_and_refs_left_out_and_enforces_it(self) -> None:
         reader, writer = self.make([TAMPERED])
         made = self._ids(reader)[MAIN.name]
-        writer.run(self.org, UpdateRuleset(MAIN, made))
+        writer.run(self.org, UpdateRuleset(MAIN, made, TAMPERED))
         self.settled(lambda: self._reads(reader, [MAIN]))
 
     def test_an_org_that_cant_be_read_is_a_read_error(self) -> None:
@@ -127,7 +127,7 @@ class RulesetsContract(Settles):
         reader, writer = self.make([MAIN])
         made = self._ids(reader)[MAIN.name]
         changed = replace(RELEASES, name="renamed")
-        writer.run(self.org, UpdateRuleset(changed, made))
+        writer.run(self.org, UpdateRuleset(changed, made, MAIN))
 
         def replaced() -> None:
             self._reads(reader, [changed])
@@ -137,7 +137,7 @@ class RulesetsContract(Settles):
 
     def test_deleting_one_deletes_it_and_no_other(self) -> None:
         reader, writer = self.make([MAIN, RELEASES])
-        writer.run(self.org, DeleteRuleset(REPO, MAIN.name, self._ids(reader)[MAIN.name]))
+        writer.run(self.org, DeleteRuleset(MAIN, self._ids(reader)[MAIN.name]))
         self.settled(lambda: self._reads(reader, [RELEASES]))
 
     def test_creating_one_named_as_another_in_the_repo_is_refused(self) -> None:
@@ -152,7 +152,7 @@ class RulesetsContract(Settles):
         with pytest.raises(WriteRefused):
             writer.run(self.org, created(replace(both, name="other")))
         with pytest.raises(WriteRefused):
-            writer.run(self.org, UpdateRuleset(both, self._ids(reader)[MAIN.name]))
+            writer.run(self.org, UpdateRuleset(both, self._ids(reader)[MAIN.name], MAIN))
         self.settled(lambda: self._reads(reader, [MAIN]))
 
     def test_creating_one_on_a_repo_that_isnt_there_is_refused(self) -> None:
@@ -165,9 +165,9 @@ class RulesetsContract(Settles):
         reader, writer = self.make([MAIN])
         missing = self._ids(reader)[MAIN.name] + 1_000_000
         with pytest.raises(WriteRefused):
-            writer.run(self.org, UpdateRuleset(replace(MAIN, name="x"), missing))
+            writer.run(self.org, UpdateRuleset(replace(MAIN, name="x"), missing, MAIN))
         with pytest.raises(WriteRefused):
-            writer.run(self.org, DeleteRuleset(REPO, "x", missing))
+            writer.run(self.org, DeleteRuleset(replace(MAIN, name="x"), missing))
         self.settled(lambda: self._reads(reader, [MAIN]))
 
     def _ids(self, reader: Reader[Ruleset]) -> dict[str, int]:

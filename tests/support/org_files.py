@@ -135,11 +135,14 @@ class OrgFiles:
     def change_ruleset(self, repo: str, name: str, **changes: Any) -> None:
         """Change repo `repo`'s ruleset `name`, such as what it covers, its `include`."""
         ruleset = self.rulesets[repo][name]
-        self._by_hand_on_ruleset(UpdateRuleset(replace(ruleset, **changes), ruleset.id or 0))
+        self._by_hand_on_ruleset(
+            UpdateRuleset(replace(ruleset, **changes), ruleset.id or 0, replace(ruleset, id=None))
+        )
 
     def delete_ruleset(self, repo: str, name: str) -> None:
         """Delete repo `repo`'s ruleset `name`."""
-        self._by_hand_on_ruleset(DeleteRuleset(repo, name, self.rulesets[repo][name].id or 0))
+        ruleset = self.rulesets[repo][name]
+        self._by_hand_on_ruleset(DeleteRuleset(replace(ruleset, id=None), ruleset.id or 0))
 
     def _by_hand(self, operation: RepoOperation) -> None:
         github = self._github()

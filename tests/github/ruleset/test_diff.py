@@ -18,6 +18,6 @@ def test_one_as_declared_needs_nothing() -> None:
     assert diff(DESIRED, replace(DESIRED, id=7)) == ()
 
 
-def test_one_otherwise_is_replaced_whole_by_its_id() -> None:
+def test_one_otherwise_is_replaced_whole_by_its_id_expecting_it_as_read() -> None:
     live = replace(DESIRED, rules={"deletion": {}, "creation": {}}, bypass=({"a": 1},), id=7)
-    assert diff(DESIRED, live) == (UpdateRuleset(DESIRED, 7),)
+    assert diff(DESIRED, live) == (UpdateRuleset(DESIRED, 7, replace(live, id=None)),)

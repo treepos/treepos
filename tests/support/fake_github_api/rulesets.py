@@ -6,6 +6,7 @@ is a 422, and a repo or a ruleset that isn't there a 404.
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import cast
 
 from tests.support.api_errors import not_found, unprocessable
@@ -44,9 +45,12 @@ class FakeRulesetsApi:
         self, org: str, repo: str, ruleset_id: int, body: Mapping[str, JSON]
     ) -> None:
         self.shared.call_writing("update_ruleset", org, repo, ruleset_id, body)
-        if ruleset_id not in self._held(org, repo):
+        held = self._held(org, repo)
+        if ruleset_id not in held:
             raise not_found()
-        self._write(org, UpdateRuleset(_read(repo, body), ruleset_id))
+        self._write(
+            org, UpdateRuleset(_read(repo, body), ruleset_id, replace(held[ruleset_id], id=None))
+        )
 
     def delete_ruleset(self, org: str, repo: str, ruleset_id: int) -> None:
         self.shared.call_writing("delete_ruleset", org, repo, ruleset_id)
