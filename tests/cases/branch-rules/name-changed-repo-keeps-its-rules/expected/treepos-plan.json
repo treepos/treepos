@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [
+    {
+      "code": "name_changed",
+      "level": "error",
+      "node": "acme",
+      "summary": "repository api is named api2 here, so nothing about it is changed: list api in previously to rename it on GitHub, name it api here to keep the name it has there, or give this entry a new handle if it's another repository",
+      "location": null,
+      "params": {
+        "type": "repository",
+        "live": "api",
+        "declared": "api2",
+        "problem": "list api in previously to rename it on GitHub, name it api here to keep the name it has there, or give this entry a new handle if it's another repository"
+      }
+    }
+  ],
+  "applicable": true,
+  "held": [],
+  "operations": []
+}

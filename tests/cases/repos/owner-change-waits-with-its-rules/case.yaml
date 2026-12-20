@@ -1,0 +1,6 @@
+# As owner-change-waits, with web's own config inline, declaring a branch rule: its config isn't a
+# node, as it declares no repos or teams, but its rule waits with web all the same, as nothing is
+# written to a repo whose owner isn't settled.
+run: [plan, repos/acme/acme-runner/.treepos/org.yaml, --live-state, github.yaml, --runner-repo-id, '812044']
+exit: 1
+about: {operations: all, findings: [ref_unreadable, owner_change_waiting, node_held]}
