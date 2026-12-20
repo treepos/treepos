@@ -226,7 +226,11 @@ def test_a_held_objects_live_one_isnt_taken_by_anothers_former_address() -> None
     wanted = [want("a", SUB), want("b", OTHER, former=["a"])]
     ops, findings = plan(wanted, {"a": Dir("a")}, findings=held)
     assert ops == []
-    assert findings[0] == (Code.NAME_CLAIMED_TWICE, OTHER)
+    assert findings == [
+        (Code.NAME_CLAIMED_TWICE, OTHER),
+        (Code.NODE_HELD, SUB),
+        (Code.NODE_HELD, OTHER),
+    ]
 
 
 def test_a_live_object_follows_its_parents_rename_so_isnt_moved_again() -> None:

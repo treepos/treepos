@@ -258,6 +258,7 @@ def test_a_teams_own_repo_cant_be_claimed_nor_through_it_what_it_owns(
     attack: Files = {**ETL_IN_DATA, "docs": [entry]}
     plan = org.plan(attack)
     assert operations(plan) == []
+    assert ("acme/docs", Code.NAME_CLAIMED_TWICE) in findings(plan)
     assert {node for node, _ in findings(plan)} <= {"acme/docs", "acme/docs/data"}
     org.apply()
 

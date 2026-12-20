@@ -145,7 +145,7 @@ def test_a_plan_made_against_github_is_applied_to_it_as_the_runners_account(
 ) -> None:
     made = signing_in(tmp_path)
     services = signed_in_as(github_with_bot(), BOT)
-    assert plan_against(made, services)["operations"] != []
+    assert ("create", "team") in planned(plan_against(made, services))
     run = run_apply(made.plan, to=PAT, services=services)
     assert (run.applied.complete, run.identity) == (True, BOT)
     assert plan_against(made, services)["operations"] == []
