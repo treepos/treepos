@@ -78,7 +78,7 @@ def test_a_repo_is_asked_once_until_a_write_to_it() -> None:
     ruleset = next(iter(reader.read(ORG).values()))
     assert _asked(api) == 1
     assert ruleset.id is not None
-    writer.run(ORG, DeleteRuleset(REPO, MAIN.name, ruleset.id))
+    writer.run(ORG, DeleteRuleset(ruleset, ruleset.id))
     assert reader.read(ORG) == {}
     assert _asked(api) == 2
 
@@ -97,7 +97,7 @@ def test_the_orgs_repos_are_listed_once_until_a_repo_is_written(write: RepoOpera
     api, reader, writer = adapters(MAIN, alone=alone)
     ruleset = next(iter(reader.read(ORG).values()))
     assert ruleset.id is not None
-    writer.run(ORG, DeleteRuleset(REPO, MAIN.name, ruleset.id))
+    writer.run(ORG, DeleteRuleset(ruleset, ruleset.id))
     reader.read(ORG)
     assert len(api.shared.calls_to("repos")) == 1
     ReposWriter(FakeReposApi(api.shared), alone=alone).run(ORG, write)
@@ -133,7 +133,7 @@ def test_a_delete_tried_again_and_answered_not_found_was_made() -> None:
     ruleset = next(iter(reader.read(ORG).values()))
     assert ruleset.id is not None
     api.shared.fail(retried(404), on=["delete_ruleset"], times=1)
-    writer.run(ORG, DeleteRuleset(REPO, MAIN.name, ruleset.id))
+    writer.run(ORG, DeleteRuleset(ruleset, ruleset.id))
 
 
 def test_a_ruleset_is_sent_enforced_for_branches_with_no_bypass_actors() -> None:

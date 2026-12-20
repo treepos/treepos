@@ -29,14 +29,15 @@ def read_back(described: Described, org: str) -> RulesetOperation:
             return CreateRuleset(_ruleset(repo, name, described.changes))
         case "update":
             repo, name = _target(target, org, {*NAMED, "ruleset_id"})
-            _expects_nothing(described)
-            return UpdateRuleset(_ruleset(repo, name, described.changes), _id(target))
+            expect = _ruleset(repo, name, described.preconditions, "a ruleset's change expects")
+            ruleset = _ruleset(repo, name, described.changes)
+            return UpdateRuleset(ruleset, _id(target), expect)
         case "delete":
             repo, name = _target(target, org, {*NAMED, "ruleset_id"})
-            _expects_nothing(described)
+            expect = _ruleset(repo, name, described.preconditions, "a ruleset's deletion expects")
             if described.changes:
                 raise PlanError("deleting a ruleset changes nothing")
-            return DeleteRuleset(repo, name, _id(target))
+            return DeleteRuleset(expect, _id(target))
         case op:
             raise PlanError(f"{op} isn't an operation on a ruleset")
 
@@ -54,11 +55,6 @@ def _target(target: Mapping[str, JSON], org: str, fields: set[str]) -> tuple[str
     return repo, name
 
 
-def _expects_nothing(described: Described) -> None:
-    if described.preconditions:
-        raise PlanError("a change to a ruleset expects only the one its target names, by ID")
-
-
 def _id(target: Mapping[str, JSON]) -> int:
     ruleset_id = target["ruleset_id"]
     if isinstance(ruleset_id, bool) or not isinstance(ruleset_id, int) or ruleset_id < 1:
@@ -69,9 +65,11 @@ def _id(target: Mapping[str, JSON]) -> int:
 CHANGES = {"target", "include", "exclude", "enforcement", "bypass_actors", "rules"}
 
 
-def _ruleset(repo: str, name: str, changes: Mapping[str, JSON]) -> Ruleset:
+def _ruleset(
+    repo: str, name: str, changes: Mapping[str, JSON], said: str = "a ruleset's write sets"
+) -> Ruleset:
     if set(changes) != CHANGES:
-        raise PlanError(f"a ruleset's write sets its {', '.join(sorted(CHANGES))}")
+        raise PlanError(f"{said} its {', '.join(sorted(CHANGES))}")
     target, enforcement = changes["target"], changes["enforcement"]
     include, exclude = changes["include"], changes["exclude"]
     bypass, rules = changes["bypass_actors"], changes["rules"]

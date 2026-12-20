@@ -8,6 +8,7 @@ hand or by a declaration since dropped.
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from treepos.core.codes import Code
 from treepos.framework.notice import Notice
@@ -28,8 +29,9 @@ def within(ruleset: Ruleset) -> tuple[Key, ...]:
 
 
 def remove(live: Sequence[Ruleset], run: Run) -> tuple[DeleteRuleset, ...]:
-    """Delete each branch ruleset nobody declares, by the ID it was read with."""
-    return tuple(DeleteRuleset(r.repo, r.name, r.id) for r in live if r.id is not None)
+    """Delete each branch ruleset nobody declares, by the ID it was read with, each expected as
+    read."""
+    return tuple(DeleteRuleset(replace(r, id=None), r.id) for r in live if r.id is not None)
 
 
 def removing(operation: RulesetOperation) -> tuple[Notice, ...]:
